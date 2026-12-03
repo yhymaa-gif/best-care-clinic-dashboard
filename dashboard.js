@@ -1993,17 +1993,24 @@ function paymentBadgeMarkup(p){
   const labels=lang==='en'?{requested:'Payment requested',received:'Request received',completed:'Payment completed'}:{requested:'بانتظار استلام طلب الدفع',received:'تم استلام طلب الدفع',completed:'✓ تم تنفيذ الدفع'};
   return `<span class="payment-row-badge ${stage}">${escapeHtml(labels[stage])}</span>`;
 }
-function treatmentPlanNeeded(p){const at=Number(p?.treatmentPlanNeededAt||0);return at>0&&Number(p?.treatmentPlanUpdatedAt||0)<at}
+// The doctor's flag stays until a plan for this patient is approved and signed
+// after the flag was raised. Drafts, submitted, rejected or cancelled plans keep it.
+function treatmentPlanSignedAt(p){
+  const record=treatmentPlanRecord(p);
+  if(record)return record.status==='approved_signed'?Number(record.consentVerifiedAt||record.approvedAt||record.patientAcceptedAt||record.updatedAt||0):0;
+  return effectiveTreatmentPlanStatus(p)==='approved_signed'?Number(p?.treatmentPlanUpdatedAt||0):0;
+}
+function treatmentPlanNeeded(p){const at=Number(p?.treatmentPlanNeededAt||0);return at>0&&treatmentPlanSignedAt(p)<at}
 function planNeededBadgeMarkup(p){
   if(!treatmentPlanNeeded(p))return'';
   const label=lang==='en'?'Needs treatment plan':'يحتاج خطة علاجية';
-  const help=lang==='en'?'The doctor flagged this patient for a treatment plan at completion':'حدد الطبيب عند إكمال العلاج أن المريض يحتاج خطة علاجية';
+  const help=lang==='en'?'Flagged by the doctor at completion; stays until a treatment plan is approved and signed':'حدده الطبيب عند إكمال العلاج؛ يبقى حتى تُعتمد الخطة وتُوقّع';
   return `<span class="plan-needed-badge" role="status" title="${escapeHtml(help)}"><span aria-hidden="true">📋</span>${escapeHtml(label)}</span>`;
 }
 function syncPlanNeededChoiceText(){
   const title=$('planNeededChoiceTitle'),help=$('planNeededChoiceHelp');if(!title||!help)return;
   title.textContent=lang==='en'?'Patient needs a treatment plan':'المريض يحتاج خطة علاجية';
-  help.textContent=lang==='en'?'Adds a 📋 flag to the patient row and the administration queue until a plan is created':'يضيف أيقونة 📋 في صف المريض وقائمة الإدارة حتى تُنشأ له خطة';
+  help.textContent=lang==='en'?'Adds a 📋 flag to the patient row and the administration queue until a plan is approved and signed':'يضيف أيقونة 📋 في صف المريض وقائمة الإدارة تبقى حتى تُعتمد خطته وتُوقّع';
 }
 function ensurePlanNeededChoice(){
   let input=$('planNeededCheck');
