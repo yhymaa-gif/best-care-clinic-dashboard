@@ -62,6 +62,7 @@ const cleanPatient=p=>({
  treatmentPlanStatus:['draft','submitted','patient_accepted','approved','approved_signed','rejected','cancelled'].includes(p?.treatmentPlanStatus)?p.treatmentPlanStatus:'',
  treatmentPlanUpdatedAt:Number(p?.treatmentPlanUpdatedAt||0),
  treatmentPlanPrintedAt:Number(p?.treatmentPlanPrintedAt||0),
+ treatmentPlanNeededAt:Math.max(0,Number(p?.treatmentPlanNeededAt||0)),
  reviewRequestedAt:Number(p?.reviewRequestedAt||0),
  reviewRequestCount:Math.max(0,Math.min(9999,Number(p?.reviewRequestCount||0))),
  reviewLastEventId:String(p?.reviewLastEventId||'').slice(0,120),
