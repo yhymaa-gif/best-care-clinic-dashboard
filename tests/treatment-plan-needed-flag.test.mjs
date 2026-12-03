@@ -19,6 +19,8 @@ test('completion modal offers a bilingual "patient needs a treatment plan" flag'
   assert.match(script, /add\('plan_needed'/);
   assert.match(script, /function syncPaymentPlanChoice\(\)\{syncPaymentPlanChoiceCore\(\);syncPlanNeededChoiceState\(\)\}/);
   assert.match(css, /\.plan-needed-badge\{/);
+  assert.match(css, /animation:planNeededPulse/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{\.plan-needed-badge\{animation:none\}/);
   assert.match(css, /html\[data-theme="dark"\] \.plan-needed-badge/);
   assert.doesNotMatch(html, /planNeededCheck/, 'choice is injected by script to respect the index.html size budget');
 });
