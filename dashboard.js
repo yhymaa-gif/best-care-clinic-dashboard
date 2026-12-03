@@ -1356,6 +1356,7 @@ function adminPatientReasons(patient,clinicId=ACTIVE_CLINIC_ID){
     };
   if(statusCopy[status])add(...statusCopy[status]);
   if(isZeroFileNumber(patient?.file)&&['arrived','early_arrival','active'].includes(status))add('identity','يلزم تحديث رقم الملف عند وصول المريض',0);
+  if(treatmentPlanNeeded(patient))add('plan_needed',lang==='en'?'Doctor flagged: patient needs a treatment plan':'حدد الطبيب: المريض يحتاج خطة علاجية',1);
   const hasOpenAction=reasons.some(reason=>reason.type==='payment'||reason.type.startsWith('plan'));
   if(paymentMissingAfterCompletion(patient)){
     add('payment_missing',lang==='en'?'Complete the patient’s remaining payment':'استكمال دفع المبلغ المتبقي على المريض',0);
@@ -1992,6 +1993,49 @@ function paymentBadgeMarkup(p){
   const labels=lang==='en'?{requested:'Payment requested',received:'Request received',completed:'Payment completed'}:{requested:'بانتظار استلام طلب الدفع',received:'تم استلام طلب الدفع',completed:'✓ تم تنفيذ الدفع'};
   return `<span class="payment-row-badge ${stage}">${escapeHtml(labels[stage])}</span>`;
 }
+// The doctor's flag stays until a plan for this patient is approved and signed
+// after the flag was raised. Drafts, submitted, rejected or cancelled plans keep it.
+function treatmentPlanSignedAt(p){
+  const record=treatmentPlanRecord(p);
+  if(record)return record.status==='approved_signed'?Number(record.consentVerifiedAt||record.approvedAt||record.patientAcceptedAt||record.updatedAt||0):0;
+  return effectiveTreatmentPlanStatus(p)==='approved_signed'?Number(p?.treatmentPlanUpdatedAt||0):0;
+}
+function treatmentPlanNeeded(p){const at=Number(p?.treatmentPlanNeededAt||0);return at>0&&treatmentPlanSignedAt(p)<at}
+function planNeededBadgeMarkup(p){
+  if(!treatmentPlanNeeded(p))return'';
+  const label=lang==='en'?'Needs treatment plan':'يحتاج خطة علاجية';
+  const help=lang==='en'?'Flagged by the doctor at completion; stays until a treatment plan is approved and signed':'حدده الطبيب عند إكمال العلاج؛ يبقى حتى تُعتمد الخطة وتُوقّع';
+  return `<span class="plan-needed-badge" role="status" title="${escapeHtml(help)}"><span aria-hidden="true">📋</span>${escapeHtml(label)}</span>`;
+}
+function syncPlanNeededChoiceText(){
+  const title=$('planNeededChoiceTitle'),help=$('planNeededChoiceHelp');if(!title||!help)return;
+  title.textContent=lang==='en'?'Patient needs a treatment plan':'المريض يحتاج خطة علاجية';
+  help.textContent=lang==='en'?'Adds a 📋 flag to the patient row and the administration queue until a plan is approved and signed':'يضيف أيقونة 📋 في صف المريض وقائمة الإدارة تبقى حتى تُعتمد خطته وتُوقّع';
+}
+function ensurePlanNeededChoice(){
+  let input=$('planNeededCheck');
+  if(!input){
+    const anchor=document.querySelector('#paymentModal .plan-choice');if(!anchor)return null;
+    const label=document.createElement('label');label.className='completion-choice plan-needed-choice';label.id='planNeededChoice';
+    label.innerHTML='<input id="planNeededCheck" type="checkbox"><span class="completion-choice-icon" aria-hidden="true">📋</span><span><strong id="planNeededChoiceTitle"></strong><small id="planNeededChoiceHelp"></small></span>';
+    anchor.after(label);input=$('planNeededCheck');
+    $('planDraftCheck')?.addEventListener('change',syncPlanNeededChoiceState);
+  }
+  syncPlanNeededChoiceText();
+  return input;
+}
+function syncPlanNeededChoiceState(){
+  const input=$('planNeededCheck'),draft=$('planDraftCheck');if(!input)return;
+  const blocked=Boolean(draft?.checked);
+  if(blocked)input.checked=false;
+  input.disabled=blocked;
+  input.closest('.completion-choice')?.classList.toggle('is-disabled',blocked);
+}
+function resetPlanNeededChoice(p){
+  const input=ensurePlanNeededChoice();if(!input)return;
+  input.checked=treatmentPlanNeeded(p);
+  syncPlanNeededChoiceState();
+}
 function normalizedPatientPhone(patient){return String(patient?.phone||patient?.mobile||'').replace(/\D/g,'')}
 function labCaseMatchesPatient(item,patient){
   if(!item||!patient)return false;
@@ -2118,7 +2162,7 @@ function mergePatientVersions(remote={},local={}){
   const merged=localStamp>=remoteStamp?{...remote,...local}:{...local,...remote};
   const groups=[
     [['name','file','phone','nationalId','phoneRelationship','start','end','procedure','adminUpdatedAt'],value=>Number(value?.adminUpdatedAt||value?.recordUpdatedAt||0)],
-    [['status','statusUpdatedAt','arrivedAt','actualStartedAt','actualEndedAt','completedAt','lastCalledAt','callCount'],value=>Math.max(Number(value?.statusUpdatedAt||0),Number(value?.arrivedAt||0),Number(value?.actualStartedAt||0),Number(value?.actualEndedAt||0),Number(value?.completedAt||0),Number(value?.lastCalledAt||0))],
+    [['status','statusUpdatedAt','arrivedAt','actualStartedAt','actualEndedAt','completedAt','lastCalledAt','callCount','treatmentPlanNeededAt'],value=>Math.max(Number(value?.statusUpdatedAt||0),Number(value?.arrivedAt||0),Number(value?.actualStartedAt||0),Number(value?.actualEndedAt||0),Number(value?.completedAt||0),Number(value?.lastCalledAt||0))],
     [['paymentRequired','paymentAction','paymentItems','paymentDiscount','paymentRequestedAt','paymentAcknowledgedAt','paymentCompletedAt','paymentNotRequiredAt','paymentReceipts'],value=>Math.max(Number(value?.paymentRequestedAt||0),Number(value?.paymentAcknowledgedAt||0),Number(value?.paymentCompletedAt||0),Number(value?.paymentNotRequiredAt||0),paymentReceiptStamp(value))],
     [['treatmentPlanStatus','treatmentPlanUpdatedAt'],value=>Number(value?.treatmentPlanUpdatedAt||0)],
     [['treatmentPlanPrintedAt'],value=>Number(value?.treatmentPlanPrintedAt||0)],
@@ -3469,7 +3513,7 @@ function renderTable(){
   let patientRowsMarkup=visible.length
     ? visible.map((p,i)=>{const displayStatus=derivedStatus(p),displayPatient=patientWithDirectoryIdentity(p),recentlyAdded=Number(p.addedAt||0)>0&&Date.now()-Number(p.addedAt)<2*60*60*1000,queueGroup=VIEW_MODE==='admin'?adminQueueGroup(p):'',queueTiming=VIEW_MODE==='admin'?adminQueueTiming(p,queueClock):null;let groupHeading='';if(VIEW_MODE==='admin'&&queueGroup!==previousAdminGroup){previousAdminGroup=queueGroup;groupHeading=`<tr class="admin-table-group-divider ${queueGroup}"><td colspan="8"><span><strong>${queueGroup==='completed'?(lang==='en'?'Completed':'تم إنجازه'):(lang==='en'?'Waiting and in progress':'في الانتظار والمتابعة')}</strong><small>${queueGroup==='completed'?(lang==='en'?'Completed patients':'المرضى المنجزون'):(lang==='en'?'Due appointments are shown first':'من حان موعده يظهر أولًا')}</small></span></td></tr>`;}return`${groupHeading}<tr class="row-status-${escapeHtml(displayStatus)}${['cancel','left'].includes(displayStatus)?' cancelled':''}${VIEW_MODE==='admin'&&queueTiming?` admin-queue-row queue-state-${escapeHtml(queueTiming.state)}`:''}">
         <td>${patientStatusWatermarkMarkup(displayStatus)}<span class="patient-row-index">${i+1}</span></td>
-        <td><span class="patient-name-stack">${recentlyAdded?`<small class="patient-new-badge" title="${lang==='en'?'Added to today’s list recently':'مضاف حديثًا'}">NEW · ${lang==='en'?'ADDED':'مضاف'}</small>`:''}${VIEW_MODE==='admin'&&authUser?.role==='admin'?`<button type="button" class="patient-summary-name" data-summary-toggle="${escapeHtml(p.id)}" aria-expanded="${patientSummaryOpen?.id===String(p.id)}" aria-controls="patientSummaryPanel">${escapeHtml(String(displayPatient.name||'').trim()||'—')}</button>`:`<strong>${escapeHtml(VIEW_MODE==='admin'?(String(displayPatient.name||'').trim()||'—'):firstName(displayPatient.name))}</strong>`}${p.dailyNote?`<small class="daily-patient-note" title="${escapeHtml(p.dailyNote)}"><span aria-hidden="true">📝</span>${escapeHtml(p.dailyNote)}</small>`:''}</span>${earliestAppointmentBadgeMarkup(p)}${patientSummaryButtonMarkup(p)}${dailyQuickActionsVisible()&&VIEW_MODE==='clinic'?clinicIconAction('💊',lang==='en'?'Open prescriptions':'فتح وصفات المريض',`data-prescription-id="${escapeHtml(p.id)}"`,'clinic-row-action prescription'):''}${treatmentPlanStatusControlMarkup(p)}${treatmentPlanComplianceBadgeMarkup(p)}${paymentBadgeMarkup(p)}${rootCanalAftercareButtonMarkup(p)}${paymentMissingBadgeMarkup(p)}${patientNeedsLabCase(p)?`<span class="lab-required-badge"><span aria-hidden="true">!</span>${lang==='en'?'Laboratory case required':'يلزم إضافة حالة معمل'}</span>`:''}${labCaseBadgeMarkup(p)}</td>
+        <td><span class="patient-name-stack">${recentlyAdded?`<small class="patient-new-badge" title="${lang==='en'?'Added to today’s list recently':'مضاف حديثًا'}">NEW · ${lang==='en'?'ADDED':'مضاف'}</small>`:''}${VIEW_MODE==='admin'&&authUser?.role==='admin'?`<button type="button" class="patient-summary-name" data-summary-toggle="${escapeHtml(p.id)}" aria-expanded="${patientSummaryOpen?.id===String(p.id)}" aria-controls="patientSummaryPanel">${escapeHtml(String(displayPatient.name||'').trim()||'—')}</button>`:`<strong>${escapeHtml(VIEW_MODE==='admin'?(String(displayPatient.name||'').trim()||'—'):firstName(displayPatient.name))}</strong>`}${p.dailyNote?`<small class="daily-patient-note" title="${escapeHtml(p.dailyNote)}"><span aria-hidden="true">📝</span>${escapeHtml(p.dailyNote)}</small>`:''}</span>${earliestAppointmentBadgeMarkup(p)}${patientSummaryButtonMarkup(p)}${dailyQuickActionsVisible()&&VIEW_MODE==='clinic'?clinicIconAction('💊',lang==='en'?'Open prescriptions':'فتح وصفات المريض',`data-prescription-id="${escapeHtml(p.id)}"`,'clinic-row-action prescription'):''}${treatmentPlanStatusControlMarkup(p)}${treatmentPlanComplianceBadgeMarkup(p)}${paymentBadgeMarkup(p)}${rootCanalAftercareButtonMarkup(p)}${paymentMissingBadgeMarkup(p)}${planNeededBadgeMarkup(p)}${patientNeedsLabCase(p)?`<span class="lab-required-badge"><span aria-hidden="true">!</span>${lang==='en'?'Laboratory case required':'يلزم إضافة حالة معمل'}</span>`:''}${labCaseBadgeMarkup(p)}</td>
         <td>${escapeHtml(displayPatient.file)}${isZeroFileNumber(displayPatient.file)?`<span class="file-zero-warning">⚠ ${lang==='en'?'Update on arrival':'تحديثه عند الوصول'}</span>`:''}</td>
         <td>${escapeHtml(p.start)}${VIEW_MODE==='admin'?`<span class="admin-table-timing">${escapeHtml(adminQueueTimingCopy(p,queueTiming))}</span>`:''}</td>
         <td>${escapeHtml(p.end)}</td>
@@ -4048,7 +4092,8 @@ async function ensureTreatmentPlanFromPayment(patient,items,requestedAt,{vatConf
   const indexed=await indexPaymentLinkedTreatmentPlanWithRetry(plan,patient);
   return{created:true,status:plan.meta.status,planNo:plan.meta.planNo,carriedForward:false,registryPending:!indexed};
 }
-function syncPaymentPlanChoice(){
+function syncPaymentPlanChoice(){syncPaymentPlanChoiceCore();syncPlanNeededChoiceState()}
+function syncPaymentPlanChoiceCore(){
   const input=$('planDraftCheck'),title=$('planDraftChoiceTitle'),help=$('planDraftChoiceHelp'),choice=input?.closest('.completion-choice'),vatField=$('paymentPlanVatField'),vatInput=$('paymentPlanVatConfirmedCheck');if(!input||!title||!help)return;
   const patient=patientById(pendingCompletionId),hasExistingPlan=Boolean(patient&&effectiveTreatmentPlanStatus(patient)),autoLinked=Boolean($('paymentRequiredCheck')?.checked&&patient&&!hasExistingPlan);
   if(autoLinked){
@@ -4139,6 +4184,7 @@ function finishPatient(id){
   $('planDraftCheck').checked=false;
   if($('paymentPlanVatConfirmedCheck'))$('paymentPlanVatConfirmedCheck').checked=false;
   syncPaymentPlanChoice();
+  resetPlanNeededChoice(p);
   $('prescriptionCheck').checked=false;
   $('paymentActionField').hidden=true;
   resetPaymentProcedureEditor();
@@ -4163,6 +4209,7 @@ function openMissingPaymentOrder(id){
   $('planDraftCheck').checked=false;
   if($('paymentPlanVatConfirmedCheck'))$('paymentPlanVatConfirmedCheck').checked=false;
   syncPaymentPlanChoice();
+  resetPlanNeededChoice(p);
   $('prescriptionCheck').checked=false;
   resetPaymentProcedureEditor();
   $('paymentActionField').hidden=false;
@@ -4177,6 +4224,7 @@ async function confirmPatientCompletion(){
   const paymentRequired=$('paymentRequiredCheck').checked;
   const noPaymentRequired=!paymentRequired&&$('noPaymentRequiredCheck').checked;
   const createPlanDraft=$('planDraftCheck').checked;
+  const planNeeded=Boolean($('planNeededCheck')?.checked)&&!createPlanDraft;
   const hadExistingPlan=Boolean(effectiveTreatmentPlanStatus(p));
   const autoPaymentPlan=paymentRequired&&!hadExistingPlan;
   const manualPlanDraft=createPlanDraft&&!autoPaymentPlan;
@@ -4218,6 +4266,7 @@ async function confirmPatientCompletion(){
     p.paymentAcknowledgedAt=0;
     p.paymentCompletedAt=0;
     p.paymentNotRequiredAt=noPaymentRequired?Date.now():0;
+    p.treatmentPlanNeededAt=planNeeded?Date.now():0;
     if(manualPlanDraft&&!hadExistingPlan){
       p.treatmentPlanStatus='draft';
       p.treatmentPlanUpdatedAt=Date.now();
@@ -5968,6 +6017,7 @@ function applyLang(){
   setText('#noPaymentChoiceHelp',lang==='en'?'Doctor confirmation that this visit needs no payment order or administration collection.':'تأكيد الطبيب أن الزيارة لا تحتاج أمر دفع أو تحصيلًا من الإدارة.');
   setText('#planDraftChoiceTitle',lang==='en'?'Treatment plan draft':'إنشاء مسودة خطة علاجية');
   setText('#planDraftChoiceHelp',lang==='en'?'Open the plan form, complete it, then approve it as the doctor.':'فتح نموذج الخطة وإكمالها ثم اعتمادها من الطبيب.');
+  syncPlanNeededChoiceText();
   setText('#prescriptionChoiceTitle',lang==='en'?'Prepare a prescription':'إعداد وصفة علاجية');
   setText('#prescriptionChoiceHelp',lang==='en'?'Choose the category, complete the clinician-authored fields, then send it to administration.':'اختر نوع العلاج، ثم يعتمد الطبيب الوصفة لتصل إلى مركز الوصفات بالإدارة.');
   setText('#labOrderChoiceTitle',lang==='en'?'Complete laboratory order':'استكمال أمر المعمل');
