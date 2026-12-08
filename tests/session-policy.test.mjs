@@ -18,8 +18,24 @@ test('idle protection pauses from 14:00 until before 23:00 Riyadh', () => {
   }
 });
 
-test('client and server policies use a five-hour idle threshold', () => {
-  assert.equal(authPolicy.IDLE_MS, 5 * 60 * 60 * 1000);
-  assert.equal(sessionPolicy.IDLE_MS, 5 * 60 * 60 * 1000);
-  assert.equal(authPolicy.SESSION_MAX_MS, 24 * 60 * 60 * 1000);
+test('server policies use a three-day idle threshold and a fourteen-day session', () => {
+  assert.equal(authPolicy.IDLE_MS, 72 * 60 * 60 * 1000);
+  assert.equal(sessionPolicy.IDLE_MS, 72 * 60 * 60 * 1000);
+  assert.equal(authPolicy.SESSION_MAX_MS, 14 * 24 * 60 * 60 * 1000);
+});
+
+test('client idle sign-out matches the server idle threshold', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const js = await readFile(new URL('../dashboard.js', import.meta.url), 'utf8');
+  assert.match(js, /Date\.now\(\)-authLastActivity>=72\*60\*60\*1000/);
+  assert.doesNotMatch(js, /authLastActivity>=5\*60\*60\*1000/);
+});
+
+test('sign-in copy describes the extended session in Arabic and English', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const js = await readFile(new URL('../dashboard.js', import.meta.url), 'utf8');
+  assert.match(html, /جلسة ممتدة حتى ١٤ يومًا/);
+  assert.match(js, /جلسة ممتدة حتى ١٤ يومًا/);
+  assert.match(js, /Extended session for up to 14 days/);
 });

@@ -1,8 +1,10 @@
 import { getStore } from '@netlify/blobs';
 import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 
-const IDLE_MS = 5 * 60 * 60 * 1000;
-const SESSION_MAX_MS = 24 * 60 * 60 * 1000;
+// Idle sign-out only after 3 days without any activity (still paused 14:00–23:00 Riyadh).
+const IDLE_MS = 72 * 60 * 60 * 1000;
+// Absolute session lifetime: 14 days, then a fresh sign-in is required.
+const SESSION_MAX_MS = 14 * 24 * 60 * 60 * 1000;
 const OTP_MS = 5 * 60 * 1000;
 const COOKIE = 'bc_session';
 const origin = process.env.APP_ORIGIN || 'https://bestcaredentalclinicsdash.netlify.app';
