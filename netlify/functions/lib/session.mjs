@@ -1,7 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
-const IDLE_MS = 5 * 60 * 60 * 1000;
+const IDLE_MS = 72 * 60 * 60 * 1000;
 const COOKIE = 'bc_session';
 const SESSION_STORE = 'clinic-dashboard-auth-sessions';
 const DEFAULT_ORIGIN = 'https://bestcaredentalclinicsdash.netlify.app';
