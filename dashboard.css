@@ -1235,3 +1235,21 @@ html[data-theme="dark"] .completion-review-row.is-warning{border-color:#8a6430;b
 html[data-theme="dark"] .completion-review-icon{background:#0f1a15}
 html[data-theme="dark"] .completion-review-actions button{border-color:#2f4a3f;background:#182a22;color:#e3f2ea}
 html[data-theme="dark"] .completion-review-actions button.primary{border-color:#2f9a6a;background:#1f7a52;color:#fff}
+/* Guidance notes for administration on the payment order */
+.payment-note-field{display:grid;gap:8px;margin-bottom:12px;padding:12px;border:1px solid #c5dfd0;border-radius:15px;background:#fff}
+.payment-note-head{display:grid;gap:2px}
+.payment-note-head strong{font-size:14px;font-weight:900;color:#173d30}
+.payment-note-head small{color:#5b6f66;font-size:12px;font-weight:700;line-height:1.5}
+.payment-note-presets{display:flex;flex-wrap:wrap;gap:8px}
+.payment-note-chip{min-height:44px;padding:8px 14px;border:1px solid #bcd9c9;border-radius:999px;background:#f3faf6;color:#176344;font:inherit;font-size:13px;font-weight:900;cursor:pointer}
+.payment-note-chip.is-active{border-color:#176344;background:#176344;color:#fff}
+.payment-note-chip:focus-visible,.payment-note-input:focus-visible{outline:3px solid #2A9D8F;outline-offset:2px}
+.payment-note-input{width:100%;min-height:44px;padding:10px 12px;border:1px solid #c5dfd0;border-radius:12px;background:#fffdf6;font:inherit;font-size:14px}
+.payment-guidance-note{margin:6px 0 0;color:#1e4d78;font-weight:800}
+html[data-theme="dark"] .payment-note-field{border-color:#2f4a3f;background:#13211b}
+html[data-theme="dark"] .payment-note-head strong{color:#e3f2ea}
+html[data-theme="dark"] .payment-note-head small{color:#a9c0b5}
+html[data-theme="dark"] .payment-note-chip{border-color:#2f5a46;background:#182a22;color:#9fe0c0}
+html[data-theme="dark"] .payment-note-chip.is-active{border-color:#2f9a6a;background:#1f7a52;color:#fff}
+html[data-theme="dark"] .payment-note-input{border-color:#2f4a3f;background:#0f1a15;color:#e3f2ea}
+html[data-theme="dark"] .payment-guidance-note{color:#9cc8f0}
