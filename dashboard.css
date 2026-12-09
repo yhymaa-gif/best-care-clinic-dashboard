@@ -1210,3 +1210,28 @@ html[data-theme="dark"] .plan-alert-bar{border-color:#5a4322;background:#2a2014;
 .admin-action-tag.plan_needed{background:#eaf4fb;color:#24557d;border:1px solid #9fc3de}
 html[data-theme="dark"] .plan-needed-badge,html[data-theme="dark"] .admin-action-tag.plan_needed{border-color:#4f7697;background:#1e2f3d;color:#cfe6f7}
 html[data-theme="dark"] .completion-choice.plan-needed-choice .completion-choice-icon{border-color:#4f7697;background:#1e2f3d;color:#cfe6f7}
+/* Review screen before saving a completion */
+.completion-review-overlay{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:16px;background:rgba(17,32,27,.55)}
+.completion-review-card{width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:20px;border-radius:20px;background:#fff;color:#173d30;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.completion-review-card h3{margin:0 0 4px;font-size:18px;font-weight:900}
+.completion-review-card>p{margin:0 0 14px;color:#5b6f66;font-size:13px;font-weight:700}
+.completion-review-list{display:grid;gap:8px}
+.completion-review-row{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start;padding:11px 12px;border:1px solid #dcebe3;border-radius:14px;background:#f7fbf9}
+.completion-review-row.is-primary{border-color:#9fd1b8;background:#eef8f2}
+.completion-review-row.is-warning{border-color:#f0c48c;background:#fff6ea}
+.completion-review-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#fff;font-size:16px;font-weight:900}
+.completion-review-row strong{display:block;font-size:14px;font-weight:900;overflow-wrap:anywhere}
+.completion-review-row ul{margin:6px 0 0;padding-inline-start:18px;font-size:13px;font-weight:700;line-height:1.7}
+.completion-review-row small{display:block;margin-top:4px;color:#5b6f66;font-size:12px;font-weight:700}
+.completion-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.completion-review-actions button{flex:1 1 160px;min-height:46px;border-radius:12px;border:1px solid #c5dfd0;background:#fff;color:#173d30;font:inherit;font-weight:900;cursor:pointer}
+.completion-review-actions button.primary{border-color:#176344;background:#176344;color:#fff}
+.completion-review-actions button:focus-visible{outline:3px solid #2A9D8F;outline-offset:2px}
+html[data-theme="dark"] .completion-review-card{background:#13211b;color:#e3f2ea}
+html[data-theme="dark"] .completion-review-card>p,html[data-theme="dark"] .completion-review-row small{color:#a9c0b5}
+html[data-theme="dark"] .completion-review-row{border-color:#2f4a3f;background:#182a22}
+html[data-theme="dark"] .completion-review-row.is-primary{border-color:#3f7a5e;background:#1a3328}
+html[data-theme="dark"] .completion-review-row.is-warning{border-color:#8a6430;background:#2e2516}
+html[data-theme="dark"] .completion-review-icon{background:#0f1a15}
+html[data-theme="dark"] .completion-review-actions button{border-color:#2f4a3f;background:#182a22;color:#e3f2ea}
+html[data-theme="dark"] .completion-review-actions button.primary{border-color:#2f9a6a;background:#1f7a52;color:#fff}

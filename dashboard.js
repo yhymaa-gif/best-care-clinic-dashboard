@@ -4219,8 +4219,50 @@ function openMissingPaymentOrder(id){
   updatePaymentCatalogFromSettings({notify:false});
   refreshLabCases({force:true}).then(()=>renderCompletionLabOptions(patientById(id)||p)).catch(()=>{});
 }
+// Review screen shown after "approve completion": lists every choice so the
+// doctor can catch a wrong procedure or payment option before anything is saved.
+function completionReviewMarkup(rows){
+  return rows.map(row=>`<div class="completion-review-row${row.tone?` is-${row.tone}`:''}"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${row.items?.length?`<ul>${row.items.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`:''}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`).join('');
+}
+function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoPaymentPlan,manualPlanDraft,planNeeded,createPrescription,createLabOrder,openRecommendation}){
+  const en=lang==='en',rows=[];
+  if(paymentRequired){
+    const items=(selection.items||[]).map(item=>`${item.name}${Number(item.quantity)>1?` ×${item.quantity}`:''}${item.free?(en?' — free':' — مجاني'):''}`);
+    rows.push({icon:'💳',title:en?`Payment order to administration (${items.length})`:`أمر دفع للإدارة (${items.length} إجراء)`,items,note:selection.discount?`${en?'Discount':'الخصم'}: ${selection.discount}`:'',tone:'primary'});
+  }else if(noPaymentRequired){
+    rows.push({icon:'✓',title:en?'No payment required':'لا توجد دفعة مطلوبة',tone:'primary'});
+  }else{
+    rows.push({icon:'!',title:en?'No payment option selected':'لم يُحدد خيار الدفع',tone:'warning'});
+  }
+  if(autoPaymentPlan)rows.push({icon:'🗂️',title:en?'A treatment plan will be created from the payment order':'تُنشأ خطة علاجية من أمر الدفع'});
+  else if(manualPlanDraft)rows.push({icon:'🗂️',title:en?'Open a treatment plan draft':'فتح مسودة خطة علاجية'});
+  if(planNeeded)rows.push({icon:'📋',title:en?'Patient needs a treatment plan':'المريض يحتاج خطة علاجية'});
+  if(createPrescription)rows.push({icon:'℞',title:en?'Open a prescription':'فتح وصفة طبية'});
+  if(createLabOrder)rows.push({icon:'🧪',title:en?'Create a laboratory order':'إنشاء طلب معمل'});
+  if(openRecommendation)rows.push({icon:'🦷',title:en?'Root canal aftercare recommendation':'توصية العناية بعد علاج العصب'});
+  return rows;
+}
+function reviewCompletionChoices(patient,rows){
+  return new Promise(resolve=>{
+    document.getElementById('completionReviewOverlay')?.remove();
+    const en=lang==='en';
+    const overlay=document.createElement('div');
+    overlay.id='completionReviewOverlay';overlay.className='completion-review-overlay';
+    overlay.innerHTML=`<div class="completion-review-card" role="dialog" aria-modal="true" aria-labelledby="completionReviewTitle"><h3 id="completionReviewTitle">${en?'Confirm your choices':'تأكيد ما تم اختياره'}</h3><p>${escapeHtml(en?`Review before saving the completion of ${patient?.name||'the patient'}.`:`راجع قبل حفظ اكتمال علاج ${patient?.name||'المريض'}.`)}</p><div class="completion-review-list">${completionReviewMarkup(rows)}</div><div class="completion-review-actions"><button type="button" class="primary" data-review="confirm">${en?'Correct — save':'صحيح — اعتماد وحفظ'}</button><button type="button" data-review="back">${en?'Back to edit':'رجوع للتعديل'}</button></div></div>`;
+    const finish=value=>{document.removeEventListener('keydown',onKey,true);overlay.remove();resolve(value)};
+    const onKey=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false)}};
+    overlay.addEventListener('click',event=>{
+      const action=event.target.closest('[data-review]')?.dataset.review;
+      if(action)finish(action==='confirm');
+      else if(event.target===overlay)finish(false);
+    });
+    document.addEventListener('keydown',onKey,true);
+    document.body.append(overlay);
+    overlay.querySelector('[data-review="confirm"]')?.focus();
+  });
+}
 async function confirmPatientCompletion(){
-  const p=patientById(pendingCompletionId);if(!p)return;
+  let p=patientById(pendingCompletionId);if(!p)return;
   const paymentRequired=$('paymentRequiredCheck').checked;
   const noPaymentRequired=!paymentRequired&&$('noPaymentRequiredCheck').checked;
   const createPlanDraft=$('planDraftCheck').checked;
@@ -4239,6 +4281,9 @@ async function confirmPatientCompletion(){
   const paymentAction=paymentRequired?paymentItemsSummary(selection.items,selection.discount):'';
   const paymentRequestedAt=paymentRequired?Date.now():0;
   const paymentPlanVatConfirmed=Boolean($('paymentPlanVatConfirmedCheck')?.checked);
+  if(!await reviewCompletionChoices(p,completionReviewRows({paymentRequired,noPaymentRequired,selection,autoPaymentPlan,manualPlanDraft,planNeeded,createPrescription,createLabOrder,openRecommendation})))return;
+  // A sync may have replaced the patient object while the review was open.
+  p=patientById(pendingCompletionId);if(!p)return;
   const confirmButton=$('confirmCompletionBtn');
   const originalConfirmText=confirmButton.textContent;
   confirmButton.disabled=true;
