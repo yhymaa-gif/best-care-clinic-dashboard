@@ -2163,7 +2163,7 @@ function mergePatientVersions(remote={},local={}){
   const groups=[
     [['name','file','phone','nationalId','phoneRelationship','start','end','procedure','adminUpdatedAt'],value=>Number(value?.adminUpdatedAt||value?.recordUpdatedAt||0)],
     [['status','statusUpdatedAt','arrivedAt','actualStartedAt','actualEndedAt','completedAt','lastCalledAt','callCount','treatmentPlanNeededAt'],value=>Math.max(Number(value?.statusUpdatedAt||0),Number(value?.arrivedAt||0),Number(value?.actualStartedAt||0),Number(value?.actualEndedAt||0),Number(value?.completedAt||0),Number(value?.lastCalledAt||0))],
-    [['paymentRequired','paymentAction','paymentItems','paymentDiscount','paymentRequestedAt','paymentAcknowledgedAt','paymentCompletedAt','paymentNotRequiredAt','paymentReceipts'],value=>Math.max(Number(value?.paymentRequestedAt||0),Number(value?.paymentAcknowledgedAt||0),Number(value?.paymentCompletedAt||0),Number(value?.paymentNotRequiredAt||0),paymentReceiptStamp(value))],
+    [['paymentRequired','paymentAction','paymentItems','paymentDiscount','paymentNote','paymentRequestedAt','paymentAcknowledgedAt','paymentCompletedAt','paymentNotRequiredAt','paymentReceipts'],value=>Math.max(Number(value?.paymentRequestedAt||0),Number(value?.paymentAcknowledgedAt||0),Number(value?.paymentCompletedAt||0),Number(value?.paymentNotRequiredAt||0),paymentReceiptStamp(value))],
     [['treatmentPlanStatus','treatmentPlanUpdatedAt'],value=>Number(value?.treatmentPlanUpdatedAt||0)],
     [['treatmentPlanPrintedAt'],value=>Number(value?.treatmentPlanPrintedAt||0)],
     [['reviewRequestedAt','reviewRequestCount','reviewLastEventId'],value=>Number(value?.reviewRequestedAt||0)],
@@ -2173,7 +2173,7 @@ function mergePatientVersions(remote={},local={}){
   groups.forEach(([fields,stamp])=>copyPatientGroup(merged,stamp(local)>=stamp(remote)?local:remote,fields));
   const remotePaymentOrder=Number(remote.paymentRequestedAt||0),localPaymentOrder=Number(local.paymentRequestedAt||0);
   if(remotePaymentOrder>0&&localPaymentOrder>0&&remotePaymentOrder!==localPaymentOrder){
-    copyPatientGroup(merged,localPaymentOrder>remotePaymentOrder?local:remote,['paymentRequired','paymentAction','paymentItems','paymentDiscount','paymentRequestedAt','paymentAcknowledgedAt','paymentCompletedAt','paymentNotRequiredAt','paymentReceipts']);
+    copyPatientGroup(merged,localPaymentOrder>remotePaymentOrder?local:remote,['paymentRequired','paymentAction','paymentItems','paymentDiscount','paymentNote','paymentRequestedAt','paymentAcknowledgedAt','paymentCompletedAt','paymentNotRequiredAt','paymentReceipts']);
   }
   const aftercareFields=['rootCanalAftercareRequiredAt','rootCanalAftercareSentAt','rootCanalAftercareSentOrderAt','rootCanalAftercareCount','rootCanalAftercareLastEventId'];
   const aftercareOwner=localPaymentOrder!==remotePaymentOrder?(localPaymentOrder>remotePaymentOrder?local:remote):(aftercareStateStamp(local)>=aftercareStateStamp(remote)?local:remote);
@@ -3279,7 +3279,7 @@ function renderPatientProfileTimeline(){
   if(tab==='payments'){
     const items=(profile.appointments||[]).filter(item=>item.paymentRequired||Number(item.paymentNotRequiredAt||0)>0);
     const labels=lang==='en'?{requested:'Awaiting administration receipt',received:'Awaiting payment completion',completed:'Payment completed',not_required:'Doctor confirmed no payment required'}:{requested:'بانتظار استلام الإدارة',received:'بانتظار تنفيذ الدفع',completed:'تم تنفيذ الدفع',not_required:'أكد الطبيب عدم وجود دفعة مطلوبة'};
-    target.innerHTML=items.length?items.map(item=>{const stage=patientProfilePaymentStage(item),action=stage==='not_required'?(lang==='en'?'No payment required':'لا توجد دفعة مطلوبة'):item.paymentItems?.length?paymentItemsSummary(item.paymentItems,item.paymentDiscount):item.paymentAction||(lang==='en'?'Payment order':'أمر دفع');return`<article class="patient-profile-event payment ${stage}"><span class="patient-event-mark" aria-hidden="true">﷼</span><div><small>${escapeHtml(operationClinicLabel(item.clinicId))} · ${escapeHtml(patientProfileDate(item.date))}</small><strong>${escapeHtml(action)}</strong><p>${escapeHtml(labels[stage]||'')}</p></div><span class="patient-profile-status">${escapeHtml(labels[stage]||'')}</span></article>`}).join(''):patientProfileEmpty(lang==='en'?'No payment orders are recorded for this patient.':'لا توجد أوامر دفع مسجلة للمريض.');
+    target.innerHTML=items.length?items.map(item=>{const stage=patientProfilePaymentStage(item),action=stage==='not_required'?(lang==='en'?'No payment required':'لا توجد دفعة مطلوبة'):item.paymentItems?.length?paymentItemsSummary(item.paymentItems,item.paymentDiscount,item.paymentNote):item.paymentAction||(lang==='en'?'Payment order':'أمر دفع');return`<article class="patient-profile-event payment ${stage}"><span class="patient-event-mark" aria-hidden="true">﷼</span><div><small>${escapeHtml(operationClinicLabel(item.clinicId))} · ${escapeHtml(patientProfileDate(item.date))}</small><strong>${escapeHtml(action)}</strong><p>${escapeHtml(labels[stage]||'')}</p></div><span class="patient-profile-status">${escapeHtml(labels[stage]||'')}</span></article>`}).join(''):patientProfileEmpty(lang==='en'?'No payment orders are recorded for this patient.':'لا توجد أوامر دفع مسجلة للمريض.');
     return;
   }
   if(tab==='communications'){
@@ -3962,13 +3962,59 @@ async function saveLabCase(){
     $('labCaseError').textContent=error.message||(lang==='en'?'Could not save the laboratory case. Check the connection and try again.':'تعذر حفظ حالة المعمل. تحقق من الاتصال ثم حاول مرة أخرى.');
   }finally{button.disabled=false;button.textContent=original}
 }
+// Ready guidance notes for administration. A payment order can be sent with a
+// note alone (e.g. "as per the quotation") without picking procedures.
+const PAYMENT_NOTE_PRESETS=[
+  {ar:'حسب عرض السعر',en:'As per the price quotation'},
+  {ar:'حسب الخطة العلاجية',en:'As per the treatment plan'},
+  {ar:'تم إرسال فاتورته سابقًا',en:'Invoice already sent before'}
+];
+function ensurePaymentNoteField(){
+  let field=$('paymentNoteField');
+  if(field)return field;
+  const label=$('paymentItemsLabel');if(!label)return null;
+  field=document.createElement('div');field.id='paymentNoteField';field.className='payment-note-field';
+  field.innerHTML=`<div class="payment-note-head"><strong id="paymentNoteTitle"></strong><small id="paymentNoteHelp"></small></div><div class="payment-note-presets" role="group" aria-labelledby="paymentNoteTitle">${PAYMENT_NOTE_PRESETS.map((preset,index)=>`<button type="button" class="payment-note-chip" data-payment-note-preset="${index}" aria-pressed="false"></button>`).join('')}</div><input id="paymentNoteInput" class="payment-note-input" type="text" maxlength="80" autocomplete="off">`;
+  label.before(field);
+  field.addEventListener('click',event=>{
+    const chip=event.target.closest('[data-payment-note-preset]');if(!chip)return;
+    const preset=PAYMENT_NOTE_PRESETS[Number(chip.dataset.paymentNotePreset)];if(!preset)return;
+    const input=$('paymentNoteInput'),text=lang==='en'?preset.en:preset.ar;
+    input.value=input.value.trim()===text?'':text;
+    syncPaymentNoteChips();
+  });
+  $('paymentNoteInput').addEventListener('input',syncPaymentNoteChips);
+  syncPaymentNoteText();
+  return field;
+}
+function syncPaymentNoteText(){
+  if(!$('paymentNoteField'))return;
+  const en=lang==='en';
+  $('paymentNoteTitle').textContent=en?'Guidance note for administration':'ملاحظة توجيهية للإدارة';
+  $('paymentNoteHelp').textContent=en?'Optional. Pick a ready note or write one. A note alone is enough to send the payment order.':'اختيارية. اختر ملاحظة جاهزة أو اكتب ملاحظتك. تكفي الملاحظة وحدها لإرسال أمر الدفع دون اختيار إجراء.';
+  $('paymentNoteInput').placeholder=en?'Write a note for administration':'اكتب ملاحظة للإدارة';
+  $('paymentNoteInput').setAttribute('aria-label',en?'Guidance note for administration':'ملاحظة توجيهية للإدارة');
+  document.querySelectorAll('[data-payment-note-preset]').forEach(chip=>{const preset=PAYMENT_NOTE_PRESETS[Number(chip.dataset.paymentNotePreset)];chip.textContent=en?preset.en:preset.ar});
+  syncPaymentNoteChips();
+}
+function syncPaymentNoteChips(){
+  const value=String($('paymentNoteInput')?.value||'').trim();
+  document.querySelectorAll('[data-payment-note-preset]').forEach(chip=>{
+    const preset=PAYMENT_NOTE_PRESETS[Number(chip.dataset.paymentNotePreset)];
+    const active=Boolean(preset)&&(value===preset.ar||value===preset.en);
+    chip.classList.toggle('is-active',active);chip.setAttribute('aria-pressed',String(active));
+  });
+  syncPaymentPlanChoice();
+}
 function resetPaymentProcedureEditor(){
+  ensurePaymentNoteField();
   renderPaymentProcedureOptions();
   $('paymentOtherCheck').checked=false;
   $('paymentOtherInput').value='';
   $('paymentOtherQuantity').value='1';
   $('paymentOtherFree').checked=false;
   $('paymentDiscountInput').value='';
+  if($('paymentNoteInput')){$('paymentNoteInput').value='';syncPaymentNoteChips()}
 }
 function collectPaymentItems(){
   const items=paymentProcedureCatalog().flatMap(item=>{
@@ -3983,7 +4029,7 @@ function collectPaymentItems(){
     const free=$('paymentOtherFree').checked;
     items.push({code:'other',name,quantity:Math.max(1,Math.min(99,Number($('paymentOtherQuantity').value||1))),free,beforePrice:free?0:'',afterPrice:free?0:''});
   }
-  return {items,discount:$('paymentDiscountInput').value.trim()};
+  return {items,discount:$('paymentDiscountInput').value.trim(),note:String($('paymentNoteInput')?.value||'').trim().slice(0,80)};
 }
 async function updatePaymentCatalogFromSettings({notify=true}={}){
   const button=$('paymentCatalogRefreshBtn');
@@ -4001,8 +4047,9 @@ async function updatePaymentCatalogFromSettings({notify=true}={}){
     if(button)button.textContent=lang==='en'?'↻ Update list':'↻ تحديث القائمة';
   }
 }
-function paymentItemsSummary(items,discount=''){
+function paymentItemsSummary(items,discount='',note=''){
   const parts=(Array.isArray(items)?items:[]).map(item=>`${procedureDisplayName(item.name,item.code)} ×${item.quantity}${item.free?` (${lang==='en'?'Free':'مجاني'})`:''}`);
+  if(note)parts.unshift(`${lang==='en'?'Note':'توجيه'}: ${note}`);
   if(discount)parts.push(`${lang==='en'?'Discount':'الخصم'}: ${discount}`);
   return parts.join(lang==='en'?', ':'، ');
 }
@@ -4093,9 +4140,10 @@ async function ensureTreatmentPlanFromPayment(patient,items,requestedAt,{vatConf
   return{created:true,status:plan.meta.status,planNo:plan.meta.planNo,carriedForward:false,registryPending:!indexed};
 }
 function syncPaymentPlanChoice(){syncPaymentPlanChoiceCore();syncPlanNeededChoiceState()}
+function paymentSelectionHasProcedures(){const selection=collectPaymentItems();return Array.isArray(selection.items)&&selection.items.length>0}
 function syncPaymentPlanChoiceCore(){
   const input=$('planDraftCheck'),title=$('planDraftChoiceTitle'),help=$('planDraftChoiceHelp'),choice=input?.closest('.completion-choice'),vatField=$('paymentPlanVatField'),vatInput=$('paymentPlanVatConfirmedCheck');if(!input||!title||!help)return;
-  const patient=patientById(pendingCompletionId),hasExistingPlan=Boolean(patient&&effectiveTreatmentPlanStatus(patient)),autoLinked=Boolean($('paymentRequiredCheck')?.checked&&patient&&!hasExistingPlan);
+  const patient=patientById(pendingCompletionId),hasExistingPlan=Boolean(patient&&effectiveTreatmentPlanStatus(patient)),autoLinked=Boolean($('paymentRequiredCheck')?.checked&&patient&&!hasExistingPlan&&paymentSelectionHasProcedures());
   if(autoLinked){
     input.dataset.autoLinked='1';input.checked=true;input.disabled=true;choice?.classList.add('is-auto-linked');
     title.textContent=lang==='en'?'Treatment plan linked automatically':'خطة علاجية مرتبطة تلقائيًا';
@@ -4219,26 +4267,77 @@ function openMissingPaymentOrder(id){
   updatePaymentCatalogFromSettings({notify:false});
   refreshLabCases({force:true}).then(()=>renderCompletionLabOptions(patientById(id)||p)).catch(()=>{});
 }
+// Review screen shown after "approve completion": lists every choice so the
+// doctor can catch a wrong procedure or payment option before anything is saved.
+function completionReviewProceduresMarkup(procedures){
+  const en=lang==='en';
+  return `<ol class="completion-review-procedures">${procedures.map(item=>`<li><span class="completion-review-procedure-name">${escapeHtml(item.name)}</span><span class="completion-review-qty">${en?'Qty':'العدد'} ${item.quantity}</span>${item.free?`<span class="completion-review-free">${en?'Free':'مجاني'}</span>`:''}</li>`).join('')}</ol>`;
+}
+function completionReviewMarkup(rows){
+  return rows.map(row=>row.procedures?.length?`<div class="completion-review-row is-primary is-procedures"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${completionReviewProceduresMarkup(row.procedures)}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`:`<div class="completion-review-row${row.tone?` is-${row.tone}`:''}"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${row.items?.length?`<ul>${row.items.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`:''}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`).join('');
+}
+function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoPaymentPlan,manualPlanDraft,planNeeded,createPrescription,createLabOrder,openRecommendation}){
+  const en=lang==='en',rows=[];
+  if(paymentRequired){
+    const items=(selection.items||[]).map(item=>`${item.name}${Number(item.quantity)>1?` ×${item.quantity}`:''}${item.free?(en?' — free':' — مجاني'):''}`);
+    const procedures=(selection.items||[]).map(item=>({name:String(item.name||''),quantity:Math.max(1,Number(item.quantity)||1),free:Boolean(item.free)}));
+    const notes=[selection.note?`${en?'Note':'توجيه'}: ${selection.note}`:'',selection.discount?`${en?'Discount':'الخصم'}: ${selection.discount}`:''].filter(Boolean).join(' · ');
+    rows.push({icon:'💳',title:items.length?(en?`Payment order to administration (${items.length})`:`أمر دفع للإدارة (${items.length} إجراء)`):(en?'Payment order to administration — note only':'أمر دفع للإدارة — بالملاحظة فقط'),items,procedures,note:notes,tone:'primary'});
+  }else if(noPaymentRequired){
+    rows.push({icon:'✓',title:en?'No payment required':'لا توجد دفعة مطلوبة',tone:'primary'});
+  }else{
+    rows.push({icon:'!',title:en?'No payment option selected':'لم يُحدد خيار الدفع',tone:'warning'});
+  }
+  if(autoPaymentPlan)rows.push({icon:'🗂️',title:en?'A treatment plan will be created from the payment order':'تُنشأ خطة علاجية من أمر الدفع'});
+  else if(manualPlanDraft)rows.push({icon:'🗂️',title:en?'Open a treatment plan draft':'فتح مسودة خطة علاجية'});
+  if(planNeeded)rows.push({icon:'📋',title:en?'Patient needs a treatment plan':'المريض يحتاج خطة علاجية'});
+  if(createPrescription)rows.push({icon:'℞',title:en?'Open a prescription':'فتح وصفة طبية'});
+  if(createLabOrder)rows.push({icon:'🧪',title:en?'Create a laboratory order':'إنشاء طلب معمل'});
+  if(openRecommendation)rows.push({icon:'🦷',title:en?'Root canal aftercare recommendation':'توصية العناية بعد علاج العصب'});
+  return rows;
+}
+function reviewCompletionChoices(patient,rows){
+  return new Promise(resolve=>{
+    document.getElementById('completionReviewOverlay')?.remove();
+    const en=lang==='en';
+    const overlay=document.createElement('div');
+    overlay.id='completionReviewOverlay';overlay.className='completion-review-overlay';
+    overlay.innerHTML=`<div class="completion-review-card" role="dialog" aria-modal="true" aria-labelledby="completionReviewTitle"><h3 id="completionReviewTitle">${en?'Confirm the selected procedures':'تأكيد الإجراءات المختارة'}</h3><p>${escapeHtml(en?`Check each procedure and its quantity for ${patient?.name||'the patient'} before saving.`:`تأكد من صحة كل إجراء وعدده قبل حفظ اكتمال علاج ${patient?.name||'المريض'}.`)}</p><div class="completion-review-list">${completionReviewMarkup(rows)}</div><div class="completion-review-actions"><button type="button" class="primary" data-review="confirm">${en?'Correct — save':'صحيح — اعتماد وحفظ'}</button><button type="button" data-review="back">${en?'Back to edit':'رجوع للتعديل'}</button></div></div>`;
+    const finish=value=>{document.removeEventListener('keydown',onKey,true);overlay.remove();resolve(value)};
+    const onKey=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false)}};
+    overlay.addEventListener('click',event=>{
+      const action=event.target.closest('[data-review]')?.dataset.review;
+      if(action)finish(action==='confirm');
+      else if(event.target===overlay)finish(false);
+    });
+    document.addEventListener('keydown',onKey,true);
+    document.body.append(overlay);
+    overlay.querySelector('[data-review="confirm"]')?.focus();
+  });
+}
 async function confirmPatientCompletion(){
-  const p=patientById(pendingCompletionId);if(!p)return;
+  let p=patientById(pendingCompletionId);if(!p)return;
   const paymentRequired=$('paymentRequiredCheck').checked;
   const noPaymentRequired=!paymentRequired&&$('noPaymentRequiredCheck').checked;
   const createPlanDraft=$('planDraftCheck').checked;
   const planNeeded=Boolean($('planNeededCheck')?.checked)&&!createPlanDraft;
   const hadExistingPlan=Boolean(effectiveTreatmentPlanStatus(p));
-  const autoPaymentPlan=paymentRequired&&!hadExistingPlan;
+  const selection=collectPaymentItems();
+  const autoPaymentPlan=paymentRequired&&!hadExistingPlan&&selection.items.length>0;
   const manualPlanDraft=createPlanDraft&&!autoPaymentPlan;
   const createPrescription=$('prescriptionCheck').checked;
-  const selection=collectPaymentItems();
   let openRecommendation=Boolean(paymentRequired&&VIEW_MODE==='clinic'&&authUser?.role==='clinic'&&$('rootCanalAftercareRecommendationCheck').checked&&rootCanalAftercareRequired(selection.items));
   if(paymentRequired&&selection.error){toast(lang==='en'?'Payment action required':'بيانات الإجراء ناقصة',selection.error);$('paymentOtherInput').focus();return}
-  if(paymentRequired&&!selection.items.length){toast(lang==='en'?'Payment action required':'اختر إجراء الدفع',lang==='en'?'Select at least one procedure.':'اختر إجراءً واحدًا على الأقل لإرساله إلى الإدارة.');return}
+  if(paymentRequired&&!selection.items.length&&!selection.note){toast(lang==='en'?'Payment action required':'اختر إجراء الدفع أو ملاحظة',lang==='en'?'Select a procedure or a guidance note.':'اختر إجراءً أو ملاحظة توجيهية للإدارة.');$('paymentNoteInput')?.focus();return}
   if(createPrescription&&manualPlanDraft){toast(lang==='en'?'Choose one document to open first':'اختر مستندًا واحدًا لفتحه أولًا',lang==='en'?'Complete the prescription or the additional treatment plan first, then open the other from the patient row. Both cannot open on the same screen.':'اختر الوصفة أو الخطة العلاجية الإضافية أولًا، ثم افتح الأخرى من صف المريض؛ لا يمكن فتح المستندين في الشاشة نفسها.');return}
   const createLabOrder=Boolean(paymentRequired&&$('labOrderCheck').checked&&selection.items.some(paymentItemRequiresLab)&&!patientLabCases(p).length);
   const labUpdates=collectCompletionLabUpdates();
-  const paymentAction=paymentRequired?paymentItemsSummary(selection.items,selection.discount):'';
+  const paymentAction=paymentRequired?paymentItemsSummary(selection.items,selection.discount,selection.note).slice(0,120):'';
   const paymentRequestedAt=paymentRequired?Date.now():0;
   const paymentPlanVatConfirmed=Boolean($('paymentPlanVatConfirmedCheck')?.checked);
+  if(!await reviewCompletionChoices(p,completionReviewRows({paymentRequired,noPaymentRequired,selection,autoPaymentPlan,manualPlanDraft,planNeeded,createPrescription,createLabOrder,openRecommendation})))return;
+  // A sync may have replaced the patient object while the review was open.
+  p=patientById(pendingCompletionId);if(!p)return;
   const confirmButton=$('confirmCompletionBtn');
   const originalConfirmText=confirmButton.textContent;
   confirmButton.disabled=true;
@@ -4253,6 +4352,7 @@ async function confirmPatientCompletion(){
     p.paymentAction=paymentRequired?paymentAction:'';
     p.paymentItems=paymentRequired?selection.items:[];
     p.paymentDiscount=paymentRequired?selection.discount:'';
+    p.paymentNote=paymentRequired?selection.note:'';
     p.paymentRequestedAt=paymentRequestedAt;
     if(paymentRequired&&rootCanalAftercareRequired(selection.items)){
       p.rootCanalAftercareRequiredAt=paymentRequestedAt;
@@ -4762,7 +4862,7 @@ function renderPaymentPanel(){
     const controls=`<div class="payment-workflow-actions">${paymentControl}${planControl}</div>`;
     const items=Array.isArray(p.paymentItems)?p.paymentItems:[];
     const details=items.length?`<div class="payment-items-summary">${items.map(item=>`<span class="payment-item-chip${item.free?' free':''}">${escapeHtml(procedureDisplayName(item.name,item.code))} ×${Number(item.quantity||1)}${item.free?` · ${lang==='en'?'Free':'مجاني'}`:''}</span>`).join('')}</div>`:`<p>${escapeHtml(p.paymentAction||(lang==='en'?'Payment action':'إجراء دفع'))}</p>`;
-    const discount=p.paymentDiscount?`<p class="payment-discount-note">🏷 ${lang==='en'?'Discount':'الخصم'}: ${escapeHtml(p.paymentDiscount)}</p>`:'';
+    const discount=`${p.paymentNote?`<p class="payment-guidance-note">🧭 ${lang==='en'?'Note':'توجيه'}: ${escapeHtml(p.paymentNote)}</p>`:''}${p.paymentDiscount?`<p class="payment-discount-note">🏷 ${lang==='en'?'Discount':'الخصم'}: ${escapeHtml(p.paymentDiscount)}</p>`:''}`;
     return `<article class="payment-item ${stage}"><div><strong>💳 ${escapeHtml(firstName(p.name))} — ${escapeHtml(p.file||(lang==='en'?'No file number':'بدون رقم ملف'))}</strong>${details}${discount}<small>${p.paymentRequestedAt?new Date(Number(p.paymentRequestedAt)).toLocaleString(lang==='en'?'en-GB':'ar-SA'):''}</small></div>${controls}</article>`;
   }).join(''):`<div class="payment-empty">${lang==='en'?'No pending payment actions.':'لا توجد إجراءات دفع معلقة.'}</div>`;
 }
@@ -6018,6 +6118,7 @@ function applyLang(){
   setText('#planDraftChoiceTitle',lang==='en'?'Treatment plan draft':'إنشاء مسودة خطة علاجية');
   setText('#planDraftChoiceHelp',lang==='en'?'Open the plan form, complete it, then approve it as the doctor.':'فتح نموذج الخطة وإكمالها ثم اعتمادها من الطبيب.');
   syncPlanNeededChoiceText();
+  syncPaymentNoteText();
   setText('#prescriptionChoiceTitle',lang==='en'?'Prepare a prescription':'إعداد وصفة علاجية');
   setText('#prescriptionChoiceHelp',lang==='en'?'Choose the category, complete the clinician-authored fields, then send it to administration.':'اختر نوع العلاج، ثم يعتمد الطبيب الوصفة لتصل إلى مركز الوصفات بالإدارة.');
   setText('#labOrderChoiceTitle',lang==='en'?'Complete laboratory order':'استكمال أمر المعمل');
@@ -6513,7 +6614,7 @@ document.querySelectorAll('[data-close]').forEach(button=>button.addEventListene
 document.querySelectorAll('.modal').forEach(modal=>modal.addEventListener('click',event=>{if(event.target===modal&&modal.id!=='roleModal')closeModal(modal.id)}));
 $('paymentRequiredCheck').addEventListener('change',()=>{if($('paymentRequiredCheck').checked)$('noPaymentRequiredCheck').checked=false;$('paymentActionField').hidden=!$('paymentRequiredCheck').checked;if($('paymentRequiredCheck').checked&&!$('paymentProcedureList').children.length)renderPaymentProcedureOptions();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
 $('noPaymentRequiredCheck').addEventListener('change',()=>{if($('noPaymentRequiredCheck').checked){$('paymentRequiredCheck').checked=false;$('paymentActionField').hidden=true}syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
-$('paymentProcedureList').addEventListener('input',event=>{const row=event.target.closest('[data-payment-row]');if(row&&event.target.matches('input[data-payment-free]'))row.querySelector('[data-payment-select]').checked=true;syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
+$('paymentProcedureList').addEventListener('input',event=>{const row=event.target.closest('[data-payment-row]');if(row&&event.target.matches('input[data-payment-free]'))row.querySelector('[data-payment-select]').checked=true;syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
 $('paymentProcedureList').addEventListener('click',event=>{
   const favorite=event.target.closest('[data-payment-favorite]');
   if(favorite){togglePaymentFavorite(favorite.dataset.paymentFavorite);return}
@@ -6530,7 +6631,8 @@ $('paymentModal').addEventListener('click',event=>{
   $('paymentOtherCheck').checked=true;
   syncCompletionLabOrderChoice();
 });
-$('paymentOtherInput').addEventListener('input',()=>{if($('paymentOtherInput').value.trim())$('paymentOtherCheck').checked=true;syncCompletionLabOrderChoice()});
+$('paymentOtherInput').addEventListener('input',()=>{if($('paymentOtherInput').value.trim())$('paymentOtherCheck').checked=true;syncPaymentPlanChoice();syncCompletionLabOrderChoice()});
+$('paymentActionField').addEventListener('change',event=>{if(event.target.matches('input[type="checkbox"]'))syncPaymentPlanChoice()});
 [$('paymentOtherCheck'),$('paymentOtherQuantity'),$('paymentOtherFree')].forEach(input=>input.addEventListener('change',()=>{if(input!==$('paymentOtherCheck'))$('paymentOtherCheck').checked=true;syncCompletionLabOrderChoice()}));
 $('labUnitsMinus').addEventListener('click',()=>changeLabUnits(-1));
 $('labUnitsPlus').addEventListener('click',()=>changeLabUnits(1));

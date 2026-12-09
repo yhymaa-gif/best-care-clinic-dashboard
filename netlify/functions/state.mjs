@@ -54,6 +54,7 @@ const cleanPatient=p=>({
  paymentAction:String(p?.paymentAction||'').slice(0,120),
  paymentItems:cleanPaymentItems(p?.paymentItems),
  paymentDiscount:String(p?.paymentDiscount||'').slice(0,120),
+ paymentNote:String(p?.paymentNote||'').slice(0,120),
  paymentRequestedAt:Number(p?.paymentRequestedAt||0),
  paymentAcknowledgedAt:Number(p?.paymentAcknowledgedAt||0),
  paymentCompletedAt:Number(p?.paymentCompletedAt||0),
