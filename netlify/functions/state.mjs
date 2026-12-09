@@ -9,6 +9,10 @@ const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"");
 const validClinic=v=>/^clinic-([1-9]|1[0-5])$/.test(v||'');
 const cleanAlert=v=>({active:Boolean(v?.active),message:String(v?.message||"").slice(0,200),updatedAt:Number(v?.updatedAt||0),kind:String(v?.kind||"").slice(0,30)});
 const allowedStatuses=new Set(['waiting','arrived','early_arrival','active','done','late','cancel','left','asks_delay']);
+// Routine progress (waiting → active → done) still syncs and notifies, but
+// without sound or vibration: the row already shows it. Cancellations,
+// arrivals and delays keep a normal alert.
+const QUIET_PATIENT_STATUSES=new Set(['waiting','active','done']);
 const patientStatusPush={
  waiting:{title:'موعد بانتظار الدخول',actionLabel:'بانتظار الدخول',color:'#2563eb'},
  arrived:{title:'وصول مريض',actionLabel:'وصل إلى العيادة',color:'#2563eb'},
@@ -112,10 +116,10 @@ const pushEvents=(before=[],after=[],previousAlert={},nextAlert={},clinic={})=>{
    }[planStatus]||{title:'تم تحديث الخطة العلاجية',body:'توجد حالة جديدة للخطة العلاجية.'};
    events.push(decorate({type:'patient',title:statusCopy.title,body:statusCopy.body,tag:`treatment-plan-${patient.id}`},patient));
   }
-  else if(Number(patient.treatmentPlanPrintedAt||0)>Number(old.treatmentPlanPrintedAt||0))events.push(decorate({type:'patient',title:'تمت طباعة الخطة العلاجية',body:'اكتمل اعتماد الخطة وتسجيل طباعتها لدى الإدارة.',tag:`treatment-plan-printed-${patient.id}`},patient));
+  else if(Number(patient.treatmentPlanPrintedAt||0)>Number(old.treatmentPlanPrintedAt||0))events.push(decorate({type:'patient',quiet:true,title:'تمت طباعة الخطة العلاجية',body:'اكتمل اعتماد الخطة وتسجيل طباعتها لدى الإدارة.',tag:`treatment-plan-printed-${patient.id}`},patient));
    else if(String(patient.status||'')!==String(old.status||'')){
     const status=patientStatusPush[patient.status]||{title:'تحديث حالة مريض',actionLabel:'تم تحديث حالة المريض',color:'#176344'};
-    events.push(decorate({type:'patient',title:status.title,body:`موعد الساعة ${patient.start||'غير محددة'} — ${status.actionLabel}.`,actionLabel:status.actionLabel,appointmentTime:String(patient.start||''),color:status.color,tag:`patient-${patient.id}`},patient));
+    events.push(decorate({type:'patient',title:status.title,body:`موعد الساعة ${patient.start||'غير محددة'} — ${status.actionLabel}.`,actionLabel:status.actionLabel,quiet:QUIET_PATIENT_STATUSES.has(String(patient.status||'')),appointmentTime:String(patient.start||''),color:status.color,tag:`patient-${patient.id}`},patient));
    }
  }
  if(!events.length&&nextAlert?.active&&Number(nextAlert.updatedAt||0)>Number(previousAlert?.updatedAt||0))events.push(decorate({type:String(nextAlert.kind||'').startsWith('payment')?'payment':'patient',title:'تنبيه جديد من أفضل عناية',body:'يوجد تحديث جديد داخل لوحة المتابعة.',tag:`alert-${nextAlert.kind||'update'}`},after.find(patient=>String(nextAlert.message||'').includes(String(patient.name||'')))||{}));
@@ -169,4 +173,4 @@ export default async (request, context = {})=>{
  return reply({error:'Method not allowed'},405);
 };
 
-export const __test={cleanPatient,cleanPaymentReceipts,pushEvents,patientStatusPush};
+export const __test={cleanPatient,cleanPaymentReceipts,pushEvents,patientStatusPush,QUIET_PATIENT_STATUSES};

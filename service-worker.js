@@ -1,4 +1,4 @@
-const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer';
+const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts';
 const APP_SHELL=[
   './',
   './index.html',
@@ -178,10 +178,10 @@ self.addEventListener('push',event=>{
     badge:'./assets/icons/icon-192.png',
     color:payload.color||'#176344',
     tag:payload.tag||`bestcare-${payload.type||'update'}`,
-    // A repeated tag must still alert (sound/vibration) instead of replacing silently.
-    renotify:true,
+    // Routine progress arrives quietly (no sound or vibration); anything else
+    // with a repeated tag must still alert instead of replacing silently.
     timestamp:Number(payload.updatedAt||Date.now()),
-    vibrate:[160,70,180],
+    ...(payload.quiet===true?{renotify:false,silent:true,vibrate:[]}:{renotify:true,vibrate:[160,70,180]}),
     data:{url:payload.url||'./'}
   };
   const notify=self.registration.showNotification(title,options);
