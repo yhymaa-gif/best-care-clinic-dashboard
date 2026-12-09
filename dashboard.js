@@ -140,7 +140,7 @@ function adminHubCadence(){
   if(cadence.workHours)return syncDisplayVisible()?2*60*1000:10*60*1000;
   return document.hidden?60*60*1000:30*60*1000;
 }
-const DASHBOARD_BUILD='7.74-visit-timer-completion-review';
+const DASHBOARD_BUILD='7.75-quiet-alerts';
 const RELEASE_SUMMARY_FALLBACK={ar:'إظهار قسمي الانتظار والمنجز دائمًا، وإضافة رقم هوية المريض إلى النسخة المطبوعة من الخطة العلاجية.',en:'Waiting and completed sections now remain visible, and the patient national ID is included in the printed treatment plan.'};
 let pendingReleaseSummary={...RELEASE_SUMMARY_FALLBACK};
 const DEFAULT_GOOGLE_REVIEW_URL='https://bestcaredentalclinicsdash.netlify.app/review';
@@ -761,7 +761,15 @@ const firstName=v=>String(v||'مريض').trim().split(/\s+/)[0];
 const mins=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return h*60+m};
 const timeDate=t=>{const d=/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)?new Date(`${selectedDate}T00:00:00`):new Date();const [h,m]=String(t||'0:0').split(':').map(Number);d.setHours(h,m,0,0);return d};
 const fmtMs=ms=>{const sign=ms<0?'-':'';ms=Math.abs(ms);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);return sign+[h,m,s].map(v=>String(v).padStart(2,'0')).join(':')};
-function toast(title,msg){const el=document.createElement('div');el.className='toast';el.innerHTML=`<strong>${escapeHtml(title)}</strong><div>${escapeHtml(msg)}</div>`;$('toastWrap').appendChild(el);setTimeout(()=>el.remove(),4200)}
+const recentToasts=new Map();
+function toast(title,msg){
+  const key=`${title}\u0001${msg}`,now=Date.now();
+  if(now-Number(recentToasts.get(key)||0)<4000)return;
+  recentToasts.set(key,now);if(recentToasts.size>40)recentToasts.clear();
+  const wrap=$('toastWrap');while(wrap&&wrap.children.length>=2)wrap.firstElementChild.remove();
+  toastNow(title,msg);
+}
+function toastNow(title,msg){const el=document.createElement('div');el.className='toast';el.innerHTML=`<strong>${escapeHtml(title)}</strong><div>${escapeHtml(msg)}</div>`;$('toastWrap').appendChild(el);setTimeout(()=>el.remove(),4200)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function soundAlertsEnabled(){return localStorage.getItem('bestcare_sound_alerts')!=='disabled'}
 function prepareAudio(){
@@ -796,7 +804,19 @@ function playLoginSignature(){
     {frequency:1046.5,at:.38,duration:.34,volume:.075}
   ],{type:'sine'});
 }
+// Routine progress (waiting, treatment started, completed, plan printed) is
+// visible in the rows, so it updates silently. Arrivals, cancellations, delays,
+// payment and plan decisions and administration alerts keep their sound.
+const QUIET_ALERT_STATUSES=new Set(['waiting','active','done']);
+function remoteNotificationIsQuiet(notification){
+  if(!notification)return true;
+  if(notification.quiet===true)return true;
+  const status=String(notification.status||'');
+  if(status==='done'&&VIEW_MODE==='admin')return false;
+  return QUIET_ALERT_STATUSES.has(status);
+}
 function playAlertSound(kind='manual'){
+  if(document.hidden&&localStorage.getItem('bestcare_push_registered')==='enabled')return;
   const important=String(kind).includes('cancel')||String(kind).includes('delay')||kind==='manual';
   playToneSequence(important?[
     {frequency:740,at:0,duration:.18,volume:.13,type:'triangle'},
@@ -1063,7 +1083,9 @@ function detectRemoteNotification(previousPatients,previousAlert,data){
         :{waiting:['موعد بانتظار الدخول','بانتظار الدخول','#2563eb'],arrived:['وصول مريض','وصل إلى العيادة','#2563eb'],early_arrival:['وصول مبكر','وصل مبكرًا','#2563eb'],active:['بدء علاج المريض','بدأ العلاج','#16a34a'],done:['اكتمال إجراء المريض','اكتمل الإجراء','#15803d'],late:['تأخر مريض عن الموعد','متأخر عن الموعد','#ea580c'],asks_delay:['طلب تأخير الموعد','طلب تأخير الموعد','#ea580c'],cancel:['إلغاء موعد مريض','أُلغي الموعد','#dc2626'],left:['مغادرة المريض','غادر العيادة','#dc2626']};
       const copy=statusCopy[patient.status]||[lang==='en'?'Patient status updated':'تحديث حالة مريض',statusText(patient.status),'#176344'];
       const at=patient.start||(lang==='en'?'time not set':'الوقت غير محدد');
-      return {type:'patient',title:copy[0],body:lang==='en'?`${patient.name} — ${at} — ${copy[1]}.`:`المريض ${patient.name} — الساعة ${at} — ${copy[1]}.`,actionLabel:copy[1],appointmentTime:patient.start||'',color:copy[2],tag:`patient-${patient.id}`};
+      const statusNotification={type:'patient',status:String(patient.status||''),title:copy[0],body:lang==='en'?`${patient.name} — ${at} — ${copy[1]}.`:`المريض ${patient.name} — الساعة ${at} — ${copy[1]}.`,actionLabel:copy[1],appointmentTime:patient.start||'',color:copy[2],tag:`patient-${patient.id}`};
+      // Keep scanning past routine progress so a real alert in the same sync is not missed.
+      if(!remoteNotificationIsQuiet(statusNotification))return statusNotification;
     }
   }
   const nextAlert=data?.updateAlert;
@@ -1079,9 +1101,9 @@ async function flushPatientDirectoryCorrections(corrections=[]){
     try{
       const response=await request(PATIENT_PROFILE_API,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({lookup:correction.lookup,clinic:'all',allowIncomplete:true,correctionId:correction.id,source:correction.source,patient:correction.patient})},45000);
       const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(data.error||`HTTP ${response.status}`);
+      if(!response.ok){const error=new Error(data.error||`HTTP ${response.status}`);error.status=response.status;throw error}
       applied.push(String(correction.id||''));
-    }catch(error){failed.push({id:String(correction.id||''),error:String(error.message||error)})}
+    }catch(error){failed.push({id:String(correction.id||''),status:Number(error?.status||0),error:String(error.message||error)})}
   }
   return{applied,failed};
 }
@@ -1096,6 +1118,16 @@ function persistPatientDirectoryCorrections(){
 }
 async function processPatientDirectoryCorrections(){
   if(sync.directoryCorrectionRunning)return false;
+  if(authUser?.role==='admin'&&!sync.parkedCorrectionsRetried){
+    sync.parkedCorrectionsRetried=true;
+    const parked=parkedPatientDirectoryCorrections();
+    if(parked.length){
+      const ids=new Set(sync.directoryCorrections.map(item=>String(item.id||'')));
+      sync.directoryCorrections=[...sync.directoryCorrections,...parked.filter(item=>item?.id&&item?.lookup&&!ids.has(String(item.id)))].slice(0,25);
+      storeParkedPatientDirectoryCorrections([]);
+      sync.parkedCorrectionsNotice=true;
+    }
+  }
   if(authUser?.role!=='admin'||sync.pushing||!sync.directoryCorrections.length){
     if(sync.directoryCorrections.length)schedulePatientDirectoryCorrectionRetry(sync.pushing?250:15000);
     return false;
@@ -1114,7 +1146,23 @@ async function processPatientDirectoryCorrections(){
       patientIdentityDirectory={records:{},revision:0,updatedAt:0,loading:false,error:''};
       if(VIEW_MODE==='admin')refreshAdminPatientHub({force:true});
     }
-    if(result.failed.length)retryDelay=60000;
+    const permanent=result.failed.filter(item=>PERMANENT_CORRECTION_STATUSES.has(Number(item.status)));
+    if(permanent.length){
+      const ids=new Set(permanent.map(item=>item.id));
+      const parkedNow=sync.directoryCorrections.filter(correction=>ids.has(String(correction.id||''))).map(correction=>({...correction,parkedAt:Date.now(),lastStatus:permanent.find(item=>item.id===String(correction.id))?.status||0}));
+      sync.directoryCorrections=sync.directoryCorrections.filter(correction=>!ids.has(String(correction.id||'')));
+      persistPatientDirectoryCorrections();
+      const known=new Map(parkedPatientDirectoryCorrections().map(item=>[String(item.id),item]));
+      parkedNow.forEach(item=>known.set(String(item.id),item));
+      storeParkedPatientDirectoryCorrections([...known.values()]);
+      if(!sync.parkedCorrectionsToastShown){
+        sync.parkedCorrectionsToastShown=true;
+        toast(lang==='en'?'Patient record corrections need review':'تصحيحات بيانات مرضى تحتاج مراجعة',lang==='en'?`${known.size} correction(s) were rejected (conflicting file/ID or missing data). They are kept on this device; review the patient's record.`:`رُفض ${known.size} تصحيح (تعارض رقم ملف أو هوية، أو بيانات ناقصة). حُفظت على هذا الجهاز؛ راجع ملف المريض.`);
+      }
+    }
+    const transient=result.failed.length-permanent.length;
+    if(transient){sync.directoryCorrectionAttempts=Number(sync.directoryCorrectionAttempts||0)+1;retryDelay=correctionRetryDelay(sync.directoryCorrectionAttempts)}
+    else sync.directoryCorrectionAttempts=0;
   }finally{
     sync.directoryCorrectionRunning=false;
     if(sync.directoryCorrections.length)schedulePatientDirectoryCorrectionRetry(retryDelay);
@@ -1125,6 +1173,19 @@ function schedulePatientDirectoryCorrectionRetry(delay=30000){
   clearTimeout(sync.directoryCorrectionTimer);
   sync.directoryCorrectionTimer=setTimeout(processPatientDirectoryCorrections,delay);
 }
+// Corrections the server rejects for good (conflicting file/ID, incomplete
+// data, no access) are parked on this device instead of retried every minute.
+// They are kept, never deleted, retried once per app load, and shown once.
+const PERMANENT_CORRECTION_STATUSES=new Set([400,403,404,409,422]);
+function parkedCorrectionStorageKey(){return `${directoryCorrectionStorageKey}_parked`}
+function parkedPatientDirectoryCorrections(){
+  try{const value=JSON.parse(localStorage.getItem(parkedCorrectionStorageKey())||'[]');return Array.isArray(value)?value.slice(0,50):[]}catch{return[]}
+}
+function storeParkedPatientDirectoryCorrections(list){
+  try{if(list.length)localStorage.setItem(parkedCorrectionStorageKey(),JSON.stringify(list.slice(0,50)));else localStorage.removeItem(parkedCorrectionStorageKey())}catch{}
+}
+function parkedCorrectionIds(){return new Set(parkedPatientDirectoryCorrections().map(item=>String(item?.id||'')))}
+function correctionRetryDelay(attempt){return Math.min(15*60*1000,60000*2**Math.max(0,attempt-1))}
 function loadLocal(date){
   try{
     const v=JSON.parse(localStorage.getItem(localKey(date))||'null');
@@ -1140,7 +1201,8 @@ function loadLocal(date){
     sync.directoryImport=freshPending&&Boolean(v?.directoryImport);
     const pendingCorrections=freshPending&&Array.isArray(v?.directoryCorrections)?v.directoryCorrections:[];
     const corrections=new Map([...storedPatientDirectoryCorrections(),...pendingCorrections].map(correction=>[String(correction.patientId||correction.id||''),correction]));
-    sync.directoryCorrections=[...corrections.values()].filter(correction=>correction?.id&&correction?.lookup).slice(0,25);
+    const parkedIds=parkedCorrectionIds();
+    sync.directoryCorrections=[...corrections.values()].filter(correction=>correction?.id&&correction?.lookup&&!parkedIds.has(String(correction.id))).slice(0,25);
     if(sync.directoryCorrections.length)schedulePatientDirectoryCorrectionRetry();
   }catch{
     patients=[];
@@ -1151,7 +1213,8 @@ function loadLocal(date){
     sync.deletedPatientIds=[];
     sync.blockedCode='';
     sync.directoryImport=false;
-    sync.directoryCorrections=storedPatientDirectoryCorrections();
+    const parkedIds=parkedCorrectionIds();
+    sync.directoryCorrections=storedPatientDirectoryCorrections().filter(correction=>!parkedIds.has(String(correction?.id||'')));
     if(sync.directoryCorrections.length)schedulePatientDirectoryCorrectionRetry();
   }
   els.notes.value=notes;
@@ -1733,7 +1796,8 @@ async function pullState(force=false){
     if(data.exists){
       const rev=Number(data.revision||0),updated=Number(data.updatedAt||0);
       if(force||rev>sync.revision||updated>sync.updatedAt){
-        const notification=!force&&sync.ready?detectRemoteNotification(patients.map(p=>({...p})),{...updateAlert},data):null;
+        const detected=!force&&sync.ready?detectRemoteNotification(patients.map(p=>({...p})),{...updateAlert},data):null;
+        const notification=detected&&!remoteNotificationIsQuiet(detected)?detected:null;
         applyRemote(data);
         if(notification&&automatedAlertsAllowed()){playAlertSound(notification.tag||notification.type);showSystemNotification(notification)}
       }

@@ -166,6 +166,7 @@ export async function sendPushNotifications(event, { excludeClientId = '' } = {}
       revision: Number(event.revision || 0),
       updatedAt: Number(event.updatedAt || Date.now()),
       color: safeColor(event.color),
+      quiet: event.quiet === true,
       url: event.url || (event.type === 'lab'
         ? `/lab.html?clinic=${encodeURIComponent(targetClinic)}`
         : `/?view=${event.type === 'payment' ? 'admin' : record.role}&clinic=${targetClinic}`),
