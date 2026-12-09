@@ -1263,3 +1263,17 @@ html[data-theme="dark"] .payment-guidance-note{color:#9cc8f0}
 html[data-theme="dark"] .completion-review-procedures li{border-color:#2f4a3f;background:#0f1a15}
 html[data-theme="dark"] .completion-review-qty{background:#1d3329;color:#9fe0c0}
 html[data-theme="dark"] .completion-review-free{background:#3a2c12;color:#f3c77a}
+/* Visit timer above the patient name: arrival → completion */
+.visit-timer{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;margin-bottom:4px;padding:4px 10px;border-radius:999px;border:1px solid transparent;font-size:12px;font-weight:900;line-height:1.3;font-variant-numeric:tabular-nums}
+.visit-timer b{font-size:13px;font-weight:900;letter-spacing:.3px}
+.visit-timer.tone-short{background:#e8f6ee;border-color:#9fd1b8;color:#125c3b}
+.visit-timer.tone-mid{background:#fff4df;border-color:#f0c48c;color:#7a4b06}
+.visit-timer.tone-long{background:#fde9e6;border-color:#f0a59b;color:#8f2418}
+.visit-timer.is-done{background:#eef2f4;border-color:#cfd8dd;color:#33454f}
+.visit-timer-dot{width:8px;height:8px;border-radius:50%;background:currentColor;animation:visitTimerPulse 1.6s ease-in-out infinite}
+@keyframes visitTimerPulse{0%,100%{opacity:1}50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.visit-timer-dot{animation:none}}
+html[data-theme="dark"] .visit-timer.tone-short{background:#163326;border-color:#2f7a55;color:#9fe0c0}
+html[data-theme="dark"] .visit-timer.tone-mid{background:#33270f;border-color:#8a6430;color:#f3c77a}
+html[data-theme="dark"] .visit-timer.tone-long{background:#3a1814;border-color:#8f3a2f;color:#f5aaa0}
+html[data-theme="dark"] .visit-timer.is-done{background:#1b2429;border-color:#34454f;color:#b9c8d0}
