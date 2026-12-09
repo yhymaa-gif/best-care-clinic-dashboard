@@ -4269,15 +4269,20 @@ function openMissingPaymentOrder(id){
 }
 // Review screen shown after "approve completion": lists every choice so the
 // doctor can catch a wrong procedure or payment option before anything is saved.
+function completionReviewProceduresMarkup(procedures){
+  const en=lang==='en';
+  return `<ol class="completion-review-procedures">${procedures.map(item=>`<li><span class="completion-review-procedure-name">${escapeHtml(item.name)}</span><span class="completion-review-qty">${en?'Qty':'العدد'} ${item.quantity}</span>${item.free?`<span class="completion-review-free">${en?'Free':'مجاني'}</span>`:''}</li>`).join('')}</ol>`;
+}
 function completionReviewMarkup(rows){
-  return rows.map(row=>`<div class="completion-review-row${row.tone?` is-${row.tone}`:''}"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${row.items?.length?`<ul>${row.items.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`:''}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`).join('');
+  return rows.map(row=>row.procedures?.length?`<div class="completion-review-row is-primary is-procedures"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${completionReviewProceduresMarkup(row.procedures)}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`:`<div class="completion-review-row${row.tone?` is-${row.tone}`:''}"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${row.items?.length?`<ul>${row.items.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`:''}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`).join('');
 }
 function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoPaymentPlan,manualPlanDraft,planNeeded,createPrescription,createLabOrder,openRecommendation}){
   const en=lang==='en',rows=[];
   if(paymentRequired){
     const items=(selection.items||[]).map(item=>`${item.name}${Number(item.quantity)>1?` ×${item.quantity}`:''}${item.free?(en?' — free':' — مجاني'):''}`);
+    const procedures=(selection.items||[]).map(item=>({name:String(item.name||''),quantity:Math.max(1,Number(item.quantity)||1),free:Boolean(item.free)}));
     const notes=[selection.note?`${en?'Note':'توجيه'}: ${selection.note}`:'',selection.discount?`${en?'Discount':'الخصم'}: ${selection.discount}`:''].filter(Boolean).join(' · ');
-    rows.push({icon:'💳',title:items.length?(en?`Payment order to administration (${items.length})`:`أمر دفع للإدارة (${items.length} إجراء)`):(en?'Payment order to administration — note only':'أمر دفع للإدارة — بالملاحظة فقط'),items,note:notes,tone:'primary'});
+    rows.push({icon:'💳',title:items.length?(en?`Payment order to administration (${items.length})`:`أمر دفع للإدارة (${items.length} إجراء)`):(en?'Payment order to administration — note only':'أمر دفع للإدارة — بالملاحظة فقط'),items,procedures,note:notes,tone:'primary'});
   }else if(noPaymentRequired){
     rows.push({icon:'✓',title:en?'No payment required':'لا توجد دفعة مطلوبة',tone:'primary'});
   }else{
@@ -4297,7 +4302,7 @@ function reviewCompletionChoices(patient,rows){
     const en=lang==='en';
     const overlay=document.createElement('div');
     overlay.id='completionReviewOverlay';overlay.className='completion-review-overlay';
-    overlay.innerHTML=`<div class="completion-review-card" role="dialog" aria-modal="true" aria-labelledby="completionReviewTitle"><h3 id="completionReviewTitle">${en?'Confirm your choices':'تأكيد ما تم اختياره'}</h3><p>${escapeHtml(en?`Review before saving the completion of ${patient?.name||'the patient'}.`:`راجع قبل حفظ اكتمال علاج ${patient?.name||'المريض'}.`)}</p><div class="completion-review-list">${completionReviewMarkup(rows)}</div><div class="completion-review-actions"><button type="button" class="primary" data-review="confirm">${en?'Correct — save':'صحيح — اعتماد وحفظ'}</button><button type="button" data-review="back">${en?'Back to edit':'رجوع للتعديل'}</button></div></div>`;
+    overlay.innerHTML=`<div class="completion-review-card" role="dialog" aria-modal="true" aria-labelledby="completionReviewTitle"><h3 id="completionReviewTitle">${en?'Confirm the selected procedures':'تأكيد الإجراءات المختارة'}</h3><p>${escapeHtml(en?`Check each procedure and its quantity for ${patient?.name||'the patient'} before saving.`:`تأكد من صحة كل إجراء وعدده قبل حفظ اكتمال علاج ${patient?.name||'المريض'}.`)}</p><div class="completion-review-list">${completionReviewMarkup(rows)}</div><div class="completion-review-actions"><button type="button" class="primary" data-review="confirm">${en?'Correct — save':'صحيح — اعتماد وحفظ'}</button><button type="button" data-review="back">${en?'Back to edit':'رجوع للتعديل'}</button></div></div>`;
     const finish=value=>{document.removeEventListener('keydown',onKey,true);overlay.remove();resolve(value)};
     const onKey=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false)}};
     overlay.addEventListener('click',event=>{

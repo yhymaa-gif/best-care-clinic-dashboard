@@ -13,10 +13,11 @@ test('approving a completion shows a review screen before saving', async () => {
   const save = body.indexOf('mutate(()=>{');
   assert.ok(review > 0 && review < save, 'review runs before any change is saved');
   assert.match(body, /p=patientById\(pendingCompletionId\);if\(!p\)return;/, 're-reads the patient after the review');
-  assert.match(script, /'تأكيد ما تم اختياره'/);
+  assert.match(script, /'تأكيد الإجراءات المختارة'/);
   assert.match(script, /'صحيح — اعتماد وحفظ'/);
   assert.match(script, /'رجوع للتعديل'/);
-  assert.match(script, /'Confirm your choices'/);
+  assert.match(script, /'Confirm the selected procedures'/);
+  assert.ok(script.includes("function completionReviewProceduresMarkup(procedures)"));
   assert.match(script, /role="dialog" aria-modal="true"/);
   assert.match(css, /\.completion-review-actions button\{[^}]*min-height:46px/);
   assert.match(css, /html\[data-theme="dark"\] \.completion-review-card/);
@@ -35,6 +36,7 @@ test('review rows list exactly what was chosen', async () => {
   assert.equal(rows[0].title, 'أمر دفع للإدارة (2 إجراء)');
   assert.deepEqual([...rows[0].items], ['إجراء أ ×2', 'إجراء ب — مجاني']);
   assert.equal(rows[0].note, 'الخصم: خصم 10%');
+  assert.deepEqual(JSON.parse(JSON.stringify(rows[0].procedures)), [{ name: 'إجراء أ', quantity: 2, free: false }, { name: 'إجراء ب', quantity: 1, free: true }]);
   assert.deepEqual([...rows.map(row => row.title).slice(1)], ['تُنشأ خطة علاجية من أمر الدفع', 'فتح وصفة طبية']);
   const none = context.completionReviewRows({ paymentRequired: false, noPaymentRequired: false, selection: { items: [] }, planNeeded: true });
   assert.equal(none[0].tone, 'warning');

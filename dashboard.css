@@ -1253,3 +1253,13 @@ html[data-theme="dark"] .payment-note-chip{border-color:#2f5a46;background:#182a
 html[data-theme="dark"] .payment-note-chip.is-active{border-color:#2f9a6a;background:#1f7a52;color:#fff}
 html[data-theme="dark"] .payment-note-input{border-color:#2f4a3f;background:#0f1a15;color:#e3f2ea}
 html[data-theme="dark"] .payment-guidance-note{color:#9cc8f0}
+/* Procedures are the focus of the review screen */
+.completion-review-procedures{display:grid;gap:6px;margin:8px 0 0;padding:0;list-style:none;counter-reset:review}
+.completion-review-procedures li{counter-increment:review;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 10px;border:1px solid #cfe5d9;border-radius:12px;background:#fff;font-size:14px;font-weight:800}
+.completion-review-procedures li::before{content:counter(review);display:grid;place-items:center;width:24px;height:24px;border-radius:999px;background:#176344;color:#fff;font-size:12px;font-weight:900;flex:0 0 auto}
+.completion-review-procedure-name{flex:1 1 140px;overflow-wrap:anywhere}
+.completion-review-qty{padding:3px 10px;border-radius:999px;background:#eaf5ef;color:#176344;font-size:13px;font-weight:900}
+.completion-review-free{padding:3px 10px;border-radius:999px;background:#fff3dc;color:#8a5a12;font-size:12px;font-weight:900}
+html[data-theme="dark"] .completion-review-procedures li{border-color:#2f4a3f;background:#0f1a15}
+html[data-theme="dark"] .completion-review-qty{background:#1d3329;color:#9fe0c0}
+html[data-theme="dark"] .completion-review-free{background:#3a2c12;color:#f3c77a}
