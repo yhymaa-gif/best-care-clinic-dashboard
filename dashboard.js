@@ -140,7 +140,7 @@ function adminHubCadence(){
   if(cadence.workHours)return syncDisplayVisible()?2*60*1000:10*60*1000;
   return document.hidden?60*60*1000:30*60*1000;
 }
-const DASHBOARD_BUILD='7.73-admin-queue-patient-id';
+const DASHBOARD_BUILD='7.74-visit-timer-completion-review';
 const RELEASE_SUMMARY_FALLBACK={ar:'إظهار قسمي الانتظار والمنجز دائمًا، وإضافة رقم هوية المريض إلى النسخة المطبوعة من الخطة العلاجية.',en:'Waiting and completed sections now remain visible, and the patient national ID is included in the printed treatment plan.'};
 let pendingReleaseSummary={...RELEASE_SUMMARY_FALLBACK};
 const DEFAULT_GOOGLE_REVIEW_URL='https://bestcaredentalclinicsdash.netlify.app/review';
@@ -2036,6 +2036,39 @@ function resetPlanNeededChoice(p){
   input.checked=treatmentPlanNeeded(p);
   syncPlanNeededChoiceState();
 }
+// Visit timer: from the patient's arrival (or treatment start) until "completed".
+// Live rows tick every second locally; no network calls are added.
+function visitTimerStart(p){const arrived=Number(p?.arrivedAt||0),started=Number(p?.actualStartedAt||0);return arrived>0?arrived:started>0?started:0}
+function visitTimerFormat(ms,live){
+  const total=Math.max(0,Math.floor(Number(ms||0)/1000)),h=Math.floor(total/3600),m=Math.floor(total%3600/60),sec=total%60,pad=v=>String(v).padStart(2,'0');
+  if(live)return h?`${h}:${pad(m)}:${pad(sec)}`:`${pad(m)}:${pad(sec)}`;
+  const minutes=Math.max(1,Math.round(total/60));
+  if(minutes<60)return lang==='en'?`${minutes} min`:`${minutes} د`;
+  return lang==='en'?`${Math.floor(minutes/60)} h ${pad(minutes%60)} min`:`${Math.floor(minutes/60)} س ${pad(minutes%60)} د`;
+}
+function visitTimerTone(ms){const minutes=Number(ms||0)/60000;return minutes>=60?'long':minutes>=30?'mid':'short'}
+function visitTimerMarkup(p){
+  const start=visitTimerStart(p),status=String(p?.status||'');
+  if(!start||['cancel','left'].includes(status))return'';
+  const completed=Number(p?.completedAt||0);
+  if(status==='done'){
+    if(!(completed>=start))return'';
+    const duration=completed-start;
+    return `<span class="visit-timer is-done tone-${visitTimerTone(duration)}" title="${escapeHtml(lang==='en'?'Time from arrival to completion':'المدة من الوصول حتى الاكتمال')}"><span aria-hidden="true">⏱</span>${escapeHtml(lang==='en'?'Visit':'مدة الزيارة')} <b>${escapeHtml(visitTimerFormat(duration,false))}</b></span>`;
+  }
+  const elapsed=Date.now()-start;
+  return `<span class="visit-timer is-live tone-${visitTimerTone(elapsed)}" data-visit-timer-start="${start}" role="timer" title="${escapeHtml(lang==='en'?'Time since arrival':'الوقت منذ الوصول')}"><span class="visit-timer-dot" aria-hidden="true"></span>${escapeHtml(lang==='en'?'In clinic':'في العيادة')} <b>${escapeHtml(visitTimerFormat(elapsed,true))}</b></span>`;
+}
+function tickVisitTimers(){
+  if(document.hidden)return;
+  document.querySelectorAll('[data-visit-timer-start]').forEach(node=>{
+    const elapsed=Date.now()-Number(node.dataset.visitTimerStart||0),value=node.querySelector('b');
+    if(value)value.textContent=visitTimerFormat(elapsed,true);
+    const tone=`tone-${visitTimerTone(elapsed)}`;
+    if(!node.classList.contains(tone)){node.classList.remove('tone-short','tone-mid','tone-long');node.classList.add(tone)}
+  });
+}
+setInterval(tickVisitTimers,1000);
 function normalizedPatientPhone(patient){return String(patient?.phone||patient?.mobile||'').replace(/\D/g,'')}
 function labCaseMatchesPatient(item,patient){
   if(!item||!patient)return false;
@@ -3513,7 +3546,7 @@ function renderTable(){
   let patientRowsMarkup=visible.length
     ? visible.map((p,i)=>{const displayStatus=derivedStatus(p),displayPatient=patientWithDirectoryIdentity(p),recentlyAdded=Number(p.addedAt||0)>0&&Date.now()-Number(p.addedAt)<2*60*60*1000,queueGroup=VIEW_MODE==='admin'?adminQueueGroup(p):'',queueTiming=VIEW_MODE==='admin'?adminQueueTiming(p,queueClock):null;let groupHeading='';if(VIEW_MODE==='admin'&&queueGroup!==previousAdminGroup){previousAdminGroup=queueGroup;groupHeading=`<tr class="admin-table-group-divider ${queueGroup}"><td colspan="8"><span><strong>${queueGroup==='completed'?(lang==='en'?'Completed':'تم إنجازه'):(lang==='en'?'Waiting and in progress':'في الانتظار والمتابعة')}</strong><small>${queueGroup==='completed'?(lang==='en'?'Completed patients':'المرضى المنجزون'):(lang==='en'?'Due appointments are shown first':'من حان موعده يظهر أولًا')}</small></span></td></tr>`;}return`${groupHeading}<tr class="row-status-${escapeHtml(displayStatus)}${['cancel','left'].includes(displayStatus)?' cancelled':''}${VIEW_MODE==='admin'&&queueTiming?` admin-queue-row queue-state-${escapeHtml(queueTiming.state)}`:''}">
         <td>${patientStatusWatermarkMarkup(displayStatus)}<span class="patient-row-index">${i+1}</span></td>
-        <td><span class="patient-name-stack">${recentlyAdded?`<small class="patient-new-badge" title="${lang==='en'?'Added to today’s list recently':'مضاف حديثًا'}">NEW · ${lang==='en'?'ADDED':'مضاف'}</small>`:''}${VIEW_MODE==='admin'&&authUser?.role==='admin'?`<button type="button" class="patient-summary-name" data-summary-toggle="${escapeHtml(p.id)}" aria-expanded="${patientSummaryOpen?.id===String(p.id)}" aria-controls="patientSummaryPanel">${escapeHtml(String(displayPatient.name||'').trim()||'—')}</button>`:`<strong>${escapeHtml(VIEW_MODE==='admin'?(String(displayPatient.name||'').trim()||'—'):firstName(displayPatient.name))}</strong>`}${p.dailyNote?`<small class="daily-patient-note" title="${escapeHtml(p.dailyNote)}"><span aria-hidden="true">📝</span>${escapeHtml(p.dailyNote)}</small>`:''}</span>${earliestAppointmentBadgeMarkup(p)}${patientSummaryButtonMarkup(p)}${dailyQuickActionsVisible()&&VIEW_MODE==='clinic'?clinicIconAction('💊',lang==='en'?'Open prescriptions':'فتح وصفات المريض',`data-prescription-id="${escapeHtml(p.id)}"`,'clinic-row-action prescription'):''}${treatmentPlanStatusControlMarkup(p)}${treatmentPlanComplianceBadgeMarkup(p)}${paymentBadgeMarkup(p)}${rootCanalAftercareButtonMarkup(p)}${paymentMissingBadgeMarkup(p)}${planNeededBadgeMarkup(p)}${patientNeedsLabCase(p)?`<span class="lab-required-badge"><span aria-hidden="true">!</span>${lang==='en'?'Laboratory case required':'يلزم إضافة حالة معمل'}</span>`:''}${labCaseBadgeMarkup(p)}</td>
+        <td><span class="patient-name-stack">${visitTimerMarkup(p)}${recentlyAdded?`<small class="patient-new-badge" title="${lang==='en'?'Added to today’s list recently':'مضاف حديثًا'}">NEW · ${lang==='en'?'ADDED':'مضاف'}</small>`:''}${VIEW_MODE==='admin'&&authUser?.role==='admin'?`<button type="button" class="patient-summary-name" data-summary-toggle="${escapeHtml(p.id)}" aria-expanded="${patientSummaryOpen?.id===String(p.id)}" aria-controls="patientSummaryPanel">${escapeHtml(String(displayPatient.name||'').trim()||'—')}</button>`:`<strong>${escapeHtml(VIEW_MODE==='admin'?(String(displayPatient.name||'').trim()||'—'):firstName(displayPatient.name))}</strong>`}${p.dailyNote?`<small class="daily-patient-note" title="${escapeHtml(p.dailyNote)}"><span aria-hidden="true">📝</span>${escapeHtml(p.dailyNote)}</small>`:''}</span>${earliestAppointmentBadgeMarkup(p)}${patientSummaryButtonMarkup(p)}${dailyQuickActionsVisible()&&VIEW_MODE==='clinic'?clinicIconAction('💊',lang==='en'?'Open prescriptions':'فتح وصفات المريض',`data-prescription-id="${escapeHtml(p.id)}"`,'clinic-row-action prescription'):''}${treatmentPlanStatusControlMarkup(p)}${treatmentPlanComplianceBadgeMarkup(p)}${paymentBadgeMarkup(p)}${rootCanalAftercareButtonMarkup(p)}${paymentMissingBadgeMarkup(p)}${planNeededBadgeMarkup(p)}${patientNeedsLabCase(p)?`<span class="lab-required-badge"><span aria-hidden="true">!</span>${lang==='en'?'Laboratory case required':'يلزم إضافة حالة معمل'}</span>`:''}${labCaseBadgeMarkup(p)}</td>
         <td>${escapeHtml(displayPatient.file)}${isZeroFileNumber(displayPatient.file)?`<span class="file-zero-warning">⚠ ${lang==='en'?'Update on arrival':'تحديثه عند الوصول'}</span>`:''}</td>
         <td>${escapeHtml(p.start)}${VIEW_MODE==='admin'?`<span class="admin-table-timing">${escapeHtml(adminQueueTimingCopy(p,queueTiming))}</span>`:''}</td>
         <td>${escapeHtml(p.end)}</td>
