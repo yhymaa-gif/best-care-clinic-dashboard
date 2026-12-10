@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>شاشة الانتظار — أفضل عناية</title>
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./waiting-display.css?v=20261210">
+</head>
+<body>
+  <main class="wd">
+    <header class="wd-head">
+      <div class="wd-brand"><img src="./assets/best-care-logo-header.png" alt=""><div><strong id="wdClinic">عيادات أفضل عناية</strong><small id="wdKicker">شاشة الانتظار</small></div></div>
+      <div class="wd-tools"><span id="wdClock" class="wd-clock">--:--</span><button id="wdFull" type="button">⛶ ملء الشاشة</button></div>
+    </header>
+    <section class="wd-now" aria-live="polite">
+      <div class="wd-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="wd-ring-bg" cx="60" cy="60" r="52"/><circle id="wdRing" class="wd-ring-fg" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100"/></svg><span id="wdMinutes">—</span></div>
+      <div><small id="wdNowLabel">الآن عند الطبيب</small><strong id="wdNowName">—</strong><span id="wdNowNext"></span></div>
+    </section>
+    <section class="wd-queue"><h2 id="wdQueueTitle">قائمة الانتظار</h2><ol id="wdQueue"></ol></section>
+    <p id="wdState" class="wd-state" role="status">بانتظار بيانات لوحة العيادة… افتح هذه الشاشة من زر «شاشة الانتظار» في لوحة العيادة على الجهاز نفسه.</p>
+  </main>
+  <script src="./waiting-display.js?v=20261210"></script>
+</body>
+</html>
