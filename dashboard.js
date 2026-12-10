@@ -3993,6 +3993,43 @@ function attachSelectedTeeth(procedureId){
   renderPaymentToothBar();renderPaymentRowTeeth();return true;
 }
 function resetPaymentTeeth(){paymentTeethSelection=[];paymentTeethByProcedure.clear();renderPaymentToothBar()}
+// Prices from the patient's approved plan. When "Completed" opens for a patient
+// whose plan is approved, each procedure in the plan is priced from the plan
+// (agreed price); anything not in the plan falls back to the price list.
+const APPROVED_PLAN_STATUSES=['approved_signed','approved','patient_accepted'];
+let paymentPlanPrices={patientId:'',planNo:'',prices:new Map(),loading:false};
+function planPriceMapFromPlan(plan){
+  const prices=new Map();
+  (Array.isArray(plan?.phases)?plan.phases:[]).forEach(phase=>(Array.isArray(phase?.items)?phase.items:[]).forEach(item=>{
+    const code=String(item?.code||'').trim();if(!code||code==='other'||prices.has(code))return;
+    const included=item?.type==='included',after=Number(item?.unitPriceAfter),before=Number(item?.unitPriceBefore);
+    if(included)prices.set(code,{before:0,after:0,included:true});
+    else if(item?.unitPriceAfter!==''&&item?.unitPriceAfter!==undefined&&Number.isFinite(after)&&after>=0)prices.set(code,{before:Number.isFinite(before)&&item?.unitPriceBefore!==''?before:after,after,included:false});
+  }));
+  return prices;
+}
+async function loadPaymentPlanPrices(patient){
+  paymentPlanPrices={patientId:String(patient?.id||''),planNo:'',prices:new Map(),loading:false};
+  const record=treatmentPlanRecord(patient);
+  if(!record||!APPROVED_PLAN_STATUSES.includes(record.status)||!record.planNo||!record.sourcePatientId||!record.sourceDate)return;
+  if(String(record.clinicId||ACTIVE_CLINIC_ID)!==String(ACTIVE_CLINIC_ID)&&authUser?.role!=='admin')return;
+  paymentPlanPrices.loading=true;
+  try{
+    const params=new URLSearchParams({clinic:record.clinicId||ACTIVE_CLINIC_ID,patientId:record.sourcePatientId,date:record.sourceDate,planNo:record.planNo});
+    const response=await request(`${PLAN_API}?${params.toString()}`,{},20000),data=await response.json().catch(()=>({}));
+    if(!response.ok||!data?.plan||paymentPlanPrices.patientId!==String(patient.id))return;
+    paymentPlanPrices={patientId:String(patient.id),planNo:String(record.planNo),prices:planPriceMapFromPlan(data.plan),loading:false};
+    renderPaymentProcedureOptions(true);
+  }catch(error){console.warn('Approved plan prices unavailable',error)}
+  finally{paymentPlanPrices.loading=false}
+}
+function paymentPriceFor(item,free){
+  if(free)return{beforePrice:0,afterPrice:0,unitPrice:0,priceSource:'free'};
+  const plan=paymentPlanPrices.prices.get(item.id);
+  if(plan)return{beforePrice:plan.before,afterPrice:plan.after,unitPrice:plan.after,priceSource:plan.included?'plan_included':'plan'};
+  const after=item.afterPrice,ready=after!==''&&after!==undefined&&Number.isFinite(Number(after));
+  return{beforePrice:item.beforePrice,afterPrice:after,unitPrice:ready?Number(after):'',priceSource:ready?'catalog':''};
+}
 function currentPaymentSelections(){
   const selections=new Map();
   document.querySelectorAll('[data-payment-row]').forEach(row=>{
@@ -4018,7 +4055,8 @@ function renderPaymentProcedureOptions(preserve=false){
   list.innerHTML=items.length?items.map(item=>{
     const state=saved.get(item.id)||{selected:false,quantity:1,free:false};
     const isFavorite=favorites.has(item.id),usage=Number(paymentCatalogProfile.usage?.[item.id]||0);
-    const badges=`${isFavorite?`<span class="lab-procedure-badge">${lang==='en'?'★ Favorite':'★ مفضل'}</span>`:''}${usage?`<span class="lab-procedure-badge">${lang==='en'?`Used ${usage}`:`استخدم ${usage}`}</span>`:''}`;
+    const planPrice=paymentPlanPrices.prices.get(item.id);
+    const badges=`${planPrice?`<span class="lab-procedure-badge plan-price-badge">${planPrice.included?(lang==='en'?'Included in the approved plan — free':'مشمول في الخطة المعتمدة — مجاني'):(lang==='en'?`Approved-plan price: ${Math.round(planPrice.after).toLocaleString('en-US')} SAR per unit`:`بسعر الخطة المعتمدة: ${Math.round(planPrice.after).toLocaleString('ar-SA-u-nu-latn')} ريال للوحدة`)}</span>`:''}${isFavorite?`<span class="lab-procedure-badge">${lang==='en'?'★ Favorite':'★ مفضل'}</span>`:''}${usage?`<span class="lab-procedure-badge">${lang==='en'?`Used ${usage}`:`استخدم ${usage}`}</span>`:''}`;
     return `<div class="payment-procedure-row${isFavorite?' is-favorite':''}" data-payment-row="${escapeHtml(item.id)}"><button class="payment-favorite-toggle${isFavorite?' is-favorite':''}" type="button" data-payment-favorite="${escapeHtml(item.id)}" aria-pressed="${isFavorite}" title="${isFavorite?(lang==='en'?'Remove favorite':'إزالة من المفضلة'):(lang==='en'?'Add to favorites':'إضافة إلى المفضلة')}">${isFavorite?'★':'☆'}</button><label class="payment-procedure-name"><input type="checkbox" data-payment-select="${escapeHtml(item.id)}" ${state.selected?'checked':''}><span class="payment-procedure-copy"><span>${escapeHtml(procedureDisplayName(item.name,item.id))}</span>${badges?`<small class="payment-procedure-meta">${badges}</small>`:''}</span></label><div class="payment-quantity"><small>${lang==='en'?'Quantity':'العدد'}</small><span class="payment-stepper"><button type="button" data-payment-step="decrease" data-payment-code="${escapeHtml(item.id)}" aria-label="${lang==='en'?'Decrease quantity':'إنقاص العدد'}">−</button><input type="text" inputmode="numeric" readonly value="${state.quantity}" data-payment-quantity="${escapeHtml(item.id)}" aria-label="${lang==='en'?'Procedure quantity':'عدد الإجراء'}"><button type="button" data-payment-step="increase" data-payment-code="${escapeHtml(item.id)}" aria-label="${lang==='en'?'Increase quantity':'زيادة العدد'}">+</button></span></div><label class="payment-free"><input type="checkbox" data-payment-free="${escapeHtml(item.id)}" ${state.free?'checked':''}><span>${lang==='en'?'Free':'مجاني'}</span></label></div>`;
   }).join(''):`<div class="payment-empty">${lang==='en'?'No services are available. Add them from Settings.':'لا توجد خدمات متاحة. أضفها من الإعدادات ← الإجراءات والخدمات والأسعار.'}</div>`;
   renderPaymentRowTeeth();
@@ -4225,7 +4263,8 @@ function collectPaymentItems(){
     const quantity=Math.max(1,Math.min(99,Number(document.querySelector(`[data-payment-quantity="${item.id}"]`)?.value||1)));
     const free=Boolean(document.querySelector(`[data-payment-free="${item.id}"]`)?.checked);
     const teeth=paymentTeethByProcedure.get(item.id)||[];
-    return [{code:item.id,name:item.name,quantity,free,beforePrice:free?0:item.beforePrice,afterPrice:free?0:item.afterPrice,...(teeth.length?{teeth:[...teeth]}:{})}];
+    const price=paymentPriceFor(item,free);
+    return [{code:item.id,name:item.name,quantity,free:free||price.priceSource==='plan_included',beforePrice:price.beforePrice,afterPrice:price.afterPrice,unitPrice:price.unitPrice,priceSource:price.priceSource,...(teeth.length?{teeth:[...teeth]}:{})}];
   });
   if($('paymentOtherCheck').checked){
     const name=$('paymentOtherInput').value.trim();
@@ -4265,7 +4304,7 @@ function paymentPlanNumber(patient,requestedAt){
 }
 function paymentLinkedPlanStatus({priced=false,vatConfirmed=false}={}){return VIEW_MODE==='clinic'&&priced&&vatConfirmed?'submitted':'draft'}
 function paymentLinkedPlanItem(item){
-  const free=Boolean(item?.free),before=free?0:(item?.beforePrice??''),after=free?0:(item?.afterPrice??'');
+  const free=Boolean(item?.free),stored=item?.unitPrice!==''&&item?.unitPrice!==undefined&&Number.isFinite(Number(item?.unitPrice)),before=free?0:(item?.beforePrice??(stored?Number(item.unitPrice):'')),after=free?0:(item?.afterPrice??(stored?Number(item.unitPrice):''));
   return{
     code:String(item?.code||'other').slice(0,50),service:String(item?.name||'').slice(0,160),variant:'',customService:item?.code==='other'?String(item?.name||'').slice(0,160):'',teeth:(Array.isArray(item?.teeth)?item.teeth:[]).filter(tooth=>/^[1-4][1-8]$/.test(String(tooth))).slice(0,32),qty:Math.max(1,Math.min(99,Number(item?.quantity||1))),
     unitPriceBefore:before,unitPriceAfter:after,beforePriceSource:before!==''?'catalog':'',afterPriceSource:after!==''?'catalog':'',priceSource:after!==''?'catalog':'',type:free?'included':'billable',includedLabel:free?(lang==='en'?'Included at no charge':'مجاني ضمن أمر الدفع'):''
@@ -4446,6 +4485,7 @@ function finishPatient(id){
   resetPaymentProcedureEditor();
   syncRootCanalAftercareRequirement();
   renderCompletionLabOptions(p);
+  loadPaymentPlanPrices(p);
   openModal('paymentModal');
   updatePaymentCatalogFromSettings({notify:false});
   // Refresh only the lab collection used by this patient; this does not write
@@ -4471,6 +4511,7 @@ function openMissingPaymentOrder(id){
   $('paymentActionField').hidden=false;
   syncRootCanalAftercareRequirement();
   renderCompletionLabOptions(p);
+  loadPaymentPlanPrices(p);
   openModal('paymentModal');
   updatePaymentCatalogFromSettings({notify:false});
   refreshLabCases({force:true}).then(()=>renderCompletionLabOptions(patientById(id)||p)).catch(()=>{});
@@ -5084,6 +5125,18 @@ function renderPaymentMissingAlert(){
   const help=lang==='en'?'Treatment is completed, but no payment order was recorded. Review each patient before closing the visit.':'اكتمل العلاج، لكن لم يُسجّل أمر دفع. راجع كل مريض لاستكمال تحصيل المبلغ قبل إغلاق الزيارة.';
   alert.innerHTML=`<div class="payment-missing-alert-icon" aria-hidden="true">!</div><div class="payment-missing-alert-copy"><strong>${escapeHtml(title)} <b>${missing.length}</b></strong><small>${escapeHtml(help)}</small><div class="payment-missing-alert-list">${missing.map(patient=>{const display=patientWithDirectoryIdentity(patient);return `<button type="button" class="payment-missing-alert-item" data-payment-missing-id="${escapeHtml(patient.id)}"><span><b>${escapeHtml(String(display.name||patient.name||'—').trim()||'—')}</b><small>${escapeHtml(lang==='en'?'File':'ملف')} ${escapeHtml(display.file||patient.file||'—')}${display.phone?` · ${escapeHtml(display.phone)}`:''}</small></span><strong>${lang==='en'?'Complete payment':'استكمال الدفع'}</strong></button>`}).join('')}</div></div>`;
 }
+// Amount due for administration, from the prices stored on the order: the
+// approved plan's price first, otherwise the price list. Shown in the admin view only.
+function paymentAmountMarkup(items){
+  if(VIEW_MODE!=='admin'||!items.length)return'';
+  const priced=items.filter(item=>item.free||item.unitPrice!==''&&item.unitPrice!==undefined&&Number.isFinite(Number(item.unitPrice)));
+  if(!priced.length)return'';
+  const total=priced.reduce((sum,item)=>sum+(item.free?0:Number(item.unitPrice)*Math.max(1,Number(item.quantity||1))),0);
+  const fromPlan=items.some(item=>String(item.priceSource||'').startsWith('plan')),fromList=items.some(item=>item.priceSource==='catalog');
+  const missing=items.length-priced.length;
+  const money=value=>`${Math.round(value).toLocaleString(lang==='en'?'en-US':'ar-SA-u-nu-latn')} ${lang==='en'?'SAR':'ريال'}`;
+  return `<div class="payment-amount"><strong>${lang==='en'?'Amount due':'المبلغ المستحق'}: ${money(total)}</strong><small>${fromPlan&&fromList?(lang==='en'?'Approved-plan prices; items outside the plan from the price list':'بأسعار الخطة المعتمدة، وما ليس في الخطة من قائمة الأسعار'):fromPlan?(lang==='en'?'Prices from the approved treatment plan':'الأسعار من الخطة العلاجية المعتمدة'):(lang==='en'?'Prices from the price list':'الأسعار من قائمة الأسعار')}${missing?(lang==='en'?` · ${missing} item(s) without a price`:` · ${missing} بند بلا سعر`):''}</small></div>`;
+}
 function renderPaymentPanel(){
   if(!$('paymentQueue'))return;
   renderPaymentMissingAlert();
@@ -5096,7 +5149,7 @@ function renderPaymentPanel(){
     const planStatus=effectiveTreatmentPlanStatus(p),planControl=planStatus?`<button type="button" class="payment-linked-plan-action ${planStatus==='submitted'?'ready':''}" data-payment-plan-id="${escapeHtml(p.id)}" data-payment-plan-share="${planStatus==='submitted'?'1':'0'}"><span aria-hidden="true">${planStatus==='submitted'?'↗':'▤'}</span>${planStatus==='submitted'?(lang==='en'?'Share plan + signature':'مشاركة الخطة والتوقيع'):(lang==='en'?'Open treatment plan':'فتح الخطة العلاجية')}</button>`:'';
     const controls=`<div class="payment-workflow-actions">${paymentControl}${planControl}</div>`;
     const items=Array.isArray(p.paymentItems)?p.paymentItems:[];
-    const details=items.length?`<div class="payment-items-summary">${items.map(item=>`<span class="payment-item-chip${item.free?' free':''}">${escapeHtml(procedureDisplayName(item.name,item.code))} ×${Number(item.quantity||1)}${item.free?` · ${lang==='en'?'Free':'مجاني'}`:''}</span>`).join('')}</div>`:`<p>${escapeHtml(p.paymentAction||(lang==='en'?'Payment action':'إجراء دفع'))}</p>`;
+    const details=items.length?`<div class="payment-items-summary">${items.map(item=>`<span class="payment-item-chip${item.free?' free':''}">${escapeHtml(procedureDisplayName(item.name,item.code))} ×${Number(item.quantity||1)}${item.free?` · ${lang==='en'?'Free':'مجاني'}`:''}</span>`).join('')}</div>`+paymentAmountMarkup(items):`<p>${escapeHtml(p.paymentAction||(lang==='en'?'Payment action':'إجراء دفع'))}</p>`;
     const discount=`${p.paymentNote?`<p class="payment-guidance-note">🧭 ${lang==='en'?'Note':'توجيه'}: ${escapeHtml(p.paymentNote)}</p>`:''}${p.paymentDiscount?`<p class="payment-discount-note">🏷 ${lang==='en'?'Discount':'الخصم'}: ${escapeHtml(p.paymentDiscount)}</p>`:''}`;
     const stageLabel=(lang==='en'?{requested:'New request',received:'Received — awaiting payment',completed:'Paid'}:{requested:'طلب جديد',received:'مستلم — بانتظار الدفع',completed:'مدفوع'})[stage]||'';
     return `<article class="payment-item ${stage}"><div>${stageLabel?`<span class="payment-stage-badge">${escapeHtml(stageLabel)}</span>`:''}<strong>💳 ${escapeHtml(firstName(p.name))} — ${escapeHtml(p.file||(lang==='en'?'No file number':'بدون رقم ملف'))}</strong>${details}${discount}<small>${p.paymentRequestedAt?new Date(Number(p.paymentRequestedAt)).toLocaleString(lang==='en'?'en-GB':'ar-SA'):''}</small></div>${controls}</article>`;
