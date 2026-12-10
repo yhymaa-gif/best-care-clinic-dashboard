@@ -22,7 +22,7 @@ test('visual procedure toggle removes the selected tooth/procedure and preserves
   assert.deepEqual(state.getItems().map(item=>[item.toothNumber,item.procedureId]),[['31','rct'],['32','post']]);
   assert.equal(state.getEntry(),'RCT 31\nPost 32');
   assert.equal(state.click('rct','32'),false);
-  assert.match(script,/if\(removeAssignedProcedure\(procedure\.id,selectedTooth\)\)return;insertQuickEntry/);
+  assert.match(script,/if\(removeAssignedProcedure\(procedure\.id,selectedTooth\)\)\{renderFollowUps\(\);return\}addProcedureToTooth\(procedure\.id,selectedTooth\)/);
   assert.match(script,/data-palette-procedure="\$\{esc\(procedure\.id\)\}" aria-pressed="\$\{Boolean\(count\)\}"/);
 });
 
@@ -112,7 +112,8 @@ test('nurse workflow preserves corrections, rejects stale patient lookups, and r
   assert.match(script,/data-tooth-pick/);
   assert.match(script,/function uniqueQuickToken\(procedure\)/);
   assert.match(script,/match\.matchState===\'exact\'&&match\.procedure\?\.id===procedure\.id/);
-  assert.match(script,/insertQuickEntry\(`\$\{uniqueQuickToken\(procedure\)\}/);
+  assert.match(script,/function entryLine\(procedure,tooth\)\{return `\$\{uniqueQuickToken\(procedure\)\}/);
+  assert.match(script,/insertQuickEntry\(entryLine\(procedure,tooth\),\{focus:false\}\)/);
   assert.match(script,/function renderShortcuts\(\)/);
   assert.match(script,/import \{ DEFAULT_CATALOG_ITEMS \} from '\.\/procedure-catalog-defaults\.js'/);
   assert.match(script,/const previewCatalog=DEFAULT_CATALOG_ITEMS\.map/);
