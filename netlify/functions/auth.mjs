@@ -102,14 +102,14 @@ const cleanPhone = value => {
 const cleanEmail = value => String(value || '').trim().toLowerCase().slice(0, 160);
 const emailMatches = (a, b) => cleanEmail(a) === cleanEmail(b);
 const phoneMatches = (a, b) => cleanPhone(a) === cleanPhone(b);
-const safeUser = user => ({ username: user.username, displayName: user.displayName, role: user.role, clinicId: user.clinicId || '' });
+const safeUser = user => ({ username: user.username, displayName: user.displayName, role: user.role, clinicId: user.clinicId || '', jobTitle: ['admin', 'doctor', 'nurse', 'reception'].includes(user.jobTitle) ? user.jobTitle : '' });
 const contactHint = user => {
   const phone = String(user?.phone || ''), email = String(user?.email || '');
   if (phone) return `•••${phone.slice(-3)}`;
   const [name, domain] = email.split('@');
   return name && domain ? `${name.slice(0, 2)}•••@${domain}` : '';
 };
-const listedUser = user => ({ username: user.username, displayName: String(user.displayName || user.username), role: user.role === 'admin' ? 'admin' : 'clinic', clinicId: user.clinicId || '', disabled: Boolean(user.disabled), disabledAt: Number(user.disabledAt || 0), createdAt: Number(user.createdAt || 0), contact: contactHint(user) });
+const listedUser = user => ({ username: user.username, displayName: String(user.displayName || user.username), role: user.role === 'admin' ? 'admin' : 'clinic', clinicId: user.clinicId || '', jobTitle: ['admin', 'doctor', 'nurse', 'reception'].includes(user.jobTitle) ? user.jobTitle : (user.role === 'admin' ? 'admin' : 'doctor'), disabled: Boolean(user.disabled), disabledAt: Number(user.disabledAt || 0), createdAt: Number(user.createdAt || 0), contact: contactHint(user) });
 const bootstrapUser = () => {
   const username = cleanUsername(process.env.AUTH_BOOTSTRAP_USERNAME);
   const phone = cleanPhone(process.env.AUTH_BOOTSTRAP_PHONE);
@@ -304,8 +304,9 @@ export default async request => {
     if (!username || (!/^\+\d{8,15}$/.test(phone) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return reply({ error: 'Invalid username, phone, or email' }, 400);
     const role = body.role === 'admin' ? 'admin' : 'clinic';
     const clinicId = role === 'clinic' ? String(body.clinicId || '') : '';
+    const jobTitle = role === 'clinic' && ['doctor', 'nurse', 'reception'].includes(body.jobTitle) ? body.jobTitle : role === 'admin' ? 'admin' : 'doctor';
     if (role === 'clinic' && !/^clinic-([1-9]|1[0-5])$/.test(clinicId)) return reply({ error: 'A valid clinic assignment is required' }, 400);
-    await store('clinic-dashboard-auth-users').setJSON(`users/${username}`, { username, phone, email, displayName: String(body.displayName || username).slice(0, 80), role, clinicId, createdAt: Date.now() });
+    await store('clinic-dashboard-auth-users').setJSON(`users/${username}`, { username, phone, email, displayName: String(body.displayName || username).slice(0, 80), role, clinicId, jobTitle, createdAt: Date.now() });
     return reply({ ok: true });
   }
   return reply({ error: 'Unsupported action' }, 400);

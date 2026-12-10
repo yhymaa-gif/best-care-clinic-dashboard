@@ -5,7 +5,7 @@ import { __test } from '../netlify/functions/auth.mjs';
 
 test('user list masks contacts and never returns credentials', () => {
   const listed = __test.listedUser({ username: 'nurse1', displayName: 'ممرضة', role: 'clinic', clinicId: 'clinic-2', phone: '+966512345678', email: '', disabled: true, disabledAt: 5, createdAt: 1, secret: 'x' });
-  assert.deepEqual(listed, { username: 'nurse1', displayName: 'ممرضة', role: 'clinic', clinicId: 'clinic-2', disabled: true, disabledAt: 5, createdAt: 1, contact: '•••678' });
+  assert.deepEqual(listed, { username: 'nurse1', displayName: 'ممرضة', role: 'clinic', clinicId: 'clinic-2', jobTitle: 'doctor', disabled: true, disabledAt: 5, createdAt: 1, contact: '•••678' });
   assert.equal(__test.contactHint({ email: 'reception@example.com' }), 're•••@example.com');
   assert.equal(__test.contactHint({}), '');
 });
@@ -25,7 +25,7 @@ test('suspending is admin-only, protects the main account, ends sessions, and bl
 
 test('admin users modal lists accounts with suspend / reactivate, bilingual and confirmed', async () => {
   const script = await readFile(new URL('../dashboard.js', import.meta.url), 'utf8');
-  assert.match(script, /function openUsersModal\(\)\{openModal\('usersModal'\);\$\('usersError'\)\.textContent='';loadUsersList\(\)\}/);
+  assert.match(script, /function openUsersModal\(\)\{openModal\('usersModal'\);\$\('usersError'\)\.textContent='';mountUserJobTitleField\(\);loadUsersList\(\)\}/);
   assert.match(script, /if\(disable&&!confirm\(/);
   assert.match(script, /'⏸ إيقاف'/);
   assert.match(script, /'⏸ Suspend'/);
