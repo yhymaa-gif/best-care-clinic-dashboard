@@ -299,7 +299,7 @@
       items.forEach(item=>{
         const catalog=procedureCatalog.find(option=>option.id===item.code)||procedureCatalog.find(option=>option.name===item.name),free=Boolean(item.free);
         const before=free?0:(item.beforePrice??catalog?.beforePrice??''),after=free?0:(item.afterPrice??catalog?.afterPrice??'');
-        const planItem={...blankItem(),code:String(item.code||'other'),service:String(item.name||''),customService:item.code==='other'?String(item.name||''):'',qty:Math.max(1,Math.min(99,Number(item.quantity||1))),unitPriceBefore:before,unitPriceAfter:after,beforePriceSource:before!==''?'catalog':'',afterPriceSource:after!==''?'catalog':'',priceSource:after!==''?'catalog':'',type:free?'included':'billable',includedLabel:free?'مجاني ضمن أمر الدفع':''};
+        const planItem={...blankItem(),code:String(item.code||'other'),service:String(item.name||''),customService:item.code==='other'?String(item.name||''):'',teeth:(Array.isArray(item.teeth)?item.teeth:[]).map(String).filter(tooth=>/^[1-4][1-8]$/.test(tooth)).slice(0,32),qty:Math.max(1,Math.min(99,Number(item.quantity||1))),unitPriceBefore:before,unitPriceAfter:after,beforePriceSource:before!==''?'catalog':'',afterPriceSource:after!==''?'catalog':'',priceSource:after!==''?'catalog':'',type:free?'included':'billable',includedLabel:free?'مجاني ضمن أمر الدفع':''};
         const category=catalog?.category&&catalog.category!=='all'?catalog.category:inferProcedureCategory({...item,id:item.code,name:item.name});
         (state.phases.find(phase=>phase.kind===category)||state.phases[0]).items.push(planItem);
       });
