@@ -2768,6 +2768,7 @@ async function refreshTreatmentPlanRegistry(force=false){
     const nextRegistry={
       records:data.records&&typeof data.records==='object'?data.records:{},
       aliases:data.aliases&&typeof data.aliases==='object'?data.aliases:{},
+      approvedAliases:data.approvedAliases&&typeof data.approvedAliases==='object'?data.approvedAliases:{},
       revision:Number(data.revision||0),updatedAt:Number(data.updatedAt||0),lastFetchedAt:Date.now()
     };
     const changed=registryContentChanged(treatmentPlanRegistry,nextRegistry);
@@ -3998,30 +3999,55 @@ function resetPaymentTeeth(){paymentTeethSelection=[];paymentTeethByProcedure.cl
 // (agreed price); anything not in the plan falls back to the price list.
 const APPROVED_PLAN_STATUSES=['approved_signed','approved','patient_accepted'];
 let paymentPlanPrices={patientId:'',planNo:'',prices:new Map(),loading:false};
-function planPriceMapFromPlan(plan){
-  const prices=new Map();
+function planPriceMapFromPlan(plan,{withConflicts=false}={}){
+  const prices=new Map(),conflicts=new Set();
   (Array.isArray(plan?.phases)?plan.phases:[]).forEach(phase=>(Array.isArray(phase?.items)?phase.items:[]).forEach(item=>{
-    const code=String(item?.code||'').trim();if(!code||code==='other'||prices.has(code))return;
+    const code=String(item?.code||'').trim();if(!code||code==='other')return;
     const included=item?.type==='included',after=Number(item?.unitPriceAfter),before=Number(item?.unitPriceBefore);
-    if(included)prices.set(code,{before:0,after:0,included:true});
-    else if(item?.unitPriceAfter!==''&&item?.unitPriceAfter!==undefined&&Number.isFinite(after)&&after>=0)prices.set(code,{before:Number.isFinite(before)&&item?.unitPriceBefore!==''?before:after,after,included:false});
+    let entry=null;
+    if(included)entry={before:0,after:0,included:true};
+    else if(item?.unitPriceAfter!==''&&item?.unitPriceAfter!==null&&item?.unitPriceAfter!==undefined&&Number.isFinite(after)&&after>=0)entry={before:Number.isFinite(before)&&item?.unitPriceBefore!==''&&item?.unitPriceBefore!==null?before:after,after,included:false};
+    if(!entry)return;
+    const existing=prices.get(code);
+    // The same procedure at two different prices: do not guess which one applies.
+    if(existing&&(existing.after!==entry.after||existing.included!==entry.included)){conflicts.add(code);return}
+    if(!existing)prices.set(code,entry);
   }));
-  return prices;
+  conflicts.forEach(code=>prices.delete(code));
+  return withConflicts?{prices,conflicts}:prices;
+}
+function approvedTreatmentPlanRecord(patient){
+  for(const key of planRegistryIdentityKeys(patient)){
+    const canonical=treatmentPlanRegistry.approvedAliases?.[key];
+    if(canonical&&treatmentPlanRegistry.records?.[canonical])return treatmentPlanRegistry.records[canonical];
+  }
+  const latest=treatmentPlanRecord(patient);
+  return latest&&APPROVED_PLAN_STATUSES.includes(latest.status)?latest:null;
 }
 async function loadPaymentPlanPrices(patient){
-  paymentPlanPrices={patientId:String(patient?.id||''),planNo:'',prices:new Map(),loading:false};
-  const record=treatmentPlanRecord(patient);
+  paymentPlanPrices={patientId:String(patient?.id||''),planNo:'',prices:new Map(),conflicts:new Set(),loading:false,failed:false,promise:null};
+  const record=approvedTreatmentPlanRecord(patient);
   if(!record||!APPROVED_PLAN_STATUSES.includes(record.status)||!record.planNo||!record.sourcePatientId||!record.sourceDate)return;
   if(String(record.clinicId||ACTIVE_CLINIC_ID)!==String(ACTIVE_CLINIC_ID)&&authUser?.role!=='admin')return;
   paymentPlanPrices.loading=true;
-  try{
+  const task=(async()=>{try{
     const params=new URLSearchParams({clinic:record.clinicId||ACTIVE_CLINIC_ID,patientId:record.sourcePatientId,date:record.sourceDate,planNo:record.planNo});
     const response=await request(`${PLAN_API}?${params.toString()}`,{},20000),data=await response.json().catch(()=>({}));
-    if(!response.ok||!data?.plan||paymentPlanPrices.patientId!==String(patient.id))return;
-    paymentPlanPrices={patientId:String(patient.id),planNo:String(record.planNo),prices:planPriceMapFromPlan(data.plan),loading:false};
+    if(paymentPlanPrices.patientId!==String(patient.id))return;
+    if(!response.ok||!data?.plan){paymentPlanPrices.failed=true;return}
+    const parsed=planPriceMapFromPlan(data.plan,{withConflicts:true});
+    Object.assign(paymentPlanPrices,{planNo:String(record.planNo),prices:parsed.prices,conflicts:parsed.conflicts,failed:false});
     renderPaymentProcedureOptions(true);
-  }catch(error){console.warn('Approved plan prices unavailable',error)}
-  finally{paymentPlanPrices.loading=false}
+  }catch(error){if(paymentPlanPrices.patientId===String(patient.id))paymentPlanPrices.failed=true;console.warn('Approved plan prices unavailable',error)}
+  finally{if(paymentPlanPrices.patientId===String(patient.id))paymentPlanPrices.loading=false}})();
+  paymentPlanPrices.promise=task;
+  return task;
+}
+// Saving must not race the price lookup: wait (up to 10 s) for it to finish.
+async function paymentPlanPricesReady(){
+  const task=paymentPlanPrices.promise;if(!task||!paymentPlanPrices.loading)return;
+  await Promise.race([task,new Promise(resolve=>setTimeout(resolve,10000))]);
+  if(paymentPlanPrices.loading)paymentPlanPrices.failed=true;
 }
 function paymentPriceFor(item,free){
   if(free)return{beforePrice:0,afterPrice:0,unitPrice:0,priceSource:'free'};
@@ -4537,6 +4563,14 @@ function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoP
   }else{
     rows.push({icon:'!',title:en?'No payment option selected':'لم يُحدد خيار الدفع',tone:'warning'});
   }
+  const planPrices=typeof paymentPlanPrices==='undefined'?{}:paymentPlanPrices;
+  if(paymentRequired&&(selection.items||[]).length){
+    const items=selection.items||[],fromPlan=items.filter(item=>String(item.priceSource||'').startsWith('plan')).length;
+    const conflicted=items.filter(item=>planPrices.conflicts?.has(item.code)).map(item=>item.name);
+    if(planPrices.failed)rows.push({icon:'!',title:en?'Could not read the approved plan prices — price-list prices will be used':'تعذر قراءة أسعار الخطة المعتمدة — ستُستخدم أسعار القائمة',tone:'warning'});
+    else if(conflicted.length)rows.push({icon:'!',title:en?`Different prices in the plan for: ${conflicted.join(', ')} — price-list price used; administration should check`:`سعر غير موحد في الخطة لـ: ${conflicted.join('، ')} — استُخدم سعر القائمة، وتراجعه الإدارة`,tone:'warning'});
+    if(fromPlan)rows.push({icon:'🧾',title:en?`${fromPlan} of ${items.length} procedure(s) priced from approved plan ${planPrices.planNo}`:`${fromPlan} من ${items.length} إجراء بسعر الخطة المعتمدة ${planPrices.planNo}`});
+  }
   if(autoPaymentPlan)rows.push({icon:'🗂️',title:en?'A treatment plan will be created from the payment order':'تُنشأ خطة علاجية من أمر الدفع'});
   else if(manualPlanDraft)rows.push({icon:'🗂️',title:en?'Open a treatment plan draft':'فتح مسودة خطة علاجية'});
   if(planNeeded)rows.push({icon:'📋',title:en?'Patient needs a treatment plan':'المريض يحتاج خطة علاجية'});
@@ -4567,6 +4601,7 @@ function reviewCompletionChoices(patient,rows){
 async function confirmPatientCompletion(){
   let p=patientById(pendingCompletionId);if(!p)return;
   const paymentRequired=$('paymentRequiredCheck').checked;
+  if(paymentRequired)await paymentPlanPricesReady();
   const noPaymentRequired=!paymentRequired&&$('noPaymentRequiredCheck').checked;
   const createPlanDraft=$('planDraftCheck').checked;
   const planNeeded=Boolean($('planNeededCheck')?.checked)&&!createPlanDraft;
