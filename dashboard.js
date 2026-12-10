@@ -4347,7 +4347,11 @@ function syncPaymentPlanChoiceCore(){
   }else{
     const wasAutomatic=input.dataset.autoLinked==='1';delete input.dataset.autoLinked;input.disabled=false;choice?.classList.remove('is-auto-linked');if(wasAutomatic)input.checked=false;
     title.textContent=hasExistingPlan?(lang==='en'?'Add an additional treatment plan':'إضافة خطة علاجية إضافية'):(lang==='en'?'Create a treatment plan draft':'إنشاء مسودة خطة علاجية');
-    help.textContent=hasExistingPlan?(lang==='en'?'Creates a new addendum without changing or overwriting the existing plan.':'ينشئ خطة إلحاقية برقم جديد دون تعديل الخطة السابقة أو الكتابة عليها.'):(lang==='en'?'Open the plan form after saving so the doctor can complete and approve it.':'يفتح نموذج الخطة بعد الحفظ ليكمله الطبيب ثم يعتمده ويرسله للإدارة');
+    // A signed plan is protected: new paid procedures go to an addendum the patient signs.
+    const signedPlan=hasExistingPlan&&effectiveTreatmentPlanStatus(patient)==='approved_signed',suggestAddendum=Boolean(signedPlan&&$('paymentRequiredCheck')?.checked&&paymentSelectionHasProcedures());
+    if(suggestAddendum&&input.dataset.addendumSuggested!=='1'){input.checked=true;input.dataset.addendumSuggested='1'}else if(!suggestAddendum&&input.dataset.addendumSuggested==='1'){input.checked=false;delete input.dataset.addendumSuggested}
+    choice?.classList.toggle('is-suggested',suggestAddendum);
+    help.textContent=suggestAddendum?(lang==='en'?'The current plan is signed and protected. These procedures go into a new addendum, with their teeth, sent to the patient to sign.':'الخطة الحالية موقّعة ومحمية؛ تُضاف هذه الإجراءات بأسنانها في ملحق جديد يُرسل للمريض للتوقيع.'):hasExistingPlan?(lang==='en'?'Creates a new addendum without changing or overwriting the existing plan.':'ينشئ خطة إلحاقية برقم جديد دون تعديل الخطة السابقة أو الكتابة عليها.'):(lang==='en'?'Open the plan form after saving so the doctor can complete and approve it.':'يفتح نموذج الخطة بعد الحفظ ليكمله الطبيب ثم يعتمده ويرسله للإدارة');
     if(vatField)vatField.hidden=true;if(vatInput)vatInput.checked=false;
   }
 }

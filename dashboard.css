@@ -1341,3 +1341,6 @@ html[data-theme="dark"] .lab-teeth-line{color:#9fe0c4}
 html[data-theme="dark"] .users-list li{background:#13221c;border-color:#2f4a40}
 html[data-theme="dark"] .users-list li.is-disabled{background:#2a1513}
 html[data-theme="dark"] .users-list small,html[data-theme="dark"] .users-list-note{color:#a9bcb3}
+
+.completion-choice.is-suggested{border-color:#e8b923;background:#fffbea}
+html[data-theme="dark"] .completion-choice.is-suggested{border-color:#b8921d;background:#2b2613}
