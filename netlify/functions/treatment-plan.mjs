@@ -2,11 +2,12 @@ import { getStore } from '@netlify/blobs';
 import { createHash } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
+import { lazyStore } from './lib/lazy-store.mjs';
 
 const headers = apiHeaders('GET,PUT,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
-const store = getStore({ name: 'clinic-treatment-plans', consistency: 'strong' });
-const registryStore = getStore({ name: 'clinic-treatment-plan-registry', consistency: 'strong' });
+const store = lazyStore({ name: 'clinic-treatment-plans', consistency: 'strong' });
+const registryStore = lazyStore({ name: 'clinic-treatment-plan-registry', consistency: 'strong' });
 const hash = value => createHash('sha256').update(String(value)).digest('hex');
 const cleanText = (value, max = 500) => String(value ?? '').trim().slice(0, max);
 const cleanNumber = (value, min = 0, max = 10_000_000) => {

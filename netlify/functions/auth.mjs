@@ -160,6 +160,16 @@ async function sessionFrom(request) {
   }
   return { token: raw, ...session };
 }
+async function endUserSessions(sessions, username) {
+  let ended = 0;
+  for await (const page of sessions.list({ prefix: 'sessions/', paginate: true })) {
+    for (const blob of page.blobs || []) {
+      const record = await sessions.get(blob.key, { type: 'json', consistency: 'strong' });
+      if (record?.user?.username === username) { await sessions.delete(blob.key); ended += 1; }
+    }
+  }
+  return ended;
+}
 const sessionCookie = value => `${COOKIE}=${value}; Path=/; Max-Age=${Math.floor(SESSION_MAX_MS / 1000)}; HttpOnly; Secure; SameSite=Lax`;
 const clearCookie = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 
@@ -229,6 +239,16 @@ export default async request => {
   }
   const session = await sessionFrom(request);
   if (!session) return reply({ error: 'Authentication required' }, 401, { 'set-cookie': clearCookie });
+  if (request.method === 'POST' && action === 'logout-all') {
+    // Ends every session of one account. A user may end their own sessions;
+    // only an admin may end another account's sessions.
+    const body = await json(request);
+    const target = cleanUsername(body.username) || session.user.username;
+    if (target !== session.user.username && session.user.role !== 'admin') return reply({ error: 'Admin role required' }, 403);
+    const ended = await endUserSessions(store('clinic-dashboard-auth-sessions'), target);
+    const self = target === session.user.username;
+    return reply({ ok: true, username: target, ended }, 200, self ? { 'set-cookie': clearCookie } : {});
+  }
   if (request.method === 'POST' && action === 'change-password') {
     if (session.user.role !== 'admin') return reply({ error: 'Admin role required' }, 403);
     const body = await json(request);
@@ -256,4 +276,4 @@ export default async request => {
   return reply({ error: 'Unsupported action' }, 400);
 };
 
-export const __test = { idleProtectionPaused, riyadhHour, IDLE_MS, SESSION_MAX_MS, createPasswordCredential, storedPasswordMatches };
+export const __test = { endUserSessions, idleProtectionPaused, riyadhHour, IDLE_MS, SESSION_MAX_MS, createPasswordCredential, storedPasswordMatches };

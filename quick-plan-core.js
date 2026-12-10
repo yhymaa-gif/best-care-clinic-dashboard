@@ -35,6 +35,33 @@ export function normalizeToothNumber(value, system = 'universal') {
   if (system === 'fdi' && /^[1-4][1-8]$/.test(raw)) return raw;
   return null;
 }
+// Whole-arch procedures (cleaning, trays, referrals) have no single tooth. They
+// are stored with a jaw scope in the tooth field instead of a fake tooth number.
+export const JAW_SCOPES = ['UPPER', 'LOWER', 'FULL'];
+export const JAW_SCOPE_PROCEDURE_IDS = new Set([
+  'examination', 'cbct-scan', 'cleaning-standard', 'cleaning-gbt', 'periodontal-treatment',
+  'smile-analysis', 'smile-design', 'whitening-trays', 'removable-denture', 'night-guard', 'ortho-referral'
+]);
+const JAW_SCOPE_WORDS = {
+  upper: 'UPPER', 'upper jaw': 'UPPER', 'upper arch': 'UPPER', 'علوي': 'UPPER', 'الفك العلوي': 'UPPER', 'فوق': 'UPPER',
+  lower: 'LOWER', 'lower jaw': 'LOWER', 'lower arch': 'LOWER', 'سفلي': 'LOWER', 'الفك السفلي': 'LOWER', 'تحت': 'LOWER',
+  full: 'FULL', 'full mouth': 'FULL', all: 'FULL', both: 'FULL', 'كامل': 'FULL', 'الكل': 'FULL', 'الفكين': 'FULL', 'كل الاسنان': 'FULL', 'كل الأسنان': 'FULL'
+};
+export const allowsJawScope = procedureId => JAW_SCOPE_PROCEDURE_IDS.has(String(procedureId || '').trim().toLowerCase());
+export function normalizeJawScope(value) {
+  const raw = String(value ?? '').trim().replace(/\s+/g, ' ');
+  return JAW_SCOPES.includes(raw.toUpperCase()) ? raw.toUpperCase() : (JAW_SCOPE_WORDS[raw.toLowerCase()] || null);
+}
+export const isJawScope = value => JAW_SCOPES.includes(String(value ?? ''));
+export function normalizeToothOrScope(value, system = 'universal', procedureId = '') {
+  const tooth = normalizeToothNumber(value, system);
+  if (tooth) return tooth;
+  return allowsJawScope(procedureId) ? normalizeJawScope(value) : null;
+}
+const JAW_SCOPE_LABELS = { UPPER: ['الفك العلوي', 'Upper arch'], LOWER: ['الفك السفلي', 'Lower arch'], FULL: ['كامل الفم', 'Full mouth'] };
+export const toothLabel = (value, language = 'en') => isJawScope(value)
+  ? JAW_SCOPE_LABELS[value][language === 'ar' ? 0 : 1]
+  : (language === 'ar' ? `السن ${value}` : `Tooth #${value}`);
 
 function distanceOne(left, right) {
   if (Math.abs(left.length - right.length) > 1) return false;
@@ -75,13 +102,22 @@ export function parseQuickEntry(input, catalog, numberingSystem = 'universal') {
     const trailing = /#?(\d{1,2})\s*$/.exec(text);
     const leading = /^\s*#?(\d{1,2})(?:\s+|(?=[A-Za-z\u0600-\u06ff]))/.exec(text);
     const located = trailing || leading;
-    const toothNumber = located ? normalizeToothNumber(located[1], numberingSystem) : null;
-    const procedureText = trailing
+    let toothNumber = located ? normalizeToothNumber(located[1], numberingSystem) : null;
+    let procedureText = trailing
       ? text.slice(0, trailing.index).trim()
       : leading
         ? text.slice(leading[0].length).trim()
         : text.trim();
-    const matched = matchProcedure(procedureText, catalog);
+    let matched = matchProcedure(procedureText, catalog);
+    if (!located) {
+      // "GBT", "GBT upper", "تنظيف علوي": a whole-arch procedure needs no tooth.
+      const scoped = /^(.*?)[\s\-–—:]+([A-Za-z\u0600-\u06ff]+(?:\s[A-Za-z\u0600-\u06ff]+)?)$/.exec(procedureText);
+      const scope = scoped ? normalizeJawScope(scoped[2]) : null;
+      const scopedMatch = scope ? matchProcedure(scoped[1].trim(), catalog) : null;
+      if (scopedMatch?.procedure && allowsJawScope(scopedMatch.procedure.id)) {
+        matched = scopedMatch; procedureText = scoped[1].trim(); toothNumber = scope;
+      } else if (matched.procedure && allowsJawScope(matched.procedure.id)) toothNumber = 'FULL';
+    }
     const procedure = matched.procedure;
     return {
       index,
@@ -153,7 +189,7 @@ export function reconcileQuickPlanItems(previousItems, parsedItems, deletedSourc
   return { items: result, deletedSourceKeys: [...deleted] };
 }
 
-const itemLabel = item => `Tooth #${item.toothNumber} — ${item.officialNameEn || item.officialName || item.procedureName || item.procedureId}`;
+const itemLabel = item => `${toothLabel(item.toothNumber)} — ${item.officialNameEn || item.officialName || item.procedureName || item.procedureId}`;
 const numberingLabel = system => system === 'fdi' ? 'FDI two-digit tooth numbering' : 'Universal tooth numbering (#01–#32)';
 // Keep clinical ordering bound to stable procedure IDs/codes. Labels such as
 // "implant uncovering" (كشف الزراعة) and "implant digital scan" contain words
@@ -206,12 +242,17 @@ export function generatePatientFileSummary(items, numberingSystem = 'fdi', patie
     const rows = new Map();
     for (const item of source) {
       const key = item.procedureId;
-      if (!rows.has(key)) rows.set(key, { label: procedureDisplayLabel(item, language), teeth: [] });
-      rows.get(key).teeth.push(String(item.toothNumber));
+      if (!rows.has(key)) rows.set(key, { label: procedureDisplayLabel(item, language), teeth: [], scopes: [] });
+      rows.get(key)[isJawScope(item.toothNumber) ? 'scopes' : 'teeth'].push(String(item.toothNumber));
     }
     return [...rows.values()];
   };
-  const rowText = source => groupedRows(source).map(row => language === 'ar' ? `${row.label}: الأسنان ${row.teeth.join('، ')} (العدد ${row.teeth.length})` : `${row.label}: teeth ${row.teeth.join(', ')} (count ${row.teeth.length})`).join(language === 'ar' ? '؛ ' : '; ');
+  const rowText = source => groupedRows(source).map(row => {
+    const parts = [];
+    if (row.teeth.length) parts.push(language === 'ar' ? `الأسنان ${row.teeth.join('، ')} (العدد ${row.teeth.length})` : `teeth ${row.teeth.join(', ')} (count ${row.teeth.length})`);
+    if (row.scopes.length) parts.push(row.scopes.map(scope => toothLabel(scope, language)).join(language === 'ar' ? '، ' : ', '));
+    return `${row.label}: ${parts.join(language === 'ar' ? '، ' : ', ')}`;
+  }).join(language === 'ar' ? '؛ ' : '; ');
   const name = String(patient?.name || '').trim();
   const age = Number(patient?.age) > 0 ? Number(patient.age) : 0;
   const mrn = String(patient?.mrn || '').trim();
@@ -250,7 +291,7 @@ export function generateWhatsAppText(items, numberingSystem = 'universal') {
   const ordered = orderTreatmentItems(items);
   const sections = TREATMENT_PHASES.map(phase => {
     const phaseItems = ordered.filter(item => treatmentPhase(item?.category) === phase.id);
-    return phaseItems.length ? `${phase.en}\n${phaseItems.map(item => `#${item.toothNumber} – ${item.procedureCode || item.officialName || item.procedureId}`).join('\n')}` : '';
+    return phaseItems.length ? `${phase.en}\n${phaseItems.map(item => `${isJawScope(item.toothNumber) ? toothLabel(item.toothNumber) : `#${item.toothNumber}`} – ${item.procedureCode || item.officialName || item.procedureId}`).join('\n')}` : '';
   }).filter(Boolean).join('\n\n');
   return `${DRAFT_NOTICE}\n\nTreatment Plan\nTooth numbering: ${numberingLabel(numberingSystem)}\n${sections}`;
 }
