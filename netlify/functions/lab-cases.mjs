@@ -28,12 +28,18 @@ const allowedStatuses = new Set([
 const terminalStatuses = new Set(['delivered_patient', 'cancelled']);
 const labStartedStatuses = new Set(['sent', 'in_production', 'ready_at_lab', 'received_clinic', 'delivered_coordination', 'delivered_patient', 'needs_adjustment', 'returned_lab']);
 
+// Optional teeth for a lab item (FDI, universal 01-32, or a whole arch).
+const cleanTeeth = value => {
+  const teeth = [...new Set((Array.isArray(value) ? value : []).map(tooth => String(tooth || '').trim().toUpperCase()).filter(tooth => /^(?:[1-4][1-8]|0[1-9]|[12]\d|3[0-2]|UPPER|LOWER|FULL)$/.test(tooth)))].slice(0, 32);
+  return teeth.length ? { teeth } : {};
+};
 const cleanItems = items => (Array.isArray(items) ? items : [])
   .slice(0, 20)
   .map(item => ({
     code: cleanText(item?.code, 60),
     name: cleanText(item?.name, 120),
-    quantity: Math.max(1, Math.min(99, Math.round(Number(item?.quantity) || 1)))
+    quantity: Math.max(1, Math.min(99, Math.round(Number(item?.quantity) || 1))),
+    ...cleanTeeth(item?.teeth)
   }))
   .filter(item => item.name);
 
