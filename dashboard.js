@@ -699,12 +699,14 @@ async function logoutAllDevices(){
   lockApp(lang==='en'?`Signed out from all devices (${ended}).`:`تم تسجيل الخروج من كل الأجهزة (${ended}).`);
   $('authUsername')?.focus();
 }
-function labelLogoutAllButton(button=$('logoutAllBtn')){if(button)button.textContent=lang==='en'?'⎋ Sign out from all devices':'⎋ تسجيل الخروج من كل الأجهزة'}
+function labelLogoutAllButton(button=$('logoutAllBtn')){if(button)button.textContent=lang==='en'?'⎋ Sign out from all devices':'⎋ تسجيل الخروج من كل الأجهزة';const modern=document.querySelector('[data-modern-action="logout-all"]');if(modern)modern.innerHTML=`<span aria-hidden="true">⎋</span><span><strong>${lang==='en'?'Sign out from all devices':'تسجيل الخروج من كل الأجهزة'}</strong><small>${lang==='en'?'Ends this account on every device':'ينهي هذا الحساب على كل الأجهزة'}</small></span>`}
 function mountLogoutAllButton(){
   const anchor=$('logoutBtn');if(!anchor||$('logoutAllBtn'))return;
   const button=document.createElement('button');button.id='logoutAllBtn';button.type='button';
   labelLogoutAllButton(button);
   button.addEventListener('click',logoutAllDevices);anchor.insertAdjacentElement('afterend',button);
+  const modernLogout=document.querySelector('[data-modern-action="logout"]');
+  if(modernLogout&&!document.querySelector('[data-modern-action="logout-all"]')){const modern=modernLogout.cloneNode(false);modern.dataset.modernAction='logout-all';modern.removeAttribute('id');modernLogout.insertAdjacentElement('afterend',modern);labelLogoutAllButton(button)}
 }
 function isProtectedWorkWindow(value=Date.now()){const hour=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',hour:'2-digit',hourCycle:'h23'}).format(new Date(value)));return hour>=14&&hour<23}
 function startAuthIdleProtection(){if(window.__authIdleStarted)return;window.__authIdleStarted=true;const touch=()=>{authLastActivity=Date.now()};['click','keydown','touchstart','pointermove'].forEach(type=>window.addEventListener(type,touch,{passive:true}));setInterval(async()=>{if(!authLastActivity)return;if(isProtectedWorkWindow()){authLastActivity=Date.now()}else if(Date.now()-authLastActivity>=72*60*60*1000){try{await authRequest('?action=logout',{method:'POST'})}finally{lockApp();return}}if(Date.now()-authKeepAliveAt>10*60*1000){authKeepAliveAt=Date.now();try{const {response}=await authRequest('?action=session');if(response.status===401)lockApp()}catch{}}},60000)}
@@ -4933,6 +4935,7 @@ function handleModernAdminAction(action){
   if(action==='sound'){$('soundAlertsBtn')?.click();return}
   if(action==='export'){$('exportBtn')?.click();return}
   if(action==='logout'){$('logoutBtn')?.click();return}
+  if(action==='logout-all'){logoutAllDevices();return}
   if(action==='classic'){applyAdminLayout('classic',{save:true});toast(lang==='en'?'Classic interface':'الواجهة الكلاسيكية',lang==='en'?'The previous administration layout is active.':'تمت العودة إلى تصميم الإدارة المعتاد.')}
 }
 function openAppointmentEntryPage(){location.href=`./appointment-entry.html?date=${encodeURIComponent(selectedDate||today())}&clinic=${encodeURIComponent(ACTIVE_CLINIC_ID)}`}
