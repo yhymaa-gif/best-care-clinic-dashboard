@@ -12,6 +12,7 @@ const APP_SHELL=[
   './nurse.html',
   './nurse.css',
   './nurse.js',
+  './lab-v2.js',
   './assets/v2/logo-gold.png',
   './assets/v2/logo-white.png',
   './dashboard.js',

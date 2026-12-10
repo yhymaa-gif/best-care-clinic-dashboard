@@ -80,3 +80,39 @@ test('الخطة السريعة بواجهة المسودة ترسل عبر ال
   assert.match(logic,/window\.BestCareQuickPlan=Component;/);
   for(const file of ['ui-v2-quickplan-logic.js','ui-v2-quickplan.js'])assert.ok(worker.includes(`'./${file}'`),file);
 });
+
+test('صفحة الممرضة قراءة فقط وتربط الخطة برقم الملف وحده',async()=>{
+  const [page,script,worker]=await Promise.all([read('nurse.html'),read('nurse.js'),read('service-worker.js')]);
+  assert.match(page,/<main id="nurseRoot" class="v2-root"/);
+  assert.doesNotMatch(page,/<script>[^<]/);
+  assert.doesNotMatch(script,/method:\s*'(POST|PUT|PATCH|DELETE)'/);
+  assert.doesNotMatch(script,/setInterval|localStorage|paymentItems|unitPrice|amountCents/);
+  assert.match(script,/latest\.get\(normalizeFile\(p\.file\)\)/);
+  assert.match(script,/const noFile = zeroFile\(p\.file\), plan = noFile \? null :/);
+  for(const file of ['nurse.html','nurse.css','nurse.js','lab-v2.js'])assert.ok(worker.includes(`'./${file}'`),file);
+});
+
+test('المعمل بواجهة المسودة يغيّر المرحلة عبر مسار lab.js الحالي فقط',async()=>{
+  const [page,layer,lab]=await Promise.all([read('lab.html'),read('lab-v2.js'),read('lab.js')]);
+  assert.match(page,/<main id="labV2" class="v2-root"/);
+  assert.doesNotMatch(layer,/fetch\(|XMLHttpRequest|\/api\//);
+  assert.match(lab,/window\.BestCareLabBridge=Object\.freeze\(\{/);
+  assert.match(lab,/setStatus\(id,status\)\{if\(!statusOrder\.includes\(status\)\|\|!cases\.some\(row=>row\.id===id\)\)return Promise\.resolve\(\);return changeStatus\(/);
+  assert.match(layer,/const NEXT = \['sent', 'in_production', 'ready_at_lab', 'received_clinic', 'delivered_patient', '', 'returned_lab'\]/);
+});
+
+test('المستخدمون بواجهة المسودة: القائمة والإيقاف للإدارة فقط عبر الجسر، وبلا زر إعادة تعيين وهمي',async()=>{
+  const [dashboard,script,templates]=await Promise.all([read('dashboard.js'),read('ui-v2.js'),read('ui-v2-templates.js')]);
+  assert.match(dashboard,/async listUsers\(\)\{if\(authUser\?\.role!=='admin'\)return\[\];/);
+  assert.match(dashboard,/async setUserDisabled\(username,disabled\)\{if\(authUser\?\.role!=='admin'\)return false;/);
+  assert.match(script,/saveNew:\(\)=>doc\.getElementById\('saveUserBtn'\)\?\.click\(\)/);
+  assert.doesNotMatch(templates,/u\.reset/);
+});
+
+test('شاشة الدخول بواجهة المسودة تستخدم حقول الدخول الحقيقية ولا تدّعي دخولًا برمز غير مربوط',async()=>{
+  const [script,engine]=await Promise.all([read('ui-v2.js'),read('ui-v2-engine.js')]);
+  assert.match(script,/u\.appendChild\(user\)/);
+  assert.match(script,/submit:\(\)=>\{if\(mode==='otp'\)return;go\.click\(\)\}/);
+  assert.doesNotMatch(script,/\.value\s*=\s*['"`][^'"`]+['"`];?\s*\/\/\s*password/i);
+  assert.match(engine,/if\(!old\.hasAttribute\('data-keep'\)\)morph\(/);
+});

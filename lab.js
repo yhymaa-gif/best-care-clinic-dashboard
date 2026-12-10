@@ -173,6 +173,7 @@ const $=id=>document.getElementById(id);
     }
     function displayLab(item){return item.labName==='other'?(item.customLabName||(lang==='en'?'Other laboratory':'معمل آخر')):(item.labName||'—')}
     function render(){
+      queueMicrotask(()=>window.dispatchEvent(new Event('bestcare:lab-render')));
       const active=cases.filter(item=>!terminalStatuses.has(item.status));
       $('activeCount').textContent=active.length;
       $('sentCount').textContent=active.filter(item=>['sent','in_production','ready_at_lab','returned_lab'].includes(item.status)).length;
@@ -240,6 +241,11 @@ const $=id=>document.getElementById(id);
         cases=cases.map(row=>row.id===item.id?data.case:row);render();
       }catch(error){item.status=previous;render();$('errorBox').hidden=false;$('errorBox').textContent=apiError(error,'تعذر تحديث الحالة','Could not update laboratory status.')}
     }
+    /* جسر واجهة المسودة: لقطة قراءة من الحالات المحمّلة، وتغيير الحالة يمر بـ changeStatus نفسها (PATCH الحالي). */
+    window.BestCareLabBridge=Object.freeze({
+      snapshot(){return {lang,loading,cases:cases.map(item=>({id:item.id,status:item.status,patientName:String(item.patient?.name||''),patientFile:String(item.patient?.file||''),clinicName:String(item.clinicName||''),doctorName:String(item.doctorName||''),lab:displayLab(item),items:(item.items||[]).map(entry=>({name:String(entry.name||''),quantity:Number(entry.quantity||1),teeth:Array.isArray(entry.teeth)?entry.teeth.slice():[]})),shade:String(item.shade||''),material:String(item.material||''),sentAt:Number(item.sentAt||0),expectedAt:Number(item.expectedAt||0),updatedAt:Number(item.updatedAt||0)}))}},
+      setStatus(id,status){if(!statusOrder.includes(status)||!cases.some(row=>row.id===id))return Promise.resolve();return changeStatus({dataset:{caseId:id},value:status})}
+    });
     async function deleteCase(button){
       const item=cases.find(row=>row.id===button.dataset.deleteCase);if(!item)return;
       const patient=item.patient?.name||(lang==='en'?'patient':'المريض');

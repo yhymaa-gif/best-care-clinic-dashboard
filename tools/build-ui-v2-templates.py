@@ -116,6 +116,14 @@ h=h[:a]+h[b:]
 k=h.rfind('<span style="margin-top: auto;');e=h.find('</span>',k);assert k>0
 h=h[:h.find('>',k)+1]+'{{foot}}'+h[e:]
 out['users']=h
+# ---- المعمل ضمن مسار التنسيق ----
+css,h=parts('Lab');styles.append(css)
+h=must(h,'width: 1040px; height: 1080px; box-sizing: border-box; padding: 20px;','max-width: 1040px; margin: 0 auto; box-sizing: border-box; padding: 20px;')
+h=must(h,'اليوم الخميس 10/12 · كل حالة مربوطة بسنّها في خطة المريض · بيانات تجريبية','{{subLine}}')
+h=must(h,'<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">','<div class="v2g-five" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">')
+h=must(h,'<div style="display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; align-items: center; padding: 12px 14px;','<div class="v2g-lab" style="display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; align-items: center; padding: 12px 14px;')
+h=must(h,'<div style="margin-top: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">','<div class="v2g-four" style="margin-top: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">')
+out['lab']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
 css=re.sub(r'body\{margin:0\}|button\{font-family:inherit;cursor:pointer\}','',css)
