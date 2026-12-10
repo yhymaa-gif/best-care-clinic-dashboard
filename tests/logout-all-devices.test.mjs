@@ -32,6 +32,8 @@ test('logout-all is authenticated, admin-gated for other accounts, bilingual and
   const ui = await readFile(new URL('../dashboard.js', import.meta.url), 'utf8');
   assert.match(ui, /تسجيل الخروج من كل الأجهزة/);
   assert.match(ui, /Sign out from all devices/);
+  assert.match(ui, /if\(action==='logout-all'\)\{logoutAllDevices\(\);return\}/);
+  assert.match(ui, /modern\.dataset\.modernAction='logout-all'/);
   assert.match(ui, /if\(!confirm\(lang==='en'\?'Sign out this account from ALL devices/);
   assert.match(ui, /\$\('logoutBtn'\)\.addEventListener\('click',logoutApp\);mountLogoutAllButton\(\);/);
 });
