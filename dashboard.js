@@ -5115,6 +5115,51 @@ function suggestedTimes(){
     end:`${String(Math.floor(finish/60)).padStart(2,'0')}:${String(finish%60).padStart(2,'0')}`
   };
 }
+// Patient entry: tidy what was typed, and fill empty fields from the patient's
+// existing record by file number or national ID (read-only lookup). Typed
+// values are never overwritten, and records are never merged by name or mobile.
+function tidyPatientName(value){
+  let name=String(value||'').replace(/[‎‏‪-‮ـ]/g,'').replace(/[ً-ْٰ]/g,'').replace(/[،,.;:]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!/[؀-ۿ]/.test(name))name=name.toLowerCase().replace(/(^|[\s'-])([a-z])/g,(match,space,letter)=>space+letter.toUpperCase());
+  return name.slice(0,120);
+}
+function setPatientFormNote(message,tone=''){
+  let note=$('patientFormAutoNote');
+  if(!note){note=document.createElement('p');note.id='patientFormAutoNote';note.className='patient-form-auto-note';note.setAttribute('aria-live','polite');$('savePatientBtn')?.insertAdjacentElement('beforebegin',note)}
+  note.textContent=message||'';note.hidden=!message;note.dataset.tone=tone;
+}
+function tidyPatientFormField(id){
+  const input=$(id);if(!input||!input.value.trim())return;
+  const before=input.value;
+  const after=id==='fName'?tidyPatientName(before):id==='fPhone'?(normalizeSearchPhone(before)||before.trim()):id==='fNationalId'?toLatinDigits(before).replace(/\D/g,''):id==='fFile'?toLatinDigits(before).replace(/\D/g,''):before;
+  if(after!==before){input.value=after;updatePatientFormReadiness()}
+}
+let patientAutofillGeneration=0;
+async function autofillPatientFromRecord(){
+  if(editingId)return;
+  const file=normalizeDirectoryFile($('fFile').value),national=normalizeDirectoryNationalId($('fNationalId').value);
+  const lookup=/^\d{10}$/.test(national)?{type:'national',value:national}:file?{type:'file',value:file}:null;
+  if(!lookup)return;
+  const generation=++patientAutofillGeneration;
+  try{
+    const clinic=authUser?.role==='admin'?'all':ACTIVE_CLINIC_ID;
+    const response=await request(`${PATIENT_LOOKUP_API}?type=${lookup.type}&value=${encodeURIComponent(lookup.value)}&clinic=${encodeURIComponent(clinic)}`,{cache:'no-store'},15000);
+    const data=await response.json().catch(()=>({}));
+    if(generation!==patientAutofillGeneration||editingId||!response.ok)return;
+    const records=[...new Map((data.matches||[]).map(match=>[`${normalizeDirectoryFile(match.patient?.file)}|${normalizeDirectoryNationalId(match.patient?.nationalId)}`,match.patient])).values()].filter(Boolean);
+    if(records.length!==1){if(records.length>1)setPatientFormNote(lang==='en'?'More than one record matches — enter the details manually.':'أكثر من سجل يطابق — أدخل البيانات يدويًا.','warn');return}
+    const record=records[0],filled=[];
+    const fill=(id,value,label)=>{const input=$(id);if(input&&!input.value.trim()&&value){input.value=value;filled.push(label)}};
+    fill('fName',tidyPatientName(record.name),lang==='en'?'name':'الاسم');
+    fill('fFile',normalizeDirectoryFile(record.file),lang==='en'?'file':'الملف');
+    fill('fPhone',normalizeSearchPhone(record.phone),lang==='en'?'mobile':'الجوال');
+    fill('fNationalId',normalizeDirectoryNationalId(record.nationalId),lang==='en'?'national ID':'الهوية');
+    const typedName=tidyPatientName($('fName').value),recordName=tidyPatientName(record.name);
+    if(recordName&&typedName&&typedName!==recordName&&!filled.length)setPatientFormNote(lang==='en'?`The record for this ${lookup.type==='file'?'file':'ID'} is under “${recordName}”. Check the name.`:`سجل ${lookup.type==='file'?'هذا الملف':'هذه الهوية'} باسم «${recordName}». تأكد من الاسم.`,'warn');
+    else if(filled.length)setPatientFormNote(lang==='en'?`Filled from the patient record: ${filled.join(', ')}`:`عُبّئ من سجل المريض: ${filled.join('، ')}`,'ok');
+    updatePatientFormReadiness();
+  }catch(error){console.warn('Patient autofill lookup failed',error)}
+}
 function updatePatientFormReadiness(){
   const button=$('savePatientBtn');if(!button)return;
   if(editingId){button.classList.remove('patient-form-ready');button.textContent=tr('saveChanges');return}
@@ -5126,6 +5171,7 @@ function updatePatientFormReadiness(){
 }
 function resetPatientForm(focusName=false){
   editingId=null;
+  patientAutofillGeneration+=1;setPatientFormNote('');
   const suggested=suggestedTimes();
   $('patientFormTitle').textContent=tr('addNewPatient');
   $('patientFormMode').textContent=tr('add');
@@ -5330,7 +5376,7 @@ function queuePatientDirectoryCorrection(existing,item){
 }
 async function savePatient(){
   const rawName=$('fName').value.trim();
-  const normalizedName=rawName.replace(/\s+/g,' ');
+  const normalizedName=tidyPatientName(rawName);
   const fileNumber=toLatinDigits($('fFile').value).replace(/\D/g,'').slice(0,40);
   const phoneDigits=normalizeSearchPhone($('fPhone').value);
   const nationalDigits=toLatinDigits($('fNationalId').value).replace(/\D/g,'');
@@ -6476,6 +6522,7 @@ $('resetPatientBtn').addEventListener('click',()=>resetPatientForm(true));
 $('cancelEditBtn').addEventListener('click',()=>resetPatientForm(false));
 $('patientFormCard').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName!=='SELECT'){event.preventDefault();savePatient()}});
 [$('fName'),$('fFile'),$('fPhone'),$('fNationalId')].forEach(input=>input?.addEventListener('input',updatePatientFormReadiness));
+['fName','fFile','fPhone','fNationalId'].forEach(id=>$(id)?.addEventListener('blur',()=>{tidyPatientFormField(id);if(id==='fFile'||id==='fNationalId')autofillPatientFromRecord()}));
 $('patientIdentitySearchInput').addEventListener('input',()=>{patientIdentityDisplayLimit=120;renderPatientIdentitySearch();schedulePatientIdentityRemoteSearch()});
 $('patientDirectoryReviewFilter')?.addEventListener('click',()=>{patientDirectoryReviewOnly=!patientDirectoryReviewOnly;patientIdentityDisplayLimit=120;renderPatientIdentitySearch()});
 $('patientIdentitySearchResults').addEventListener('click',event=>{
