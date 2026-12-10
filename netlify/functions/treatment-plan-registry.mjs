@@ -3,11 +3,12 @@ import { createHash } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { isPlaceholderFileAlias, normalizePatientNationalId, normalizePatientPhone, patientIdentityKeys } from './lib/patient-identity.mjs';
 import { hydrateTreatmentPlanRegistry } from './lib/treatment-plan-history.mjs';
+import { lazyStore } from './lib/lazy-store.mjs';
 
 const headers = apiHeaders('GET,POST,PUT,DELETE,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
-const store = getStore({ name: 'clinic-treatment-plan-registry', consistency: 'strong' });
-const planStore = getStore({ name: 'clinic-treatment-plans', consistency: 'strong' });
+const store = lazyStore({ name: 'clinic-treatment-plan-registry', consistency: 'strong' });
+const planStore = lazyStore({ name: 'clinic-treatment-plans', consistency: 'strong' });
 const hash = value => createHash('sha256').update(String(value)).digest('hex');
 const validClinic = value => /^clinic-([1-9]|1[0-5])$/.test(value || '');
 const cleanText = (value, max = 120) => String(value ?? '').trim().slice(0, max);
