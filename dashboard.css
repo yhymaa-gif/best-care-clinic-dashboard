@@ -343,7 +343,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 body.view-clinic button:focus-visible,body.view-clinic a:focus-visible,body.view-clinic input:focus-visible,body.view-clinic select:focus-visible{outline-color:rgba(49,95,133,.38)}
 .settings-menu{z-index:90;max-height:min(72vh,560px);overflow:auto;padding:9px;border-color:#d9e7df;box-shadow:0 24px 60px rgba(17,61,44,.2);animation:menuReveal .16s ease-out}
 .settings-menu button{min-height:39px;border-radius:10px}
-.settings-menu #logoutBtn{margin-top:7px;border-top:1px solid #e5ece8;border-radius:0 0 10px 10px;color:#8c3340}
+.settings-menu #logoutBtn{margin-top:7px;border-top:1px solid #e5ece8;border-radius:0;color:#8c3340}.settings-menu #logoutAllBtn{min-height:44px;border-radius:0 0 10px 10px;color:#8c3340;font-weight:700}
 @keyframes menuReveal{from{opacity:0;transform:translateY(-5px) scale(.985)}to{opacity:1;transform:none}}
 .modal.open{animation:modalShadeIn .16s ease-out}.modal.open .modal-card{animation:modalCardIn .2s cubic-bezier(.2,.72,.2,1)}
 @keyframes modalShadeIn{from{background:rgba(14,42,31,0)}}@keyframes modalCardIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
