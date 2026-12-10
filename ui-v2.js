@@ -272,7 +272,7 @@ if(roleOptions&&TPL.entry){
     const picks={
       rec:()=>go(`./index.html?view=admin&desk=reception&clinic=${clinic}`),
       adm:()=>{const button=roleOptions.querySelector(`[data-role-view="${s.role==='admin'?'admin':'clinic'}"]`);if(button)button.click();else go(`./index.html?view=${s.role==='admin'?'admin':'clinic'}&clinic=${clinic}`)},
-      nurse:()=>go(`./quick-plan.html?clinic=${clinic}`),
+      nurse:()=>go(`./nurse.html?clinic=${clinic}`),
       view:()=>{window.open(`./waiting-display.html?clinic=${clinic}`,'bestcareWaitingDisplay')}
     };
     const role=(key,tn)=>({title:L[key][0],desc:L[key][1],tone:tn,on:cur===key,isRec:key==='rec',isAdm:key==='adm',isNurse:key==='nurse',isView:key==='view',bd:cur===key?tn:'#e3ebe7',bg:cur===key?'#f4faf7':'#ffffff',pick:picks[key]});

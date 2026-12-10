@@ -96,6 +96,12 @@ box='display: flex; align-items: center; min-height: 52px; padding: 0 16px; bord
 h=h[:i]+f'<label style="{lab}">{{{{userLabel}}}}<span data-keep="username" style="{box}"></span></label><label style="{lab}">{{{{passLabel}}}}<span data-keep="password" style="{box}"></span></label><span role="alert" style="min-height: 20px; font-size: 13px; font-weight: 700; color: #b3261e">{{{{error}}}}</span>'+h[j:]
 h=must(h,'box-shadow: 0 12px 24px rgba(23,99,68,.28)">{{cta}}</button>','box-shadow: 0 12px 24px rgba(23,99,68,.28)" onClick="{{ submit }}">{{cta}}</button>')
 out['login']=h
+# ---- صفحة الممرضة ----
+css,h=parts('Nurse');styles.append(css)
+h=must(h,'width: 820px; height: 900px; box-sizing: border-box; padding: 20px;','max-width: 820px; min-height: 100vh; margin: 0 auto; box-sizing: border-box; padding: 20px;')
+h=must(h,'٣) أدخلي الخطة · بيانات تجريبية</span>','٣) أدخلي الخطة{{stateLine}}</span>')
+h=must(h,'<div style="display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 200px;','<div class="v2g-nurse" style="display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 200px;')
+out['nurse']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
 css=re.sub(r'body\{margin:0\}|button\{font-family:inherit;cursor:pointer\}','',css)
