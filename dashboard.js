@@ -1,6 +1,8 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
+/* واجهة v2: طبقة عرض مطابقة لمسودة التصميم (ملفات محلية، بلا استدعاءات خادم) */
+(()=>{const V='20261210-ui-v2';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);const sc=document.createElement('script');sc.src=`./ui-v2.js?v=${V}`;sc.defer=true;document.head.append(sc)})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
