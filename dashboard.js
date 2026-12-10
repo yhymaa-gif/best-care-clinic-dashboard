@@ -5015,7 +5015,8 @@ function renderPaymentPanel(){
     const items=Array.isArray(p.paymentItems)?p.paymentItems:[];
     const details=items.length?`<div class="payment-items-summary">${items.map(item=>`<span class="payment-item-chip${item.free?' free':''}">${escapeHtml(procedureDisplayName(item.name,item.code))} ×${Number(item.quantity||1)}${item.free?` · ${lang==='en'?'Free':'مجاني'}`:''}</span>`).join('')}</div>`:`<p>${escapeHtml(p.paymentAction||(lang==='en'?'Payment action':'إجراء دفع'))}</p>`;
     const discount=`${p.paymentNote?`<p class="payment-guidance-note">🧭 ${lang==='en'?'Note':'توجيه'}: ${escapeHtml(p.paymentNote)}</p>`:''}${p.paymentDiscount?`<p class="payment-discount-note">🏷 ${lang==='en'?'Discount':'الخصم'}: ${escapeHtml(p.paymentDiscount)}</p>`:''}`;
-    return `<article class="payment-item ${stage}"><div><strong>💳 ${escapeHtml(firstName(p.name))} — ${escapeHtml(p.file||(lang==='en'?'No file number':'بدون رقم ملف'))}</strong>${details}${discount}<small>${p.paymentRequestedAt?new Date(Number(p.paymentRequestedAt)).toLocaleString(lang==='en'?'en-GB':'ar-SA'):''}</small></div>${controls}</article>`;
+    const stageLabel=(lang==='en'?{requested:'New request',received:'Received — awaiting payment',completed:'Paid'}:{requested:'طلب جديد',received:'مستلم — بانتظار الدفع',completed:'مدفوع'})[stage]||'';
+    return `<article class="payment-item ${stage}"><div>${stageLabel?`<span class="payment-stage-badge">${escapeHtml(stageLabel)}</span>`:''}<strong>💳 ${escapeHtml(firstName(p.name))} — ${escapeHtml(p.file||(lang==='en'?'No file number':'بدون رقم ملف'))}</strong>${details}${discount}<small>${p.paymentRequestedAt?new Date(Number(p.paymentRequestedAt)).toLocaleString(lang==='en'?'en-GB':'ar-SA'):''}</small></div>${controls}</article>`;
   }).join(''):`<div class="payment-empty">${lang==='en'?'No pending payment actions.':'لا توجد إجراءات دفع معلقة.'}</div>`;
 }
 function mountAdminQuickPlanInbox(){

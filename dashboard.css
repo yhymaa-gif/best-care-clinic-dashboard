@@ -1301,3 +1301,17 @@ html[data-theme="dark"] .payment-tooth-head small{color:#a9bcb3}
 html[data-theme="dark"] .payment-tooth-row button,html[data-theme="dark"] .payment-tooth-head button,html[data-theme="dark"] .payment-row-teeth button{background:#0f1d18;border-color:#2f4a40;color:#e6f2ec}
 html[data-theme="dark"] .payment-tooth-row button.is-done{background:#3a3112;border-color:#b8921d}
 html[data-theme="dark"] .payment-tooth-row button.is-selected{background:#2f8f72;border-color:#2f8f72;color:#fff}
+
+/* Payment queue: each stage has its own colour and label */
+.payment-item{border-inline-start-width:8px}
+.payment-item.requested{border-color:#e07a1f;background:#fff4e8}
+.payment-item.received{border-color:#d4a017;background:#fffaeb}
+.payment-item.completed{border-color:#2f9e63;background:#ecf8f1;opacity:.85}
+.payment-stage-badge{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;background:#7d8f86}
+.payment-item.requested .payment-stage-badge{background:#c2410c}
+.payment-item.received .payment-stage-badge{background:#a16207}
+.payment-item.completed .payment-stage-badge{background:#15803d}
+@media(prefers-reduced-motion:no-preference){.payment-item.requested{animation:paymentNew 1.8s ease-out 3}@keyframes paymentNew{0%{box-shadow:0 0 0 0 rgba(224,122,31,.45)}100%{box-shadow:0 0 0 12px rgba(224,122,31,0)}}}
+html[data-theme="dark"] .payment-item.requested{background:#2e1d0e;border-color:#e07a1f}
+html[data-theme="dark"] .payment-item.received{background:#2b2410;border-color:#d4a017}
+html[data-theme="dark"] .payment-item.completed{background:#10261b;border-color:#2f9e63}
