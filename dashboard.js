@@ -4030,6 +4030,8 @@ function openLabCaseEditor(patientId,{paymentItems=[]}={}){
   const patient=patientById(patientId);if(!patient)return;
   pendingLabPatientId=String(patient.id);
   resetLabCaseEditor();
+  pendingLabTeeth=[...new Set((Array.isArray(paymentItems)?paymentItems:[]).filter(paymentItemRequiresLab).flatMap(item=>Array.isArray(item.teeth)?item.teeth:[]))].sort();
+  renderLabTeethLine();
   const suggestedWork=labWorkTypeFromPaymentItems(paymentItems);
   if(suggestedWork){
     $('labWorkType').value=suggestedWork;
@@ -4042,9 +4044,18 @@ function openLabCaseEditor(patientId,{paymentItems=[]}={}){
   if(assignment)assignment.textContent=labAssignmentText();
   openModal('labCaseModal');
 }
+let pendingLabTeeth=[];
+function renderLabTeethLine(){
+  const strip=$('labPatientIdentity');if(!strip)return;
+  let line=$('labTeethLine');
+  if(!pendingLabTeeth.length){line?.remove();return}
+  if(!line){line=document.createElement('small');line.id='labTeethLine';line.className='lab-teeth-line';strip.insertAdjacentElement('afterend',line)}
+  line.textContent=`🦷 ${lang==='en'?'Teeth':'الأسنان'}: ${pendingLabTeeth.join(lang==='en'?', ':'، ')}`;
+}
 function changeLabUnits(delta){labUnitsManuallyChanged=true;$('labUnitsInput').value=String(Math.max(1,Math.min(99,Number($('labUnitsInput').value||1)+delta)))}
 function resetLabCaseEditor(){
   labUnitsManuallyChanged=false;
+  pendingLabTeeth=[];renderLabTeethLine();
   $('labWorkType').value='';
   $('labCustomWorkInput').value='';
   $('labCustomWorkLabel').hidden=true;
@@ -4067,7 +4078,7 @@ function collectLabCaseDraft(){
   if(labName==='other'&&!customLabName)return{error:lang==='en'?'Enter the other laboratory name.':'اكتب اسم المعمل الآخر.',focus:'labCustomNameInput'};
   const units=Math.max(1,Math.min(99,Number($('labUnitsInput').value||1)));
   const procedureName=workType==='other'?customWork:workType;
-  return{labName,customLabName:labName==='other'?customLabName:'',items:[{code:'direct-lab-entry',name:procedureName,quantity:units}],units,material:$('labMaterialInput').value.trim(),shade:$('labShadeInput').value.trim(),status:$('labSentNowCheck').checked?'sent':'pending_send',sentAt:$('labSentNowCheck').checked?Date.now():0};
+  return{labName,customLabName:labName==='other'?customLabName:'',items:[{code:'direct-lab-entry',name:procedureName,quantity:units,...(pendingLabTeeth.length?{teeth:[...pendingLabTeeth]}:{})}],units,material:$('labMaterialInput').value.trim(),shade:$('labShadeInput').value.trim(),status:$('labSentNowCheck').checked?'sent':'pending_send',sentAt:$('labSentNowCheck').checked?Date.now():0};
 }
 async function createLabCase(patient,draft){
   const resolvedPatient=patientWithDirectoryIdentity(patient);

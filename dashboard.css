@@ -1321,3 +1321,6 @@ html[data-theme="dark"] .payment-item.completed{background:#10261b;border-color:
 .patient-form-auto-note[hidden]{display:none}
 html[data-theme="dark"] .patient-form-auto-note{background:#10261b;color:#9fe0c4}
 html[data-theme="dark"] .patient-form-auto-note[data-tone="warn"]{background:#2b2410;color:#f3d77a}
+
+.lab-teeth-line{display:block;margin-top:4px;font-weight:700;color:#125c3b}
+html[data-theme="dark"] .lab-teeth-line{color:#9fe0c4}

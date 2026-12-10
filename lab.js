@@ -191,7 +191,7 @@ const $=id=>document.getElementById(id);
       const visible=filteredCases();
       $('visibleCount').textContent=`${visible.length} ${tx('case')}${visible.length===1||lang==='ar'?'':'s'}`;
       $('caseList').innerHTML=visible.length?visible.map(item=>{
-        const lab=displayLab(item),work=(item.items||[]).map(entry=>`${displayStandard(entry.name,standardWorkEn)} ×${entry.quantity}`).join(lang==='en'?', ': '، ')||'—';
+        const lab=displayLab(item),work=(item.items||[]).map(entry=>`${displayStandard(entry.name,standardWorkEn)} ×${entry.quantity}${Array.isArray(entry.teeth)&&entry.teeth.length?` (${lang==='en'?'teeth':'الأسنان'} ${entry.teeth.join(lang==='en'?', ':'، ')})`:''}`).join(lang==='en'?', ': '، ')||'—';
         const clinic=clinics.find(row=>row.id===item.clinicId);
         const clinicText=clinic?`${clinic.name} · ${tx('number')} ${clinic.roomNumber}`:(item.clinicName||item.clinicId);
         const doctor=displayDoctor(item);
