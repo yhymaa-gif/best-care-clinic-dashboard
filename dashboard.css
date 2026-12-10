@@ -1344,3 +1344,24 @@ html[data-theme="dark"] .users-list small,html[data-theme="dark"] .users-list-no
 
 .completion-choice.is-suggested{border-color:#e8b923;background:#fffbea}
 html[data-theme="dark"] .completion-choice.is-suggested{border-color:#b8921d;background:#2b2613}
+/* Login: two-panel layout on wide screens (brand panel + form). Same markup and
+   behaviour; phones keep the single card. */
+@media (min-width:900px){
+  #authGate{background:radial-gradient(circle at 18% 18%,rgba(232,185,35,.14),transparent 38%),radial-gradient(circle at 85% 90%,rgba(61,220,151,.10),transparent 40%),linear-gradient(150deg,#0b211a,#143a2c 58%,#176344)}
+  #authGate .auth-card{width:min(960px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto;padding:0;border:1px solid rgba(232,185,35,.28);border-radius:32px;background:#fff;box-shadow:0 40px 120px rgba(0,0,0,.45)}
+  #authGate .auth-card::before{z-index:2;height:4px;background:linear-gradient(90deg,#9a7410,#f3d77a,#fff3c4,#f3d77a,#9a7410)}
+  #authGate .auth-brand{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:560px;margin:0;padding:56px 40px;background:radial-gradient(circle at 50% 30%,rgba(243,215,122,.16),transparent 55%),linear-gradient(165deg,#0f2a21,#176344);color:#fff;text-align:center}
+  #authGate .auth-brand-mark{width:120px;height:120px;margin-bottom:6px;overflow:hidden;border:2px solid rgba(243,215,122,.8);border-radius:28px;background:#fff;box-shadow:0 0 0 8px rgba(243,215,122,.12),0 18px 40px rgba(0,0,0,.35)}
+  #authGate .auth-brand-mark img{width:74%;height:74%}
+  #authGate .auth-eyebrow{color:#f3d77a;letter-spacing:.22em}
+  #authGate .auth-brand h2{color:#fff;font-size:34px}
+  #authGate .auth-subtitle{color:#cfe7dc!important;font-size:15px!important;line-height:1.8!important}
+  #authGate .auth-purpose{border-color:rgba(243,215,122,.55);background:rgba(243,215,122,.10);color:#f3d77a}
+  #authGate .auth-divider{display:none}
+  #authGate #authRequestStep,#authGate #authVerifyStep{grid-column:2;grid-row:1;align-self:center;padding:56px 44px 8px}
+  #authGate #authError{grid-column:2;grid-row:2;margin:0;padding:0 44px 44px}
+  html[data-theme="dark"] #authGate .auth-card{background:#13221c}
+}
+@media (min-width:900px) and (prefers-reduced-motion:no-preference){#authGate .auth-brand-mark{animation:authGlow 4s ease-in-out infinite}@keyframes authGlow{50%{box-shadow:0 0 0 12px rgba(243,215,122,.18),0 18px 40px rgba(0,0,0,.35)}}}
+
+.role-options a.role-option{text-decoration:none;color:inherit}

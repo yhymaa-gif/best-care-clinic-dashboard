@@ -485,8 +485,17 @@ async function openClinicRolePicker(){
     $('roleClinicError').textContent=lang==='en'?'Clinics could not be loaded. Check the connection and try again.':'تعذر تحميل العيادات. تحقق من الاتصال وحاول مرة أخرى.';
   }
 }
+// Extra tasks on the "choose your task" screen: the nurse's quick plan and the lab.
+function mountExtraRoleOptions(){
+  const options=document.querySelector('#roleModal .role-options');if(!options)return;
+  const items=[['quick-plan.html','📝',lang==='en'?'Nurse — quick treatment plan':'الممرضة — الخطة العلاجية السريعة',lang==='en'?'Pick teeth and procedures; the plan goes to coordination.':'اختيار الأسنان والإجراءات، وتُرسل الخطة للتنسيق.'],['lab.html','🧪',lang==='en'?'Laboratory follow-up':'متابعة المعمل',lang==='en'?'Lab cases: send, receive and deliver.':'حالات المعمل: الإرسال والاستلام والتسليم.']];
+  options.querySelectorAll('[data-role-link]').forEach(node=>node.remove());
+  setText('#rolePrivacyNote',lang==='en'?'Each task opens its own screen; all of them share the same live, synchronized data.':'كل مهمة تفتح واجهتها المستقلة، وكلها تعمل على البيانات نفسها بمزامنة مباشرة.');
+  items.forEach(([href,icon,title,help])=>{const link=document.createElement('a');link.className='role-option extra-role-option';link.dataset.roleLink=href;link.href=`./${href}`;link.innerHTML=`<span class="role-icon">${icon}</span><span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(help)}</small></span>`;options.appendChild(link)});
+}
 function openRoleChoice({clinic=false}={}){
   resetClinicRolePicker();
+  mountExtraRoleOptions();
   openModal('roleModal');
   if(clinic)openClinicRolePicker();
 }
@@ -6268,7 +6277,7 @@ function applyLang(){
   setText('#clinicPickerClinicLabel',lang==='en'?'Clinic and doctor':'العيادة والطبيب');
   setText('#roleClinicBackBtn',lang==='en'?'Back':'رجوع');
   setText('#roleClinicContinueBtn',lang==='en'?'Open doctor page':'دخول صفحة الطبيب');
-  setText('#rolePrivacyNote',lang==='en'?'The pages are visually separate and share the same live synchronized list.':'الصفحتان منفصلتان بصريًا وتستخدمان القائمة نفسها والمزامنة المباشرة.');
+  setText('#rolePrivacyNote',lang==='en'?'Each task opens its own screen; all of them share the same live, synchronized data.':'كل مهمة تفتح واجهتها المستقلة، وكلها تعمل على البيانات نفسها بمزامنة مباشرة.');
   if(!$('clinicRolePicker').hidden)renderClinicRolePicker();
   setText('#viewIdentityKicker',lang==='en'?'You are now in':'أنت الآن في');
   setText('#viewIdentityIcon',VIEW_MODE==='admin'?'🗂️':'🩺');
