@@ -689,6 +689,23 @@ async function logoutApp(){
     $('authUsername')?.focus();
   }
 }
+async function logoutAllDevices(){
+  setSettingsMenuOpen(false);
+  if(!confirm(lang==='en'?'Sign out this account from ALL devices? Every device will need to sign in again.':'تسجيل خروج هذا الحساب من كل الأجهزة؟ سيحتاج كل جهاز إلى تسجيل الدخول من جديد.'))return;
+  let ended=0,failed=false;
+  try{await stopPresence(true);const {data}=await authRequest('?action=logout-all',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});ended=Number(data?.ended||0)}catch(error){failed=true;console.warn('Logout-all request failed',error)}
+  if(failed){alert(lang==='en'?'Could not sign out the other devices. Check the connection and try again.':'تعذّر تسجيل الخروج من الأجهزة الأخرى. تحقق من الاتصال وحاول مرة أخرى.');return}
+  authLastActivity=0;
+  lockApp(lang==='en'?`Signed out from all devices (${ended}).`:`تم تسجيل الخروج من كل الأجهزة (${ended}).`);
+  $('authUsername')?.focus();
+}
+function labelLogoutAllButton(button=$('logoutAllBtn')){if(button)button.textContent=lang==='en'?'⎋ Sign out from all devices':'⎋ تسجيل الخروج من كل الأجهزة'}
+function mountLogoutAllButton(){
+  const anchor=$('logoutBtn');if(!anchor||$('logoutAllBtn'))return;
+  const button=document.createElement('button');button.id='logoutAllBtn';button.type='button';
+  labelLogoutAllButton(button);
+  button.addEventListener('click',logoutAllDevices);anchor.insertAdjacentElement('afterend',button);
+}
 function isProtectedWorkWindow(value=Date.now()){const hour=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',hour:'2-digit',hourCycle:'h23'}).format(new Date(value)));return hour>=14&&hour<23}
 function startAuthIdleProtection(){if(window.__authIdleStarted)return;window.__authIdleStarted=true;const touch=()=>{authLastActivity=Date.now()};['click','keydown','touchstart','pointermove'].forEach(type=>window.addEventListener(type,touch,{passive:true}));setInterval(async()=>{if(!authLastActivity)return;if(isProtectedWorkWindow()){authLastActivity=Date.now()}else if(Date.now()-authLastActivity>=72*60*60*1000){try{await authRequest('?action=logout',{method:'POST'})}finally{lockApp();return}}if(Date.now()-authKeepAliveAt>10*60*1000){authKeepAliveAt=Date.now();try{const {response}=await authRequest('?action=session');if(response.status===401)lockApp()}catch{}}},60000)}
 const statusText=status=>(lang==='en'?EN[status]:STATUS[status])||status;
@@ -6025,6 +6042,7 @@ function rebuildStatusSelect(select,includeAll=false){
   if([...select.options].some(option=>option.value===value))select.value=value;
 }
 function applyLang(){
+  labelLogoutAllButton();
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==='en'?'ltr':'rtl';
   document.body.classList.toggle('lang-en',lang==='en');
@@ -6497,7 +6515,7 @@ $('treatmentCatalogList').addEventListener('click',event=>{const button=event.ta
 $('saveTreatmentCatalogBtn').addEventListener('click',saveTreatmentCatalog);
 $('paymentCatalogRefreshBtn').addEventListener('click',()=>updatePaymentCatalogFromSettings({notify:true}));
 $('syncTestBtn').addEventListener('click',syncTest);
-$('logoutBtn').addEventListener('click',logoutApp);
+$('logoutBtn').addEventListener('click',logoutApp);mountLogoutAllButton();
 $('clearBtn').addEventListener('click',()=>{if(confirm('مسح قائمة اليوم بالكامل؟'))mutate(()=>{sync.deletedPatientIds=mergeDeletedPatientIds(sync.deletedPatientIds,patients.map(patient=>patient.id));patients=[];notes='';updateAlert={active:false,message:'',updatedAt:0,kind:''};els.notes.value=''})});
 $('alertBtn').addEventListener('click',openAlertComposer);
 $('sendAlertBtn').addEventListener('click',publishAlert);
