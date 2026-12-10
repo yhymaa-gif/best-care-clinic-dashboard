@@ -57,6 +57,19 @@ for ar,key in [('✓ وصل','arrive'),('متأخر','late'),('↩ غادر','le
 i=h.find('<sc-if value="{{ p.editing }}"');j=h.find('</sc-if>',h.find('حفظ</button>'))+len('</sc-if>')
 assert i>0 and j>i;h=h[:i]+h[j:]
 out['reception']=h
+# ---- شاشة العيادة: عرض الدور ----
+css,h=parts('Display');styles.append(css)
+h=must(h,'width: 1040px; height: 660px; box-sizing: border-box; padding: 22px;','min-height: 100vh; box-sizing: border-box; padding: 22px;')
+h=must(h,'الخميس 10 ديسمبر 2026 · بيانات تجريبية','{{dateLine}}')
+h=must(h,'<div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 14px">','<div class="v2g-three" style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 14px">')
+h=must(h,'<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">','<div class="v2g-four" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">')
+for ar,key in [('الآن عند الطبيب','now'),('منذ دخوله','since'),('التالي — استعد','next'),('من بعده','after')]:
+    h=must(h,f'>{ar}</span>',f'>{{{{t.{key}}}}}</span>')
+out['display']=h
+# ---- اختر مهمتك ----
+css,h=parts('Entry');styles.append(css)
+h=must(h,'width: 390px; height: 800px; box-sizing: border-box; padding: 20px 18px;','box-sizing: border-box; padding: 4px 2px;')
+out['entry']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
 css=re.sub(r'body\{margin:0\}|button\{font-family:inherit;cursor:pointer\}','',css)

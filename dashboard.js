@@ -5046,9 +5046,9 @@ function renderDoctorWorkspace(){
 // in the same browser. No server calls and no identifiers leave the dashboard.
 let waitingDisplayChannel=null;
 function waitingDisplaySnapshot(){
-  const items=patients.map(p=>({p,status:derivedStatus(p)})).filter(({status})=>!['done','cancel','left'].includes(status)).sort((a,b)=>String(a.p.start||'').localeCompare(String(b.p.start||'')))
-    .map(({p,status})=>({first:firstName(p.name),time:String(p.start||''),status,startedAt:status==='active'?Number(p.actualStartedAt||p.arrivedAt||0):0}));
-  return{type:'snapshot',clinicId:ACTIVE_CLINIC_ID,clinicName:[currentClinic?.doctorName,currentClinic?.name].filter(Boolean).join(' · '),lang,items};
+  const items=patients.map(p=>({p,status:derivedStatus(p)})).sort((a,b)=>String(a.p.start||'').localeCompare(String(b.p.start||'')))
+    .map(({p,status})=>{const arrivedAt=visitTimerStart(p),completedAt=Number(p.completedAt||0);return {first:firstName(p.name),time:String(p.start||''),status,startedAt:status==='active'?Number(p.actualStartedAt||p.arrivedAt||0):0,arrivedAt:['done','cancel','left'].includes(status)?0:arrivedAt,visitMinutes:status==='done'&&arrivedAt&&completedAt>=arrivedAt?Math.max(1,Math.round((completedAt-arrivedAt)/60000)):0}});
+  return{type:'snapshot',clinicId:ACTIVE_CLINIC_ID,clinicName:[currentClinic?.doctorName,currentClinic?.name].filter(Boolean).join(' · '),lang,date:selectedDate,items};
 }
 function publishWaitingDisplay(){
   if(!waitingDisplayChannel){try{waitingDisplayChannel=new BroadcastChannel('bestcare-waiting-display');waitingDisplayChannel.addEventListener('message',event=>{if(event.data?.type==='hello')publishWaitingDisplay()})}catch{return}}

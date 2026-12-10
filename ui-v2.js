@@ -220,4 +220,37 @@ if(switcher){
   label();new MutationObserver(label).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   if(admin)new MutationObserver(()=>{if(DESK&&admin.classList.contains('active'))admin.classList.remove('active')}).observe(admin,{attributes:true,attributeFilter:['class']});
 }
+
+/* شاشة «اختر مهمتك»: أربع مهام واللغة، بقالب المسودة وأسمائها كما هي */
+const roleOptions=doc.querySelector('#roleModal .role-options');
+if(roleOptions&&TPL.entry){
+  const host=doc.createElement('div');host.id='v2Entry';host.className='v2-root';
+  roleOptions.before(host);body.classList.add('v2-entry');
+  const go=href=>{location.href=href};
+  const entryValues=()=>{
+    const s=B.snapshot(),e=s.lang==='en',clinic=encodeURIComponent(s.clinicId);
+    const cur=DESK?'rec':'adm';
+    const L=e?{title:'Best Care Clinics',hint:'Choose your task',foot:'You only see the tasks your account is allowed to open',langBtn:'العربية',
+      rec:['Reception','Confirm arrival, mark late, confirm payment orders and payment'],adm:['Coordination & Doctor','Main screen: scheduling, plans, procedures and follow-up'],
+      nurse:['Nurse','Patient list, choose the doctor, enter quick plans'],view:['Clinic Screen','Queue display: now, next and after, with live timing']}
+      :{title:'عيادات أفضل عناية',hint:'اختر مهمتك',foot:'تظهر لك فقط المهام المسموحة لحسابك',langBtn:'English',
+      rec:['الاستقبال','تأكيد الوصول، تسجيل التأخر، تأكيد أوامر الدفع ودفع المريض'],adm:['التنسيق والطبيب','الشاشة الرئيسية: الجدولة والخطط والإجراءات والمتابعة'],
+      nurse:['الممرضة','قائمة المرضى، اختيار الطبيب، إدخال الخطط السريعة'],view:['شاشة العيادة','عرض الدور: الآن والتالي ومن بعده، بتوقيت حي']};
+    const picks={
+      rec:()=>go(`./index.html?view=admin&desk=reception&clinic=${clinic}`),
+      adm:()=>{const button=roleOptions.querySelector(`[data-role-view="${s.role==='admin'?'admin':'clinic'}"]`);if(button)button.click();else go(`./index.html?view=${s.role==='admin'?'admin':'clinic'}&clinic=${clinic}`)},
+      nurse:()=>go(`./quick-plan.html?clinic=${clinic}`),
+      view:()=>{window.open(`./waiting-display.html?clinic=${clinic}`,'bestcareWaitingDisplay')}
+    };
+    const role=(key,tn)=>({title:L[key][0],desc:L[key][1],tone:tn,on:cur===key,isRec:key==='rec',isAdm:key==='adm',isNurse:key==='nurse',isView:key==='view',bd:cur===key?tn:'#e3ebe7',bg:cur===key?'#f4faf7':'#ffffff',pick:picks[key]});
+    const roles=[role('adm','#176344'),role('nurse','#6b4fb3'),role('view','#2e7dd1')];
+    if(s.role==='admin')roles.unshift(role('rec','#b26a00'));
+    return {dir:e?'ltr':'rtl',title:L.title,hint:L.hint,foot:L.foot,langBtn:L.langBtn,toggleLang:()=>doc.getElementById('langBtn')?.click(),roles};
+  };
+  const entryView=ENGINE.mount(host,TPL.entry,entryValues);
+  window.addEventListener('bestcare:render',()=>entryView.update());
+  new MutationObserver(()=>entryView.update()).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  const modal=doc.getElementById('roleModal');
+  if(modal)new MutationObserver(()=>entryView.update()).observe(modal,{attributes:true,attributeFilter:['class']});
+}
 })();
