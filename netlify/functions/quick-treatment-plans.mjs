@@ -28,13 +28,18 @@ const isVerifiedTreatingDentist = (user, storedAccount, clinicConfig, clinicId) 
     && normalizedName(clinic?.doctorName)
     && normalizedName(storedAccount?.displayName) === normalizedName(clinic.doctorName));
 };
+// A nurse account assigned to the same clinic may also approve (owner decision,
+// 2026-12-10). The approver's name and user id are recorded on the plan.
+const isVerifiedClinicNurse = (user, storedAccount, clinicId) => Boolean(user?.role === 'clinic' && user?.clinicId === clinicId
+  && storedAccount?.role === 'clinic' && storedAccount?.clinicId === clinicId
+  && storedAccount?.username === user.username && storedAccount?.jobTitle === 'nurse' && !storedAccount?.disabled);
 async function verifyTreatingDentist(user, clinicId) {
   if (user?.role !== 'clinic' || user?.clinicId !== clinicId || !user?.username) return false;
   const [account, config] = await Promise.all([
     getStore({ name: 'clinic-dashboard-auth-users', consistency: 'strong' }).get(`users/${user.username}`, { type: 'json', consistency: 'strong' }),
     getStore({ name: 'clinic-dashboard-config', consistency: 'strong' }).get('clinics', { type: 'json', consistency: 'strong' })
   ]);
-  return isVerifiedTreatingDentist(user, account, config, clinicId);
+  return isVerifiedTreatingDentist(user, account, config, clinicId) || isVerifiedClinicNurse(user, account, clinicId);
 }
 
 async function loadCatalog(clinicId) {
@@ -277,7 +282,7 @@ export default async request => {
   if (action === 'delete') return deletePlan({ blobStore, key, snapshot, user, clinicId, expectedRevision: body.expectedRevision });
   if (!snapshot.etag) return reply({ error: 'Revision token unavailable' }, 503);
   if (Number(body.expectedRevision) !== existing.revision) return reply({ error: 'Revision conflict', revision: existing.revision }, 409);
-  if (action === 'approve' && !await verifyTreatingDentist(user, clinicId)) return reply({ error: 'Verified treating dentist account required for approval' }, 403);
+  if (action === 'approve' && !await verifyTreatingDentist(user, clinicId)) return reply({ error: 'Verified treating dentist or clinic nurse account required for approval' }, 403);
   if (action === 'complete' && user.role !== 'admin') return reply({ error: 'Admin access required to complete' }, 403);
   if (action === 'update' && existing.status !== 'pending_review') return reply({ error: 'Approved plans cannot be silently edited' }, 409);
   if (action === 'update' && body.clinicianData && user.role !== 'clinic') return reply({ error: 'Clinical note fields require a clinic clinician account' }, 403);
@@ -345,4 +350,4 @@ export default async request => {
   return reply({ ok: true, plan });
 };
 
-export const __test = { validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };
+export const __test = { validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, isVerifiedClinicNurse, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };
