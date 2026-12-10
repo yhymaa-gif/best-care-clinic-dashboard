@@ -1365,3 +1365,11 @@ html[data-theme="dark"] .completion-choice.is-suggested{border-color:#b8921d;bac
 @media (min-width:900px) and (prefers-reduced-motion:no-preference){#authGate .auth-brand-mark{animation:authGlow 4s ease-in-out infinite}@keyframes authGlow{50%{box-shadow:0 0 0 12px rgba(243,215,122,.18),0 18px 40px rgba(0,0,0,.35)}}}
 
 .role-options a.role-option{text-decoration:none;color:inherit}
+
+.plan-price-badge{background:#fff4d6;color:#7a4b06;border-color:#e8b923}
+.payment-amount{margin:6px 0;padding:6px 10px;border-radius:10px;background:#f1f8f4;border:1px solid #cfe3d8}
+.payment-amount strong{display:block;color:#125c3b;font-size:15px}
+.payment-amount small{color:#55695f;font-size:12px}
+html[data-theme="dark"] .plan-price-badge{background:#3a3112;color:#f3d77a}
+html[data-theme="dark"] .payment-amount{background:#10261b;border-color:#2f4a40}
+html[data-theme="dark"] .payment-amount strong{color:#9fe0c4}
