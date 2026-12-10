@@ -286,4 +286,37 @@ if(roleOptions&&TPL.entry){
   const modal=doc.getElementById('roleModal');
   if(modal)new MutationObserver(()=>entryView.update()).observe(modal,{attributes:true,attributeFilter:['class']});
 }
+
+/* «المستخدمون والصلاحيات» بقالب المسودة: القائمة والإيقاف من الخادم عبر الجسر، والإضافة بحقول النموذج الحالي نفسها */
+const usersModal=doc.getElementById('usersModal'),usersCard=usersModal?.querySelector('.modal-card');
+if(usersCard&&TPL.users){
+  const host=doc.createElement('div');host.id='v2Users';host.className='v2-root';usersCard.insertBefore(host,usersCard.firstChild);body.classList.add('v2-users');
+  const us={list:[],flt:'all',adding:false,nr:'doc',error:'',loading:false,notes:new Map()};
+  const R=()=>({adm:[T('إدارة','Administration'),'#173d30'],doc:[T('طبيب وتنسيق','Doctor & coordination'),'#176344'],rec:[T('استقبال','Reception'),'#b26a00'],nur:[T('ممرضة','Nurse'),'#6b4fb3']});
+  const roleKey=user=>user.role==='admin'?'adm':user.jobTitle==='nurse'?'nur':user.jobTitle==='reception'?'rec':'doc';
+  let usersView=null;
+  const load=async()=>{us.loading=true;us.error='';usersView.update();try{us.list=await B.listUsers()}catch(error){us.error=T('تعذر تحميل المستخدمين','Could not load users')}us.loading=false;usersView.update()};
+  const applyRole=key=>{us.nr=key;const role=doc.getElementById('newRole'),job=doc.getElementById('newJobTitle');if(role){role.value=key==='adm'?'admin':'clinic';role.dispatchEvent(new Event('change',{bubbles:true}))}if(job&&key!=='adm')job.value=key==='nur'?'nurse':key==='rec'?'reception':'doctor';usersView.update()};
+  const usersValues=()=>{
+    const r=R(),users=us.list,match=(user,k)=>k==='all'||(k==='off'?user.disabled:roleKey(user)===k&&!user.disabled);
+    const FL=[['all',T('الكل','All'),'#173d30'],['adm',T('إدارة','Administration'),r.adm[1]],['doc',T('أطباء','Doctors'),r.doc[1]],['rec',T('استقبال','Reception'),r.rec[1]],['nur',T('تمريض','Nursing'),r.nur[1]],['off',T('موقوفون','Suspended'),'#b3261e']];
+    const filters=FL.map(([k,label,tn])=>({label,tone:tn,n:users.filter(user=>match(user,k)).length,on:us.flt===k,bg:us.flt===k?tn:'#ffffff',fg:us.flt===k?'#ffffff':tn,pick:()=>{us.flt=k;usersView.update()}}));
+    const rows=users.filter(user=>match(user,us.flt)).map(user=>{const on=!user.disabled,k=roleKey(user),locked=Boolean(user.bootstrap||user.self);
+      return {name:user.displayName,meta:`@${user.username}${user.clinicId?` · ${T('عيادة','Clinic')} ${String(user.clinicId).replace('clinic-','')}`:''}${user.contact?` · ${user.contact}`:''}`,role:r[k][0],tone:on?r[k][1]:'#9fb3a9',bd:on?'#e3ebe7':'#e0b4ae',bg:on?'#ffffff':'#fbf3f2',nameFg:on?'#173d30':'#7d8f86',
+        status:on?T('نشط','Active'):T('موقوف','Suspended'),stBg:on?'#e8f6ee':'#fdecea',stFg:on?'#125c3b':'#8f2418',note:us.notes.get(user.username)||'',
+        toggle:async()=>{if(locked)return;try{const done=await B.setUserDisabled(user.username,on);if(done){us.notes.set(user.username,on?T('أُوقف · سجلاته محفوظة','Suspended · records kept'):T('✓ أُعيد تفعيله','✓ Reactivated'));await load()}}catch(error){us.notes.set(user.username,T('تعذر تحديث الحساب','Could not update the account'));usersView.update()}},
+        tgLabel:locked?T('حساب أساسي — لا يُوقف من هنا','Primary account — cannot be suspended here'):on?T('⏸ إيقاف الحساب','⏸ Suspend account'):T('▶ إعادة تفعيل','▶ Reactivate'),tgBd:locked?'#d5dfda':on?'#b3261e':'#176344',tgBg:locked?'#f1f5f3':on?'#fdecea':'#e8f6ee',tgFg:locked?'#55695f':on?'#8f2418':'#125c3b'}});
+    return {rows,filters,adding:us.adding,toggleAdd:()=>{us.adding=!us.adding;usersView.update();placeForm()},addLabel:us.adding?T('إغلاق','Close'):T('+ إضافة مستخدم','+ Add user'),addBg:us.adding?'#ffffff':'#176344',addFg:us.adding?'#176344':'#ffffff',
+      roleOpts:Object.keys(r).map(k=>({label:r[k][0],tone:r[k][1],on:us.nr===k,bg:us.nr===k?r[k][1]:'#ffffff',fg:us.nr===k?'#ffffff':r[k][1],pick:()=>applyRole(k)})),
+      saveNew:()=>doc.getElementById('saveUserBtn')?.click(),
+      t:{title:T('المستخدمون والصلاحيات','Users and permissions'),role:T('الدور:','Role:'),save:T('حفظ المستخدم','Save user')},
+      headLine:`${T('للإدارة فقط','Administration only')} · ${us.error||(us.loading?T('جارٍ التحميل…','Loading…'):`${users.filter(user=>!user.disabled).length} ${T('نشط','active')} · ${users.filter(user=>user.disabled).length} ${T('موقوف','suspended')}`)}`,
+      foot:T('يدخل المستخدمون برمز تحقق يصل للجوال أو البريد، فلا توجد كلمة مرور شخصية تُعرض أو يُعاد تعيينها. «إيقاف» يمنع الدخول فورًا وينهي الجلسات المفتوحة ويُبقي كل ما سجّله المستخدم باسمه، ولا يوجد حذف نهائي.','Users sign in with a one-time code sent to their phone or email, so there is no personal password to show or reset. Suspending blocks sign-in at once, ends open sessions and keeps everything the user recorded; nothing is permanently deleted.')};
+  };
+  usersView=ENGINE.mount(host,TPL.users,usersValues);
+  const grid=usersCard.querySelector('.grid'),errorNode=doc.getElementById('usersError');
+  const placeForm=()=>{const slot=host.querySelector('[data-keep="form"]');if(slot&&grid&&grid.parentElement!==slot){slot.appendChild(grid);if(errorNode)slot.appendChild(errorNode)}if(us.adding)applyRole(us.nr)};
+  new MutationObserver(()=>{if(usersModal.classList.contains('open')||usersModal.classList.contains('show')||getComputedStyle(usersModal).display!=='none'){if(!us.loading&&Date.now()-(us.at||0)>1500){us.at=Date.now();us.adding=false;load()}}}).observe(usersModal,{attributes:true,attributeFilter:['class','style','hidden']});
+  new MutationObserver(()=>usersView.update()).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+}
 })();

@@ -102,6 +102,20 @@ h=must(h,'width: 820px; height: 900px; box-sizing: border-box; padding: 20px;','
 h=must(h,'٣) أدخلي الخطة · بيانات تجريبية</span>','٣) أدخلي الخطة{{stateLine}}</span>')
 h=must(h,'<div style="display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 200px;','<div class="v2g-nurse" style="display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 200px;')
 out['nurse']=h
+# ---- المستخدمون والصلاحيات ----
+css,h=parts('Users');styles.append(css)
+h=must(h,'width: 940px; height: 920px; box-sizing: border-box; padding: 20px;','box-sizing: border-box; padding: 4px;')
+h=must(h,'للإدارة فقط · حسابات تجريبية · {{sumText}}','{{headLine}}')
+h=must(h,'>المستخدمون والصلاحيات</h1>','>{{t.title}}</h1>')
+i=h.find('<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">\n<sc-for list="{{ formFields }}"');j=h.find('</div>',h.find('</sc-for>',i))+6;assert i>0
+h=h[:i]+'<div data-keep="form" class="v2-users-form"></div>'+h[j:]
+h=must(h,'font-weight: 700">الدور:</span>','font-weight: 700">{{t.role}}</span>')
+h=must(h,'margin-inline-start: auto">حفظ وإرسال رابط تعيين كلمة المرور</button>','margin-inline-start: auto">{{t.save}}</button>')
+a=h.find('<button type="button" class="tb" onClick="{{ u.reset }}"');b=h.find('</button>',a)+9;assert a>0
+h=h[:a]+h[b:]
+k=h.rfind('<span style="margin-top: auto;');e=h.find('</span>',k);assert k>0
+h=h[:h.find('>',k)+1]+'{{foot}}'+h[e:]
+out['users']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
 css=re.sub(r'body\{margin:0\}|button\{font-family:inherit;cursor:pointer\}','',css)

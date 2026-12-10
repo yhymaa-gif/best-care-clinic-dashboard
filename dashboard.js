@@ -5122,7 +5122,9 @@ window.BestCareBridge=Object.freeze({
   acknowledgePayment(id){if(VIEW_MODE!=='admin')return;mutate(()=>{const p=patientById(id);if(p)p.paymentAcknowledgedAt=p.paymentAcknowledgedAt||Date.now()})},
   completePayment(id){if(VIEW_MODE!=='admin')return;mutate(()=>{const p=patientById(id);if(p){p.paymentAcknowledgedAt=p.paymentAcknowledgedAt||Date.now();p.paymentCompletedAt=Date.now();updateAlert={active:true,message:lang==='en'?`Payment completed for ${firstName(p.name)}`:`تم تنفيذ الدفع للمريض ${firstName(p.name)}`,updatedAt:Date.now(),kind:'payment-completed'}}})},
   setPaid(id,amount){if(VIEW_MODE==='admin')setPaymentPaidAmount(id,amount)},
-  setDate(value){if(/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))){els.datePicker.value=value;setDate(value)}}
+  setDate(value){if(/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))){els.datePicker.value=value;setDate(value)}},
+  async listUsers(){if(authUser?.role!=='admin')return[];const {response,data}=await authRequest('?action=users-list');if(!response.ok)throw new Error(data.error||'');return Array.isArray(data.users)?data.users:[]},
+  async setUserDisabled(username,disabled){if(authUser?.role!=='admin')return false;if(disabled&&!confirm(lang==='en'?`Suspend @${username}? Their open sessions end now.`:`إيقاف الحساب @${username}؟ ستنتهي جلساته المفتوحة الآن.`))return false;const {response,data}=await authRequest('?action=user-status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,disabled})});if(!response.ok)throw new Error(data.error||'');return true}
 });
 function viewUrl(mode,clinicId=ACTIVE_CLINIC_ID){
   const params=new URLSearchParams(location.search);

@@ -50,3 +50,12 @@ body.ui-v2.v2-login #v2Login{width:min(900px,100%);margin:auto}
 body.ui-v2.v2-login #v2Login input{flex:1;min-width:0;width:100%;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#173d30!important;font:inherit!important;font-size:15px!important;font-weight:600!important;padding:0!important;min-height:48px!important;margin:0!important}
 body.ui-v2.v2-login #v2Login [data-keep]:focus-within{border-color:#176344!important;box-shadow:0 0 0 3px rgba(23,99,68,.18)}
 @media(max-width:760px){body.ui-v2 .v2-root .v2g-login{grid-template-columns:minmax(0,1fr)!important}body.ui-v2 .v2-root .v2g-login>:first-child{padding:24px!important}body.ui-v2 .v2-root .v2g-login>:nth-child(2){padding:24px!important}}
+
+/* «المستخدمون والصلاحيات» بقالب المسودة داخل نافذة المستخدمين */
+body.ui-v2.v2-users #usersModal .modal-card{max-width:940px!important;width:min(940px,96vw)!important;background:#ffffff!important;border-radius:24px!important}
+body.ui-v2.v2-users #usersModal .modal-card>h3,body.ui-v2.v2-users #usersModal .modal-card>p:not(#usersError),body.ui-v2.v2-users #usersModal .modal-card>.grid,body.ui-v2.v2-users #usersModal .modal-card>#usersError,body.ui-v2.v2-users #usersModal #usersListBox,body.ui-v2.v2-users #usersModal #saveUserBtn{display:none!important}
+body.ui-v2.v2-users #v2Users .v2-users-form .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+body.ui-v2.v2-users #v2Users .v2-users-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#55695f}
+body.ui-v2.v2-users #v2Users .v2-users-form input,body.ui-v2.v2-users #v2Users .v2-users-form select{min-height:46px;padding:0 12px;border:1.5px solid #9fb3a9;border-radius:10px;background:#ffffff;color:#173d30;font:inherit;font-size:14px}
+body.ui-v2.v2-users #v2Users .v2-users-form label:has(#newRole),body.ui-v2.v2-users #v2Users .v2-users-form #newJobTitleLabel{display:none!important}
+@media(max-width:640px){body.ui-v2.v2-users #v2Users .v2-users-form .grid{grid-template-columns:minmax(0,1fr)}}
