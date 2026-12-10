@@ -4907,6 +4907,31 @@ function renderDoctorWorkspace(){
     if(!isScreenMode)doctorAlertPeekTimer=setTimeout(()=>{$('doctorFloatingAlertPeek').hidden=true},12000);
   }
 }
+// Waiting-room display: post first names, times and status to the display page
+// in the same browser. No server calls and no identifiers leave the dashboard.
+let waitingDisplayChannel=null;
+function waitingDisplaySnapshot(){
+  const items=patients.map(p=>({p,status:derivedStatus(p)})).filter(({status})=>!['done','cancel','left'].includes(status)).sort((a,b)=>String(a.p.start||'').localeCompare(String(b.p.start||'')))
+    .map(({p,status})=>({first:firstName(p.name),time:String(p.start||''),status,startedAt:status==='active'?Number(p.actualStartedAt||p.arrivedAt||0):0}));
+  return{type:'snapshot',clinicId:ACTIVE_CLINIC_ID,clinicName:[currentClinic?.doctorName,currentClinic?.name].filter(Boolean).join(' · '),lang,items};
+}
+function publishWaitingDisplay(){
+  if(!waitingDisplayChannel){try{waitingDisplayChannel=new BroadcastChannel('bestcare-waiting-display');waitingDisplayChannel.addEventListener('message',event=>{if(event.data?.type==='hello')publishWaitingDisplay()})}catch{return}}
+  if(document.body.classList.contains('auth-locked'))return;
+  try{waitingDisplayChannel.postMessage(waitingDisplaySnapshot())}catch(error){console.warn('Waiting display update failed',error)}
+}
+function openWaitingDisplay(){
+  setSettingsMenuOpen(false);
+  const opened=window.open(`./waiting-display.html?clinic=${encodeURIComponent(ACTIVE_CLINIC_ID)}`,'bestcareWaitingDisplay');
+  if(!opened)toast(lang==='en'?'Allow pop-ups':'اسمح بالنوافذ المنبثقة',lang==='en'?'The browser blocked the waiting-room window.':'منع المتصفح فتح نافذة شاشة الانتظار.');
+  setTimeout(publishWaitingDisplay,800);
+}
+function mountWaitingDisplayButton(){
+  const anchor=$('screenBtn')||$('logoutBtn');if(!anchor||$('waitingDisplayBtn'))return;
+  const button=document.createElement('button');button.id='waitingDisplayBtn';button.type='button';
+  button.addEventListener('click',openWaitingDisplay);anchor.insertAdjacentElement('afterend',button);labelWaitingDisplayButton();
+}
+function labelWaitingDisplayButton(){const button=$('waitingDisplayBtn');if(button)button.textContent=lang==='en'?'📺 Waiting-room screen':'📺 شاشة الانتظار للمرضى'}
 function render(){
   renderFloatingLabButton();
   renderTable();
@@ -4915,6 +4940,7 @@ function render(){
   renderPaymentPanel();
   renderDoctorWorkspace();
   updateModernAdminSidebar();
+  publishWaitingDisplay();
 }
 function viewUrl(mode,clinicId=ACTIVE_CLINIC_ID){
   const params=new URLSearchParams(location.search);
@@ -6127,6 +6153,7 @@ function rebuildStatusSelect(select,includeAll=false){
   if([...select.options].some(option=>option.value===value))select.value=value;
 }
 function applyLang(){
+  labelWaitingDisplayButton();
   labelLogoutAllButton();
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==='en'?'ltr':'rtl';
@@ -6601,7 +6628,7 @@ $('treatmentCatalogList').addEventListener('click',event=>{const button=event.ta
 $('saveTreatmentCatalogBtn').addEventListener('click',saveTreatmentCatalog);
 $('paymentCatalogRefreshBtn').addEventListener('click',()=>updatePaymentCatalogFromSettings({notify:true}));
 $('syncTestBtn').addEventListener('click',syncTest);
-$('logoutBtn').addEventListener('click',logoutApp);mountLogoutAllButton();
+$('logoutBtn').addEventListener('click',logoutApp);mountLogoutAllButton();mountWaitingDisplayButton();
 $('clearBtn').addEventListener('click',()=>{if(confirm('مسح قائمة اليوم بالكامل؟'))mutate(()=>{sync.deletedPatientIds=mergeDeletedPatientIds(sync.deletedPatientIds,patients.map(patient=>patient.id));patients=[];notes='';updateAlert={active:false,message:'',updatedAt:0,kind:''};els.notes.value=''})});
 $('alertBtn').addEventListener('click',openAlertComposer);
 $('sendAlertBtn').addEventListener('click',publishAlert);
