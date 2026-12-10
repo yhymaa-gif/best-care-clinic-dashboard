@@ -129,7 +129,7 @@ const scheduledStart = (date, time) => {
 function buildDateSeries(from, to) {
   const series = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
-    series.push({ date, appointments: 0, completed: 0, cancelled: 0, paymentRequests: 0, revenueCents: 0, paymentCount: 0, procedures: 0, labSent: 0 });
+    series.push({ date, appointments: 0, completed: 0, cancelled: 0, paymentRequests: 0, revenueCents: 0, paymentCount: 0, procedures: 0, labSent: 0, stayTotalMinutes: 0, stayMeasured: 0 });
   }
   return series;
 }
@@ -277,6 +277,7 @@ function summarize({ records, clinics, from, to, clinicFilter, plans, labCases, 
         if (stayMinutes >= 0) {
           stayTotalMinutes += stayMinutes;
           stayMeasured += 1;
+          if (dailyItem) { dailyItem.stayTotalMinutes += stayMinutes; dailyItem.stayMeasured += 1; }
           if (clinicItem) {
             clinicItem.stayTotalMinutes += stayMinutes;
             clinicItem.stayMeasured += 1;

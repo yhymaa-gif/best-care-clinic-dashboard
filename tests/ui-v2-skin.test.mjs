@@ -4,34 +4,62 @@ import {readFile} from 'node:fs/promises';
 
 const read=name=>readFile(new URL(`../${name}`,import.meta.url),'utf8');
 
-test('واجهة v2 تُحمَّل من ملفات محلية ومدرجة في كاش التطبيق',async()=>{
+test('واجهة v2 تُحمَّل من ملفات محلية بالترتيب ومدرجة في كاش التطبيق',async()=>{
   const [dashboard,worker]=await Promise.all([read('dashboard.js'),read('service-worker.js')]);
-  assert.match(dashboard,/\.\/ui-v2\.css\?v=/);
-  assert.match(dashboard,/\.\/ui-v2\.js\?v=/);
-  assert.match(worker,/'\.\/ui-v2\.css'/);
-  assert.match(worker,/'\.\/ui-v2\.js'/);
-  assert.match(worker,/const CACHE_NAME='[^']*ui-v2'/);
+  assert.match(dashboard,/\['ui-v2-engine\.js','ui-v2-templates\.js','ui-v2\.js'\]/);
+  assert.match(dashboard,/sc\.async=false/);
+  for(const file of ['ui-v2.css','ui-v2.js','ui-v2-engine.js','ui-v2-templates.js'])assert.ok(worker.includes(`'./${file}'`),file);
+  assert.match(worker,/const CACHE_NAME='[^']*draft-exact'/);
 });
 
-test('واجهة v2 طبقة عرض فقط: لا استدعاءات خادم ولا تخزين ولا مصادر خارجية',async()=>{
-  const [script,css]=await Promise.all([read('ui-v2.js'),read('ui-v2.css')]);
-  assert.doesNotMatch(script,/fetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB|WebSocket/);
-  assert.doesNotMatch(script,/https?:\/\//);
-  assert.doesNotMatch(css,/url\((?!"data:image\/svg\+xml)/);
-  assert.doesNotMatch(css,/@import/);
+test('محرك القوالب لا ينفّذ شيفرة من القالب ولا يتصل بالخادم',async()=>{
+  const engine=await read('ui-v2-engine.js');
+  assert.doesNotMatch(engine,/eval\(|new Function|fetch\(|XMLHttpRequest|localStorage|sessionStorage|innerHTML\s*=\s*[^h]/);
+  assert.match(engine,/template\.innerHTML=html/);
+  assert.match(engine,/if\(name\.startsWith\('on'\)\)\{/);
 });
 
-test('واجهة v2 ثنائية اللغة وتدعم الداكن والجوال وأهداف اللمس',async()=>{
-  const [script,css]=await Promise.all([read('ui-v2.js'),read('ui-v2.css')]);
-  for(const word of ['Waiting','Arrived','In treatment','Completed','Back to today'])assert.ok(script.includes(word),word);
-  assert.match(css,/html\[lang="en"\] body\.ui-v2 #patientRows \.row-actions>\[data-plan-id\]\{--l:"Plan"\}/);
-  assert.match(css,/html\[data-theme="dark"\] body\.ui-v2\{/);
-  assert.match(css,/@media\(max-width:640px\)/);
-  assert.match(css,/\.v2-kpi\{[^}]*min-height:44px/);
-  assert.match(css,/\.row-actions>button,[^{]*\{[^}]*width:50px!important[^}]*height:60px!important/);
+test('قوالب v2 مولّدة من المسودة وبلا مصادر خارجية أو معالجات داخل الوسوم الناتجة',async()=>{
+  const templates=await read('ui-v2-templates.js');
+  assert.match(templates,/window\.BestCareTemplates=Object\.freeze\(/);
+  assert.doesNotMatch(templates,/https?:\/\/(?!www\.w3\.org)/);
+  assert.doesNotMatch(templates,/<script|javascript:/i);
+  for(const marker of ['{{p.plan_aria}}','{{p.urgent_aria}}','{{r.stageLabel}}','{{t.paidBy}}','v2g-row','v2g-desk'])assert.ok(templates.includes(marker),marker);
 });
 
-test('مؤشرات v2 لا تُحسب من قائمة مفلترة ناقصة',async()=>{
+test('واجهة v2 تكتب عبر الجسر فقط، وطلبها الوحيد للخادم هو ملخص الإحصاءات للإدارة',async()=>{
   const script=await read('ui-v2.js');
-  assert.match(script,/if\(!filterValue&&!searching\)\{/);
+  assert.doesNotMatch(script,/XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB|WebSocket/);
+  const calls=script.match(/fetch\(/g)||[];
+  assert.equal(calls.length,1);
+  assert.match(script,/fetch\(`\/api\/statistics\?from=/);
+  assert.match(script,/if\(snapshot\.role!=='admin'\|\|!snapshot\.ready\)return;/);
+  assert.match(script,/Date\.now\(\)-state\.at<600000/);
+  assert.doesNotMatch(script,/method:\s*'(POST|PUT|PATCH|DELETE)'/);
+});
+
+test('جسر v2 يمر بمسارات الحفظ القائمة ويحصر الدفع والمبالغ في عرض الإدارة',async()=>{
+  const dashboard=await read('dashboard.js');
+  assert.match(dashboard,/window\.BestCareBridge=Object\.freeze\(\{/);
+  assert.match(dashboard,/setStatus\(id,status\)\{[^}]*if\(status==='done'\)\{finishPatient\(id\);return\}\s*mutate\(/);
+  assert.match(dashboard,/acknowledgePayment\(id\)\{if\(VIEW_MODE!=='admin'\)return;/);
+  assert.match(dashboard,/completePayment\(id\)\{if\(VIEW_MODE!=='admin'\)return;/);
+  assert.match(dashboard,/setPaid\(id,amount\)\{if\(VIEW_MODE==='admin'\)setPaymentPaidAmount\(id,amount\)\}/);
+  assert.match(dashboard,/unitPrice:admin&&item\.unitPrice!==''/);
+  assert.match(dashboard,/paymentTotal:admin\?paymentPricedTotal\(p\.paymentItems\):null/);
+});
+
+test('شاشة اختيار المهمة تعرض الاستقبال بدل المعمل',async()=>{
+  const dashboard=await read('dashboard.js');
+  const start=dashboard.indexOf('function mountExtraRoleOptions');
+  const block=dashboard.slice(start,dashboard.indexOf('function openRoleChoice',start));
+  assert.match(block,/desk=reception/);
+  assert.doesNotMatch(block,/lab\.html/);
+});
+
+test('واجهة v2 ثنائية اللغة ومتجاوبة',async()=>{
+  const [script,css]=await Promise.all([read('ui-v2.js'),read('ui-v2.css')]);
+  for(const word of ['Reception','Confirm receipt','Paid by patient','Since arrival','Urgent'])assert.ok(script.includes(word),word);
+  assert.match(css,/@media\(max-width:640px\)/);
+  assert.match(css,/\.v2g-desk\{grid-template-columns:minmax\(0,1fr\)!important\}/);
 });

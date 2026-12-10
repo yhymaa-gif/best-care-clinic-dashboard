@@ -13,7 +13,7 @@ test('waiting-room display makes no server calls and receives only first names, 
   const snapshot = dashboard.slice(dashboard.indexOf('function waitingDisplaySnapshot'), dashboard.indexOf('function publishWaitingDisplay'));
   assert.match(snapshot, /first:firstName\(p\.name\)/);
   assert.doesNotMatch(snapshot, /\.file|\.phone|nationalId|procedure/);
-  assert.match(dashboard, /updateModernAdminSidebar\(\);\n  publishWaitingDisplay\(\);\n\}/);
+  assert.match(dashboard, /updateModernAdminSidebar\(\);\n  publishWaitingDisplay\(\);\n  window\.dispatchEvent\(new Event\('bestcare:render'\)\);\n\}/);
   assert.match(dashboard, /شاشة الانتظار للمرضى/);
   assert.match(dashboard, /Waiting-room screen/);
   for (const file of ['waiting-display.html', 'waiting-display.css', 'waiting-display.js']) assert.match(worker, new RegExp(`'\\./${file.replace('.', '\\.')}'`));
