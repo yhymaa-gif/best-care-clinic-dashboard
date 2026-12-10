@@ -9,6 +9,8 @@ const APP_SHELL=[
   './ui-v2-templates.js',
   './ui-v2-quickplan-logic.js',
   './ui-v2-quickplan.js',
+  './assets/v2/logo-gold.png',
+  './assets/v2/logo-white.png',
   './dashboard.js',
   './admin-counter.js',
   './admin-patient-queue.js',

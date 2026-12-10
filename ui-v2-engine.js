@@ -49,7 +49,8 @@ function morph(parent,fresh){
     if(next.nodeType===3){if(old.nodeValue!==next.nodeValue)old.nodeValue=next.nodeValue;return}
     for(const attr of [...old.attributes])if(!next.hasAttribute(attr.name))old.removeAttribute(attr.name);
     for(const attr of next.attributes)if(old.getAttribute(attr.name)!==attr.value)old.setAttribute(attr.name,attr.value);
-    morph(old,[...next.childNodes]);
+    /* data-keep: عنصر يحتضن عناصر حية من الصفحة (حقول إدخال حقيقية) فلا تُمس محتوياته */
+    if(!old.hasAttribute('data-keep'))morph(old,[...next.childNodes]);
   });
   for(let index=current.length-1;index>=fresh.length;index--)current[index].remove();
 }

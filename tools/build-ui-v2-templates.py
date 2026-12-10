@@ -85,6 +85,17 @@ a=logic.find('lines = s.lines || [');b=logic.find('];',a)+1;assert a>0
 logic=logic[:a]+'lines = s.lines || []'+logic[b:]
 old="st = s.st || { '1:36': 'done', '4:48': 'done' }";assert old in logic;logic=logic.replace(old,'st = s.st || {}')
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
+# ---- شاشة الدخول ----
+css,h=parts('Login');styles.append(css)
+h=must(h,'width: 900px; height: 640px; box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr;','width: min(900px, 100%); min-height: min(640px, 100vh); box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.35);')
+h=h.replace('<div dir="{{dir}}" style="width: min(900px','<div dir="{{dir}}" class="v2g-login" style="width: min(900px')
+h=must(h,'./logo-white.png','./assets/v2/logo-white.png');h=must(h,'./logo-gold.png','./assets/v2/logo-gold.png')
+i=h.find('<sc-for list="{{ fields }}"');j=h.find('</sc-for>',i)+len('</sc-for>');assert i>0
+lab='display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; color: #55695f'
+box='display: flex; align-items: center; min-height: 52px; padding: 0 16px; border: 1.5px solid #d5dfda; border-radius: 14px; background: #fbfdfc; color: #173d30; font-size: 15px; font-weight: 600'
+h=h[:i]+f'<label style="{lab}">{{{{userLabel}}}}<span data-keep="username" style="{box}"></span></label><label style="{lab}">{{{{passLabel}}}}<span data-keep="password" style="{box}"></span></label><span role="alert" style="min-height: 20px; font-size: 13px; font-weight: 700; color: #b3261e">{{{{error}}}}</span>'+h[j:]
+h=must(h,'box-shadow: 0 12px 24px rgba(23,99,68,.28)">{{cta}}</button>','box-shadow: 0 12px 24px rgba(23,99,68,.28)" onClick="{{ submit }}">{{cta}}</button>')
+out['login']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
 css=re.sub(r'body\{margin:0\}|button\{font-family:inherit;cursor:pointer\}','',css)

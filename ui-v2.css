@@ -42,3 +42,11 @@ body.ui-v2.v2-entry #roleModal .role-modal-card{background:#ffffff!important;bor
 body.ui-v2.v2-entry #v2Entry{margin:0}
 /* روابط الصفحات القديمة تظهر مع الأدوات فقط؛ التنقل الأساسي من «تغيير المهمة» */
 body.ui-v2:not(.v2-tools-open) .view-switch>#clinicViewLink,body.ui-v2:not(.v2-tools-open) .view-switch>#adminViewLink,body.ui-v2:not(.v2-tools-open) .view-switch>#v2DeskLink{display:none!important}
+
+/* شاشة الدخول بقالب المسودة */
+body.ui-v2.v2-login #authGate{padding:16px;background:#0b1f18!important;overflow:auto}
+body.ui-v2.v2-login #authGate>.auth-card{display:none!important}
+body.ui-v2.v2-login #v2Login{width:min(900px,100%);margin:auto}
+body.ui-v2.v2-login #v2Login input{flex:1;min-width:0;width:100%;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#173d30!important;font:inherit!important;font-size:15px!important;font-weight:600!important;padding:0!important;min-height:48px!important;margin:0!important}
+body.ui-v2.v2-login #v2Login [data-keep]:focus-within{border-color:#176344!important;box-shadow:0 0 0 3px rgba(23,99,68,.18)}
+@media(max-width:760px){body.ui-v2 .v2-root .v2g-login{grid-template-columns:minmax(0,1fr)!important}body.ui-v2 .v2-root .v2g-login>:first-child{padding:24px!important}body.ui-v2 .v2-root .v2g-login>:nth-child(2){padding:24px!important}}

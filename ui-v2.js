@@ -4,13 +4,46 @@
 'use strict';
 const B=window.BestCareBridge,ENGINE=window.BestCareEngine,TPL=window.BestCareTemplates;
 const doc=document,body=doc.body,app=doc.querySelector('.app');
-if(!B||!ENGINE||!TPL||!app||doc.getElementById('v2Root'))return;
+if(!B||!ENGINE||!TPL)return;
+const scopedCss=()=>TPL.css.split('\n').map(rule=>rule.startsWith('@')?rule:rule.split(',').map(sel=>`.v2-root ${sel.trim()}`).join(',')).join('\n');
+const style=doc.createElement('style');
+style.textContent=scopedCss();
+doc.head.append(style);
+/* شاشة الدخول بقالب المسودة: حقول الدخول الحقيقية نفسها تُنقل إلى القالب، والدخول يتم بالزر الحالي ومنطقه */
+(()=>{
+  const gate=doc.getElementById('authGate'),user=doc.getElementById('authUsername'),pass=doc.getElementById('authPassword'),go=doc.getElementById('authRequestBtn'),error=doc.getElementById('authError');
+  if(!gate||!user||!pass||!go||!TPL.login)return;
+  const host=doc.createElement('div');host.id='v2Login';host.className='v2-root';gate.insertBefore(host,gate.firstChild);body.classList.add('v2-login');
+  let mode='pw';
+  const DAYS=[['الأحد','Sunday'],['الإثنين','Monday'],['الثلاثاء','Tuesday'],['الأربعاء','Wednesday'],['الخميس','Thursday'],['الجمعة','Friday'],['السبت','Saturday']],MONTHS=[['يناير','January'],['فبراير','February'],['مارس','March'],['أبريل','April'],['مايو','May'],['يونيو','June'],['يوليو','July'],['أغسطس','August'],['سبتمبر','September'],['أكتوبر','October'],['نوفمبر','November'],['ديسمبر','December']];
+  const loginValues=()=>{
+    const e=doc.documentElement.lang==='en',L=(a,b)=>e?b:a,otp=mode==='otp',d=new Date(),k=e?1:0;
+    const tab=(key,label)=>{const on=(key==='otp')===otp;return {label,on,bg:on?'#ffffff':'transparent',fg:on?'#173d30':'#55695f',sh:on?'0 2px 8px rgba(23,61,48,.14)':'none',pick:()=>{mode=key;loginView.update()}}};
+    return {dir:e?'ltr':'rtl',langBtn:e?'العربية':'English',toggleLang:()=>doc.getElementById('langBtn')?.click(),
+      brand:L('عيادات أفضل عناية الاستشارية للأسنان','Best Care Dental Clinics'),tagline:L('لوحة تشغيل العيادات — الدور، الخطط، والمتابعة في مكان واحد.','Clinic operations — queue, plans and follow-up in one place.'),
+      today:`${DAYS[d.getDay()][k]} ${d.getDate()} ${MONTHS[d.getMonth()][k]} ${d.getFullYear()} · ${L('أبها','Abha')}`,secure:L('اتصال آمن · الجلسة تنتهي تلقائيًا عند عدم الاستخدام','Secure connection · the session ends when idle'),
+      welcome:L('تسجيل الدخول','Sign in'),modes:[tab('pw',L('كلمة المرور','Password')),tab('otp',L('رمز تحقق للجوال','Phone code'))],
+      userLabel:L('اسم المستخدم','Username'),passLabel:L('كلمة المرور','Password'),cta:L('دخول','Sign in'),
+      error:otp?L('الدخول برمز التحقق للجوال غير مفعّل في الخادم بعد — استخدم كلمة المرور.','Phone-code sign-in is not enabled on the server yet — use the password.'):(error?.textContent||''),
+      submit:()=>{if(mode==='otp')return;go.click()},
+      foot:L('بعد الدخول تظهر لك المهام المسموحة لحسابك. نسيت كلمة المرور؟ اطلب إعادة تعيينها من الإدارة.','After signing in you see the tasks your account allows. Forgot your password? Ask administration to reset it.')};
+  };
+  const loginView=ENGINE.mount(host,TPL.login,loginValues);
+  const place=()=>{
+    const u=host.querySelector('[data-keep="username"]'),p=host.querySelector('[data-keep="password"]');
+    if(u&&user.parentElement!==u)u.appendChild(user);if(p&&pass.parentElement!==p)p.appendChild(pass);
+    const e=doc.documentElement.lang==='en';user.placeholder=e?'Enter your username':'اكتب اسم المستخدم';pass.placeholder='••••••••';
+  };
+  place();
+  pass.addEventListener('keydown',event=>{if(event.key==='Enter'&&mode==='pw')go.click()});
+  if(error)new MutationObserver(()=>loginView.update()).observe(error,{childList:true,characterData:true,subtree:true});
+  new MutationObserver(()=>{loginView.update();place()}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+})();
+if(!app||doc.getElementById('v2Root'))return;
 const query=new URLSearchParams(location.search);
 const DESK=query.get('view')==='admin'&&query.get('desk')==='reception';
 body.classList.add('ui-v2');if(DESK)body.classList.add('desk-reception');
-const style=doc.createElement('style');
-style.textContent=TPL.css.split('\n').map(rule=>rule.startsWith('@')?rule:rule.split(',').map(sel=>`.v2-root ${sel.trim()}`).join(',')).join('\n');
-doc.head.append(style);
+
 const root=doc.createElement('section');root.id='v2Root';root.className='v2-root hide-screen';
 app.insertBefore(root,app.firstChild);
 
