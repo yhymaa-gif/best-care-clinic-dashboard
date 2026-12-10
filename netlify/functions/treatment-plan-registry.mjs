@@ -5,6 +5,8 @@ import { isPlaceholderFileAlias, normalizePatientNationalId, normalizePatientPho
 import { hydrateTreatmentPlanRegistry } from './lib/treatment-plan-history.mjs';
 import { lazyStore } from './lib/lazy-store.mjs';
 
+const APPROVED_STATUSES = new Set(['approved_signed', 'approved', 'patient_accepted']);
+
 const headers = apiHeaders('GET,POST,PUT,DELETE,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const store = lazyStore({ name: 'clinic-treatment-plan-registry', consistency: 'strong' });
@@ -63,10 +65,23 @@ export default async request => {
       aliases[alias] = canonical;
       records[canonical] = data.records[canonical];
     });
+    // The alias points to the most recently saved plan, which may be a newer
+    // draft or addendum. Pricing needs the latest APPROVED plan, so return it too.
+    const approvedAliases = {};
+    const requested = new Set(requestedKeys);
+    Object.entries(data.records || {})
+      .filter(([, record]) => record?.clinicId === clinicId && APPROVED_STATUSES.has(record?.status) && record?.planNo)
+      .sort(([, left], [, right]) => Number(right.approvedAt || right.consentVerifiedAt || right.updatedAt || 0) - Number(left.approvedAt || left.consentVerifiedAt || left.updatedAt || 0))
+      .forEach(([canonical, record]) => patientIdentityKeys(record).forEach(alias => {
+        if (!requested.has(alias) || approvedAliases[alias]) return;
+        approvedAliases[alias] = canonical;
+        records[canonical] = record;
+      }));
     return reply({
       clinicId,
       records,
       aliases,
+      approvedAliases,
       revision: Number(data.revision || 0),
       updatedAt: Number(data.updatedAt || 0)
     });

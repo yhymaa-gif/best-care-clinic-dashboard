@@ -7,13 +7,15 @@ const dashboard = await read('dashboard.js');
 const slice = (from, to) => dashboard.slice(dashboard.indexOf(from), dashboard.indexOf(to));
 
 test('سعر الإجراء يُؤخذ من الخطة المعتمدة، والمشمول مجاني، وغير الموجود في الخطة من قائمة الأسعار', () => {
-  const planPriceMapFromPlan = new Function(`${slice('function planPriceMapFromPlan', 'async function loadPaymentPlanPrices')}; return planPriceMapFromPlan;`)();
+  const planPriceMapFromPlan = new Function(`${slice('function planPriceMapFromPlan', 'function approvedTreatmentPlanRecord')}; return planPriceMapFromPlan;`)();
   const prices = planPriceMapFromPlan({ phases: [
-    { items: [{ code: 'ceramic-crown', unitPriceBefore: 1500, unitPriceAfter: 1100, type: 'billable' }, { code: 'ceramic-crown', unitPriceAfter: 999 }] },
+    { items: [{ code: 'ceramic-crown', unitPriceBefore: 1500, unitPriceAfter: 1100, type: 'billable' }, { code: 'ceramic-crown', unitPriceAfter: 1100 }, { code: 'ceramic-veneer', unitPriceAfter: 900 }, { code: 'ceramic-veneer', unitPriceAfter: 1000 }] },
     { items: [{ code: 'post-rct-filling', type: 'included', unitPriceAfter: 300 }, { code: 'other', unitPriceAfter: 50 }, { code: 'root-canal', unitPriceAfter: '' }] }
   ] });
   assert.deepEqual(prices.get('ceramic-crown'), { before: 1500, after: 1100, included: false });
   assert.deepEqual(prices.get('post-rct-filling'), { before: 0, after: 0, included: true });
+  assert.equal(prices.has('ceramic-veneer'), false, 'نفس الإجراء بسعرين مختلفين لا يُخمَّن سعره');
+  assert.deepEqual([...planPriceMapFromPlan({ phases: [{ items: [{ code: 'ceramic-veneer', unitPriceAfter: 900 }, { code: 'ceramic-veneer', unitPriceAfter: 1000 }] }] }, { withConflicts: true }).conflicts], ['ceramic-veneer']);
   assert.equal(prices.has('other'), false);
   assert.equal(prices.has('root-canal'), false);
 
@@ -37,4 +39,14 @@ test('الخادم يحفظ سعر البند ومصدره، والطبيب ير
   const rows = slice('function renderPaymentProcedureOptions', 'async function updatePaymentPreference');
   assert.doesNotMatch(rows, /data-payment-price|type="number"[^>]*price/);
   assert.match(dashboard, /loadPaymentPlanPrices\(p\);\n  openModal\('paymentModal'\);/);
+});
+
+test('الربط يعتمد آخر خطة معتمدة لا آخر خطة محفوظة، ولا يُحفظ قبل وصول الأسعار', async () => {
+  const registry = await read('netlify/functions/treatment-plan-registry.mjs');
+  assert.match(registry, /const APPROVED_STATUSES = new Set\(\['approved_signed', 'approved', 'patient_accepted'\]\);/);
+  assert.match(registry, /approvedAliases,/);
+  assert.match(dashboard, /const canonical=treatmentPlanRegistry\.approvedAliases\?\.\[key\];/);
+  assert.match(dashboard, /const record=approvedTreatmentPlanRecord\(patient\);/);
+  assert.match(dashboard, /if\(paymentRequired\)await paymentPlanPricesReady\(\);/);
+  assert.match(dashboard, /تعذر قراءة أسعار الخطة المعتمدة — ستُستخدم أسعار القائمة/);
 });
