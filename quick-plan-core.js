@@ -111,12 +111,19 @@ export function parseQuickEntry(input, catalog, numberingSystem = 'universal') {
     let matched = matchProcedure(procedureText, catalog);
     if (!located) {
       // "GBT", "GBT upper", "تنظيف علوي": a whole-arch procedure needs no tooth.
-      const scoped = /^(.*?)[\s\-–—:]+([A-Za-z\u0600-\u06ff]+(?:\s[A-Za-z\u0600-\u06ff]+)?)$/.exec(procedureText);
-      const scope = scoped ? normalizeJawScope(scoped[2]) : null;
-      const scopedMatch = scope ? matchProcedure(scoped[1].trim(), catalog) : null;
-      if (scopedMatch?.procedure && allowsJawScope(scopedMatch.procedure.id)) {
-        matched = scopedMatch; procedureText = scoped[1].trim(); toothNumber = scope;
-      } else if (matched.procedure && allowsJawScope(matched.procedure.id)) toothNumber = 'FULL';
+      // Try a two-word arch suffix first ("full mouth", "الفك العلوي"), then one word.
+      const words = procedureText.split(/[\s\-–—:]+/).filter(Boolean);
+      let applied = false;
+      for (const size of [2, 1]) {
+        if (applied || words.length <= size) continue;
+        const scope = normalizeJawScope(words.slice(-size).join(' '));
+        const head = words.slice(0, -size).join(' ');
+        const scopedMatch = scope ? matchProcedure(head, catalog) : null;
+        if (scopedMatch?.procedure && allowsJawScope(scopedMatch.procedure.id)) {
+          matched = scopedMatch; procedureText = head; toothNumber = scope; applied = true;
+        }
+      }
+      if (!applied && matched.procedure && allowsJawScope(matched.procedure.id)) toothNumber = 'FULL';
     }
     const procedure = matched.procedure;
     return {

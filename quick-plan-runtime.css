@@ -167,3 +167,32 @@ html[data-theme="dark"] body.quick-plan-page .procedure-favorite-toggle.is-favor
 .open-cost-plan:hover,.open-cost-plan:focus-visible{background:#0f5a45;outline:3px solid rgba(23,108,84,.2)}
 .file-summary-confirmations{display:grid;gap:7px;margin-bottom:9px}.file-summary-confirmations label{display:flex;align-items:flex-start;gap:8px;padding:8px;border:1px solid #d5e5dd;border-radius:10px;background:#f7fbf8;color:#173e33;font-size:11px;line-height:1.55;cursor:pointer}.file-summary-confirmations input{flex:none;width:17px;height:17px;margin:1px 0 0;accent-color:#19735b}html[data-theme="dark"] .file-summary-confirmations label{border-color:#40574d;background:#172a22;color:#edf5f2}
 
+
+/* Tooth chart: planned-procedure marks, whole-arch strip, follow-up chips */
+.tooth-row .tooth-icon{position:relative}
+.tooth-row .tooth-fx{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.tooth-quadrant.upper .tooth-icon svg.tooth-fx{transform:rotate(180deg)}
+.tooth-fx .fx{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tooth-fx .fx-fill{fill:#2e7dd1;stroke:#1d4f91;stroke-width:1}
+.tooth-fx .fx-rct{stroke:#c2410c;stroke-width:3}
+.tooth-fx .fx-rerct{stroke:#b3261e;stroke-width:3;stroke-dasharray:4 3}
+.tooth-fx .fx-post{fill:#6b7280;stroke:#374151;stroke-width:.8}
+.tooth-fx .fx-gold{fill:rgba(232,185,35,.72);stroke:#9a7410;stroke-width:1.4}
+.tooth-fx .fx-temp{fill:rgba(148,163,184,.6);stroke:#64748b;stroke-width:1.2;stroke-dasharray:3 2}
+.tooth-fx .fx-ext{stroke:#b3261e;stroke-width:3.4}
+.tooth-fx .fx-implant{fill:#64748b;stroke:#334155;stroke-width:.8}
+.tooth-row button.has-plan{background:#f3faf7}
+.tooth-row .tooth-plan-count{position:absolute;top:2px;inset-inline-end:2px;z-index:2;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#176344;color:#fff;font-size:11px;line-height:18px;text-align:center}
+.jaw-scope-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed #cfe0d8;direction:inherit}
+.jaw-scope-strip small{flex:1 1 100%;color:#55695f;font-size:12px}
+.jaw-scope-strip button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:1.5px solid #19735b;border-radius:999px;background:#fff;color:#125c3b;font:inherit;font-weight:700;cursor:pointer}
+.jaw-scope-strip button.selected{background:#19735b;color:#fff}
+.jaw-scope-strip button b{min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#e8b923;color:#173d30;font-size:12px;line-height:20px}
+.follow-up-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border:1.5px solid #e8b923;border-radius:14px;background:#fffbea}
+.follow-up-chips[hidden]{display:none}
+.follow-up-chips small{flex:1 1 100%;color:#7a4b06;font-size:13px;font-weight:700}
+.follow-up-chips button{min-height:44px;padding:0 14px;border:1.5px solid #b26a00;border-radius:999px;background:#fff;color:#7a4b06;font:inherit;font-weight:700;cursor:pointer}
+.follow-up-chips .follow-up-dismiss{min-width:44px;padding:0;border-color:#c9d6cf;color:#55695f;margin-inline-start:auto}
+/* The tooth chart and procedure panel stay light in dark mode, so these marks keep their light colours. */
+@media(prefers-reduced-motion:no-preference){.tooth-fx .fx-rerct{animation:fxdash 1.2s linear infinite}@keyframes fxdash{to{stroke-dashoffset:-14}}}
+html[dir="rtl"] .jaw-scope-strip{direction:rtl}

@@ -27,6 +27,14 @@ test('typed entry without a tooth resolves to full mouth only for whole-arch pro
   assert.deepEqual([toothed.toothNumber, toothed.procedureId], ['16', 'cleaning-gbt']);
 });
 
+test('a multi-word procedure name followed by an arch word still resolves to that arch', () => {
+  const named = [{ id: 'cleaning-gbt', name: 'تنظيف أسنان GBT', nameEn: 'GBT Cleaning', aliases: [], category: 'initial' }];
+  const [upper, full, arabic] = parseQuickEntry('GBT Cleaning upper\nGBT Cleaning full mouth\nتنظيف أسنان GBT الفك السفلي', named, 'fdi');
+  assert.deepEqual([upper.toothNumber, upper.procedureId], ['UPPER', 'cleaning-gbt']);
+  assert.deepEqual([full.toothNumber, full.procedureId], ['FULL', 'cleaning-gbt']);
+  assert.deepEqual([arabic.toothNumber, arabic.procedureId], ['LOWER', 'cleaning-gbt']);
+});
+
 test('whole-arch entries cost one unit each and keep per-tooth counting unchanged', () => {
   const item = (toothNumber, procedureId) => ({ toothNumber, procedureId });
   const quickPlan = { id: 'a'.repeat(64), clinicId: 'clinic-1', patientMrn: '900001', numberingSystem: 'fdi', createdAt: Date.UTC(2026, 11, 10),
