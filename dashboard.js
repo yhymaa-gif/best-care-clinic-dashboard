@@ -324,7 +324,32 @@ function lockApp(message='انتهت الجلسة بسبب الخمول. سجّ�
 async function initAuth(){document.body.classList.add('auth-checking');document.body.classList.remove('auth-locked');$('authGate').hidden=true;try{const {response,data}=await authRequest('?action=session');if(!data.enabled){lockApp(lang==='en'?'Protection is not enabled yet. AUTH_ENABLED must be configured before using the app.':'الحماية غير مفعّلة بعد. يجب ضبط AUTH_ENABLED في Netlify قبل استخدام التطبيق.');return}if(data.authenticated){unlockApp(data.user);return}lockApp('')}catch(error){lockApp(error.message||(lang==='en'?'Could not verify the session':'تعذر التحقق من الجلسة'))}}
 async function requestAuthOtp(){prepareAudio();const username=$('authUsername').value.trim(),password=$('authPassword').value;if(!username||!password){authErrorMessage(lang==='en'?'Enter the username and password.':'أدخل اسم المستخدم وكلمة المرور.');return}authErrorMessage(lang==='en'?'Signing in…':'جارٍ تسجيل الدخول…');try{const {data}=await authRequest('?action=password-login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password})});if(!data.ok){if($('authPassword'))$('authPassword').value='';authErrorMessage(data.error||(lang==='en'?'Incorrect username or password. Enter the current password manually.':'اسم المستخدم أو كلمة المرور غير صحيحة. أعد كتابة كلمة المرور الجديدة يدويًا.'));return}if($('authPassword'))$('authPassword').value='';unlockApp(data.user)}catch(error){if($('authPassword'))$('authPassword').value='';authErrorMessage(error.message)}}
 async function verifyAuthOtp(){const code=$('authCode').value.trim();if(!/^\d{4}$/.test(code)){authErrorMessage('أدخل رمز التحقق المكوّن من 4 أرقام.');return}authErrorMessage('جارٍ التحقق…');try{const {data}=await authRequest('?action=verify-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({challengeId:authChallenge,code})});if(!data.ok){authErrorMessage(data.error||'الرمز غير صحيح أو منتهي.');return}unlockApp(data.user)}catch(error){authErrorMessage(error.message)}}
-function openUsersModal(){openModal('usersModal');$('usersError').textContent=''}
+function openUsersModal(){openModal('usersModal');$('usersError').textContent='';loadUsersList()}
+// Admin user list: suspend or reactivate an account. Suspending ends its open
+// sessions at once; nothing the user recorded is deleted.
+async function loadUsersList(){
+  const card=$('usersModal')?.querySelector('.modal-card');if(!card)return;
+  let box=$('usersListBox');
+  if(!box){box=document.createElement('section');box.id='usersListBox';box.className='users-list-box';card.appendChild(box);box.addEventListener('click',event=>{const button=event.target.closest('[data-user-status]');if(button)setUserStatus(button.dataset.userStatus,button.dataset.disable==='1',button)})}
+  box.innerHTML=`<h4>${lang==='en'?'Current users':'المستخدمون الحاليون'}</h4><p class="users-list-note">${lang==='en'?'Loading…':'جارٍ التحميل…'}</p>`;
+  try{
+    const {response,data}=await authRequest('?action=users-list');
+    if(!response.ok)throw new Error(data.error||'');
+    const users=Array.isArray(data.users)?data.users:[];
+    const roleLabel=user=>user.role==='admin'?(lang==='en'?'Administration':'الإدارة'):`${lang==='en'?'Clinic':'العيادة'} ${escapeHtml(String(user.clinicId||'').replace('clinic-',''))}`;
+    box.innerHTML=`<h4>${lang==='en'?'Current users':'المستخدمون الحاليون'} <b>${users.filter(user=>!user.disabled).length}</b></h4><p class="users-list-note">${lang==='en'?'Users sign in with a one-time code to their phone or email, so there is no personal password to reset. Suspending ends every open session of that account immediately; its records stay.':'يدخل المستخدمون برمز تحقق يصل للجوال أو البريد، فلا توجد كلمة مرور شخصية لإعادة تعيينها. الإيقاف ينهي كل جلسات الحساب فورًا، وتبقى سجلاته محفوظة.'}</p><ul class="users-list">${users.map(user=>`<li class="${user.disabled?'is-disabled':''}"><div><strong>${escapeHtml(user.displayName)}</strong><small><bdi dir="ltr">@${escapeHtml(user.username)}</bdi> · ${roleLabel(user)}${user.contact?` · <bdi dir="ltr">${escapeHtml(user.contact)}</bdi>`:''}</small></div><span class="users-status">${user.disabled?(lang==='en'?'Suspended':'موقوف'):(lang==='en'?'Active':'نشط')}</span>${user.bootstrap||user.username===authUser?.username?`<span class="users-locked">${lang==='en'?'Main account':'الحساب الرئيسي'}</span>`:`<button type="button" data-user-status="${escapeHtml(user.username)}" data-disable="${user.disabled?'0':'1'}" class="${user.disabled?'':'danger'}">${user.disabled?(lang==='en'?'▶ Reactivate':'▶ إعادة تفعيل'):(lang==='en'?'⏸ Suspend':'⏸ إيقاف')}</button>`}</li>`).join('')}</ul>`;
+  }catch(error){box.innerHTML=`<h4>${lang==='en'?'Current users':'المستخدمون الحاليون'}</h4><p class="users-list-note auth-error">${escapeHtml(error.message||(lang==='en'?'Could not load users.':'تعذر تحميل المستخدمين.'))}</p>`}
+}
+async function setUserStatus(username,disable,button){
+  if(disable&&!confirm(lang==='en'?`Suspend @${username}? Their open sessions end now.`:`إيقاف الحساب @${username}؟ ستنتهي جلساته المفتوحة الآن.`))return;
+  button.disabled=true;
+  try{
+    const {response,data}=await authRequest('?action=user-status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,disabled:disable})});
+    if(!response.ok)throw new Error(data.error||'');
+    toast(disable?(lang==='en'?'Account suspended':'تم إيقاف الحساب'):(lang==='en'?'Account reactivated':'أُعيد تفعيل الحساب'),disable?(lang==='en'?`Sessions ended: ${data.ended||0}`:`الجلسات المنتهية: ${data.ended||0}`):`@${username}`);
+    loadUsersList();
+  }catch(error){button.disabled=false;toast(lang==='en'?'Could not update the account':'تعذر تحديث الحساب',String(error.message||''))}
+}
 function ensureChangePasswordButton(){
   if($('changePasswordBtn'))return $('changePasswordBtn');
   const button=document.createElement('button');button.id='changePasswordBtn';button.className='admin-only';button.type='button';

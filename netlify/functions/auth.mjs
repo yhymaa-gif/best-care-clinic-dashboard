@@ -103,6 +103,13 @@ const cleanEmail = value => String(value || '').trim().toLowerCase().slice(0, 16
 const emailMatches = (a, b) => cleanEmail(a) === cleanEmail(b);
 const phoneMatches = (a, b) => cleanPhone(a) === cleanPhone(b);
 const safeUser = user => ({ username: user.username, displayName: user.displayName, role: user.role, clinicId: user.clinicId || '' });
+const contactHint = user => {
+  const phone = String(user?.phone || ''), email = String(user?.email || '');
+  if (phone) return `•••${phone.slice(-3)}`;
+  const [name, domain] = email.split('@');
+  return name && domain ? `${name.slice(0, 2)}•••@${domain}` : '';
+};
+const listedUser = user => ({ username: user.username, displayName: String(user.displayName || user.username), role: user.role === 'admin' ? 'admin' : 'clinic', clinicId: user.clinicId || '', disabled: Boolean(user.disabled), disabledAt: Number(user.disabledAt || 0), createdAt: Number(user.createdAt || 0), contact: contactHint(user) });
 const bootstrapUser = () => {
   const username = cleanUsername(process.env.AUTH_BOOTSTRAP_USERNAME);
   const phone = cleanPhone(process.env.AUTH_BOOTSTRAP_PHONE);
@@ -116,6 +123,7 @@ async function findUser(username, contact, method = 'phone') {
   if (boot && boot.username === normalized && matches) return boot;
   if (!normalized) return null;
   const user = await store('clinic-dashboard-auth-users').get(`users/${normalized}`, { type: 'json', consistency: 'strong' });
+  if (user?.disabled) return null;
   return user && (method === 'email' ? emailMatches(user.email, contact) : phoneMatches(user.phone, contact)) ? user : null;
 }
 async function sendOtp(phone, code) {
@@ -263,6 +271,33 @@ export default async request => {
     await rate.store.delete(rate.key);
     return reply({ ok: true, changedAt: Date.now() });
   }
+  if (request.method === 'GET' && action === 'users-list') {
+    if (session.user.role !== 'admin') return reply({ error: 'Admin role required' }, 403);
+    const users = [];
+    const userStore = store('clinic-dashboard-auth-users');
+    for await (const page of userStore.list({ prefix: 'users/', paginate: true })) {
+      for (const blob of page.blobs || []) {
+        const user = await userStore.get(blob.key, { type: 'json', consistency: 'strong' });
+        if (user?.username) users.push(listedUser(user));
+      }
+    }
+    const boot = bootstrapUser();
+    if (boot && !users.some(user => user.username === boot.username)) users.push({ ...listedUser(boot), bootstrap: true });
+    users.sort((a, b) => Number(a.disabled) - Number(b.disabled) || a.username.localeCompare(b.username));
+    return reply({ users });
+  }
+  if (request.method === 'POST' && action === 'user-status') {
+    if (session.user.role !== 'admin') return reply({ error: 'Admin role required' }, 403);
+    const body = await json(request); const username = cleanUsername(body.username); const disabled = body.disabled === true;
+    if (!username) return reply({ error: 'Invalid username' }, 400);
+    if (username === session.user.username || username === bootstrapUser()?.username) return reply({ error: 'لا يمكن إيقاف حسابك أو حساب الإدارة الرئيسي.' }, 400);
+    const userStore = store('clinic-dashboard-auth-users');
+    const user = await userStore.get(`users/${username}`, { type: 'json', consistency: 'strong' });
+    if (!user) return reply({ error: 'User not found' }, 404);
+    await userStore.setJSON(`users/${username}`, { ...user, disabled, disabledAt: disabled ? Date.now() : 0, disabledBy: disabled ? session.user.username : '' });
+    const ended = disabled ? await endUserSessions(store('clinic-dashboard-auth-sessions'), username) : 0;
+    return reply({ ok: true, username, disabled, ended });
+  }
   if (request.method === 'POST' && action === 'users') {
     if (session.user.role !== 'admin') return reply({ error: 'Admin role required' }, 403);
     const body = await json(request); const username = cleanUsername(body.username); const phone = cleanPhone(body.phone); const email = cleanEmail(body.email);
@@ -276,4 +311,4 @@ export default async request => {
   return reply({ error: 'Unsupported action' }, 400);
 };
 
-export const __test = { endUserSessions, idleProtectionPaused, riyadhHour, IDLE_MS, SESSION_MAX_MS, createPasswordCredential, storedPasswordMatches };
+export const __test = { listedUser, contactHint, endUserSessions, idleProtectionPaused, riyadhHour, IDLE_MS, SESSION_MAX_MS, createPasswordCredential, storedPasswordMatches };
