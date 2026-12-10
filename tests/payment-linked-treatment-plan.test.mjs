@@ -60,10 +60,10 @@ test('payment and plan actions use matching icon controls and expose signature s
   assert.match(planClient, /focusRequestedAction/);
 });
 
-test('payment procedures seed plan quantities and catalog prices without inventing teeth', async () => {
+test('payment procedures seed plan quantities and catalog prices; teeth come only from the doctor-picked teeth', async () => {
   const [dashboard, planClient] = await Promise.all([read('dashboard.js'), read('treatment-plan.js')]);
   assert.match(dashboard, /beforePrice:free\?0:item\.beforePrice,afterPrice:free\?0:item\.afterPrice/);
-  assert.match(dashboard, /teeth:\[\],qty:Math\.max/);
+  assert.match(dashboard, /teeth:\(Array\.isArray\(item\?\.teeth\)\?item\.teeth:\[\]\)\.filter\(tooth=>\/\^\[1-4\]\[1-8\]\$\/\.test\(String\(tooth\)\)\)\.slice\(0,32\),qty:Math\.max/);
   assert.match(planClient, /function applyPaymentSourceToNewPlan\(\)/);
   assert.match(planClient, /teeth:\[\]/);
   assert.match(planClient, /state\.financial\.vatConfirmed=false/);

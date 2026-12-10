@@ -1277,3 +1277,27 @@ html[data-theme="dark"] .visit-timer.tone-short{background:#163326;border-color:
 html[data-theme="dark"] .visit-timer.tone-mid{background:#33270f;border-color:#8a6430;color:#f3c77a}
 html[data-theme="dark"] .visit-timer.tone-long{background:#3a1814;border-color:#8f3a2f;color:#f5aaa0}
 html[data-theme="dark"] .visit-timer.is-done{background:#1b2429;border-color:#34454f;color:#b9c8d0}
+
+/* Payment order: teeth picker */
+.payment-tooth-bar{margin:0 0 12px;padding:10px 12px;border:1.5px solid #cfe0d8;border-radius:14px;background:#f6fbf8}
+.payment-tooth-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:8px}
+.payment-tooth-head strong{font-size:14px;color:#125c3b}
+.payment-tooth-head small{flex:1 1 220px;color:#55695f;font-size:12px;line-height:1.6}
+.payment-tooth-head button{min-height:44px;padding:0 14px;border:1px solid #c9d6cf;border-radius:10px;background:#fff;color:#55695f;font:inherit;font-weight:700;cursor:pointer}
+.payment-tooth-jaws{display:grid;gap:8px}
+.payment-tooth-jaw{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.payment-tooth-jaw+.payment-tooth-jaw{padding-top:8px;border-top:2px solid #cfe0d8}
+.payment-tooth-row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+.payment-tooth-row:first-child{border-inline-end:2px solid #cfe0d8;padding-inline-end:6px}
+.payment-tooth-row button{min-height:44px;min-width:0;padding:0;border:1.5px solid #d5dfda;border-radius:9px;background:#fff;color:#173d30;font:inherit;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}
+.payment-tooth-row button.is-done{background:#fff6dc;border-color:#e8b923}
+.payment-tooth-row button.is-selected{background:#176344;border-color:#176344;color:#fff}
+.payment-row-teeth{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;font-weight:700;color:#125c3b}
+.payment-row-teeth button{min-width:44px;min-height:44px;border:1px solid #c9d6cf;border-radius:10px;background:#fff;color:#8f2418;font-size:16px;cursor:pointer}
+@media(max-width:520px){.payment-tooth-jaw{grid-template-columns:1fr}.payment-tooth-row:first-child{border-inline-end:0;padding-inline-end:0}}
+html[data-theme="dark"] .payment-tooth-bar{background:#14251f;border-color:#2f4a40}
+html[data-theme="dark"] .payment-tooth-head strong,html[data-theme="dark"] .payment-row-teeth{color:#9fe0c4}
+html[data-theme="dark"] .payment-tooth-head small{color:#a9bcb3}
+html[data-theme="dark"] .payment-tooth-row button,html[data-theme="dark"] .payment-tooth-head button,html[data-theme="dark"] .payment-row-teeth button{background:#0f1d18;border-color:#2f4a40;color:#e6f2ec}
+html[data-theme="dark"] .payment-tooth-row button.is-done{background:#3a3112;border-color:#b8921d}
+html[data-theme="dark"] .payment-tooth-row button.is-selected{background:#2f8f72;border-color:#2f8f72;color:#fff}

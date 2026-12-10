@@ -3919,6 +3919,38 @@ function startActualTreatment(id){
   mutate(()=>{p.status='active';p.actualStartedAt=Date.now();p.lastCalledAt=p.lastCalledAt||Date.now()});
   toast(lang==='en'?'Actual timer started':'بدأ الوقت الفعلي',lang==='en'?`${firstName(p.name)} — scheduled appointment time remains unchanged`:`${firstName(p.name)} — دون تغيير وقت الموعد الأصلي`);
 }
+// Teeth the doctor worked on, per payment procedure. Pick teeth first, then tick
+// the procedure: the teeth attach to it and set its quantity. Reception still
+// sees counts only; the teeth go to the linked treatment plan.
+let paymentTeethSelection=[];const paymentTeethByProcedure=new Map();
+const PAYMENT_TEETH_ROWS=[['18','17','16','15','14','13','12','11'],['21','22','23','24','25','26','27','28'],['48','47','46','45','44','43','42','41'],['31','32','33','34','35','36','37','38']];
+function paymentTeethLabel(teeth){return teeth.join(lang==='en'?', ':'، ')}
+function renderPaymentToothBar(){
+  const field=$('paymentActionField');if(!field)return;
+  let bar=$('paymentToothBar');
+  if(!bar){bar=document.createElement('div');bar.id='paymentToothBar';bar.className='payment-tooth-bar';const list=$('paymentProcedureList');(list?.closest('.payment-procedure-list-wrap')||list)?.insertAdjacentElement('beforebegin',bar);if(!bar.isConnected)field.prepend(bar);bar.addEventListener('click',event=>{const button=event.target.closest('[data-payment-tooth]');if(button){const tooth=button.dataset.paymentTooth;paymentTeethSelection=paymentTeethSelection.includes(tooth)?paymentTeethSelection.filter(value=>value!==tooth):[...paymentTeethSelection,tooth];renderPaymentToothBar();return}if(event.target.closest('[data-payment-teeth-clear]')){paymentTeethSelection=[];renderPaymentToothBar()}})}
+  const assigned=new Map();paymentTeethByProcedure.forEach(teeth=>teeth.forEach(tooth=>assigned.set(tooth,(assigned.get(tooth)||0)+1)));
+  const row=numbers=>`<div class="payment-tooth-row">${numbers.map(tooth=>`<button type="button" data-payment-tooth="${tooth}" class="${paymentTeethSelection.includes(tooth)?'is-selected':''}${assigned.has(tooth)?' is-done':''}" aria-pressed="${paymentTeethSelection.includes(tooth)}" aria-label="${lang==='en'?`Tooth ${tooth}`:`السن ${tooth}`}">${tooth}</button>`).join('')}</div>`;
+  const hint=paymentTeethSelection.length?(lang==='en'?`Selected ${paymentTeethLabel(paymentTeethSelection)} — now tick the procedure below`:`محدد: ${paymentTeethLabel(paymentTeethSelection)} — الآن ضع علامة على الإجراء أدناه`):(lang==='en'?'Optional: tap the teeth you worked on, then tick the procedure. The quantity follows the teeth.':'اختياري: اضغط الأسنان التي عملت عليها، ثم ضع علامة على الإجراء. العدد يتبع الأسنان.');
+  bar.innerHTML=`<div class="payment-tooth-head"><strong>${lang==='en'?'Teeth':'الأسنان'}</strong><small>${escapeHtml(hint)}</small>${paymentTeethSelection.length?`<button type="button" data-payment-teeth-clear>${lang==='en'?'Clear':'مسح'}</button>`:''}</div><div class="payment-tooth-jaws" dir="ltr"><div class="payment-tooth-jaw">${row(PAYMENT_TEETH_ROWS[0])}${row(PAYMENT_TEETH_ROWS[1])}</div><div class="payment-tooth-jaw">${row(PAYMENT_TEETH_ROWS[2])}${row(PAYMENT_TEETH_ROWS[3])}</div></div>`;
+}
+function renderPaymentRowTeeth(){
+  document.querySelectorAll('[data-payment-row]').forEach(row=>{
+    const id=String(row.dataset.paymentRow||''),teeth=paymentTeethByProcedure.get(id)||[];
+    let node=row.querySelector('.payment-row-teeth');
+    if(!teeth.length){node?.remove();return}
+    if(!node){node=document.createElement('div');node.className='payment-row-teeth';row.appendChild(node)}
+    node.innerHTML=`<span>🦷 ${escapeHtml(paymentTeethLabel(teeth))}</span><button type="button" data-payment-teeth-remove="${escapeHtml(id)}" aria-label="${lang==='en'?'Remove teeth':'إزالة الأسنان'}">×</button>`;
+  });
+}
+function attachSelectedTeeth(procedureId){
+  if(!paymentTeethSelection.length)return false;
+  const teeth=[...new Set([...(paymentTeethByProcedure.get(procedureId)||[]),...paymentTeethSelection])].sort();
+  paymentTeethByProcedure.set(procedureId,teeth);paymentTeethSelection=[];
+  const input=document.querySelector(`[data-payment-quantity="${CSS.escape(procedureId)}"]`);if(input)input.value=String(Math.min(99,teeth.length));
+  renderPaymentToothBar();renderPaymentRowTeeth();return true;
+}
+function resetPaymentTeeth(){paymentTeethSelection=[];paymentTeethByProcedure.clear();renderPaymentToothBar()}
 function currentPaymentSelections(){
   const selections=new Map();
   document.querySelectorAll('[data-payment-row]').forEach(row=>{
@@ -3947,6 +3979,7 @@ function renderPaymentProcedureOptions(preserve=false){
     const badges=`${isFavorite?`<span class="lab-procedure-badge">${lang==='en'?'★ Favorite':'★ مفضل'}</span>`:''}${usage?`<span class="lab-procedure-badge">${lang==='en'?`Used ${usage}`:`استخدم ${usage}`}</span>`:''}`;
     return `<div class="payment-procedure-row${isFavorite?' is-favorite':''}" data-payment-row="${escapeHtml(item.id)}"><button class="payment-favorite-toggle${isFavorite?' is-favorite':''}" type="button" data-payment-favorite="${escapeHtml(item.id)}" aria-pressed="${isFavorite}" title="${isFavorite?(lang==='en'?'Remove favorite':'إزالة من المفضلة'):(lang==='en'?'Add to favorites':'إضافة إلى المفضلة')}">${isFavorite?'★':'☆'}</button><label class="payment-procedure-name"><input type="checkbox" data-payment-select="${escapeHtml(item.id)}" ${state.selected?'checked':''}><span class="payment-procedure-copy"><span>${escapeHtml(procedureDisplayName(item.name,item.id))}</span>${badges?`<small class="payment-procedure-meta">${badges}</small>`:''}</span></label><div class="payment-quantity"><small>${lang==='en'?'Quantity':'العدد'}</small><span class="payment-stepper"><button type="button" data-payment-step="decrease" data-payment-code="${escapeHtml(item.id)}" aria-label="${lang==='en'?'Decrease quantity':'إنقاص العدد'}">−</button><input type="text" inputmode="numeric" readonly value="${state.quantity}" data-payment-quantity="${escapeHtml(item.id)}" aria-label="${lang==='en'?'Procedure quantity':'عدد الإجراء'}"><button type="button" data-payment-step="increase" data-payment-code="${escapeHtml(item.id)}" aria-label="${lang==='en'?'Increase quantity':'زيادة العدد'}">+</button></span></div><label class="payment-free"><input type="checkbox" data-payment-free="${escapeHtml(item.id)}" ${state.free?'checked':''}><span>${lang==='en'?'Free':'مجاني'}</span></label></div>`;
   }).join(''):`<div class="payment-empty">${lang==='en'?'No services are available. Add them from Settings.':'لا توجد خدمات متاحة. أضفها من الإعدادات ← الإجراءات والخدمات والأسعار.'}</div>`;
+  renderPaymentRowTeeth();
 }
 async function updatePaymentPreference(body){
   const response=await request(`/api/treatment-catalog?clinic=${encodeURIComponent(ACTIVE_CLINIC_ID)}&doctor=${encodeURIComponent(paymentDoctorKey())}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({doctorKey:paymentDoctorKey(),...body})});
@@ -4124,6 +4157,7 @@ function syncPaymentNoteChips(){
 }
 function resetPaymentProcedureEditor(){
   ensurePaymentNoteField();
+  resetPaymentTeeth();
   renderPaymentProcedureOptions();
   $('paymentOtherCheck').checked=false;
   $('paymentOtherInput').value='';
@@ -4137,7 +4171,8 @@ function collectPaymentItems(){
     if(!document.querySelector(`[data-payment-select="${item.id}"]`)?.checked)return[];
     const quantity=Math.max(1,Math.min(99,Number(document.querySelector(`[data-payment-quantity="${item.id}"]`)?.value||1)));
     const free=Boolean(document.querySelector(`[data-payment-free="${item.id}"]`)?.checked);
-    return [{code:item.id,name:item.name,quantity,free,beforePrice:free?0:item.beforePrice,afterPrice:free?0:item.afterPrice}];
+    const teeth=paymentTeethByProcedure.get(item.id)||[];
+    return [{code:item.id,name:item.name,quantity,free,beforePrice:free?0:item.beforePrice,afterPrice:free?0:item.afterPrice,...(teeth.length?{teeth:[...teeth]}:{})}];
   });
   if($('paymentOtherCheck').checked){
     const name=$('paymentOtherInput').value.trim();
@@ -4179,7 +4214,7 @@ function paymentLinkedPlanStatus({priced=false,vatConfirmed=false}={}){return VI
 function paymentLinkedPlanItem(item){
   const free=Boolean(item?.free),before=free?0:(item?.beforePrice??''),after=free?0:(item?.afterPrice??'');
   return{
-    code:String(item?.code||'other').slice(0,50),service:String(item?.name||'').slice(0,160),variant:'',customService:item?.code==='other'?String(item?.name||'').slice(0,160):'',teeth:[],qty:Math.max(1,Math.min(99,Number(item?.quantity||1))),
+    code:String(item?.code||'other').slice(0,50),service:String(item?.name||'').slice(0,160),variant:'',customService:item?.code==='other'?String(item?.name||'').slice(0,160):'',teeth:(Array.isArray(item?.teeth)?item.teeth:[]).filter(tooth=>/^[1-4][1-8]$/.test(String(tooth))).slice(0,32),qty:Math.max(1,Math.min(99,Number(item?.quantity||1))),
     unitPriceBefore:before,unitPriceAfter:after,beforePriceSource:before!==''?'catalog':'',afterPriceSource:after!==''?'catalog':'',priceSource:after!==''?'catalog':'',type:free?'included':'billable',includedLabel:free?(lang==='en'?'Included at no charge':'مجاني ضمن أمر الدفع'):''
   };
 }
@@ -6732,10 +6767,13 @@ document.querySelectorAll('[data-close]').forEach(button=>button.addEventListene
 document.querySelectorAll('.modal').forEach(modal=>modal.addEventListener('click',event=>{if(event.target===modal&&modal.id!=='roleModal')closeModal(modal.id)}));
 $('paymentRequiredCheck').addEventListener('change',()=>{if($('paymentRequiredCheck').checked)$('noPaymentRequiredCheck').checked=false;$('paymentActionField').hidden=!$('paymentRequiredCheck').checked;if($('paymentRequiredCheck').checked&&!$('paymentProcedureList').children.length)renderPaymentProcedureOptions();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
 $('noPaymentRequiredCheck').addEventListener('change',()=>{if($('noPaymentRequiredCheck').checked){$('paymentRequiredCheck').checked=false;$('paymentActionField').hidden=true}syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
+$('paymentProcedureList').addEventListener('change',event=>{const select=event.target.closest('input[data-payment-select]');if(!select)return;const id=select.dataset.paymentSelect;if(select.checked)attachSelectedTeeth(id);else if(paymentTeethByProcedure.delete(id)){renderPaymentRowTeeth();renderPaymentToothBar()}});
 $('paymentProcedureList').addEventListener('input',event=>{const row=event.target.closest('[data-payment-row]');if(row&&event.target.matches('input[data-payment-free]'))row.querySelector('[data-payment-select]').checked=true;syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
 $('paymentProcedureList').addEventListener('click',event=>{
   const favorite=event.target.closest('[data-payment-favorite]');
   if(favorite){togglePaymentFavorite(favorite.dataset.paymentFavorite);return}
+  const removeTeeth=event.target.closest('[data-payment-teeth-remove]');
+  if(removeTeeth){paymentTeethByProcedure.delete(removeTeeth.dataset.paymentTeethRemove);renderPaymentRowTeeth();renderPaymentToothBar();return}
   const button=event.target.closest('[data-payment-step]');if(!button)return;
   const row=button.closest('[data-payment-row]'),input=row?.querySelector('[data-payment-quantity]');
   changePaymentQuantity(input,button.dataset.paymentStep==='increase'?1:-1);
