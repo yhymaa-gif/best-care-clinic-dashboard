@@ -7,6 +7,8 @@ const APP_SHELL=[
   './ui-v2.js',
   './ui-v2-engine.js',
   './ui-v2-templates.js',
+  './ui-v2-quickplan-logic.js',
+  './ui-v2-quickplan.js',
   './dashboard.js',
   './admin-counter.js',
   './admin-patient-queue.js',

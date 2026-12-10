@@ -70,6 +70,21 @@ out['display']=h
 css,h=parts('Entry');styles.append(css)
 h=must(h,'width: 390px; height: 800px; box-sizing: border-box; padding: 20px 18px;','box-sizing: border-box; padding: 4px 2px;')
 out['entry']=h
+# ---- الخطة العلاجية السريعة (4-ب) ----
+css,h=parts('QuickPlan');styles.append(css)
+h=must(h,'width: 820px; height: 1820px; box-sizing: border-box; padding: 20px;','max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 20px;')
+i=h.find('<sc-for list="{{ idFields }}"');j=h.find('</sc-for>',i)+len('</sc-for>');assert i>0
+box='min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 12px; border: 1px solid #9fb3a9; border-radius: 10px; background: #ffffff; color: #173d30; font-size: 14px; font-weight: 600; font-family: inherit'
+lab='display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #55695f; min-width: 0'
+h=h[:i]+f'<label style="{lab}">{{{{f.mrnLabel}}}}<input data-qp="mrn" type="text" inputmode="numeric" autocomplete="off" dir="ltr" style="{box}; text-align: start"><span style="font-size: 11px; font-weight: 600; color: {{{{f.mrnFg}}}}">{{{{f.mrnState}}}}</span></label><label style="{lab}">{{{{f.docLabel}}}}<select data-qp="clinic" style="{box}"></select></label><label style="{lab}">{{{{f.numLabel}}}}<span style="{box}; display: flex; align-items: center">FDI (11–48)</span></label>'+h[j:]
+h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
+out['quickplan']=h
+s_full=(SRC/'QuickPlan.dc.html').read_text(encoding='utf8')
+logic=s_full[s_full.find('<script',s_full.find('</helmet>')):];logic=logic[logic.find('>')+1:logic.rfind('</script>')]
+a=logic.find('lines = s.lines || [');b=logic.find('];',a)+1;assert a>0
+logic=logic[:a]+'lines = s.lines || []'+logic[b:]
+old="st = s.st || { '1:36': 'done', '4:48': 'done' }";assert old in logic;logic=logic.replace(old,'st = s.st || {}')
+pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
 css=re.sub(r'body\{margin:0\}|button\{font-family:inherit;cursor:pointer\}','',css)

@@ -63,3 +63,20 @@ test('واجهة v2 ثنائية اللغة ومتجاوبة',async()=>{
   assert.match(css,/@media\(max-width:640px\)/);
   assert.match(css,/\.v2g-desk\{grid-template-columns:minmax\(0,1fr\)!important\}/);
 });
+
+test('الخطة السريعة بواجهة المسودة ترسل عبر النموذج الحالي فقط ولا تخمّن إجراءً بلا مقابل',async()=>{
+  const [page,layer,logic,worker]=await Promise.all([read('quick-plan.html'),read('ui-v2-quickplan.js'),read('ui-v2-quickplan-logic.js'),read('service-worker.js')]);
+  assert.match(page,/<main id="qpV2" class="v2-root"/);
+  assert.match(page,/<script type="module" src="\.\/quick-plan\.js/);
+  for(const file of ['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2-quickplan.js'])assert.ok(page.includes(`./${file}?v=`),file);
+  assert.doesNotMatch(layer,/fetch\(|XMLHttpRequest|\/api\/|localStorage/);
+  assert.match(layer,/requestSubmit\(\)/);
+  assert.match(layer,/if\(missing\.length\)\{notice=/);
+  assert.match(layer,/filter\(line=>!line\.opt\)/);
+  assert.match(layer,/'زراعة — الجزء الجراحي':'implant-surgery'/);
+  assert.doesNotMatch(layer,/confirmExamination|confirmDiscussion/);
+  assert.match(logic,/lines = s\.lines \|\| \[\]/);
+  assert.doesNotMatch(logic,/'1:36': 'done'/);
+  assert.match(logic,/window\.BestCareQuickPlan=Component;/);
+  for(const file of ['ui-v2-quickplan-logic.js','ui-v2-quickplan.js'])assert.ok(worker.includes(`'./${file}'`),file);
+});
