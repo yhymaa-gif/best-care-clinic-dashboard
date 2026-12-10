@@ -1,4 +1,4 @@
-import { parseQuickEntry, matchProcedure, normalizeToothNumber, procedureDisplayLabel, reconcileQuickPlanItems, refreshDraftCatalogItems, generatePatientFileSummary, TREATMENT_PHASES, treatmentPhase, treatmentPhaseLabel } from './quick-plan-core.js';
+import { parseQuickEntry, matchProcedure, normalizeToothNumber, normalizeToothOrScope, procedureDisplayLabel, reconcileQuickPlanItems, refreshDraftCatalogItems, generatePatientFileSummary, TREATMENT_PHASES, treatmentPhase, treatmentPhaseLabel } from './quick-plan-core.js';
 import { DEFAULT_CATALOG_ITEMS } from './procedure-catalog-defaults.js';
 
 const $=id=>document.getElementById(id);
@@ -211,7 +211,7 @@ async function toggleProcedureFavorite(procedureId){
 function clinicLabel(clinic){return `${clinic.name||clinic.id}${clinic.roomNumber?` · ${language==='ar'?'غرفة':'Room'} ${clinic.roomNumber}`:''}${clinic.doctorName?` · ${clinic.doctorName}`:''}`}
 function setError(message=''){ $('formError').hidden=!message;$('formError').textContent=message }
 function setLookup(message,state=''){const node=$('patientLookupState');node.textContent=message;node.className=state?`lookup-state-${state}`:''}
-function itemReady(item){return Boolean(normalizeToothNumber(item.toothNumber,$('numberingSystem').value)&&catalog.some(procedure=>procedure.id===item.procedureId)&&['exact','manual'].includes(item.matchState))}
+function itemReady(item){return Boolean(normalizeToothOrScope(item.toothNumber,$('numberingSystem').value,item.procedureId)&&catalog.some(procedure=>procedure.id===item.procedureId)&&['exact','manual'].includes(item.matchState))}
 function updateReady(){
   const ready=Boolean(patient&&patientLookupKey===currentPatientKey()&&$('patientMrn').value.trim()&&items.length&&items.every(itemReady));
   $('submitPlan').disabled=submitting||!ready;$('readyState').textContent=ready?(language==='ar'?'جاهزة للإرسال':'Ready to submit'):t('notReady');
@@ -286,7 +286,7 @@ async function findPatient(){
   setLookup(language==='ar'?'جارٍ البحث…':'Looking up patient…');
   try{const response=await request(`/api/patient-lookup?type=file&value=${encodeURIComponent(mrn)}&clinic=${encodeURIComponent(clinicId)}`),data=await response.json();if(generation!==lookupGeneration||key!==currentPatientKey())return;if(!response.ok)throw new Error(data.error||'Lookup failed');const exact=(data.matches||[]).find(match=>normalizeMrn(match.patient?.file)===normalizeMrn(mrn));if(!exact)throw new Error(language==='ar'?'رقم الملف غير موجود في هذه العيادة':'MRN was not found in this clinic');patient=exact.patient;patientLookupKey=key;$('patientName').value=patient.name||'';if(patient.age!==undefined&&patient.age!==null&&patient.age!=='')$('patientAge').value=String(patient.age);setLookup(language==='ar'?`تم العثور على ${patient.name||'المريض'}`:`Patient found${patient.name?`: ${patient.name}`:''}`,'ok');updateFileSummary();updateReady()}catch(error){if(generation===lookupGeneration)setLookup(error.message,'error')}
 }
-function resolvedItems(){return items.map(item=>{const procedure=catalog.find(option=>option.id===item.procedureId);return{toothNumber:normalizeToothNumber(item.toothNumber,$('numberingSystem').value),procedureId:item.procedureId,procedureCode:procedure?.code||procedure?.id||item.procedureId,officialName:procedure?.name||'',officialNameEn:procedure?.nameEn||'',category:treatmentPhase(procedure?.category),originalInput:item.originalInput,matchState:item.matchState}})}
+function resolvedItems(){return items.map(item=>{const procedure=catalog.find(option=>option.id===item.procedureId);return{toothNumber:normalizeToothOrScope(item.toothNumber,$('numberingSystem').value,item.procedureId),procedureId:item.procedureId,procedureCode:procedure?.code||procedure?.id||item.procedureId,officialName:procedure?.name||'',officialNameEn:procedure?.nameEn||'',category:treatmentPhase(procedure?.category),originalInput:item.originalInput,matchState:item.matchState}})}
 async function submitWithCatalogRefresh(event){
   event.preventDefault();if(submitting)return;
   submitting=true;updateReady();

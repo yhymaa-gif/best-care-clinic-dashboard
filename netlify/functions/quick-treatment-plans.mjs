@@ -4,7 +4,7 @@ import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './l
 import { getPatientDirectory } from './lib/patient-directory.mjs';
 import { normalizePatientFile } from './lib/patient-identity.mjs';
 import { ensureQuickPlanCostDraft, synchronizeQuickPlanCostDraft } from './lib/quick-plan-cost-bridge.mjs';
-import { normalizeToothNumber, countQuickEntries, generateTreatmentPlanText, generateClinicalNote, generatePatientFileSummary, generateWhatsAppText, DRAFT_NOTICE } from '../../quick-plan-core.js';
+import { normalizeToothOrScope, countQuickEntries, generateTreatmentPlanText, generateClinicalNote, generatePatientFileSummary, generateWhatsAppText, DRAFT_NOTICE } from '../../quick-plan-core.js';
 import { DEFAULT_CATALOG_ITEMS, normalizeCatalogItems } from './treatment-catalog.mjs';
 
 const headers = apiHeaders('GET,POST,PATCH,OPTIONS');
@@ -47,8 +47,8 @@ function validateItems(source, catalog, numberingSystem) {
   const byId = new Map((catalog || []).filter(item => item?.status !== 'inactive' && item?.active !== false).map(item => [item.id, item]));
   const items = [];
   for (const input of source) {
-    const toothNumber = normalizeToothNumber(input?.toothNumber, numberingSystem);
     const item = byId.get(clean(input?.procedureId, 50));
+    const toothNumber = normalizeToothOrScope(input?.toothNumber, numberingSystem, item?.id);
     if (!toothNumber || !item) return { error: 'Invalid tooth or procedure; resolve all entries before submission' };
     items.push({
       toothNumber,

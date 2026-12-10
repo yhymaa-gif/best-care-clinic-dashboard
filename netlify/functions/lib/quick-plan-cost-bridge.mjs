@@ -54,6 +54,7 @@ function groupedPlanItems(quickPlan, catalog) {
     const procedure = byId.get(source.procedureId);
     if (!procedure) continue;
     const kind = phaseKind(procedure.category);
+    // A whole-arch entry (UPPER/LOWER/FULL) is one billable unit, never one per tooth.
     const key = `${kind}|${procedure.id}`;
     const current = grouped.get(key) || {
       code: procedure.id,
