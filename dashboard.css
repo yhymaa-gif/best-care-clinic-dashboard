@@ -1315,3 +1315,9 @@ html[data-theme="dark"] .payment-tooth-row button.is-selected{background:#2f8f72
 html[data-theme="dark"] .payment-item.requested{background:#2e1d0e;border-color:#e07a1f}
 html[data-theme="dark"] .payment-item.received{background:#2b2410;border-color:#d4a017}
 html[data-theme="dark"] .payment-item.completed{background:#10261b;border-color:#2f9e63}
+
+.patient-form-auto-note{margin:6px 0;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;background:#e8f6ee;color:#125c3b}
+.patient-form-auto-note[data-tone="warn"]{background:#fff4df;color:#7a4b06}
+.patient-form-auto-note[hidden]{display:none}
+html[data-theme="dark"] .patient-form-auto-note{background:#10261b;color:#9fe0c4}
+html[data-theme="dark"] .patient-form-auto-note[data-tone="warn"]{background:#2b2410;color:#f3d77a}
