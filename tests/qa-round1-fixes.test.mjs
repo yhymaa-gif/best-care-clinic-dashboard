@@ -167,3 +167,32 @@ test('شاشة الانتظار تعرض كل تنبيهات المرضى: ال�
   assert.match(js,/if \(soonIds\.has\(item\)\)/);
   assert.match(js,/زيارة \$\{active\.first\} تجاوزت الوقت المتوقع/);
 });
+
+test('رابط «صفحة الإدارة» من الاستقبال أو النبض يفتح الإدارة لا الاستقبال',async()=>{
+  const dashboard=await read('dashboard.js');
+  const body=dashboard.slice(dashboard.indexOf('function viewUrl('),dashboard.indexOf('function applyViewMode'));
+  const viewUrl=new Function('location','selectedDate','today',`${body};return viewUrl`)({pathname:'/index.html',search:'?view=admin&desk=reception&clinic=clinic-3&pulse=1'},'2026-12-09',()=>'2026-12-12');
+  const url=viewUrl('admin','clinic-3');
+  assert.doesNotMatch(url,/desk=|pulse=/);assert.match(url,/view=admin/);
+});
+
+test('شاشة العيادة: الصلاة القادمة بعدّاد وتنبيه عند حلولها، وزر الشاشة الكاملة بجهة العنوان',async()=>{
+  const [src,js]=await Promise.all([read('ui-v2-templates.js'),read('waiting-display.js')]);
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  assert.match(T.display,/\{\{dateLine\}\}<\/span><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px"><button type="button" class="tb"/);
+  assert.match(T.display,/class="wd-prayer \{\{prayerCls\}\}"/);assert.match(T.display,/<sc-if value="\{\{ prayerNow \}\}"/);
+  assert.match(js,/const prayerState = \(\) =>/);
+  globalThis.window={};await import('../prayer-times.js');const P=globalThis.window.BestCarePrayer;
+  const t=P.times(new Date(2026,11,12));const hm=d=>d.getHours()*60+d.getMinutes();
+  assert.ok(hm(t.fajr)<hm(t.sunrise)&&hm(t.sunrise)<hm(t.dhuhr)&&hm(t.dhuhr)<hm(t.asr)&&hm(t.asr)<hm(t.maghrib)&&hm(t.maghrib)<hm(t.isha));
+  assert.equal(hm(t.isha)-hm(t.maghrib),90);
+  const at=new Date(t.asr.getTime()+10000),st=P.status(at,45);
+  assert.equal(st.current.key,'asr');assert.equal(st.next.key,'maghrib');
+  assert.equal(P.status(new Date(t.asr.getTime()+60000),45).current,null);
+  const fri=P.status(new Date(2026,11,11,8,0),45);assert.equal(fri.next.key,'jumuah');
+});
+
+test('الإدارة: «صفحة الطبيب» تفتح شاشة طبيب العيادة الحالية مباشرة',async()=>{
+  const js=await read('dashboard.js');
+  assert.match(js,/if\(authUser\?\.role==='admin'\)\{event\.preventDefault\(\);location\.href=viewUrl\('clinic'\);return\}/);
+});

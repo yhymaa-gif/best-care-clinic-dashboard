@@ -60,6 +60,18 @@
       const nextUp = pendingAll.find(entry => entry.since < 0)?.item || null;
       return { clockCls: '', clockBg: '#e3f6ec', clockFg: '#176344', clockRing: '#1f9d63', clockNote: nextUp ? T(`الموعد القادم ${nextUp.time} — ${nextUp.first}`, `Next ${nextUp.time} — ${nextUp.first}`) : T('لا مواعيد قادمة', 'No upcoming appointments') };
     };
+    // الصلاة القادمة وعدّادها، وتنبيه بارز لمدة 45 ثانية عند حلول وقتها (أوقات أبها محسوبة محليًا — prayer-times.js)
+    const prayerState = () => {
+      const P = window.BestCarePrayer; if (!P) return { prayerText: '', prayerNow: false, prayerAlert: '', prayerCls: '', prayerBg: '#ffffff', prayerFg: '#173d30', prayerRing: '#d5e4dc' };
+      const st = P.status(d, 45), soon = st.seconds <= 600;
+      const hh = Math.floor(st.seconds / 3600), left = `${hh ? hh + ':' : ''}${pad(Math.floor(st.seconds % 3600 / 60))}:${pad(st.seconds % 60)}`;
+      const at = st.next ? `${pad(st.next.at.getHours())}:${pad(st.next.at.getMinutes())}` : '';
+      return {
+        prayerText: st.next ? T(`${st.label(st.next)} ${at} · بعد ${left}`, `${st.label(st.next, true)} ${at} · in ${left}`) : '',
+        prayerNow: Boolean(st.current), prayerAlert: st.current ? T(`🕌 حان الآن وقت صلاة ${st.label(st.current)}`, `🕌 It is now time for ${st.label(st.current, true)} prayer`) : '',
+        prayerCls: soon ? 'is-soon' : '', prayerBg: soon ? '#fff4dc' : '#ffffff', prayerFg: soon ? '#8a5a00' : '#173d30', prayerRing: soon ? '#e0a020' : '#cfe5d9'
+      };
+    };
     const queue = [...upcoming.slice(2), ...done.slice(-4).reverse()].slice(0, 12).map(row);
     const clinicName = snapshot?.clinicName || T('عيادات أفضل عناية', 'Best Care Clinics');
     const selected = /^(\d{4})-(\d{2})-(\d{2})$/.exec(snapshot?.date || ''), day = selected ? new Date(+selected[1], +selected[2] - 1, +selected[3]) : d;
@@ -76,6 +88,7 @@
       next: card(upcoming[0]), after: card(upcoming[1]), queue,
       kpis: [{ label: T('في الانتظار', 'Waiting'), n: arrived.length, tone: '#1f9d63' }, { label: T('متأخر', 'Late'), n: items.filter(item => item.status === 'late').length, tone: '#d0583f' }, { label: T('مكتمل اليوم', 'Completed today'), n: done.length, tone: '#2e7dd1' }],
       ...clockState(),
+      ...prayerState(),
       footNote: fs ? T('وضع العرض: الاسم الأول فقط، بلا أرقام ملفات أو جوالات', 'Display mode: first names only, no file numbers or phones') : T('يُعرض الاسم الأول فقط حفاظًا على الخصوصية', 'First names only, for privacy')
     };
   }

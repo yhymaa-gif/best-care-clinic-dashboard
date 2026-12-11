@@ -91,6 +91,13 @@ for old,new in [
  ('<span style="font-size: 13px; color: #a9c7ba">{{footNote}}','<span style="font-size: 13px; color: #5b7a6d">{{footNote}}'),
 ]:
     h=must(h,old,new)
+# الصلاة القادمة وعدّادها وتنبيه عند حلولها، ونقل زر «الشاشة الكاملة» إلى جهة العنوان حتى لا يزاحم الساعة (طلب د. يحيى 2026-12-12)
+import re as _re
+_btn=_re.search(r'<button type="button" class="tb" onClick="\{\{ toggleFs \}\}".*?</button>',h,_re.S).group(0)
+h=h.replace(_btn,'',1)
+h=must(h,'<span style="font-size: 15px; color: #5b7a6d">{{dateLine}}</span></div>','<span style="font-size: 15px; color: #5b7a6d">{{dateLine}}</span><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px">'+_btn+'<span class="wd-prayer {{prayerCls}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 12px; background: {{prayerBg}}; color: {{prayerFg}}; border: 2px solid {{prayerRing}}; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c0 2-2 3-2 5h4c0-2-2-3-2-5z"/><path d="M5 21V12a7 7 0 0 1 14 0v9"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>{{prayerText}}</span></div></div>')
+h=h.replace('sans-serif; color: #173d30">','sans-serif; color: #173d30">\n<sc-if value="{{ prayerNow }}" hint-placeholder-val="{{ false }}"><div class="wd-prayer-alert" role="alert" style="display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 22px; border-radius: 20px; background: #176344; color: #ffffff; font-size: 34px; font-weight: 700; box-shadow: 0 12px 30px rgba(23,99,68,.35)">{{prayerAlert}}</div></sc-if>',1)
+assert 'wd-prayer-alert' in h
 out['display']=h
 # ---- اختر مهمتك ----
 css,h=parts('Entry');styles.append(css)

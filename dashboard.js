@@ -5200,6 +5200,8 @@ window.BestCareBridge=Object.freeze({
 function viewUrl(mode,clinicId=ACTIVE_CLINIC_ID){
   const params=new URLSearchParams(location.search);
   params.set('view',mode);
+  // الانتقال لصفحة الإدارة أو الطبيب يخرج من شاشة الاستقبال ونبض العيادات (كانت تبقى مفروضة)
+  params.delete('desk');params.delete('pulse');
   params.set('date',selectedDate||today());
   if(mode==='clinic')params.set('clinic',clinicId);
   return `${location.pathname}?${params.toString()}`;
@@ -7213,6 +7215,8 @@ $('roleBtn').addEventListener('click',()=>openRoleChoice());
 $('viewIdentityChange').addEventListener('click',()=>openRoleChoice());
 $('clinicViewLink').addEventListener('click',event=>{
   if(VIEW_MODE==='clinic')return;
+  // الإدارة تنتقل مباشرة لشاشة طبيب العيادة المعروضة (بدون نافذة اختيار المهمة)
+  if(authUser?.role==='admin'){event.preventDefault();location.href=viewUrl('clinic');return}
   event.preventDefault();
   openRoleChoice({clinic:true});
 });
