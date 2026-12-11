@@ -108,3 +108,22 @@ test('خيار عرض الكمبيوتر / عرض الجوال في شريط ا�
   assert.match(css,/body\.ui-v2\.v2-mobile-view \.app\{max-width:430px!important/);
   assert.match(css,/body\.ui-v2\.v2-mobile-view \.v2-root \.v2g-row\{grid-template-columns:20px/);
 });
+
+test('حساب الاستقبال يفتح شاشة الاستقبال لعيادته فقط ويسجّل الدفع، والخادم يسمح بذلك لوظيفة الاستقبال وحدها',async()=>{
+  const [dashboard,state]=await Promise.all([read('dashboard.js'),read('netlify/functions/state.mjs')]);
+  assert.match(dashboard,/const receptionDesk=authUser\?\.role==='clinic'&&authUser\?\.jobTitle==='reception'&&VIEW_MODE==='admin'&&new URLSearchParams\(location\.search\)\.get\('desk'\)==='reception'&&ACTIVE_CLINIC_ID===assignedClinic;/);
+  assert.match(dashboard,/if\(VIEW_MODE==='admin'&&authUser\?\.role==='admin'\)\{startAdminPulse\(\);/);
+  assert.match(state,/const receptionDesk=auth\.user\?\.jobTitle==='reception';/);
+  assert.match(state,/if\(!receptionDesk\)\{patient\.paymentAcknowledgedAt=Number\(previous\?\.paymentAcknowledgedAt\|\|0\)/);
+  assert.match(state,/\['patient_accepted','approved','approved_signed','cancelled'\]\.includes\(patient\.treatmentPlanStatus\)/);
+});
+
+test('صفحة الممرضة بلغتين واتجاهها يتبع اللغة',async()=>{
+  const [nurse,html,src]=await Promise.all([read('nurse.js'),read('nurse.html'),read('ui-v2-templates.js')]);
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  assert.ok(T.nurse.startsWith('<div dir="{{dir}}"'));
+  assert.doesNotMatch(T.nurse,/الممرضة — الخطط السريعة|الممرضة لا ترى المبالغ/);
+  assert.match(nurse,/query\.get\('lang'\) === 'en'/);assert.match(html,/id="nurseLangBtn"/);
+  const literal=nurse.split('\n').filter(line=>/[\u0621-\u064A]/.test(line)&&!/T\(|setText\(|'العربية'|\/\/|\/\*/.test(line));
+  assert.deepEqual(literal,[]);
+});

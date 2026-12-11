@@ -105,6 +105,12 @@ css,h=parts('Nurse');styles.append(css)
 h=must(h,'width: 820px; height: 900px; box-sizing: border-box; padding: 20px;','max-width: 820px; min-height: 100vh; margin: 0 auto; box-sizing: border-box; padding: 20px;')
 h=must(h,'٣) أدخلي الخطة · بيانات تجريبية</span>','٣) أدخلي الخطة{{stateLine}}</span>')
 h=must(h,'<div style="display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 200px;','<div class="v2g-nurse" style="display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 200px;')
+# صفحة الممرضة بلغتين (طلب د. يحيى 2026-12-11): النصوص الثابتة مفاتيح ترجمة، والاتجاه يتبع اللغة
+h=must(h,'>الممرضة — الخطط السريعة<','>{{t.title}}<')
+h=must(h,'١) اختاري الطبيب ← ٢) اختاري المريض ← ٣) أدخلي الخطة{{stateLine}}','{{t.steps}}{{stateLine}}')
+h=must(h,'زر «ابدئي الخطة» يفتح شاشة الخطة السريعة. عند الاعتماد تُرسل مباشرة لشاشة التنسيق لإكمال إجراءات الاعتماد مع المريض. الممرضة لا ترى المبالغ.','{{t.foot}}')
+assert h.startswith('<div dir="rtl"')
+h='<div dir="{{dir}}"'+h[len('<div dir="rtl"'):]
 out['nurse']=h
 # ---- المستخدمون والصلاحيات ----
 css,h=parts('Users');styles.append(css)
