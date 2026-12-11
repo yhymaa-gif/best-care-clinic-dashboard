@@ -77,3 +77,9 @@ test('أسنان الخطة تُحفظ في بند حالة المعمل، وا�
   const firstName=new Function(`${line};return firstName`)();
   assert.equal(firstName('عبد الله محمد'),'عبد الله');assert.equal(firstName('سارة علي'),'سارة');assert.equal(firstName(''),'مريض');
 });
+
+test('اتجاه القوالب يتبع اللغة: لا dir="rtl" ثابت إلا في صفحة الممرضة العربية',async()=>{
+  const src=await read('ui-v2-templates.js');
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  for(const key of ['main','reception','display','users','lab','entry','login'])assert.ok(T[key].startsWith('<div dir="{{dir}}"'),key);
+});

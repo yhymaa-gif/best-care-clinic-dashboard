@@ -140,6 +140,10 @@ seen=set();rules=[]
 for rule in re.findall(r'(@keyframes\s+[\w-]+\{(?:[^{}]*\{[^{}]*\})*\}|@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\}|[^{}@]+\{[^{}]*\})',css):
     rule=rule.strip()
     if rule and rule not in seen:seen.add(rule);rules.append(rule)
+# اتجاه الصفحة يتبع اللغة (طلب د. يحيى: «اللغة مهمة في حفظ جمال التنسيق»): dir فارغ يرث dir الصفحة (rtl للعربية، ltr للإنجليزية)
+for key in ('main','reception','display','users','lab'):
+    assert out[key].startswith('<div dir="rtl"'),key
+    out[key]='<div dir="{{dir}}"'+out[key][len('<div dir="rtl"'):]
 js='/* مولَّد آليًا من مسودات التصميم بواسطة tools/build-ui-v2-templates.py — لا يُعدَّل يدويًا. */\nwindow.BestCareTemplates=Object.freeze('+json.dumps({'css':'\n'.join(rules),**out},ensure_ascii=False)+');\n'
 pathlib.Path('ui-v2-templates.js').write_text(js,encoding='utf8')
 print('ok',{k:len(v) for k,v in out.items()},len(rules))
