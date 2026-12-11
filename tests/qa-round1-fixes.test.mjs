@@ -154,7 +154,7 @@ test('شاشة الانتظار: خلفية بيضاء متدرجة، بطاقا
   const [src,js]=await Promise.all([read('ui-v2-templates.js'),read('waiting-display.js')]);
   const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
   assert.match(T.display,/linear-gradient\(180deg, #ffffff 0%/);
-  assert.match(T.display,/class="wd-clock \{\{clockCls\}\}"/);assert.match(T.display,/font-size: 64px/);
+  assert.match(T.display,/class="wd-clock \{\{clockCls\}\}"/);assert.match(T.display,/font-size: 80px/);
   assert.match(T.display,/background: \{\{q\.bg\}\}/);
   assert.match(js,/const clockState = \(\) =>/);
   assert.match(js,/clockCls: 'is-late'/);assert.match(js,/'is-due' : 'is-soon'/);
