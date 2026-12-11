@@ -7,8 +7,7 @@ test('أيقونات المريض: الموعد العاجل يعمل من ال�
   const [dashboard,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
   assert.match(dashboard,/requestUrgent\(id,button\)\{return requestEarliestAppointment\(id,button\)\}/);
   assert.match(ui,/urgent:\(event,target\)=>\{B\.requestUrgent\(p\.id,target\)\}/);
-  assert.match(ui,/view:\(\)=>go\(`\.\/waiting-display\.html\?clinic=\$\{clinic\}`\)/);
-  assert.doesNotMatch(ui,/window\.open\(`\.\/waiting-display/);
+  assert.match(ui,/if\(!w\)go\(`\.\/waiting-display\.html\?clinic=\$\{clinic\}`\)/);
 });
 
 test('التنقل بين المهام للإدارة ونبض العيادات صفحة مستقلة لا تستدعي الخادم خارجها',async()=>{
@@ -95,4 +94,9 @@ test('عامل الخدمة يخزّن كل صفحة بمسارها: صفحة ا
   assert.equal(at('/treatment-plan.html'),'./treatment-plan.html');
   assert.equal(at('/'),'./index.html');
   assert.equal(at('/index.html?view=admin'),'./index.html');
+});
+
+test('شاشة العيادة فيها زر عودة للداشبورد',async()=>{
+  const [html,js]=await Promise.all([read('waiting-display.html'),read('waiting-display.js')]);
+  assert.match(html,/id="wdBackBtn"/);assert.match(js,/view: 'admin'/);
 });

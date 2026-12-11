@@ -6,6 +6,12 @@
   if (!ENGINE || !TPL || !root) return;
   const EXPECTED_MINUTES = 30;
   const clinic = new URLSearchParams(location.search).get('clinic') || '';
+  // زر العودة: يغلق التبويب إن فُتح من اللوحة، وإلا يعود للداشبورد
+  const back = document.getElementById('wdBackBtn');
+  if (back) {
+    back.href = `./index.html?${new URLSearchParams({ view: 'admin', ...(clinic ? { clinic } : {}) }).toString()}`;
+    back.addEventListener('click', event => { if (window.opener && !window.opener.closed) { event.preventDefault(); window.close(); } });
+  }
   let snapshot = null, lastAt = 0;
   const style = document.createElement('style');
   style.textContent = TPL.css.split('\n').map(rule => rule.startsWith('@') ? rule : rule.split(',').map(sel => `.v2-root ${sel.trim()}`).join(',')).join('\n');

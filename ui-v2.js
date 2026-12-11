@@ -298,9 +298,9 @@ if(switcher){
   /* التنقل بين المهام للإدارة: التمريض، شاشة العيادة، نبض العيادات (صفحة مستقلة) */
   const extra=[
     {id:'v2NurseLink',ar:'💉 التمريض',en:'💉 Nursing',href:c=>`./nurse.html?clinic=${c}`},
-    {id:'v2DisplayLink',ar:'📺 شاشة العيادة',en:'📺 Clinic screen',href:c=>`./waiting-display.html?clinic=${c}`},
+    {id:'v2DisplayLink',ar:'📺 شاشة العيادة',en:'📺 Clinic screen',href:c=>`./waiting-display.html?clinic=${c}`,target:'bestcareWaitingDisplay'},
     {id:'v2PulseLink',ar:'📈 نبض العيادات',en:'📈 Clinics pulse',href:c=>`./index.html?view=admin&pulse=1&clinic=${c}`}
-  ].map(item=>{const a=doc.createElement('a');a.id=item.id;a.className='v2-task-link';a.hidden=true;switcher.insertBefore(a,tools);return{...item,a}});
+  ].map(item=>{const a=doc.createElement('a');a.id=item.id;a.className='v2-task-link';a.hidden=true;if(item.target)a.target=item.target;switcher.insertBefore(a,tools);return{...item,a}});
   const tasks=()=>{
     const s=B.snapshot(),isAdmin=s.role==='admin',clinic=encodeURIComponent(s.clinicId||query.get('clinic')||'clinic-1');
     extra.forEach(item=>{item.a.hidden=!isAdmin;item.a.textContent=T(item.ar,item.en);item.a.href=item.href(clinic);item.a.classList.toggle('active',item.id==='v2PulseLink'&&PULSE)});
@@ -330,8 +330,8 @@ if(roleOptions&&TPL.entry){
       rec:()=>go(`./index.html?view=admin&desk=reception&clinic=${clinic}`),
       adm:()=>{const button=roleOptions.querySelector(`[data-role-view="${s.role==='admin'?'admin':'clinic'}"]`);if(button)button.click();else go(`./index.html?view=${s.role==='admin'?'admin':'clinic'}&clinic=${clinic}`)},
       nurse:()=>go(`./nurse.html?clinic=${clinic}`),
-      // نفس التبويب: النوافذ المنبثقة تُحجب في التطبيق المثبّت فتبقى شاشة اختيار المهمة
-      view:()=>go(`./waiting-display.html?clinic=${clinic}`)
+      // تبويب مستقل لأن بياناتها تأتي من اللوحة المفتوحة؛ وإن حُجب التبويب تُفتح في الصفحة نفسها
+      view:()=>{const w=window.open(`./waiting-display.html?clinic=${clinic}`,'bestcareWaitingDisplay');if(!w)go(`./waiting-display.html?clinic=${clinic}`)}
     };
     const role=(key,tn)=>({title:L[key][0],desc:L[key][1],tone:tn,on:cur===key,isRec:key==='rec',isAdm:key==='adm',isNurse:key==='nurse',isView:key==='view',bd:cur===key?tn:'#e3ebe7',bg:cur===key?'#f4faf7':'#ffffff',pick:picks[key]});
     const roles=[role('adm','#176344'),role('nurse','#6b4fb3'),role('view','#2e7dd1')];
