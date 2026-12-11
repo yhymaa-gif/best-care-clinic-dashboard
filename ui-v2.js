@@ -14,28 +14,43 @@ doc.head.append(style);
   const gate=doc.getElementById('authGate'),user=doc.getElementById('authUsername'),pass=doc.getElementById('authPassword'),go=doc.getElementById('authRequestBtn'),error=doc.getElementById('authError');
   if(!gate||!user||!pass||!go||!TPL.login)return;
   const host=doc.createElement('div');host.id='v2Login';host.className='v2-root';gate.insertBefore(host,gate.firstChild);body.classList.add('v2-login');
-  let mode='pw';
+  let mode='pw',otpStage='contact',otpNote='',otpBusy=false;
+  const contact=doc.createElement('input');contact.id='v2LoginContact';contact.type='text';contact.autocomplete='tel';contact.dir='ltr';contact.maxLength=80;
+  const code=doc.createElement('input');code.id='v2LoginCode';code.type='text';code.inputMode='numeric';code.autocomplete='one-time-code';code.dir='ltr';code.maxLength=4;
+  const AR_ERRORS={'Invalid or expired code':'الرمز غير صحيح أو منتهي.','SMS provider is not configured':'خدمة الرسائل النصية غير مهيأة في الخادم — استخدم البريد أو كلمة المرور.','Email provider is not configured':'خدمة البريد غير مهيأة في الخادم — استخدم الجوال أو كلمة المرور.','Account unavailable':'الحساب غير متاح أو موقوف.'};
+  const arError=text=>doc.documentElement.lang==='en'?text:(AR_ERRORS[text]||text);
+  const otpSubmit=async()=>{
+    if(otpBusy)return;otpBusy=true;loginView.update();
+    const e=doc.documentElement.lang==='en';
+    if(otpStage==='contact'){const r=await B.requestLoginCode(user.value,contact.value);otpBusy=false;if(r.ok){otpStage='code';otpNote=e?'If the details match an account, a 4-digit code was sent.':'إن طابقت البيانات حسابًا فقد أُرسل رمز من 4 أرقام.';code.value=''}else otpNote='⚠ '+arError(r.error)}
+    else{const r=await B.verifyLoginCode(code.value);otpBusy=false;if(!r.ok)otpNote='⚠ '+arError(r.error)}
+    loginView.update();place();if(otpStage==='code')code.focus();
+  };
   const DAYS=[['الأحد','Sunday'],['الإثنين','Monday'],['الثلاثاء','Tuesday'],['الأربعاء','Wednesday'],['الخميس','Thursday'],['الجمعة','Friday'],['السبت','Saturday']],MONTHS=[['يناير','January'],['فبراير','February'],['مارس','March'],['أبريل','April'],['مايو','May'],['يونيو','June'],['يوليو','July'],['أغسطس','August'],['سبتمبر','September'],['أكتوبر','October'],['نوفمبر','November'],['ديسمبر','December']];
   const loginValues=()=>{
     const e=doc.documentElement.lang==='en',L=(a,b)=>e?b:a,otp=mode==='otp',d=new Date(),k=e?1:0;
-    const tab=(key,label)=>{const on=(key==='otp')===otp;return {label,on,bg:on?'#ffffff':'transparent',fg:on?'#173d30':'#55695f',sh:on?'0 2px 8px rgba(23,61,48,.14)':'none',pick:()=>{mode=key;loginView.update()}}};
+    const tab=(key,label)=>{const on=(key==='otp')===otp;return {label,on,bg:on?'#ffffff':'transparent',fg:on?'#173d30':'#55695f',sh:on?'0 2px 8px rgba(23,61,48,.14)':'none',pick:()=>{mode=key;otpStage='contact';otpNote='';loginView.update();place()}}};
     return {dir:e?'ltr':'rtl',langBtn:e?'العربية':'English',toggleLang:()=>doc.getElementById('langBtn')?.click(),
       brand:L('عيادات أفضل عناية الاستشارية للأسنان','Best Care Dental Clinics'),tagline:L('لوحة تشغيل العيادات — الدور، الخطط، والمتابعة في مكان واحد.','Clinic operations — queue, plans and follow-up in one place.'),
       today:`${DAYS[d.getDay()][k]} ${d.getDate()} ${MONTHS[d.getMonth()][k]} ${d.getFullYear()} · ${L('أبها','Abha')}`,secure:L('اتصال آمن · الجلسة تنتهي تلقائيًا عند عدم الاستخدام','Secure connection · the session ends when idle'),
       welcome:L('تسجيل الدخول','Sign in'),modes:[tab('pw',L('كلمة المرور','Password')),tab('otp',L('رمز تحقق للجوال','Phone code'))],
-      userLabel:L('اسم المستخدم','Username'),passLabel:L('كلمة المرور','Password'),cta:L('دخول','Sign in'),
-      error:otp?L('الدخول برمز التحقق للجوال غير مفعّل في الخادم بعد — استخدم كلمة المرور.','Phone-code sign-in is not enabled on the server yet — use the password.'):(error?.textContent||''),
-      submit:()=>{if(mode==='otp')return;go.click()},
+      userLabel:L('اسم المستخدم','Username'),passLabel:otp?(otpStage==='code'?L('رمز التحقق','Verification code'):L('الجوال أو البريد المسجّل','Registered phone or email')):L('كلمة المرور','Password'),
+      cta:otpBusy?L('جارٍ…','Working…'):otp?(otpStage==='code'?L('تحقق ودخول','Verify and sign in'):L('إرسال الرمز','Send code')):L('دخول','Sign in'),
+      error:otp?otpNote:(error?.textContent||''),
+      submit:()=>{if(mode==='otp'){otpSubmit();return}go.click()},
       foot:L('بعد الدخول تظهر لك المهام المسموحة لحسابك. نسيت كلمة المرور؟ اطلب إعادة تعيينها من الإدارة.','After signing in you see the tasks your account allows. Forgot your password? Ask administration to reset it.')};
   };
   const loginView=ENGINE.mount(host,TPL.login,loginValues);
   const place=()=>{
     const u=host.querySelector('[data-keep="username"]'),p=host.querySelector('[data-keep="password"]');
-    if(u&&user.parentElement!==u)u.appendChild(user);if(p&&pass.parentElement!==p)p.appendChild(pass);
-    const e=doc.documentElement.lang==='en';user.placeholder=e?'Enter your username':'اكتب اسم المستخدم';pass.placeholder='••••••••';
+    const field=mode==='otp'?(otpStage==='code'?code:contact):pass;
+    if(u&&user.parentElement!==u)u.appendChild(user);
+    if(p&&field.parentElement!==p){[pass,contact,code].forEach(node=>{if(node!==field&&node.parentElement===p)(node===pass?doc.getElementById('authRequestStep'):doc.createDocumentFragment()).appendChild(node)});p.appendChild(field)}
+    const e=doc.documentElement.lang==='en';user.placeholder=e?'Enter your username':'اكتب اسم المستخدم';pass.placeholder='••••••••';contact.placeholder='05XXXXXXXX / name@example.com';code.placeholder='••••';
   };
   place();
   pass.addEventListener('keydown',event=>{if(event.key==='Enter'&&mode==='pw')go.click()});
+  [contact,code].forEach(node=>node.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();otpSubmit()}}));
   if(error)new MutationObserver(()=>loginView.update()).observe(error,{childList:true,characterData:true,subtree:true});
   new MutationObserver(()=>{loginView.update();place()}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
 })();

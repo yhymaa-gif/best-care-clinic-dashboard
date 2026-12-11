@@ -564,6 +564,58 @@
       phase.items.forEach(item=>{const t=itemTotals(item);if(t.before!==null){before+=t.before;hasBefore=true}if(t.after!==null){after+=t.after;hasAfter=true}});
       return{before:hasBefore?before:null,after:hasAfter?after:null};
     }
+    /* المنجز والمتبقي: يُحسب من زيارات «مكتمل» المسجلة برقم الملف بعد تاريخ الخطة (قراءة فقط، لا يغيّر الخطة الموقعة) */
+    let planProgress={key:'',loading:false,loaded:false,error:false,visits:[]};
+    function planProgressDate(){const value=Date.parse(state?.meta?.issuedAt||'');return Number.isFinite(value)?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date(value)):''}
+    async function loadPlanProgress(){
+      const file=String(state?.patient?.fileNo||'').trim();if(!file||/^0+$/.test(file)||!['submitted','patient_accepted','approved','approved_signed'].includes(state?.meta?.status))return;
+      const key=`${clinicId}|${file}|${state.meta.planNo}`;if(planProgress.key===key&&(planProgress.loading||planProgress.loaded))return;
+      planProgress={key,loading:true,loaded:false,error:false,visits:[]};
+      try{
+        const response=await fetch(`${PATIENT_PROFILE_API}?${new URLSearchParams({type:'file',value:file,clinic:clinicId}).toString()}`,{credentials:'include',cache:'no-store'});
+        const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error('profile');
+        const since=planProgressDate();
+        planProgress.visits=(Array.isArray(data.appointments)?data.appointments:[]).filter(item=>item.status==='done'&&(!since||String(item.date||'')>=since)).map(item=>({date:String(item.date||''),items:(Array.isArray(item.paymentItems)?item.paymentItems:[]).map(entry=>({code:String(entry.code||''),quantity:Number(entry.quantity||1),teeth:Array.isArray(entry.teeth)?entry.teeth.map(String):[]}))}));
+        planProgress.loaded=true;
+      }catch{planProgress.error=true}
+      planProgress.loading=false;if(planProgress.key===key){renderPhases();renderPlanProgress()}
+    }
+    function itemProgress(item){
+      if(!planProgress.loaded||!item?.code||item.code==='other')return null;
+      const teeth=(Array.isArray(item.teeth)?item.teeth:[]).map(String);
+      if(teeth.length){const done=teeth.filter(tooth=>planProgress.visits.some(visit=>visit.items.some(entry=>entry.code===item.code&&entry.teeth.includes(tooth))));return{done:done.length,total:teeth.length,doneTeeth:done}}
+      const total=Math.max(1,Number(item.qty||1)),done=Math.min(total,planProgress.visits.reduce((sum,visit)=>sum+visit.items.filter(entry=>entry.code===item.code).reduce((a,entry)=>a+Math.max(1,entry.quantity),0),0));
+      return{done,total,doneTeeth:[]};
+    }
+    function progressChip(item){
+      const progress=itemProgress(item);if(!progress)return'';
+      const complete=progress.done>=progress.total,label=complete?tr('✓ منجز','✓ Done'):progress.done?tr(`أُنجز ${progress.done} من ${progress.total}`,`${progress.done} of ${progress.total} done`):tr('متبقٍ','Remaining');
+      return`<br><span class="plan-progress-chip ${complete?'is-done':progress.done?'is-partial':'is-left'}" title="${escapeAttr(progress.doneTeeth.length?tr(`المنجز: ${progress.doneTeeth.join('، ')}`,`Done: ${progress.doneTeeth.join(', ')}`):'')}">${label}</span>`;
+    }
+    /* بعد اعتماد الخطة: التركيبات المعملية في الخطة تظهر مع زر يفتح حالة معمل مُعبّأة (المعمل يختاره الموظف) */
+    const LAB_WORK={'ceramic-crown':'تركيب تاج','implant-crown':'تركيبة زراعة','ceramic-veneer':'فينير','temporary':'تركيبة مؤقتة','implant-temporary':'تركيبة مؤقتة','whitening-trays':'قوالب تبييض','removable-denture':'other','night-guard':'other'};
+    function renderLabFollowUp(){
+      let box=$('planLabFollowUp');
+      const ready=['approved','approved_signed'].includes(state?.meta?.status)&&workflowRole()==='admin';
+      const items=ready?state.phases.flatMap(phase=>phase.items).filter(item=>LAB_WORK[item.code]&&!item.pendingConfirmation):[];
+      if(!items.length){if(box)box.hidden=true;return}
+      if(!box){box=document.createElement('section');box.id='planLabFollowUp';box.className='plan-progress-box no-print';$('phasesContainer').before(box)}
+      box.hidden=false;
+      const link=item=>{const teeth=(item.teeth||[]).map(String);const q=new URLSearchParams({clinic:clinicId,create:'1',file:String(state.patient.fileNo||''),work:LAB_WORK[item.code],units:String(Math.max(1,teeth.length||Number(item.qty||1))),teeth:teeth.join(','),plan:String(state.meta.planNo||'')});return`./lab.html?${q.toString()}`};
+      box.innerHTML=`<div><strong>${tr('تركيبات تحتاج حالة معمل','Prosthetics that need a lab case')}</strong><small>${tr('اختر المعمل واحفظ الحالة من صفحة المعمل؛ النظام يمنع تكرار حالة نشطة لنفس الإجراء.','Choose the lab and save the case on the lab page; an active duplicate is blocked.')}</small></div><span></span>${items.map(item=>`<a class="row-action" style="grid-column:1/-1;justify-self:start" href="${escapeAttr(link(item))}" target="_blank" rel="noopener">${escapeHtml(item.service||item.code)}${(item.teeth||[]).length?` · ${tr('سن','Tooth')} ${escapeHtml(item.teeth.join('، '))}`:''} — ${tr('فتح حالة معمل','Open lab case')}</a>`).join('')}`;
+    }
+    function renderPlanProgress(){
+      let box=$('planProgressBox');
+      if(!box){box=document.createElement('section');box.id='planProgressBox';box.className='plan-progress-box no-print';$('phasesContainer').before(box)}
+      if(!planProgress.key){box.hidden=true;return}
+      box.hidden=false;
+      if(planProgress.loading){box.innerHTML=`<strong>${tr('المنجز والمتبقي','Done and remaining')}</strong><small>${tr('جارٍ حساب المنجز من الزيارات المكتملة…','Counting completed visits…')}</small>`;return}
+      if(planProgress.error){box.innerHTML=`<strong>${tr('المنجز والمتبقي','Done and remaining')}</strong><small>${tr('تعذر تحميل الزيارات المكتملة — تُعرض الخطة دون حالة الإنجاز.','Could not load completed visits — the plan is shown without progress.')}</small>`;return}
+      const items=state.phases.flatMap(phase=>phase.items).filter(item=>item.code&&item.code!=='other');
+      const totals=items.map(itemProgress).filter(Boolean).reduce((sum,p)=>({done:sum.done+p.done,total:sum.total+p.total}),{done:0,total:0});
+      const pct=totals.total?Math.round(totals.done/totals.total*100):0;
+      box.innerHTML=`<div><strong>${tr('المنجز والمتبقي','Done and remaining')}</strong><small>${tr(`من زيارات «مكتمل» منذ ${planProgressDate()||'تاريخ الخطة'}`,`From completed visits since ${planProgressDate()||'the plan date'}`)}</small></div><b>${tr(`أُنجز ${totals.done} من ${totals.total}`,`${totals.done} of ${totals.total} done`)}</b><span class="plan-progress-bar"><span style="width:${pct}%"></span></span>`;
+    }
     function renderPhases(){
       $('phasesContainer').innerHTML=state.phases.map((phase,pIndex)=>{
         const total=phaseTotals(phase);
@@ -578,7 +630,7 @@
             <td class="num"><div class="qty-stepper" aria-label="${tr('عدد الإجراءات','Procedure quantity')}"><button type="button" data-qty-action="decrease" aria-label="${tr('إنقاص العدد','Decrease quantity')}">−</button><output>${Number(item.qty||1)}</output><button type="button" data-qty-action="increase" aria-label="${tr('زيادة العدد','Increase quantity')}">+</button></div></td>
             <td class="money"><input class="line-input money" data-field="unitPriceBefore" inputmode="decimal" aria-label="${tr(`السعر قبل الخصم للإجراء ${iIndex+1}`,`Before-discount price for procedure ${iIndex+1}`)}" value="${escapeAttr(item.unitPriceBefore)}" placeholder="${item.type==='included'?tr('مجاني','Included'):'—'}" ${item.type==='included'?'disabled':''}></td>
             <td class="money"><input class="line-input money" data-field="unitPriceAfter" inputmode="decimal" aria-label="${tr(`السعر بعد الخصم للإجراء ${iIndex+1}`,`After-discount price for procedure ${iIndex+1}`)}" value="${escapeAttr(item.unitPriceAfter)}" placeholder="${item.type==='included'?tr('مجاني','Included'):'—'}" ${item.type==='included'?'disabled':''}></td>
-            <td class="money"><span>${formatMoney(total.after)}</span>${total.before!==null&&total.after!==null&&total.before!==total.after?`<br><small style="text-decoration:line-through;color:var(--ink-2)">${formatMoney(total.before)}</small>`:''}${item.pendingConfirmation?`<br><span class="included-chip pending-chip">${tr('محتمل — يؤكده التنسيق','Possible — coordination confirms')}</span>`:''}${item.type==='included'?`<br><span class="included-chip">${tr('مجاني','Included')}${item.includedLabel?` — ${escapeHtml(item.includedLabel)}`:''}</span>`:''}</td>
+            <td class="money"><span>${formatMoney(total.after)}</span>${total.before!==null&&total.after!==null&&total.before!==total.after?`<br><small style="text-decoration:line-through;color:var(--ink-2)">${formatMoney(total.before)}</small>`:''}${progressChip(item)}${item.pendingConfirmation?`<br><span class="included-chip pending-chip">${tr('محتمل — يؤكده التنسيق','Possible — coordination confirms')}</span>`:''}${item.type==='included'?`<br><span class="included-chip">${tr('مجاني','Included')}${item.includedLabel?` — ${escapeHtml(item.includedLabel)}`:''}</span>`:''}</td>
             <td class="edit-only">${item.pendingConfirmation?`<button type="button" class="row-action pending-confirm" data-confirm-pending="${pIndex}:${iIndex}" title="${tr('تأكيد البند المحتمل وإدخاله في الخطة','Confirm the possible item into the plan')}">${tr('✓ تأكيد','✓ Confirm')}</button>`:''}<button type="button" class="row-action" data-toggle-included="${pIndex}:${iIndex}" title="${tr('تبديل مجاني','Toggle included')}">${item.type==='included'?tr('مدفوع','Paid'):tr('مجاني','Included')}</button><button type="button" class="row-action" data-delete-item="${pIndex}:${iIndex}" title="${tr('حذف','Delete')}">×</button></td>
           </tr>`}).join('');
         const collapsed=collapsedPhases.has(pIndex);
@@ -683,7 +735,7 @@
       return missing;
     }
     function render(){
-      renderDocMeta();renderPhases();renderFinancials();renderProgress();renderWorkflow();applyUiLanguage();
+      renderDocMeta();renderPhases();renderFinancials();renderProgress();renderWorkflow();applyUiLanguage();renderPlanProgress();loadPlanProgress();renderLabFollowUp();
     }
     function focusRequestedAction(){
       if(requestedAction!=='share'||workflowRole()!=='admin'||state.meta.status!=='submitted')return;
@@ -904,7 +956,7 @@
       const now=Date.now();state.meta.status='approved_signed';state.meta.approvedAt=now;state.meta.approvedBy=currentUser?.displayName||currentUser?.username||'الإدارة';state.meta.consentMethod=state.meta.consentMethod||'in_clinic';state.meta.consentEvidenceId=state.meta.consentEvidenceId||crypto.randomUUID?.()||`legacy-signature-${now}`;state.meta.consentPlanRevision=Number(state.meta.revision||1);state.meta.consentVersion=2;state.meta.revision=Math.max(1,Number(state.meta.revision||1)+1);
       state.consent.photoConsentRecorded=true;state.consent.photoConsentAcceptedAt=state.consent.photoConsent?now:0;state.consent.termsVersion=2;
       const saved=await savePlan(true);if(!saved){state.meta.status='patient_accepted';render();return}
-      await Promise.all([syncPlanStatusToDashboard('approved_signed'),syncPlanRegistry('approved_signed')]);$('paper').classList.add('approved');render();toast('تم اعتماد الخطة الموقعة','ستظهر علامة «خطة معتمدة وموقعة» بجانب المريض في جميع مواعيده القادمة.');
+      await Promise.all([syncPlanStatusToDashboard('approved_signed'),syncPlanRegistry('approved_signed')]);$('paper').classList.add('approved');render();renderLabFollowUp();toast('تم اعتماد الخطة الموقعة','ستظهر علامة «خطة معتمدة وموقعة» بجانب المريض في جميع مواعيده القادمة.');
     }
     async function rejectPlan(){
       if(workflowRole()!=='admin'||!['submitted','patient_accepted'].includes(state.meta.status))return;

@@ -5173,6 +5173,18 @@ window.BestCareBridge=Object.freeze({
     if(selection.some(paymentItemRequiresLab)&&!patientLabCases(patient).length&&$('labOrderCheck')){$('labOrderCheck').checked=true;$('labOrderCheck').dispatchEvent(new Event('change',{bubbles:true}))}
     return {ok:true,missing};
   },
+  /* الدخول برمز التحقق (جوال أو بريد) بالمسار القائم request-otp / verify-otp */
+  async requestLoginCode(username,contact){
+    const value=String(contact||'').trim(),email=value.includes('@'),body={username:String(username||'').trim(),method:email?'email':'phone',[email?'email':'phone']:value};
+    if(!body.username||!value)return {ok:false,error:lang==='en'?'Enter the username and the phone or email.':'أدخل اسم المستخدم ورقم الجوال أو البريد.'};
+    try{const {data}=await authRequest('?action=request-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!data.ok)return {ok:false,error:localizeAuthError(data.error||'')};authChallenge=String(data.challengeId||'');return {ok:true,sent:Boolean(authChallenge)}}catch(error){return {ok:false,error:localizeAuthError(error.message||'')}}
+  },
+  async verifyLoginCode(code){
+    const value=String(code||'').trim();
+    if(!authChallenge)return {ok:false,error:lang==='en'?'If the details match an account, a code was sent. Request it again if it did not arrive.':'إن طابقت البيانات حسابًا فقد أُرسل الرمز. اطلبه مرة أخرى إن لم يصل.'};
+    if(!/^\d{4}$/.test(value))return {ok:false,error:lang==='en'?'Enter the 4-digit code.':'أدخل رمز التحقق المكوّن من 4 أرقام.'};
+    try{const {data}=await authRequest('?action=verify-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({challengeId:authChallenge,code:value})});if(!data.ok)return {ok:false,error:localizeAuthError(data.error||'')};authChallenge='';unlockApp(data.user);return {ok:true}}catch(error){return {ok:false,error:localizeAuthError(error.message||'')}}
+  },
   async listUsers(){if(authUser?.role!=='admin')return[];const {response,data}=await authRequest('?action=users-list');if(!response.ok)throw new Error(data.error||'');return Array.isArray(data.users)?data.users:[]},
   async setUserDisabled(username,disabled){if(authUser?.role!=='admin')return false;if(disabled&&!confirm(lang==='en'?`Suspend @${username}? Their open sessions end now.`:`إيقاف الحساب @${username}؟ ستنتهي جلساته المفتوحة الآن.`))return false;const {response,data}=await authRequest('?action=user-status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,disabled})});if(!response.ok)throw new Error(data.error||'');return true}
 });

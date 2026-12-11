@@ -9,7 +9,7 @@ test('واجهة v2 تُحمَّل من ملفات محلية بالترتيب �
   assert.match(dashboard,/\['ui-v2-engine\.js','ui-v2-templates\.js','ui-v2-quickplan-logic\.js','ui-v2\.js'\]/);
   assert.match(dashboard,/sc\.async=false/);
   for(const file of ['ui-v2.css','ui-v2.js','ui-v2-engine.js','ui-v2-templates.js'])assert.ok(worker.includes(`'./${file}'`),file);
-  assert.match(worker,/const CACHE_NAME='[^']*draft-exact'/);
+  assert.match(worker,/const CACHE_NAME='[^']*draft-exact[^']*'/);
 });
 
 test('محرك القوالب لا ينفّذ شيفرة من القالب ولا يتصل بالخادم',async()=>{
@@ -109,10 +109,10 @@ test('المستخدمون بواجهة المسودة: القائمة والإ�
   assert.doesNotMatch(templates,/u\.reset/);
 });
 
-test('شاشة الدخول بواجهة المسودة تستخدم حقول الدخول الحقيقية ولا تدّعي دخولًا برمز غير مربوط',async()=>{
+test('شاشة الدخول بواجهة المسودة تستخدم حقول الدخول الحقيقية والرمز مربوط بمسار التحقق في الخادم',async()=>{
   const [script,engine]=await Promise.all([read('ui-v2.js'),read('ui-v2-engine.js')]);
   assert.match(script,/u\.appendChild\(user\)/);
-  assert.match(script,/submit:\(\)=>\{if\(mode==='otp'\)return;go\.click\(\)\}/);
+  assert.match(script,/submit:\(\)=>\{if\(mode==='otp'\)\{otpSubmit\(\);return\}go\.click\(\)\}/);
   assert.doesNotMatch(script,/\.value\s*=\s*['"`][^'"`]+['"`];?\s*\/\/\s*password/i);
   assert.match(engine,/if\(!old\.hasAttribute\('data-keep'\)\)morph\(/);
 });
@@ -153,4 +153,32 @@ test('شاشة مكتمل الجديدة لا تختار توصية المسكن
 test('خيار «إضافة توصية مسكنات» محذوف من نافذة مكتمل',async()=>{
   const dashboard=await read('dashboard.js');
   assert.match(dashboard,/if\(choice&&input\)\{choice\.hidden=true;input\.checked=false\}/);
+});
+
+test('الدخول برمز التحقق يستخدم مسارات الخادم القائمة ولا يحفظ الرمز',async()=>{
+  const [dashboard,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
+  assert.match(dashboard,/requestLoginCode/);assert.match(dashboard,/action=request-otp/);
+  assert.match(dashboard,/verifyLoginCode/);assert.match(dashboard,/action=verify-otp/);
+  assert.match(ui,/v2LoginContact/);assert.match(ui,/v2LoginCode/);
+  assert.doesNotMatch(ui,/localStorage\.setItem\([^)]*[Cc]ode/);
+});
+
+test('الخطة تعرض المنجز والمتبقي للقراءة فقط برقم ملف غير صفري ولا تُطبع',async()=>{
+  const [plan,html]=await Promise.all([read('treatment-plan.js'),read('treatment-plan.html')]);
+  assert.match(plan,/function loadPlanProgress\(\)/);
+  assert.match(plan,/\/\^0\+\$\/\.test\(file\)/);
+  assert.match(plan,/type:'file',value:file/);
+  assert.match(plan,/item\.status==='done'/);
+  assert.doesNotMatch(plan.slice(plan.indexOf('function loadPlanProgress'),plan.indexOf('function renderPlanProgress')),/method:'(POST|PUT|PATCH)'/);
+  assert.match(html,/@media print\{\.plan-progress-box,\.plan-progress-chip\{display:none!important\}\}/);
+});
+
+test('اعتماد الخطة يعرض روابط حالة معمل مُعبّأة دون إنشاء حالة تلقائيًا',async()=>{
+  const [plan,lab]=await Promise.all([read('treatment-plan.js'),read('lab.js')]);
+  assert.match(plan,/function renderLabFollowUp\(\)/);
+  assert.match(plan,/'ceramic-crown':'تركيب تاج'/);
+  assert.match(plan,/create:'1',file:/);
+  assert.doesNotMatch(plan.slice(plan.indexOf('function renderLabFollowUp'),plan.indexOf('function renderPlanProgress')),/fetch\(/);
+  assert.match(lab,/function prefillNewCaseFromPlan\(\)/);
+  assert.match(lab,/\^\[1-4\]\[1-8\]\$/);
 });

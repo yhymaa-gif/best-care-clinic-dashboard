@@ -150,6 +150,13 @@
     td{border-bottom:.4pt solid var(--rule);padding:5px 6px;vertical-align:middle}
     tbody tr:nth-child(even){background:#fbfcfc}td.num,th.num{text-align:center;font-variant-numeric:tabular-nums}td.money,th.money{text-align:left;direction:ltr;font-variant-numeric:tabular-nums}
     .line-input{width:100%;border:0;border-bottom:1px dashed #a9bfba;background:transparent;padding:3px;font-size:inherit}.line-input.money{text-align:left;direction:ltr}.line-input.qty{text-align:center}
+    .plan-progress-box{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin:0 0 12px;padding:12px 14px;border:1px solid #cfe5d9;border-radius:14px;background:#f4faf7}
+    .plan-progress-box[hidden]{display:none}
+    .plan-progress-box div{display:flex;flex-direction:column;gap:2px}.plan-progress-box small{color:#55695f;font-size:12px}
+    .plan-progress-bar{grid-column:1/-1;display:block;height:8px;border-radius:999px;background:#e3ebe7;overflow:hidden}.plan-progress-bar span{display:block;height:100%;background:#176344;border-radius:999px}
+    .plan-progress-chip{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700}
+    .plan-progress-chip.is-done{background:#e8f6ee;color:#125c3b}.plan-progress-chip.is-partial{background:#fff4df;color:#7a4b06}.plan-progress-chip.is-left{background:#f1f5f3;color:#55695f}
+    @media print{.plan-progress-box,.plan-progress-chip{display:none!important}}
     .pending-chip{background:#fff4df!important;color:#7a4b06!important;border:1px dashed #d98a00}
     .row-action.pending-confirm{border-color:#d98a00;color:#7a4b06;background:#fff4df}
     .included-chip{display:inline-block;padding:1px 5px;border-radius:999px;background:var(--teal-tint);color:var(--teal-dark);font-size:6.5pt;font-weight:750}
