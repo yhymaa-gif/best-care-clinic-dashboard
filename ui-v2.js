@@ -288,7 +288,9 @@ if(switcher){
   const next=new URLSearchParams(location.search);next.set('view','admin');next.set('desk','reception');link.href=`?${next.toString()}`;
   const tools=doc.createElement('button');tools.type='button';tools.id='v2ToolsBtn';tools.setAttribute('aria-expanded','false');
   switcher.insertBefore(link,doc.getElementById('roleBtn'));switcher.appendChild(tools);
-  tools.addEventListener('click',()=>{const open=body.classList.toggle('v2-tools-open');tools.setAttribute('aria-expanded',String(open))});
+  // الأدوات تظهر مباشرة تحت شريط المهام لا في أسفل الصفحة (كانت تفتح بعيدًا فيبدو الزر معطلًا)
+  tools.addEventListener('click',()=>{const open=body.classList.toggle('v2-tools-open');tools.setAttribute('aria-expanded',String(open));
+    const header=app.querySelector(':scope>header.header');if(open&&header){if(switcher.nextElementSibling!==header)switcher.after(header);requestAnimationFrame(()=>header.scrollIntoView({behavior:'smooth',block:'start'}))}});
   const admin=doc.getElementById('adminViewLink');
   const label=()=>{link.textContent=T('🛎️ الاستقبال','🛎️ Reception');tools.textContent=T('☰ الأدوات','☰ Tools');link.classList.toggle('active',DESK);if(DESK&&admin)admin.classList.remove('active')};
   label();new MutationObserver(label).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
