@@ -173,6 +173,7 @@ const $=id=>document.getElementById(id);
     }
     function displayLab(item){return item.labName==='other'?(item.customLabName||(lang==='en'?'Other laboratory':'معمل آخر')):(item.labName||'—')}
     function render(){
+      queueMicrotask(()=>window.dispatchEvent(new Event('bestcare:lab-render')));
       const active=cases.filter(item=>!terminalStatuses.has(item.status));
       $('activeCount').textContent=active.length;
       $('sentCount').textContent=active.filter(item=>['sent','in_production','ready_at_lab','returned_lab'].includes(item.status)).length;
@@ -240,6 +241,11 @@ const $=id=>document.getElementById(id);
         cases=cases.map(row=>row.id===item.id?data.case:row);render();
       }catch(error){item.status=previous;render();$('errorBox').hidden=false;$('errorBox').textContent=apiError(error,'تعذر تحديث الحالة','Could not update laboratory status.')}
     }
+    /* جسر واجهة المسودة: لقطة قراءة من الحالات المحمّلة، وتغيير الحالة يمر بـ changeStatus نفسها (PATCH الحالي). */
+    window.BestCareLabBridge=Object.freeze({
+      snapshot(){return {lang,loading,cases:cases.map(item=>({id:item.id,status:item.status,patientName:String(item.patient?.name||''),patientFile:String(item.patient?.file||''),clinicName:String(item.clinicName||''),doctorName:String(item.doctorName||''),lab:displayLab(item),items:(item.items||[]).map(entry=>({name:String(entry.name||''),quantity:Number(entry.quantity||1),teeth:Array.isArray(entry.teeth)?entry.teeth.slice():[]})),shade:String(item.shade||''),material:String(item.material||''),sentAt:Number(item.sentAt||0),expectedAt:Number(item.expectedAt||0),updatedAt:Number(item.updatedAt||0)}))}},
+      setStatus(id,status){if(!statusOrder.includes(status)||!cases.some(row=>row.id===id))return Promise.resolve();return changeStatus({dataset:{caseId:id},value:status})}
+    });
     async function deleteCase(button){
       const item=cases.find(row=>row.id===button.dataset.deleteCase);if(!item)return;
       const patient=item.patient?.name||(lang==='en'?'patient':'المريض');
@@ -354,6 +360,14 @@ const $=id=>document.getElementById(id);
       }catch(error){$('labLookupResults').innerHTML=`<div class="lookup-message error">${esc(apiError(error,'تعذر البحث عن المريض','Could not search for the patient.'))}</div>`}
       finally{lookupBusy=false;$('labLookupBtn').disabled=false;$('labLookupBtn').textContent=tx('search')}
     }
+    /* فتح حالة معمل من خطة معتمدة: يُملأ رقم الملف ونوع التركيبة وعدد الوحدات والأسنان، ويختار الموظف المعمل ويحفظ بنفسه */
+    function prefillNewCaseFromPlan(){
+      const file=String(params.get('file')||'').trim(),work=String(params.get('work')||''),units=Math.max(1,Math.min(99,Number(params.get('units')||1))),teeth=String(params.get('teeth')||'').split(',').map(value=>value.trim()).filter(value=>/^[1-4][1-8]$/.test(value));
+      if(work&&[...$('newLabWorkType').options].some(option=>option.value===work)){$('newLabWorkType').value=work;$('newLabWorkType').dispatchEvent(new Event('change'))}
+      $('newLabUnits').value=String(units);
+      if(teeth.length)$('newLabNotes').value=`${lang==='en'?'Teeth':'الأسنان'}: ${teeth.join(lang==='en'?', ':'، ')}${params.get('plan')?` · ${lang==='en'?'Plan':'الخطة'} ${String(params.get('plan')).slice(0,40)}`:''}`;
+      if(file){$('labLookupType').value='file';$('labLookupValue').value=file;performPatientLookup()}
+    }
     function changeNewLabUnits(delta){$('newLabUnits').value=String(Math.max(1,Math.min(99,Number($('newLabUnits').value||1)+delta)))}
     function collectNewLabDraft(){
       if(!selectedLookupPatient)return{error:labMessage('ابحث عن المريض واربط الحالة بسجله أولًا.','Find and link the patient record first.')};
@@ -417,7 +431,7 @@ const $=id=>document.getElementById(id);
       $('searchInput').value=params.get('patient')||'';
       await loadClinics();
       await loadCases();
-      if(params.get('create')==='1')openNewCaseModal();
+      if(params.get('create')==='1'){openNewCaseModal();prefillNewCaseFromPlan()}
     }
     $('languageBtn').addEventListener('click',()=>{lang=lang==='en'?'ar':'en';localStorage.setItem('bestcare_lang',lang);const nextUrl=new URL(location.href);nextUrl.searchParams.set('lang',lang);history.replaceState(null,'',nextUrl);applyLanguage()});
     $('refreshBtn').addEventListener('click',loadCases);

@@ -1,0 +1,7 @@
+/* صفحة الممرضة: التصميم من قالب المسودة (ui-v2-templates.js)؛ هنا الخط والتجاوب فقط. */
+@font-face{font-family:"Best Care Arabic";src:url("./assets/fonts/IBMPlexSansArabic-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Best Care Arabic";src:url("./assets/fonts/IBMPlexSansArabic-Bold.woff2") format("woff2");font-weight:600 700;font-display:swap}
+html,body{margin:0;background:#ffffff}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #2e7dd1;outline-offset:2px}
+@media(max-width:640px){.v2-root>div{padding:12px!important}.v2-root .v2g-nurse{grid-template-columns:52px minmax(0,1fr)!important}.v2-root .v2g-nurse>:nth-child(3){grid-column:1/-1;justify-self:start}.v2-root .v2g-nurse>:nth-child(4){grid-column:1/-1}}

@@ -4,34 +4,181 @@ import {readFile} from 'node:fs/promises';
 
 const read=name=>readFile(new URL(`../${name}`,import.meta.url),'utf8');
 
-test('واجهة v2 تُحمَّل من ملفات محلية ومدرجة في كاش التطبيق',async()=>{
+test('واجهة v2 تُحمَّل من ملفات محلية بالترتيب ومدرجة في كاش التطبيق',async()=>{
   const [dashboard,worker]=await Promise.all([read('dashboard.js'),read('service-worker.js')]);
-  assert.match(dashboard,/\.\/ui-v2\.css\?v=/);
-  assert.match(dashboard,/\.\/ui-v2\.js\?v=/);
-  assert.match(worker,/'\.\/ui-v2\.css'/);
-  assert.match(worker,/'\.\/ui-v2\.js'/);
-  assert.match(worker,/const CACHE_NAME='[^']*ui-v2'/);
+  assert.match(dashboard,/\['ui-v2-engine\.js','ui-v2-templates\.js','ui-v2-quickplan-logic\.js','ui-v2\.js'\]/);
+  assert.match(dashboard,/sc\.async=false/);
+  for(const file of ['ui-v2.css','ui-v2.js','ui-v2-engine.js','ui-v2-templates.js'])assert.ok(worker.includes(`'./${file}'`),file);
+  assert.match(worker,/const CACHE_NAME='[^']*draft-exact[^']*'/);
 });
 
-test('واجهة v2 طبقة عرض فقط: لا استدعاءات خادم ولا تخزين ولا مصادر خارجية',async()=>{
-  const [script,css]=await Promise.all([read('ui-v2.js'),read('ui-v2.css')]);
-  assert.doesNotMatch(script,/fetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB|WebSocket/);
-  assert.doesNotMatch(script,/https?:\/\//);
-  assert.doesNotMatch(css,/url\((?!"data:image\/svg\+xml)/);
-  assert.doesNotMatch(css,/@import/);
+test('محرك القوالب لا ينفّذ شيفرة من القالب ولا يتصل بالخادم',async()=>{
+  const engine=await read('ui-v2-engine.js');
+  assert.doesNotMatch(engine,/eval\(|new Function|fetch\(|XMLHttpRequest|localStorage|sessionStorage|innerHTML\s*=\s*[^h]/);
+  assert.match(engine,/template\.innerHTML=html/);
+  assert.match(engine,/if\(name\.startsWith\('on'\)\)\{/);
 });
 
-test('واجهة v2 ثنائية اللغة وتدعم الداكن والجوال وأهداف اللمس',async()=>{
-  const [script,css]=await Promise.all([read('ui-v2.js'),read('ui-v2.css')]);
-  for(const word of ['Waiting','Arrived','In treatment','Completed','Back to today'])assert.ok(script.includes(word),word);
-  assert.match(css,/html\[lang="en"\] body\.ui-v2 #patientRows \.row-actions>\[data-plan-id\]\{--l:"Plan"\}/);
-  assert.match(css,/html\[data-theme="dark"\] body\.ui-v2\{/);
-  assert.match(css,/@media\(max-width:640px\)/);
-  assert.match(css,/\.v2-kpi\{[^}]*min-height:44px/);
-  assert.match(css,/\.row-actions>button,[^{]*\{[^}]*width:50px!important[^}]*height:60px!important/);
+test('قوالب v2 مولّدة من المسودة وبلا مصادر خارجية أو معالجات داخل الوسوم الناتجة',async()=>{
+  const templates=await read('ui-v2-templates.js');
+  assert.match(templates,/window\.BestCareTemplates=Object\.freeze\(/);
+  assert.doesNotMatch(templates,/https?:\/\/(?!www\.w3\.org)/);
+  assert.doesNotMatch(templates,/<script|javascript:/i);
+  for(const marker of ['{{p.plan_aria}}','{{p.urgent_aria}}','{{r.stageLabel}}','{{t.paidBy}}','v2g-row','v2g-desk'])assert.ok(templates.includes(marker),marker);
 });
 
-test('مؤشرات v2 لا تُحسب من قائمة مفلترة ناقصة',async()=>{
+test('واجهة v2 تكتب عبر الجسر فقط، وطلبها الوحيد للخادم هو ملخص الإحصاءات للإدارة',async()=>{
   const script=await read('ui-v2.js');
-  assert.match(script,/if\(!filterValue&&!searching\)\{/);
+  assert.doesNotMatch(script,/XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB|WebSocket/);
+  const calls=script.match(/fetch\(/g)||[];
+  assert.equal(calls.length,1);
+  assert.match(script,/fetch\(`\/api\/statistics\?from=/);
+  assert.match(script,/if\(snapshot\.role!=='admin'\|\|!snapshot\.ready\)return;/);
+  assert.match(script,/Date\.now\(\)-state\.at<600000/);
+  assert.doesNotMatch(script,/method:\s*'(POST|PUT|PATCH|DELETE)'/);
+});
+
+test('جسر v2 يمر بمسارات الحفظ القائمة ويحصر الدفع والمبالغ في عرض الإدارة',async()=>{
+  const dashboard=await read('dashboard.js');
+  assert.match(dashboard,/window\.BestCareBridge=Object\.freeze\(\{/);
+  assert.match(dashboard,/setStatus\(id,status\)\{[^}]*if\(status==='done'\)\{finishPatient\(id\);return\}\s*mutate\(/);
+  assert.match(dashboard,/acknowledgePayment\(id\)\{if\(VIEW_MODE!=='admin'\)return;/);
+  assert.match(dashboard,/completePayment\(id\)\{if\(VIEW_MODE!=='admin'\)return;/);
+  assert.match(dashboard,/setPaid\(id,amount\)\{if\(VIEW_MODE==='admin'\)setPaymentPaidAmount\(id,amount\)\}/);
+  assert.match(dashboard,/unitPrice:admin&&item\.unitPrice!==''/);
+  assert.match(dashboard,/paymentTotal:admin\?paymentPricedTotal\(p\.paymentItems\):null/);
+});
+
+test('شاشة اختيار المهمة تعرض الاستقبال بدل المعمل',async()=>{
+  const dashboard=await read('dashboard.js');
+  const start=dashboard.indexOf('function mountExtraRoleOptions');
+  const block=dashboard.slice(start,dashboard.indexOf('function openRoleChoice',start));
+  assert.match(block,/desk=reception/);
+  assert.doesNotMatch(block,/lab\.html/);
+});
+
+test('واجهة v2 ثنائية اللغة ومتجاوبة',async()=>{
+  const [script,css]=await Promise.all([read('ui-v2.js'),read('ui-v2.css')]);
+  for(const word of ['Reception','Confirm receipt','Paid by patient','Since arrival','Urgent'])assert.ok(script.includes(word),word);
+  assert.match(css,/@media\(max-width:640px\)/);
+  assert.match(css,/\.v2g-desk\{grid-template-columns:minmax\(0,1fr\)!important\}/);
+});
+
+test('الخطة السريعة بواجهة المسودة ترسل عبر النموذج الحالي فقط ولا تخمّن إجراءً بلا مقابل',async()=>{
+  const [page,layer,logic,worker]=await Promise.all([read('quick-plan.html'),read('ui-v2-quickplan.js'),read('ui-v2-quickplan-logic.js'),read('service-worker.js')]);
+  assert.match(page,/<main id="qpV2" class="v2-root"/);
+  assert.match(page,/<script type="module" src="\.\/quick-plan\.js/);
+  for(const file of ['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2-quickplan.js'])assert.ok(page.includes(`./${file}?v=`),file);
+  assert.doesNotMatch(layer,/fetch\(|XMLHttpRequest|\/api\/|localStorage/);
+  assert.match(layer,/requestSubmit\(\)/);
+  assert.match(layer,/if\(missing\.length\)\{notice=/);
+  assert.match(layer,/filter\(line=>!line\.opt\)/);
+  assert.match(layer,/'زراعة — الجزء الجراحي':'implant-surgery'/);
+  assert.doesNotMatch(layer,/confirmExamination|confirmDiscussion/);
+  assert.match(logic,/lines = s\.lines \|\| \[\]/);
+  assert.doesNotMatch(logic,/'1:36': 'done'/);
+  assert.match(logic,/window\.BestCareQuickPlan=Component;/);
+  for(const file of ['ui-v2-quickplan-logic.js','ui-v2-quickplan.js'])assert.ok(worker.includes(`'./${file}'`),file);
+});
+
+test('صفحة الممرضة قراءة فقط وتربط الخطة برقم الملف وحده',async()=>{
+  const [page,script,worker]=await Promise.all([read('nurse.html'),read('nurse.js'),read('service-worker.js')]);
+  assert.match(page,/<main id="nurseRoot" class="v2-root"/);
+  assert.doesNotMatch(page,/<script>[^<]/);
+  assert.doesNotMatch(script,/method:\s*'(POST|PUT|PATCH|DELETE)'/);
+  assert.doesNotMatch(script,/setInterval|localStorage|paymentItems|unitPrice|amountCents/);
+  assert.match(script,/latest\.get\(normalizeFile\(p\.file\)\)/);
+  assert.match(script,/const noFile = zeroFile\(p\.file\), plan = noFile \? null :/);
+  for(const file of ['nurse.html','nurse.css','nurse.js','lab-v2.js'])assert.ok(worker.includes(`'./${file}'`),file);
+});
+
+test('المعمل بواجهة المسودة يغيّر المرحلة عبر مسار lab.js الحالي فقط',async()=>{
+  const [page,layer,lab]=await Promise.all([read('lab.html'),read('lab-v2.js'),read('lab.js')]);
+  assert.match(page,/<main id="labV2" class="v2-root"/);
+  assert.doesNotMatch(layer,/fetch\(|XMLHttpRequest|\/api\//);
+  assert.match(lab,/window\.BestCareLabBridge=Object\.freeze\(\{/);
+  assert.match(lab,/setStatus\(id,status\)\{if\(!statusOrder\.includes\(status\)\|\|!cases\.some\(row=>row\.id===id\)\)return Promise\.resolve\(\);return changeStatus\(/);
+  assert.match(layer,/const NEXT = \['sent', 'in_production', 'ready_at_lab', 'received_clinic', 'delivered_patient', '', 'returned_lab'\]/);
+});
+
+test('المستخدمون بواجهة المسودة: القائمة والإيقاف للإدارة فقط عبر الجسر، وبلا زر إعادة تعيين وهمي',async()=>{
+  const [dashboard,script,templates]=await Promise.all([read('dashboard.js'),read('ui-v2.js'),read('ui-v2-templates.js')]);
+  assert.match(dashboard,/async listUsers\(\)\{if\(authUser\?\.role!=='admin'\)return\[\];/);
+  assert.match(dashboard,/async setUserDisabled\(username,disabled\)\{if\(authUser\?\.role!=='admin'\)return false;/);
+  assert.match(script,/saveNew:\(\)=>doc\.getElementById\('saveUserBtn'\)\?\.click\(\)/);
+  assert.doesNotMatch(templates,/u\.reset/);
+});
+
+test('شاشة الدخول بواجهة المسودة تستخدم حقول الدخول الحقيقية والرمز مربوط بمسار التحقق في الخادم',async()=>{
+  const [script,engine]=await Promise.all([read('ui-v2.js'),read('ui-v2-engine.js')]);
+  assert.match(script,/u\.appendChild\(user\)/);
+  assert.match(script,/submit:\(\)=>\{if\(mode==='otp'\)\{otpSubmit\(\);return\}go\.click\(\)\}/);
+  assert.doesNotMatch(script,/\.value\s*=\s*['"`][^'"`]+['"`];?\s*\/\/\s*password/i);
+  assert.match(engine,/if\(!old\.hasAttribute\('data-keep'\)\)morph\(/);
+});
+
+test('مكتمل بتصميم المسودة: يملأ نافذة مكتمل الحالية ولا يحفظ بنفسه، والملحق فقط لما خارج الخطة الموقعة',async()=>{
+  const [dashboard,script]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
+  assert.match(dashboard,/async prefillCompletion\(id,items\)\{\n    const patient=patientById\(id\);if\(!patient\|\|VIEW_MODE!=='clinic'\)return/);
+  assert.match(dashboard,/function paymentSelectionOutsidePlan\(\)\{[^\n]*return items\.some\(item=>!paymentPlanPrices\.prices\.has\(item\.code\)\)\}/);
+  assert.doesNotMatch(script.slice(script.indexOf('const DoneLogic')),/confirmPatientCompletion|mutate\(|fetch\(/);
+  assert.match(script,/if\(!waitingRow&&snapshot\.view==='clinic'&&window\.BestCareDone\)/);
+});
+
+test('البنود المحتملة: تُحفظ منفصلة في الخطة السريعة، وتصل الخطة موسومة، وتمنع المشاركة والاعتماد قبل تأكيدها',async()=>{
+  const [server,bridge,plan,editor]=await Promise.all([read('netlify/functions/quick-treatment-plans.mjs'),read('netlify/functions/lib/quick-plan-cost-bridge.mjs'),read('netlify/functions/treatment-plan.mjs'),read('treatment-plan.js')]);
+  assert.match(server,/optionalSource = Array\.isArray\(body\.optionalItems\) \? body\.optionalItems\.slice\(0, 20\) : \[\]/);
+  assert.match(bridge,/\.\.\.\(source\.optional \? \{ pendingConfirmation: true \} : \{\}\)/);
+  assert.match(plan,/\.\.\.\(item\?\.pendingConfirmation === true \? \{ pendingConfirmation: true \} : \{\}\)/);
+  assert.match(editor,/if\(state\.phases\.some\(phase=>phase\.items\.some\(item=>item\.pendingConfirmation\)\)\)missing\.push\(/);
+});
+
+test('مسودة الخطة المسعّرة تضع البند المحتمل في سطر مستقل موسوم دون دمجه مع المؤكد',async()=>{
+  const {buildQuickPlanCostDraft}=await import('../netlify/functions/lib/quick-plan-cost-bridge.mjs');
+  const catalog=[{id:'implant-surgery',name:'زراعة',category:'implant',afterPrice:3000},{id:'bone-graft',name:'تطعيم عظمي',category:'implant',afterPrice:1500}];
+  const draft=buildQuickPlanCostDraft({quickPlan:{id:'abcdef1234',createdAt:Date.UTC(2026,11,10),patientMrn:'90001',numberingSystem:'fdi',items:[{toothNumber:'46',procedureId:'implant-surgery'}],optionalItems:[{toothNumber:'46',procedureId:'bone-graft'}]},catalog});
+  const items=draft.plan.phases.flatMap(phase=>phase.items);
+  assert.equal(items.find(item=>item.code==='implant-surgery').pendingConfirmation,undefined);
+  assert.equal(items.find(item=>item.code==='bone-graft').pendingConfirmation,true);
+  const none=buildQuickPlanCostDraft({quickPlan:{id:'abcdef1234',createdAt:Date.UTC(2026,11,10),patientMrn:'90001',numberingSystem:'fdi',items:[{toothNumber:'46',procedureId:'implant-surgery'}]},catalog});
+  assert.ok(none.plan.phases.flatMap(phase=>phase.items).every(item=>!('pendingConfirmation' in item)));
+});
+
+test('شاشة مكتمل الجديدة لا تختار توصية المسكنات تلقائيًا',async()=>{
+  const dashboard=await read('dashboard.js');
+  const block=dashboard.slice(dashboard.indexOf('async prefillCompletion'),dashboard.indexOf('async listUsers'));
+  assert.doesNotMatch(block,/rootCanalAftercareRecommendationCheck/);
+});
+
+test('خيار «إضافة توصية مسكنات» محذوف من نافذة مكتمل',async()=>{
+  const dashboard=await read('dashboard.js');
+  assert.match(dashboard,/if\(choice&&input\)\{choice\.hidden=true;input\.checked=false\}/);
+});
+
+test('الدخول برمز التحقق يستخدم مسارات الخادم القائمة ولا يحفظ الرمز',async()=>{
+  const [dashboard,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
+  assert.match(dashboard,/requestLoginCode/);assert.match(dashboard,/action=request-otp/);
+  assert.match(dashboard,/verifyLoginCode/);assert.match(dashboard,/action=verify-otp/);
+  assert.match(ui,/v2LoginContact/);assert.match(ui,/v2LoginCode/);
+  assert.doesNotMatch(ui,/localStorage\.setItem\([^)]*[Cc]ode/);
+});
+
+test('الخطة تعرض المنجز والمتبقي للقراءة فقط برقم ملف غير صفري ولا تُطبع',async()=>{
+  const [plan,html]=await Promise.all([read('treatment-plan.js'),read('treatment-plan.html')]);
+  assert.match(plan,/function loadPlanProgress\(\)/);
+  assert.match(plan,/\/\^0\+\$\/\.test\(file\)/);
+  assert.match(plan,/type:'file',value:file/);
+  assert.match(plan,/item\.status==='done'/);
+  assert.doesNotMatch(plan.slice(plan.indexOf('function loadPlanProgress'),plan.indexOf('function renderPlanProgress')),/method:'(POST|PUT|PATCH)'/);
+  assert.match(html,/@media print\{\.plan-progress-box,\.plan-progress-chip\{display:none!important\}\}/);
+});
+
+test('اعتماد الخطة يعرض روابط حالة معمل مُعبّأة دون إنشاء حالة تلقائيًا',async()=>{
+  const [plan,lab]=await Promise.all([read('treatment-plan.js'),read('lab.js')]);
+  assert.match(plan,/function renderLabFollowUp\(\)/);
+  assert.match(plan,/'ceramic-crown':'تركيب تاج'/);
+  assert.match(plan,/create:'1',file:/);
+  assert.doesNotMatch(plan.slice(plan.indexOf('function renderLabFollowUp'),plan.indexOf('function renderPlanProgress')),/fetch\(/);
+  assert.match(lab,/function prefillNewCaseFromPlan\(\)/);
+  assert.match(lab,/\^\[1-4\]\[1-8\]\$/);
 });

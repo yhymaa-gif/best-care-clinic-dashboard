@@ -196,3 +196,12 @@ html[data-theme="dark"] body.quick-plan-page .procedure-favorite-toggle.is-favor
 /* The tooth chart and procedure panel stay light in dark mode, so these marks keep their light colours. */
 @media(prefers-reduced-motion:no-preference){.tooth-fx .fx-rerct{animation:fxdash 1.2s linear infinite}@keyframes fxdash{to{stroke-dashoffset:-14}}}
 html[dir="rtl"] .jaw-scope-strip{direction:rtl}
+
+/* واجهة المسودة المعتمدة: النموذج القديم يبقى يعمل في الخلفية (التحقق والإرسال) ولا يُعرض إلا عند طلب الإدخال النصي أو بعد الإرسال */
+body.qp-v2{background:#ffffff!important}
+body.qp-v2 .v2-root{display:block;font-family:"Best Care Arabic","IBM Plex Sans Arabic",Tahoma,sans-serif}
+body.qp-v2 .v2-root button{font-family:inherit;cursor:pointer}
+body.qp-v2 .quick-shell>.quick-header,body.qp-v2 .quick-shell>.draft-notice,body.qp-v2 #quickPlanForm,body.qp-v2 #fileSummaryBtn,body.qp-v2 .floating-file-summary{display:none!important}
+body.qp-v2.qp-v2-legacy #quickPlanForm{display:block!important}
+body.qp-v2.qp-v2-sent #qpV2{display:none!important}
+@media(max-width:640px){body.qp-v2 .v2-root>div{padding:12px!important}}

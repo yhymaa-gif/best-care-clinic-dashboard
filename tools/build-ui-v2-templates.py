@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""يبني ui-v2-templates.js من ملفات مسودة التصميم (.dc.html). القالب يبقى كما في المسودة،
+مع تعديلات محدودة ومعلنة: عرض متجاوب بدل العرض الثابت، وربط الأزرار التي كانت بلا فعل في المسودة."""
+import json,re,sys,pathlib
+SRC=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else '../design-root/project')
+def parts(name):
+    s=(SRC/f'{name}.dc.html').read_text(encoding='utf8')
+    css=''.join(re.findall(r'<style>(.*?)</style>',s,flags=re.S))
+    b=s.find('</helmet>')+9;e=s.find('<script',b)
+    return css,s[b:e].replace('</x-dc>','').strip()
+def must(html,old,new,count=1):
+    assert html.count(old)>=1,old[:80]
+    return html.replace(old,new) if count==0 else html.replace(old,new,count)
+out={};styles=[]
+# ---- الشاشة الرئيسية ----
+css,h=parts('Final');styles.append(css)
+h=must(h,'width: 1040px; height: 1290px; box-sizing: border-box; padding: 20px;','box-sizing: border-box; padding: 0;')
+h=must(h,'background: #ffffff; font-family','background: transparent; font-family')
+h=must(h,'<div style="display: grid; grid-template-columns: minmax(0, 1fr) 400px 250px;','<div class="v2g-hero" style="display: grid; grid-template-columns: minmax(0, 1fr) 400px 250px;')
+h=must(h,'<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">','<div class="v2g-four" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">',0)
+h=must(h,'<div style="display: grid; grid-template-columns: 28px minmax(0, 1fr) 190px 150px 386px;','<div class="v2g-row" style="display: grid; grid-template-columns: 28px minmax(0, 1fr) 190px 150px 386px;')
+h=must(h,'<div style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 14px; background: {{d.bg}}; color: {{d.fg}}; border: 2px solid {{d.bd}}">','<button type="button" class="ib" onClick="{{ d.pick }}" aria-label="{{d.aria}}" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; min-height: 44px; border-radius: 14px; background: {{d.bg}}; color: {{d.fg}}; border: 2px solid {{d.bd}}">')
+h=must(h,'<span style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.num}}</span></div>','<span style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.num}}</span></button>')
+h=must(h,'<span style="font-size: 16px; font-weight: 700">{{p.name}}</span>','<button type="button" onClick="{{ p.openName }}" style="font-size: 16px; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-align: start; font-family: inherit">{{p.name}}</button>')
+h=must(h,'font-weight: 600">طلب تقييم</button>','font-weight: 600" onClick="{{ p.review }}">طلب تقييم</button>')
+h=must(h,'<button type="button" class="ib" aria-label="تعديل" title="تعديل"','<button type="button" class="ib" onClick="{{ p.edit }}" aria-label="تعديل" title="تعديل"')
+h=must(h,'color: #8f2418; font-size: 13px; font-weight: 600">حذف</button>','color: #8f2418; font-size: 13px; font-weight: 600" onClick="{{ p.remove }}">حذف</button>')
+h=must(h,'لا يوجد طلب معمل</span>','{{p.labText}}</span>')
+h=must(h,'تعديل</button>','{{t.edit}}</button>')
+h=must(h,'onClick="{{ p.remove }}">حذف</button>','onClick="{{ p.remove }}">{{t.remove}}</button>')
+h=must(h,'onClick="{{ p.review }}">طلب تقييم</button>','onClick="{{ p.review }}">{{t.review}}</button>')
+for ar,key in [('الخطة','plan'),('سريعة','quick'),('الوصفة','rx'),('المعمل','lab'),('العصب','endo'),('تفاصيل','details')]:
+    h=must(h,f'line-height: 1.2">{ar}</span>',f'line-height: 1.2">{{{{t.{key}}}}}</span>')
+h=must(h,'text-align: center">موعد عاجل</span>','text-align: center">{{t.urgent}}</span>')
+h=must(h,'الإحصائيات<span','{{t.stats}}<span')
+h=must(h,'<span>هذا الأسبوع · أيام حضورك بالأخضر</span>','<span>{{t.week}}</span>')
+h=must(h,'font-weight: 700">مؤشرات اليوم</span>','font-weight: 700">{{t.today}}</span>')
+h=must(h,'عيادة 1 · مرضى اليوم','{{clinicLine}}')
+h=must(h,'تراجع عن الإلغاء</button>','{{t.undoCancel}}</button>')
+h=must(h,'إلغاء</button>','{{t.cancel}}</button>')
+h=must(h,'مكتمل</span>','{{t.done}}</span>')
+out['main']=h
+# ---- الاستقبال ----
+css,h=parts('Reception');styles.append(css)
+h=must(h,'width: 1040px; height: 1040px; box-sizing: border-box; padding: 20px;','box-sizing: border-box; padding: 0;')
+h=must(h,'background: #ffffff; font-family','background: transparent; font-family')
+h=must(h,'<div style="display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; flex: 1; min-height: 0">','<div class="v2g-desk" style="display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; flex: 1; min-height: 0">')
+h=must(h,'<div style="display: flex; align-items: center; justify-content: space-between">\n<div style="display: flex; flex-direction: column; gap: 2px"><h1','<div class="v2g-deskhead" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">\n<div style="display: flex; flex-direction: column; gap: 2px"><h1')
+h=must(h,'<div style="display: flex; gap: 8px">\n<sc-for list="{{ kpis }}"','<div style="display: flex; gap: 8px; flex-wrap: wrap">\n<sc-for list="{{ kpis }}"')
+h=must(h,'الخميس 10 ديسمبر 2026 · بيانات تجريبية','{{dateLine}}')
+h=must(h,'>الاستقبال</h1>','>{{t.title}}</h1>')
+h=must(h,'>مرضى اليوم — الدور والحالة</h2>','>{{t.queue}}</h2>')
+h=must(h,'>أوامر الدفع</h2>','>{{t.orders}}</h2>')
+for ar,key in [('✓ وصل','arrive'),('متأخر','late'),('↩ غادر','left'),('✕ إلغاء الموعد','cancel'),('تراجع','undo'),('✎ تحديث البيانات','edit'),('المدفوع من المريض','paidBy'),('كامل المبلغ','full'),('✓ مدفوع','paid')]:
+    h=must(h,f'>{ar}</',f'>{{{{t.{key}}}}}</')
+# تحديث البيانات يفتح نموذج المريض الحالي بدل الحقول التجريبية في المسودة
+i=h.find('<sc-if value="{{ p.editing }}"');j=h.find('</sc-if>',h.find('حفظ</button>'))+len('</sc-if>')
+assert i>0 and j>i;h=h[:i]+h[j:]
+out['reception']=h
+# ---- شاشة العيادة: عرض الدور ----
+css,h=parts('Display');styles.append(css)
+h=must(h,'width: 1040px; height: 660px; box-sizing: border-box; padding: 22px;','min-height: 100vh; box-sizing: border-box; padding: 22px;')
+h=must(h,'الخميس 10 ديسمبر 2026 · بيانات تجريبية','{{dateLine}}')
+h=must(h,'<div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 14px">','<div class="v2g-three" style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 14px">')
+h=must(h,'<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">','<div class="v2g-four" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">')
+for ar,key in [('الآن عند الطبيب','now'),('منذ دخوله','since'),('التالي — استعد','next'),('من بعده','after')]:
+    h=must(h,f'>{ar}</span>',f'>{{{{t.{key}}}}}</span>')
+out['display']=h
+# ---- اختر مهمتك ----
+css,h=parts('Entry');styles.append(css)
+h=must(h,'width: 390px; height: 800px; box-sizing: border-box; padding: 20px 18px;','box-sizing: border-box; padding: 4px 2px;')
+out['entry']=h
+# ---- الخطة العلاجية السريعة (4-ب) ----
+css,h=parts('QuickPlan');styles.append(css)
+h=must(h,'width: 820px; height: 1820px; box-sizing: border-box; padding: 20px;','max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 20px;')
+i=h.find('<sc-for list="{{ idFields }}"');j=h.find('</sc-for>',i)+len('</sc-for>');assert i>0
+box='min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 12px; border: 1px solid #9fb3a9; border-radius: 10px; background: #ffffff; color: #173d30; font-size: 14px; font-weight: 600; font-family: inherit'
+lab='display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #55695f; min-width: 0'
+h=h[:i]+f'<label style="{lab}">{{{{f.mrnLabel}}}}<input data-qp="mrn" type="text" inputmode="numeric" autocomplete="off" dir="ltr" style="{box}; text-align: start"><span style="font-size: 11px; font-weight: 600; color: {{{{f.mrnFg}}}}">{{{{f.mrnState}}}}</span></label><label style="{lab}">{{{{f.docLabel}}}}<select data-qp="clinic" style="{box}"></select></label><label style="{lab}">{{{{f.numLabel}}}}<span style="{box}; display: flex; align-items: center">FDI (11–48)</span></label>'+h[j:]
+h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
+out['quickplan']=h
+s_full=(SRC/'QuickPlan.dc.html').read_text(encoding='utf8')
+logic=s_full[s_full.find('<script',s_full.find('</helmet>')):];logic=logic[logic.find('>')+1:logic.rfind('</script>')]
+a=logic.find('lines = s.lines || [');b=logic.find('];',a)+1;assert a>0
+logic=logic[:a]+'lines = s.lines || []'+logic[b:]
+old="st = s.st || { '1:36': 'done', '4:48': 'done' }";assert old in logic;logic=logic.replace(old,'st = s.st || {}')
+pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
+# ---- شاشة الدخول ----
+css,h=parts('Login');styles.append(css)
+h=must(h,'width: 900px; height: 640px; box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr;','width: min(900px, 100%); min-height: min(640px, 100vh); box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.35);')
+h=h.replace('<div dir="{{dir}}" style="width: min(900px','<div dir="{{dir}}" class="v2g-login" style="width: min(900px')
+h=must(h,'./logo-white.png','./assets/v2/logo-white.png');h=must(h,'./logo-gold.png','./assets/v2/logo-gold.png')
+i=h.find('<sc-for list="{{ fields }}"');j=h.find('</sc-for>',i)+len('</sc-for>');assert i>0
+lab='display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; color: #55695f'
+box='display: flex; align-items: center; min-height: 52px; padding: 0 16px; border: 1.5px solid #d5dfda; border-radius: 14px; background: #fbfdfc; color: #173d30; font-size: 15px; font-weight: 600'
+h=h[:i]+f'<label style="{lab}">{{{{userLabel}}}}<span data-keep="username" style="{box}"></span></label><label style="{lab}">{{{{passLabel}}}}<span data-keep="password" style="{box}"></span></label><span role="alert" style="min-height: 20px; font-size: 13px; font-weight: 700; color: #b3261e">{{{{error}}}}</span>'+h[j:]
+h=must(h,'box-shadow: 0 12px 24px rgba(23,99,68,.28)">{{cta}}</button>','box-shadow: 0 12px 24px rgba(23,99,68,.28)" onClick="{{ submit }}">{{cta}}</button>')
+out['login']=h
+# ---- صفحة الممرضة ----
+css,h=parts('Nurse');styles.append(css)
+h=must(h,'width: 820px; height: 900px; box-sizing: border-box; padding: 20px;','max-width: 820px; min-height: 100vh; margin: 0 auto; box-sizing: border-box; padding: 20px;')
+h=must(h,'٣) أدخلي الخطة · بيانات تجريبية</span>','٣) أدخلي الخطة{{stateLine}}</span>')
+h=must(h,'<div style="display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 200px;','<div class="v2g-nurse" style="display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 200px;')
+out['nurse']=h
+# ---- المستخدمون والصلاحيات ----
+css,h=parts('Users');styles.append(css)
+h=must(h,'width: 940px; height: 920px; box-sizing: border-box; padding: 20px;','box-sizing: border-box; padding: 4px;')
+h=must(h,'للإدارة فقط · حسابات تجريبية · {{sumText}}','{{headLine}}')
+h=must(h,'>المستخدمون والصلاحيات</h1>','>{{t.title}}</h1>')
+i=h.find('<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">\n<sc-for list="{{ formFields }}"');j=h.find('</div>',h.find('</sc-for>',i))+6;assert i>0
+h=h[:i]+'<div data-keep="form" class="v2-users-form"></div>'+h[j:]
+h=must(h,'font-weight: 700">الدور:</span>','font-weight: 700">{{t.role}}</span>')
+h=must(h,'margin-inline-start: auto">حفظ وإرسال رابط تعيين كلمة المرور</button>','margin-inline-start: auto">{{t.save}}</button>')
+a=h.find('<button type="button" class="tb" onClick="{{ u.reset }}"');b=h.find('</button>',a)+9;assert a>0
+h=h[:a]+h[b:]
+k=h.rfind('<span style="margin-top: auto;');e=h.find('</span>',k);assert k>0
+h=h[:h.find('>',k)+1]+'{{foot}}'+h[e:]
+out['users']=h
+# ---- المعمل ضمن مسار التنسيق ----
+css,h=parts('Lab');styles.append(css)
+h=must(h,'width: 1040px; height: 1080px; box-sizing: border-box; padding: 20px;','max-width: 1040px; margin: 0 auto; box-sizing: border-box; padding: 20px;')
+h=must(h,'اليوم الخميس 10/12 · كل حالة مربوطة بسنّها في خطة المريض · بيانات تجريبية','{{subLine}}')
+h=must(h,'<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">','<div class="v2g-five" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">')
+h=must(h,'<div style="display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; align-items: center; padding: 12px 14px;','<div class="v2g-lab" style="display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; align-items: center; padding: 12px 14px;')
+h=must(h,'<div style="margin-top: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">','<div class="v2g-four" style="margin-top: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">')
+out['lab']=h
+# ---- «مكتمل — إثبات المنجز وأمر الدفع»: قالب الخطة السريعة نفسه في وضع الطبيب ----
+css,h=parts('QuickPlan')
+h=must(h,'width: 820px; height: 1820px; box-sizing: border-box; padding: 20px;','max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 20px;')
+h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
+out['done']=h
+out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
+css='\n'.join(styles)
+css=re.sub(r'body\{margin:0\}|button\{font-family:inherit;cursor:pointer\}','',css)
+seen=set();rules=[]
+for rule in re.findall(r'(@keyframes\s+[\w-]+\{(?:[^{}]*\{[^{}]*\})*\}|@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\}|[^{}@]+\{[^{}]*\})',css):
+    rule=rule.strip()
+    if rule and rule not in seen:seen.add(rule);rules.append(rule)
+js='/* مولَّد آليًا من مسودات التصميم بواسطة tools/build-ui-v2-templates.py — لا يُعدَّل يدويًا. */\nwindow.BestCareTemplates=Object.freeze('+json.dumps({'css':'\n'.join(rules),**out},ensure_ascii=False)+');\n'
+pathlib.Path('ui-v2-templates.js').write_text(js,encoding='utf8')
+print('ok',{k:len(v) for k,v in out.items()},len(rules))

@@ -10,9 +10,10 @@ test('wide-screen login uses a brand panel without changing the sign-in markup',
   assert.match(html, /id="authPassword"/);
 });
 
-test('the task screen also offers the nurse quick plan and the laboratory', async () => {
+test('the task screen also offers reception and the nurse quick plan', async () => {
   const script = await readFile(new URL('../dashboard.js', import.meta.url), 'utf8');
   assert.match(script, /function openRoleChoice\(\{clinic=false\}=\{\}\)\{\n  resetClinicRolePicker\(\);\n  mountExtraRoleOptions\(\);/);
   assert.match(script, /\['quick-plan\.html','📝'/);
-  assert.match(script, /\['lab\.html','🧪'/);
+  assert.match(script, /index\.html\?view=admin&desk=reception/);
+  assert.doesNotMatch(script, /\['lab\.html','🧪'/);
 });
