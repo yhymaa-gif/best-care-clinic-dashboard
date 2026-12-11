@@ -149,3 +149,8 @@ test('شاشة مكتمل الجديدة لا تختار توصية المسكن
   const block=dashboard.slice(dashboard.indexOf('async prefillCompletion'),dashboard.indexOf('async listUsers'));
   assert.doesNotMatch(block,/rootCanalAftercareRecommendationCheck/);
 });
+
+test('خيار «إضافة توصية مسكنات» محذوف من نافذة مكتمل',async()=>{
+  const dashboard=await read('dashboard.js');
+  assert.match(dashboard,/if\(choice&&input\)\{choice\.hidden=true;input\.checked=false\}/);
+});

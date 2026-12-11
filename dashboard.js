@@ -4450,7 +4450,8 @@ function syncRootCanalAftercareRequirement(){
   const required=Boolean($('paymentRequiredCheck')?.checked&&rootCanalAftercareRequired(selection.items));
   panel.hidden=!required;
   const choice=$('rootCanalAftercareChoice'),input=$('rootCanalAftercareRecommendationCheck');
-  if(choice&&input){choice.hidden=!required||VIEW_MODE!=='clinic'||authUser?.role!=='clinic';if(choice.hidden)input.checked=false}
+  // خيار «إضافة توصية مسكنات» حُذف بقرار د. يحيى (2026-12-11): لا يظهر ولا يُختار. تعليمات العصب نفسها تبقى كما هي.
+  if(choice&&input){choice.hidden=true;input.checked=false}
 }
 function renderCompletionLabOptions(patient){
   const field=$('completionLabField'),list=$('completionLabList');
