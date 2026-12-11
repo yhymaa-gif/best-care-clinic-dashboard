@@ -1,4 +1,4 @@
-const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab';
+const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages';
 const APP_SHELL=[
   './',
   './index.html',
@@ -129,33 +129,14 @@ self.addEventListener('fetch',event=>{
   }
 
   if(request.mode==='navigate'){
-    const shellPage=url.pathname==='/quick-plan'||url.pathname.endsWith('/quick-plan.html')
+    // كل صفحة تُخزَّن وتُخدم بمسارها هي. سابقًا كانت أي صفحة غير مدرجة (nurse.html، waiting-display.html…)
+    // تُخزَّن تحت ./index.html فتظهر مكان الشاشة الرئيسية أو تعيد المستخدم لـ«اختر مهمتك».
+    const page=url.pathname.split('/').pop()||'';
+    const shellPage=url.pathname==='/quick-plan'
       ?'./quick-plan.html'
-      :url.pathname.endsWith('/root-canal-aftercare.html')
-      ?'./root-canal-aftercare.html'
-      :url.pathname.endsWith('/quick-plan-review.html')
-      ?'./quick-plan-review.html'
-      :url.pathname.endsWith('/treatment-plans.html')
-      ?'./treatment-plans.html'
-      :url.pathname.endsWith('/treatment-plan.html')
-      ?'./treatment-plan.html'
-      :url.pathname.endsWith('/plan-consent.html')
-        ?'./plan-consent.html'
-      :url.pathname.endsWith('/statistics.html')
-        ?'./statistics.html'
-        :url.pathname.endsWith('/appointment-request.html')
-          ?'./appointment-request.html'
-          :url.pathname.endsWith('/appointment-requests.html')
-            ?'./appointment-requests.html'
-          :url.pathname.endsWith('/appointment-entry.html')
-            ?'./appointment-entry.html'
-          :url.pathname.endsWith('/admin-notifications.html')
-            ?'./admin-notifications.html'
-          :url.pathname.endsWith('/lab.html')
-            ?'./lab.html'
-          :url.pathname.endsWith('/prescription.html')
-            ?'./prescription.html'
-            :'./index.html';
+      :/^[a-z0-9-]+\.html$/i.test(page)
+        ?`./${page}`
+        :'./index.html';
     event.respondWith(
       fromCacheOrNetwork(request,shellPage)
         .catch(()=>caches.match(shellPage).then(response=>response||caches.match('./offline.html')))

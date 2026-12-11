@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const read=name=>readFile(new URL(`../${name}`,import.meta.url),'utf8');
+
+test('أيقونات المريض: الموعد العاجل يعمل من الإدارة والطبيب، وشاشة العيادة تفتح في نفس التبويب',async()=>{
+  const [dashboard,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
+  assert.match(dashboard,/requestUrgent\(id,button\)\{return requestEarliestAppointment\(id,button\)\}/);
+  assert.match(ui,/urgent:\(event,target\)=>\{B\.requestUrgent\(p\.id,target\)\}/);
+  assert.match(ui,/if\(!w\)go\(`\.\/waiting-display\.html\?clinic=\$\{clinic\}`\)/);
+});
+
+test('التنقل بين المهام للإدارة ونبض العيادات صفحة مستقلة لا تستدعي الخادم خارجها',async()=>{
+  const [ui,counter,css]=await Promise.all([read('ui-v2.js'),read('admin-counter.js'),read('ui-v2.css')]);
+  for(const id of ['v2NurseLink','v2DisplayLink','v2PulseLink'])assert.match(ui,new RegExp(id));
+  assert.match(ui,/pulse=1/);
+  assert.match(counter,/const PULSE_PAGE=new URLSearchParams\(location\.search\)\.get\('pulse'\)==='1'/);
+  assert.match(counter,/return PULSE_PAGE&&body\.contains\('role-admin'\)/);
+  assert.match(css,/body\.ui-v2:not\(\.v2-pulse-page\) #adminCounter\{display:none!important\}/);
+});
+
+test('اختيار يوم العرض في الاستقبال والممرضة، وزر العودة من التمريض',async()=>{
+  const [ui,templates,nurse,nurseHtml]=await Promise.all([read('ui-v2.js'),read('ui-v2-templates.js'),read('nurse.js'),read('nurse.html')]);
+  assert.match(templates,/id=\\"v2DeskDay\\" class=\\"v2-daynav\\" data-keep=\\"1\\"/);
+  assert.match(ui,/getElementById\('v2DeskDay'\)/);
+  assert.match(ui,/B\.setDate\(value\)/);
+  assert.match(nurseHtml,/id="nurseBackBtn"/);assert.match(nurseHtml,/id="nurseDate" type="date"/);
+  assert.match(nurse,/\/api\/state\?date=\$\{day\}/);
+});
+
+test('ملف الممرضة يُطابق الخادم: أرقام عربية ← لاتينية والأصفار البادئة لا تُحذف',async()=>{
+  const nurse=await read('nurse.js');
+  const start=nurse.indexOf('const normalizeFile'),end=nurse.indexOf('const zeroFile');
+  const normalizeFile=new Function(`${nurse.slice(start,end)};return normalizeFile`)();
+  const {normalizePatientFile}=await import('../netlify/functions/lib/patient-identity.mjs');
+  for(const value of ['090003','90003','٩٠٠١٠','000','0',' 12 345 ','۱۲۳','12.0'])assert.equal(normalizeFile(value),normalizePatientFile(value),value);
+});
+
+test('قائمة المرضى: لون حسب الحالة وصف مضغوط على الجوال',async()=>{
+  const [ui,templates,css]=await Promise.all([read('ui-v2.js'),read('ui-v2-templates.js'),read('ui-v2.css')]);
+  assert.match(templates,/class=\\"v2-pt\\" data-st=\\"\{\{p\.st\}\}\\"/);
+  assert.match(ui,/st:isCancelled\?'cancel':isDone\?'done'/);
+  for(const st of ['waiting','late','live','active','done','cancel'])assert.match(css,new RegExp(`\\.v2-pt\\[data-st="${st}"\\]`));
+  assert.match(css,/grid-template-areas:"n name time act" "svc svc svc svc"/);
+});
+
+test('الخادم يمنع إرسال أو اعتماد أو توقيع خطة فيها بنود محتملة، وتأكيدها يغيّر البصمة',async()=>{
+  const [plan,consent]=await Promise.all([read('netlify/functions/treatment-plan.mjs'),read('netlify/functions/treatment-plan-consent.mjs')]);
+  assert.match(plan,/code: 'PENDING_ITEMS'/);assert.match(consent,/code: 'PENDING_ITEMS'/);
+  const {__test}=await import('../netlify/functions/lib/quick-plan-cost-bridge.mjs');
+  const base={phases:[{items:[{code:'bone-graft',teeth:['46'],qty:1,pendingConfirmation:true}]}],clinical:{notes:''}};
+  const confirmed=structuredClone(base);delete confirmed.phases[0].items[0].pendingConfirmation;
+  assert.notEqual(__test.phaseSyncHash(base),__test.phaseSyncHash(confirmed));
+  const legacy={phases:[{items:[{code:'scaling',teeth:[],qty:1}]}],clinical:{notes:''}};
+  assert.equal(__test.phaseSyncHash(legacy),__test.phaseSyncHash(structuredClone(legacy)));
+});
+
+test('إضافة مستخدم باسم قائم تُرفض 409 ولا تكتب فوقه، والعيادة تُكمَّل للأدوار السريرية',async()=>{
+  const [auth,dashboard]=await Promise.all([read('netlify/functions/auth.mjs'),read('dashboard.js')]);
+  assert.match(auth,/اسم المستخدم مستخدم لحساب قائم/);
+  assert.match(dashboard,/clinicId:\$\('newClinicId'\)\.value\.trim\(\)\|\|\(\$\('newRole'\)\.value==='clinic'\?ACTIVE_CLINIC_ID:''\)/);
+});
+
+test('الملحق يحمل فقط ما هو خارج الخطة المعتمدة، والدفع الصفري يُحترم بعد التعديل',async()=>{
+  const [plan,ui]=await Promise.all([read('treatment-plan.js'),read('ui-v2.js')]);
+  assert.match(plan,/if\(item\?\.priceSource==='plan'\)return true;/);
+  assert.match(plan,/applyPaymentSourceToNewPlan\(previous\);/);
+  assert.match(ui,/touched=ui\.paidTouched\.has\(p\.id\)/);
+  assert.doesNotMatch(ui,/يُخصم من زيارته القادمة/);
+});
+
+test('أسنان الخطة تُحفظ في بند حالة المعمل، والأسماء المركبة تبقى كلمتين على شاشة الانتظار',async()=>{
+  const [lab,dashboard]=await Promise.all([read('lab.js'),read('dashboard.js')]);
+  assert.match(lab,/\.\.\.\(planTeeth\.length\?\{teeth:planTeeth\}:\{\}\)/);
+  const line=dashboard.split('\n').find(l=>l.startsWith('const firstName='));
+  const firstName=new Function(`${line};return firstName`)();
+  assert.equal(firstName('عبد الله محمد'),'عبد الله');assert.equal(firstName('سارة علي'),'سارة');assert.equal(firstName(''),'مريض');
+});
+
+test('اتجاه القوالب يتبع اللغة: لا dir="rtl" ثابت إلا في صفحة الممرضة العربية',async()=>{
+  const src=await read('ui-v2-templates.js');
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  for(const key of ['main','reception','display','users','lab','entry','login'])assert.ok(T[key].startsWith('<div dir="{{dir}}"'),key);
+});
+
+test('عامل الخدمة يخزّن كل صفحة بمسارها: صفحة الممرضة وشاشة العيادة لا تحلّان محل الرئيسية',async()=>{
+  const sw=await read('service-worker.js');
+  const start=sw.indexOf("    const page=url.pathname.split('/').pop()||'';"),end=sw.indexOf("    event.respondWith(",start);
+  const pick=new Function('url',`${sw.slice(start,end)};return shellPage`);
+  const at=path=>pick(new URL(path,'https://x.test'));
+  assert.equal(at('/nurse.html?clinic=clinic-1'),'./nurse.html');
+  assert.equal(at('/waiting-display.html'),'./waiting-display.html');
+  assert.equal(at('/quick-plan'),'./quick-plan.html');
+  assert.equal(at('/treatment-plan.html'),'./treatment-plan.html');
+  assert.equal(at('/'),'./index.html');
+  assert.equal(at('/index.html?view=admin'),'./index.html');
+});
+
+test('شاشة العيادة فيها زر عودة للداشبورد',async()=>{
+  const [html,js]=await Promise.all([read('waiting-display.html'),read('waiting-display.js')]);
+  assert.match(html,/id="wdBackBtn"/);assert.match(js,/view: 'admin'/);
+});
+
+test('خيار عرض الكمبيوتر / عرض الجوال في شريط المهام',async()=>{
+  const [ui,css]=await Promise.all([read('ui-v2.js'),read('ui-v2.css')]);
+  assert.match(ui,/id='v2ViewModeBtn'|viewBtn\.id='v2ViewModeBtn'/);
+  assert.match(ui,/'width=1100'/);assert.match(ui,/B\.setViewMode/);
+  assert.match(css,/body\.ui-v2\.v2-mobile-view \.app\{max-width:430px!important/);
+  assert.match(css,/body\.ui-v2\.v2-mobile-view \.v2-root \.v2g-row\{grid-template-columns:20px/);
+});

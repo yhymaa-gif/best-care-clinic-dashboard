@@ -232,6 +232,9 @@ async function createConsentLink(request, body) {
   if (plan?.meta?.status !== 'submitted' || !preparedForSignature) {
     return reply({ error: 'يجب حفظ الخطة وتجهيزها للمراجعة قبل إنشاء رابط التوقيع.' }, 409);
   }
+  if ((plan?.phases || []).some(phase => (phase?.items || []).some(item => item?.pendingConfirmation === true))) {
+    return reply({ error: 'في الخطة بنود محتملة لم تُؤكَّد بعد. أكّدها أو احذفها قبل إنشاء رابط التوقيع.', code: 'PENDING_ITEMS' }, 409);
+  }
   const issuedAt = Date.parse(plan?.meta?.issuedAt || '') || Date.now();
   const planExpiresAt = issuedAt + Math.max(1, Math.min(90, Number(plan?.meta?.validityDays || 15))) * 24 * 60 * 60 * 1000;
   if (planExpiresAt <= Date.now()) return reply({ error: 'انتهت صلاحية الخطة. حدّث تاريخها قبل إرسالها للمريض.' }, 409);

@@ -5,3 +5,10 @@ html,body{margin:0;background:#ffffff}
 button{font-family:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid #2e7dd1;outline-offset:2px}
 @media(max-width:640px){.v2-root>div{padding:12px!important}.v2-root .v2g-nurse{grid-template-columns:52px minmax(0,1fr)!important}.v2-root .v2g-nurse>:nth-child(3){grid-column:1/-1;justify-self:start}.v2-root .v2g-nurse>:nth-child(4){grid-column:1/-1}}
+
+/* شريط التنقل ويوم العرض */
+.nurse-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;font-family:"Best Care Arabic",sans-serif;direction:rtl;border-bottom:1px solid #e3ebe7;background:#f8fbf9}
+.nurse-bar-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 14px;border-radius:12px;border:1px solid #d5dfda;background:#fff;color:#173d30;font:700 14px "Best Care Arabic",sans-serif;text-decoration:none}
+.nurse-day{display:inline-flex;align-items:center;gap:6px}
+.nurse-day input{min-height:44px;padding:0 10px;border-radius:12px;border:1px solid #d5dfda;font:600 14px "Best Care Arabic",sans-serif;color:#173d30;background:#fff}
+.v2-root .v2g-nurse>*{min-width:0;overflow-wrap:anywhere}

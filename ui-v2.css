@@ -20,17 +20,12 @@ body.ui-v2 .view-switch>#v2ToolsBtn[aria-expanded="true"]{background:#e3ebe7!imp
 @media(max-width:1000px){
   body.ui-v2 .v2-root .v2g-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
   body.ui-v2 .v2-root .v2g-hero>:first-child{grid-column:1/-1}
-  body.ui-v2 .v2-root .v2g-row{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr)!important}
-  body.ui-v2 .v2-root .v2g-row>:nth-child(4){grid-column:2/-1}
-  body.ui-v2 .v2-root .v2g-row>:nth-child(5){grid-column:1/-1;justify-content:flex-start!important;flex-wrap:wrap}
   body.ui-v2 .v2-root .v2g-desk{grid-template-columns:minmax(0,1fr)!important}
   body.ui-v2 .v2-root .v2g-desk>:nth-child(2){order:-1}
 }
 @media(max-width:640px){
   body.ui-v2 .v2-root .v2g-hero{grid-template-columns:minmax(0,1fr)!important}
   body.ui-v2 .v2-root .v2g-four{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-  body.ui-v2 .v2-root .v2g-row{grid-template-columns:24px minmax(0,1fr)!important}
-  body.ui-v2 .v2-root .v2g-row>:nth-child(3),body.ui-v2 .v2-root .v2g-row>:nth-child(4){grid-column:1/-1}
   body.ui-v2 .view-switch{width:100%;border-radius:18px}
   body.ui-v2 .view-switch>a,body.ui-v2 .view-switch>button{flex:1 1 auto;justify-content:center;padding:0 10px!important}
 }
@@ -40,8 +35,7 @@ body.ui-v2 .view-switch>#v2ToolsBtn[aria-expanded="true"]{background:#e3ebe7!imp
 body.ui-v2.v2-entry #roleModal .role-options,body.ui-v2.v2-entry #roleModalTitle,body.ui-v2.v2-entry #roleModalHelp,body.ui-v2.v2-entry #rolePrivacyNote{display:none!important}
 body.ui-v2.v2-entry #roleModal .role-modal-card{background:#ffffff!important;border-radius:24px!important;max-width:430px!important;padding:18px!important}
 body.ui-v2.v2-entry #v2Entry{margin:0}
-/* روابط الصفحات القديمة تظهر مع الأدوات فقط؛ التنقل الأساسي من «تغيير المهمة» */
-body.ui-v2:not(.v2-tools-open) .view-switch>#clinicViewLink,body.ui-v2:not(.v2-tools-open) .view-switch>#adminViewLink,body.ui-v2:not(.v2-tools-open) .view-switch>#v2DeskLink{display:none!important}
+/* شريط المهام ظاهر دائمًا: الطبيب، الإدارة، الاستقبال، التمريض، شاشة العيادة، نبض العيادات (طلب د. يحيى 2026-12-11) */
 
 /* شاشة الدخول بقالب المسودة */
 body.ui-v2.v2-login #authGate{padding:16px;background:#0b1f18!important;overflow:auto}
@@ -67,3 +61,77 @@ body.ui-v2 #v2Done .v2-done-body{max-width:820px;margin:0 auto;background:#fffff
 body.ui-v2 #v2Done .v2-done-close{position:sticky;top:0;float:inline-end;z-index:2;width:48px;height:48px;margin:0 0 -48px;border-radius:50%;border:1px solid #d5dfda;background:#ffffff;color:#173d30;font-size:18px;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.18)}
 body.v2-done-open{overflow:hidden}
 @media(max-width:640px){body.ui-v2 #v2Done{padding:0}body.ui-v2 #v2Done .v2-done-body{border-radius:0}body.ui-v2 #v2Done .v2-done-body>div{padding:12px!important}}
+
+/* يوم العرض في الاستقبال */
+body.ui-v2 .v2-root .v2-daynav{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
+body.ui-v2 .v2-root .v2-daybtn{min-height:44px;min-width:44px;padding:0 12px;border-radius:12px;border:1px solid #d5dfda;background:#fff;color:#173d30;font:700 15px inherit;font-family:inherit;cursor:pointer}
+body.ui-v2 .v2-root .v2-daybtn:disabled{opacity:.5;cursor:default}
+body.ui-v2 .v2-root .v2-dayinput{min-height:44px;padding:0 10px;border-radius:12px;border:1px solid #d5dfda;background:#fff;color:#173d30;font:600 14px inherit;font-family:inherit}
+/* نبض العيادات صفحة مستقلة: لا يظهر غيره وشريط المهام */
+body.ui-v2.v2-pulse-page .app>*:not(#adminCounter):not(.view-switch){display:none!important}
+body.ui-v2:not(.v2-pulse-page) #adminCounter{display:none!important}
+
+/* لون خفيف لكل مريض حسب حالته (ظل وخط جانبي) */
+body.ui-v2 .v2-root .v2-pt{border-inline-start-width:4px!important;transition:background .3s ease}
+body.ui-v2 .v2-root .v2-pt[data-st="waiting"]{background:#ffffff!important;border-color:#e3ebe7!important;border-inline-start-color:#b9c7c0!important}
+body.ui-v2 .v2-root .v2-pt[data-st="late"]{background:#fff6f3!important;border-color:#f4d6cf!important;border-inline-start-color:#d0583f!important}
+body.ui-v2 .v2-root .v2-pt[data-st="live"]{background:#f1faf5!important;border-color:#cfe9da!important;border-inline-start-color:#2a9d8f!important}
+body.ui-v2 .v2-root .v2-pt[data-st="active"]{background:#eef5fd!important;border-color:#cfe0f5!important;border-inline-start-color:#2e7dd1!important}
+body.ui-v2 .v2-root .v2-pt[data-st="done"]{background:#f6f8f7!important;border-color:#e3ebe7!important;border-inline-start-color:#7fb89a!important}
+body.ui-v2 .v2-root .v2-pt[data-st="cancel"]{background:#f7f7f7!important;border-color:#e6e6e6!important;border-inline-start-color:#c9a3a0!important;opacity:.85}
+
+/* قائمة مضغوطة: سطر للمريض وسطر للخدمات على الجوال والآيباد */
+@media(max-width:1000px){
+  body.ui-v2 .v2-root .v2-pt{padding:8px 10px!important;gap:6px!important;box-shadow:0 2px 8px rgba(23,61,48,.06)!important}
+  body.ui-v2 .v2-root .v2g-row{grid-template-columns:20px minmax(0,1fr) auto auto!important;grid-template-areas:"n name time act" "svc svc svc svc";gap:6px 8px!important;min-height:0!important;align-items:center!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(1){grid-area:n;font-size:12px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(2){grid-area:name;flex-flow:row wrap!important;align-items:baseline;column-gap:8px!important;row-gap:0!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(2)>*{font-size:12px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(2)>:first-child{font-size:15px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(3){grid-area:time;gap:0!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(3)>div:has(>div){display:none!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(3)>div>span:first-child{display:none}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(3):has(button){grid-area:auto;grid-column:1/-1;grid-row:3}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(4){grid-area:act;gap:6px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(4) button{flex:0 0 auto!important;min-height:40px!important;padding:0 14px!important;border-radius:10px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(4) button.pulse-r{font-size:0!important;padding:0 10px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5){grid-area:svc;justify-content:flex-start!important;flex-wrap:wrap;gap:4px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:2px!important;font-size:9.5px!important;border-radius:10px!important}
+  body.ui-v2 .v2-root div:has(>.v2-pt){gap:6px!important}
+}
+@media(max-width:640px){
+  body.ui-v2 .v2-root .v2g-row{grid-template-columns:16px minmax(0,1fr) auto auto!important;gap:4px 6px!important}
+}
+
+/* الأزرار العائمة: زر الوضع الداكن فوق زر المساعد لا تحته، ومساحة أسفل القائمة حتى لا تغطي الأزرار العائمة أزرار الصفوف */
+body.ui-v2 .theme-toggle{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 60px)!important}
+body.ui-v2 .yahya-assistant-fab.is-idle{pointer-events:none}
+body.ui-v2 .app{padding-bottom:96px}
+
+/* «عرض الجوال» على شاشة كبيرة: نفس قواعد الجوال مفروضة بالصنف، والصفحة بعرض جوال في المنتصف */
+body.ui-v2.v2-mobile-view .app{max-width:430px!important;margin-inline:auto!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-hero>:first-child{grid-column:1/-1}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-desk{grid-template-columns:minmax(0,1fr)!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-desk>:nth-child(2){order:-1}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-hero{grid-template-columns:minmax(0,1fr)!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-four{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  body.ui-v2.v2-mobile-view .view-switch{width:100%;border-radius:18px}
+  body.ui-v2.v2-mobile-view .view-switch>a,body.ui-v2.v2-mobile-view .view-switch>button{flex:1 1 auto;justify-content:center;padding:0 10px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2-pt{padding:8px 10px!important;gap:6px!important;box-shadow:0 2px 8px rgba(23,61,48,.06)!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row{grid-template-columns:20px minmax(0,1fr) auto auto!important;grid-template-areas:"n name time act" "svc svc svc svc";gap:6px 8px!important;min-height:0!important;align-items:center!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(1){grid-area:n;font-size:12px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(2){grid-area:name;flex-flow:row wrap!important;align-items:baseline;column-gap:8px!important;row-gap:0!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(2)>*{font-size:12px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(2)>:first-child{font-size:15px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(3){grid-area:time;gap:0!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(3)>div:has(>div){display:none!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(3)>div>span:first-child{display:none}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(3):has(button){grid-area:auto;grid-column:1/-1;grid-row:3}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(4){grid-area:act;gap:6px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(4) button{flex:0 0 auto!important;min-height:40px!important;padding:0 14px!important;border-radius:10px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(4) button.pulse-r{font-size:0!important;padding:0 10px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5){grid-area:svc;justify-content:flex-start!important;flex-wrap:wrap;gap:4px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:2px!important;font-size:9.5px!important;border-radius:10px!important}
+  body.ui-v2.v2-mobile-view .v2-root div:has(>.v2-pt){gap:6px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row{grid-template-columns:16px minmax(0,1fr) auto auto!important;gap:4px 6px!important}

@@ -65,7 +65,7 @@ test('payment procedures seed plan quantities and catalog prices; teeth come onl
   assert.match(dashboard, /const price=paymentPriceFor\(item,free\);/);
   assert.match(dashboard, /if\(free\)return\{beforePrice:0,afterPrice:0,unitPrice:0,priceSource:'free'\};/);
   assert.match(dashboard, /teeth:\(Array\.isArray\(item\?\.teeth\)\?item\.teeth:\[\]\)\.filter\(tooth=>\/\^\[1-4\]\[1-8\]\$\/\.test\(String\(tooth\)\)\)\.slice\(0,32\),qty:Math\.max/);
-  assert.match(planClient, /function applyPaymentSourceToNewPlan\(\)/);
+  assert.match(planClient, /function applyPaymentSourceToNewPlan\(previous=null\)/);
   assert.match(planClient, /teeth:\(Array\.isArray\(item\.teeth\)\?item\.teeth:\[\]\)\.map\(String\)\.filter\(tooth=>\/\^\[1-4\]\[1-8\]\$\/\.test\(tooth\)\)/);
   assert.match(planClient, /state\.financial\.vatConfirmed=false/);
 });
