@@ -7215,6 +7215,8 @@ $('roleBtn').addEventListener('click',()=>openRoleChoice());
 $('viewIdentityChange').addEventListener('click',()=>openRoleChoice());
 $('clinicViewLink').addEventListener('click',event=>{
   if(VIEW_MODE==='clinic')return;
+  // الإدارة تنتقل مباشرة لشاشة طبيب العيادة المعروضة (بدون نافذة اختيار المهمة)
+  if(authUser?.role==='admin'){event.preventDefault();location.href=viewUrl('clinic');return}
   event.preventDefault();
   openRoleChoice({clinic:true});
 });
