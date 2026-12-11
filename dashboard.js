@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261211-ui-v2e';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261211-ui-v2f';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -268,8 +268,10 @@ function startSyncAfterAuth(){
 function unlockApp(user=null){
   authUser=user||authUser;
   const assignedClinic=/^clinic-([1-9]|1[0-5])$/.test(String(authUser?.clinicId||''))?String(authUser.clinicId):'clinic-1';
-  if(authUser?.role==='clinic'&&(VIEW_MODE!=='clinic'||ACTIVE_CLINIC_ID!==assignedClinic)){
-    location.replace(viewUrl('clinic',assignedClinic));
+  // حساب الاستقبال (وظيفة reception) يفتح شاشة الاستقبال لعيادته فقط؛ الصلاحية تُفرض في الخادم أيضًا
+  const receptionDesk=authUser?.role==='clinic'&&authUser?.jobTitle==='reception'&&VIEW_MODE==='admin'&&new URLSearchParams(location.search).get('desk')==='reception'&&ACTIVE_CLINIC_ID===assignedClinic;
+  if(authUser?.role==='clinic'&&!receptionDesk&&(authUser?.jobTitle==='reception'||VIEW_MODE!=='clinic'||ACTIVE_CLINIC_ID!==assignedClinic)){
+    location.replace(authUser?.jobTitle==='reception'?`./index.html?view=admin&desk=reception&clinic=${encodeURIComponent(assignedClinic)}`:viewUrl('clinic',assignedClinic));
     return;
   }
   document.body.classList.toggle('role-clinic',authUser?.role==='clinic');
@@ -286,7 +288,7 @@ function unlockApp(user=null){
   keepPushSubscriptionAlive();
   loadClinicDirectory().catch(error=>console.warn('Clinic directory unavailable',error)).finally(()=>{
     startSyncAfterAuth();
-    if(VIEW_MODE==='admin'){startAdminPulse();startAdminQuickPlanInbox();startAdminPatientHub();startAppointmentRequests();startOperationsPrescriptionPolling();refreshOperationsLabCases().catch(()=>{});refreshPatientIdentityDirectory().catch(()=>{})}
+    if(VIEW_MODE==='admin'&&authUser?.role==='admin'){startAdminPulse();startAdminQuickPlanInbox();startAdminPatientHub();startAppointmentRequests();startOperationsPrescriptionPolling();refreshOperationsLabCases().catch(()=>{});refreshPatientIdentityDirectory().catch(()=>{})}
     if(NEED_ROLE_CHOICE&&authUser?.role==='admin')requestAnimationFrame(()=>openRoleChoice());
   });
 }
@@ -1693,7 +1695,7 @@ function scheduleAdminPatientHub(delay=adminHubCadence()){
   adminPatientHub.timer=setTimeout(()=>refreshAdminPatientHub(),pulseDelay(delay));
 }
 async function refreshAdminPatientHub({force=false}={}){
-  if(VIEW_MODE!=='admin'||!authReady||adminPatientHub.loading)return false;
+  if(VIEW_MODE!=='admin'||authUser?.role!=='admin'||!authReady||adminPatientHub.loading)return false;
   if(!force&&adminPatientHub.date===selectedDate&&Date.now()-Number(adminPatientHub.updatedAt||0)<adminHubCadence()){
     scheduleAdminPatientHub();
     return false;
@@ -5100,8 +5102,9 @@ function v2PatientSnapshot(p){
     urgentRequested:Number(p.earliestAppointmentRequestedAt||0)>0,reviewRequested:Number(p.reviewRequestedAt||0)>0
   };
 }
+function canHandlePayments(){return authUser?.role==='admin'||authUser?.jobTitle==='reception'}
 window.BestCareBridge=Object.freeze({
-  snapshot(){return {view:VIEW_MODE,lang,date:selectedDate,today:today(),clinicId:ACTIVE_CLINIC_ID,clinicName:String(currentClinic?.name||''),clinicContext:String($('currentClinicContext')?.textContent||'').trim(),role:String(authUser?.role||''),ready:Boolean(authReady&&authUser),patients:patients.map(v2PatientSnapshot)}},
+  snapshot(){return {view:VIEW_MODE,lang,date:selectedDate,today:today(),clinicId:ACTIVE_CLINIC_ID,clinicName:String(currentClinic?.name||''),clinicContext:String($('currentClinicContext')?.textContent||'').trim(),role:String(authUser?.role||''),jobTitle:String(authUser?.jobTitle||''),ready:Boolean(authReady&&authUser),patients:patients.map(v2PatientSnapshot)}},
   setStatus(id,status){
     const patient=patientById(id);if(!patient||!Object.keys(STATUS).includes(status))return;
     if(status==='done'){finishPatient(id);return}
@@ -5128,9 +5131,9 @@ window.BestCareBridge=Object.freeze({
     sync.deletedPatientIds=mergeDeletedPatientIds(sync.deletedPatientIds,[id]);
     mutate(()=>patients=patients.filter(p=>String(p.id)!==String(id)));
   },
-  acknowledgePayment(id){if(VIEW_MODE!=='admin')return;mutate(()=>{const p=patientById(id);if(p)p.paymentAcknowledgedAt=p.paymentAcknowledgedAt||Date.now()})},
-  completePayment(id){if(VIEW_MODE!=='admin')return;mutate(()=>{const p=patientById(id);if(p){p.paymentAcknowledgedAt=p.paymentAcknowledgedAt||Date.now();p.paymentCompletedAt=Date.now();updateAlert={active:true,message:lang==='en'?`Payment completed for ${firstName(p.name)}`:`تم تنفيذ الدفع للمريض ${firstName(p.name)}`,updatedAt:Date.now(),kind:'payment-completed'}}})},
-  setPaid(id,amount){if(VIEW_MODE==='admin')setPaymentPaidAmount(id,amount)},
+  acknowledgePayment(id){if(VIEW_MODE!=='admin'||!canHandlePayments())return;mutate(()=>{const p=patientById(id);if(p)p.paymentAcknowledgedAt=p.paymentAcknowledgedAt||Date.now()})},
+  completePayment(id){if(VIEW_MODE!=='admin'||!canHandlePayments())return;mutate(()=>{const p=patientById(id);if(p){p.paymentAcknowledgedAt=p.paymentAcknowledgedAt||Date.now();p.paymentCompletedAt=Date.now();updateAlert={active:true,message:lang==='en'?`Payment completed for ${firstName(p.name)}`:`تم تنفيذ الدفع للمريض ${firstName(p.name)}`,updatedAt:Date.now(),kind:'payment-completed'}}})},
+  setPaid(id,amount){if(VIEW_MODE==='admin'&&canHandlePayments())setPaymentPaidAmount(id,amount)},
   setDate(value){if(/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))){els.datePicker.value=value;setDate(value)}},
   /* شاشة «مكتمل» بتصميم المسودة: خطة المريض الحالية + ما أُنجز سابقًا (من زيارات سابقة مسجلة برقم الملف) */
   async completionContext(id){

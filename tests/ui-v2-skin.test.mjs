@@ -42,9 +42,10 @@ test('جسر v2 يمر بمسارات الحفظ القائمة ويحصر ال�
   const dashboard=await read('dashboard.js');
   assert.match(dashboard,/window\.BestCareBridge=Object\.freeze\(\{/);
   assert.match(dashboard,/setStatus\(id,status\)\{[^}]*if\(status==='done'\)\{finishPatient\(id\);return\}\s*mutate\(/);
-  assert.match(dashboard,/acknowledgePayment\(id\)\{if\(VIEW_MODE!=='admin'\)return;/);
-  assert.match(dashboard,/completePayment\(id\)\{if\(VIEW_MODE!=='admin'\)return;/);
-  assert.match(dashboard,/setPaid\(id,amount\)\{if\(VIEW_MODE==='admin'\)setPaymentPaidAmount\(id,amount\)\}/);
+  assert.match(dashboard,/acknowledgePayment\(id\)\{if\(VIEW_MODE!=='admin'\|\|!canHandlePayments\(\)\)return;/);
+  assert.match(dashboard,/completePayment\(id\)\{if\(VIEW_MODE!=='admin'\|\|!canHandlePayments\(\)\)return;/);
+  assert.match(dashboard,/setPaid\(id,amount\)\{if\(VIEW_MODE==='admin'&&canHandlePayments\(\)\)setPaymentPaidAmount\(id,amount\)\}/);
+  assert.match(dashboard,/function canHandlePayments\(\)\{return authUser\?\.role==='admin'\|\|authUser\?\.jobTitle==='reception'\}/);
   assert.match(dashboard,/unitPrice:admin&&item\.unitPrice!==''/);
   assert.match(dashboard,/paymentTotal:admin\?paymentPricedTotal\(p\.paymentItems\):null/);
 });
