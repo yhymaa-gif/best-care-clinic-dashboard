@@ -157,5 +157,13 @@ test('شاشة الانتظار: خلفية بيضاء متدرجة، بطاقا
   assert.match(T.display,/class="wd-clock \{\{clockCls\}\}"/);assert.match(T.display,/font-size: 80px/);
   assert.match(T.display,/background: \{\{q\.bg\}\}/);
   assert.match(js,/const clockState = \(\) =>/);
-  assert.match(js,/clockCls: 'is-late'/);assert.match(js,/'is-due' : 'is-soon'/);
+  assert.match(js,/cls: 'is-late'/);assert.match(js,/'is-due' : 'is-soon'/);
+});
+
+test('شاشة الانتظار تعرض كل تنبيهات المرضى: المتأخرون والمواعيد القريبة وتجاوز الزيارة، بالتناوب على الساعة',async()=>{
+  const js=await read('waiting-display.js');
+  assert.match(js,/const k = Math\.floor\(nowMs \/ 4000\) % alerts\.length/);
+  assert.match(js,/\(\$\{k \+ 1\}\/\$\{alerts\.length\}\)/);
+  assert.match(js,/if \(soonIds\.has\(item\)\)/);
+  assert.match(js,/زيارة \$\{active\.first\} تجاوزت الوقت المتوقع/);
 });
