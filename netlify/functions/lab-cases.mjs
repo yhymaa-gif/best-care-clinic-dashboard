@@ -179,15 +179,14 @@ const statusCopy = status => ({
 
 async function notify(caseItem) {
   const [title, body] = statusCopy(caseItem.status);
-  const patient = caseItem.patient?.name || 'مريض';
-  const file = caseItem.patient?.file ? ` · ملف ${caseItem.patient.file}` : '';
   const laboratory = caseItem.labName === 'other'
     ? (caseItem.customLabName || 'معمل آخر')
     : (caseItem.labName || 'المعمل');
   await sendPushNotifications({
     type: 'lab',
     title,
-    body: `${patient}${file} · ${laboratory} — ${body}`,
+    // اسم المريض وملفه لا يُكتبان في نص الإشعار؛ يضيفهما push.mjs فقط للأجهزة التي فعّلت showPatientDetails
+    body: `${laboratory} — ${body}`,
     tag: `lab-case-${caseItem.id}-${caseItem.status}`,
     clinicId: caseItem.clinicId,
     clinicLabel: clinicLabel(caseItem),

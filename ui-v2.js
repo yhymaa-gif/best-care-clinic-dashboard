@@ -57,6 +57,9 @@ doc.head.append(style);
 if(!app||doc.getElementById('v2Root'))return;
 const query=new URLSearchParams(location.search);
 const DESK=query.get('view')==='admin'&&query.get('desk')==='reception';
+/* نبض العيادات صفحة مستقلة: ?view=admin&pulse=1 */
+const PULSE=query.get('view')==='admin'&&query.get('pulse')==='1'&&!DESK;
+if(PULSE)body.classList.add('v2-pulse-page');
 body.classList.add('ui-v2');if(DESK)body.classList.add('desk-reception');
 
 const root=doc.createElement('section');root.id='v2Root';root.className='v2-root hide-screen';
@@ -75,7 +78,7 @@ const mins=ms=>Math.max(1,Math.round(ms/60000));
 const tone=ms=>ms>=3600000?'#b3261e':ms>=1800000?'#b26a00':'#176344';
 const isWork=d=>d.getDay()<=3; /* أيام الحضور المعتمدة في المسودة: الأحد إلى الأربعاء */
 const WAITING=['waiting','late'],LIVE=['arrived','early_arrival','active','asks_delay'],CANCELLED=['cancel','left'];
-const ui={statsOpen:false,filter:'all',period:'week',open:new Set(),stats:{},statsState:{},deskFilter:'all',previous:new Map()};
+const ui={statsOpen:false,filter:'all',period:'week',open:new Set(),stats:{},statsState:{},deskFilter:'all',previous:new Map(),paidTouched:new Set()};
 let view=null;
 const refresh=()=>{if(view)view.update()};
 
@@ -181,7 +184,7 @@ function mainValues(){
       urgent:p.urgentRequested?2:0
     };
     const labels={plan:[T('لا توجد خطة','No plan'),p.planLabel,p.planLabel,p.planLabel||T('أنشئ واعتمد الخطة','Create and approve the plan')],quick:[T('فتح الخطة السريعة','Open quick plan')],rx:[T('فتح الوصفات','Open prescriptions')],lab:[T('لا يوجد طلب','No request'),p.labStatus,p.labStatus,T('يلزم إضافة حالة معمل','Lab case required')],endo:[T('غير مطلوبة','Not required'),T('تمت المشاركة','Shared'),'',T('شاركها مع المريض الآن','Share with the patient now')],urgent:[T('لم يُطلب','Not requested'),'',T('أُرسل الطلب للإدارة','Sent to administration')]};
-    const actions={plan:()=>B.openPlan(p.id),quick:()=>B.openQuickPlan(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id)},urgent:(event,target)=>{if(isDone&&!p.urgentRequested)B.requestUrgent(p.id,target)}};
+    const actions={plan:()=>B.openPlan(p.id),quick:()=>B.openQuickPlan(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id)},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
     const svc={};
     Object.keys(names).forEach(k=>{const v=st[k],l=look[v];
       svc[k+'_bg']=l[0];svc[k+'_bd']=l[1];svc[k+'_fg']=l[2];svc[k+'_cls']=v===3?'ib ur':'ib';
@@ -193,6 +196,7 @@ function mainValues(){
     const payDone=p.paymentStage==='completed'||p.paymentNotRequired,payWarn=!payDone&&(live||isDone);
     return {...svc,n:i+1,name:p.name,meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
       planText:names.plan+': '+(p.planLabel||T('لا توجد خطة','No plan')),planOn:true,labText:p.labNeeded?T('يلزم إضافة حالة معمل','Lab case required'):p.labStatus?`${T('المعمل','Lab')}: ${p.labStatus}`:T('لا يوجد طلب معمل','No lab request'),
+      st:isCancelled?'cancel':isDone?'done':p.status==='active'?'active':live?'live':p.status==='late'?'late':'waiting',
       live,isDone,isCancelled,hasAction:live||waitingRow,canCancel:waitingRow,actClass:waitingRow?'ib pulse-g':'ib',
       cancel:()=>B.setStatus(p.id,'cancel'),undo:()=>B.setStatus(p.id,'waiting'),
       pct:waitingRow||isCancelled?0:isDone?100:Math.max(3,Math.min(100,el/3600000*100)),
@@ -228,16 +232,18 @@ function deskValues(){
   const count=(...k)=>pts.filter(p=>k.includes(p.st)).length;
   const orders=snapshot.patients.filter(p=>p.paymentRequired&&p.paymentStage).sort((a,b)=>b.paymentRequestedAt-a.paymentRequestedAt);
   const pays=orders.map(p=>{const stage=p.paymentStage==='completed'?2:p.paymentStage==='received'?1:0,t=Math.max(0,Math.floor((nowMs-p.paymentRequestedAt)/1000)),late=stage<2&&t>=600;
-    const sum=Number(p.paymentTotal||0),paidAmt=Number(p.paymentPaid||0),shown=stage>=1&&!paidAmt&&stage<2?sum:paidAmt,bal=paidAmt-sum;
-    return {payOpen:stage===1,paidText:money(shown),payFull:()=>B.setPaid(p.id,sum),minus100:()=>B.setPaid(p.id,shown-100),minus50:()=>B.setPaid(p.id,shown-50),plus50:()=>B.setPaid(p.id,shown+50),plus100:()=>B.setPaid(p.id,shown+100),
-      hasBal:stage>=1&&paidAmt>0&&bal!==0,balText:bal>0?`${T('رصيد للمريض','Patient credit')}: +${money(bal)} — ${T('يُخصم من زيارته القادمة','deducted from the next visit')}`:`${T('متبقٍ على المريض','Remaining on patient')}: ${money(-bal)} — ${T('يُسجَّل رصيدًا عليه','recorded as a balance due')}`,balBg:bal>0?'#e8f6ee':'#fdecea',balFg:bal>0?'#125c3b':'#8f2418',
+    const sum=Number(p.paymentTotal||0),paidAmt=Number(p.paymentPaid||0),touched=ui.paidTouched.has(p.id),shown=stage>=1&&!paidAmt&&!touched&&stage<2?sum:paidAmt,bal=paidAmt-sum;
+    /* بعد أي ضغطة ± يُحترم المبلغ كما هو ولو صفرًا؛ قبلها يُقترح كامل المبلغ */
+    const setPaid=value=>{ui.paidTouched.add(p.id);B.setPaid(p.id,Math.max(0,value))};
+    return {payOpen:stage===1,paidText:money(shown),payFull:()=>setPaid(sum),minus100:()=>setPaid(shown-100),minus50:()=>setPaid(shown-50),plus50:()=>setPaid(shown+50),plus100:()=>setPaid(shown+100),
+      hasBal:stage>=1&&(paidAmt>0||touched)&&bal!==0,balText:bal>0?`${T('رصيد للمريض','Patient credit')}: +${money(bal)} — ${T('يُسجَّل في أمر الدفع','recorded on this payment order')}`:`${T('متبقٍ على المريض','Remaining on patient')}: ${money(-bal)} — ${T('يُسجَّل في أمر الدفع','recorded on this payment order')}`,balBg:bal>0?'#e8f6ee':'#fdecea',balFg:bal>0?'#125c3b':'#8f2418',
       name:[p.name,p.fileMissing?'':`${T('ملف','File')} ${p.file}`].filter(Boolean).join(' · '),
       lines:p.paymentItems.map(item=>({n:item.quantity,name:item.name,amount:item.free?T('مجاني','Free'):item.unitPrice!==null?money(item.quantity*item.unitPrice):'—',fg:item.free?'#7a4b06':'#173d30'})),
       note:[p.paymentNote?`${T('من الطبيب','From the dentist')}: ${p.paymentNote}`:'',p.paymentDiscount?`${T('الخصم','Discount')}: ${p.paymentDiscount}`:''].filter(Boolean).join(' · '),
       total:money(sum),age:stage===2?T('اكتمل','Done'):`${T('منذ','')} ${pad(Math.floor(t/60))}:${pad(t%60)}`.trim(),ageFg:stage===2?'#125c3b':late?'#b3261e':'#7a4b06',
       stripe:['#d98a00','#2e7dd1','#176344'][stage],cardBg:['#fff8ea','#eef5fd','#eaf7ef'][stage],cardCls:stage===0?'pulse-a':'row-in',stageLabel:[T('● جديد — بانتظار الاستلام','● New — awaiting receipt'),T('◐ مستلم — بانتظار الدفع','◐ Received — awaiting payment'),T('✓ مدفوع','✓ Paid')][stage],hasAction:stage<2,paid:stage===2,
       btn:stage===0?T('تأكيد الاستلام','Confirm receipt'):`${T('تسجيل دفع','Record payment')} ${money(shown)}`,btnCls:stage===0?'tb pulse-a':'tb',btnBg:stage===0?'#fff4df':'#176344',btnFg:stage===0?'#7a4b06':'#ffffff',btnBd:stage===0?'#d98a00':'#176344',
-      act:()=>{if(stage===0){B.acknowledgePayment(p.id);return}if(!paidAmt&&sum)B.setPaid(p.id,sum);B.completePayment(p.id)},stage,paidAmt}});
+      act:()=>{if(stage===0){B.acknowledgePayment(p.id);return}if(!paidAmt&&sum&&!touched)B.setPaid(p.id,sum);B.completePayment(p.id)},stage,paidAmt}});
   const FL=[['all',T('الكل','All'),'#173d30',null],['wait',T('لم يصل','Not arrived'),'#7d8f86',['wait','late']],['arrived',T('وصل','Arrived'),'#1f9d63',['arrived']],['in',T('عند الطبيب','With dentist'),'#2e7dd1',['in']],['done',T('مكتمل','Completed'),'#173d30',['done']],['cancel',T('ملغى / غادر','Cancelled / left'),'#b3261e',['cancel','noshow']]];
   const flt=ui.deskFilter,filters=FL.map(([k,label,tn,set])=>({label,tone:tn,n:set?pts.filter(p=>set.includes(p.st)).length:pts.length,on:flt===k,bg:flt===k?tn:'#ffffff',fg:flt===k?'#ffffff':tn,pick:()=>{ui.deskFilter=k;refresh()}}));
   const fset=FL.find(f=>f[0]===flt)[3],fresh=pays.filter(r=>r.stage===0);
@@ -249,6 +255,26 @@ function deskValues(){
 }
 
 view=ENGINE.mount(root,DESK?TPL.reception:TPL.main,DESK?deskValues:mainValues);
+/* يوم العرض في الاستقبال: السابق/التالي/اليوم واختيار تاريخ، عبر setDate القائم */
+if(DESK){
+  const slot=doc.getElementById('v2DeskDay');
+  if(slot){
+    const pad=v=>String(v).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    const shift=(value,delta)=>{const d=new Date(`${value}T12:00:00`);d.setDate(d.getDate()+delta);return iso(d)};
+    const mk=(tag,cls,text)=>{const el=doc.createElement(tag);el.className=cls;if(text)el.textContent=text;return el};
+    const prev=mk('button','v2-daybtn','‹'),next=mk('button','v2-daybtn','›'),now=mk('button','v2-daybtn v2-daytoday',''),input=mk('input','v2-dayinput','');
+    prev.type=next.type=now.type='button';input.type='date';
+    slot.append(prev,input,next,now);
+    const go=value=>{if(/^\d{4}-\d{2}-\d{2}$/.test(value||''))B.setDate(value)};
+    prev.addEventListener('click',()=>go(shift(B.snapshot().date,-1)));
+    next.addEventListener('click',()=>go(shift(B.snapshot().date,1)));
+    now.addEventListener('click',()=>go(B.snapshot().today));
+    input.addEventListener('change',()=>go(input.value));
+    const sync=()=>{const s=B.snapshot();if(doc.activeElement!==input)input.value=s.date;now.textContent=T('اليوم','Today');now.disabled=s.date===s.today;
+      prev.setAttribute('aria-label',T('اليوم السابق','Previous day'));next.setAttribute('aria-label',T('اليوم التالي','Next day'));input.setAttribute('aria-label',T('يوم العرض','Display day'))};
+    sync();window.addEventListener('bestcare:render',sync);
+  }
+}
 let queued=false;
 const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;refresh()})};
 window.addEventListener('bestcare:render',schedule);
@@ -267,6 +293,18 @@ if(switcher){
   const label=()=>{link.textContent=T('🛎️ الاستقبال','🛎️ Reception');tools.textContent=T('☰ الأدوات','☰ Tools');link.classList.toggle('active',DESK);if(DESK&&admin)admin.classList.remove('active')};
   label();new MutationObserver(label).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   if(admin)new MutationObserver(()=>{if(DESK&&admin.classList.contains('active'))admin.classList.remove('active')}).observe(admin,{attributes:true,attributeFilter:['class']});
+  /* التنقل بين المهام للإدارة: التمريض، شاشة العيادة، نبض العيادات (صفحة مستقلة) */
+  const extra=[
+    {id:'v2NurseLink',ar:'💉 التمريض',en:'💉 Nursing',href:c=>`./nurse.html?clinic=${c}`},
+    {id:'v2DisplayLink',ar:'📺 شاشة العيادة',en:'📺 Clinic screen',href:c=>`./waiting-display.html?clinic=${c}`},
+    {id:'v2PulseLink',ar:'📈 نبض العيادات',en:'📈 Clinics pulse',href:c=>`./index.html?view=admin&pulse=1&clinic=${c}`}
+  ].map(item=>{const a=doc.createElement('a');a.id=item.id;a.className='v2-task-link';a.hidden=true;switcher.insertBefore(a,tools);return{...item,a}});
+  const tasks=()=>{
+    const s=B.snapshot(),isAdmin=s.role==='admin',clinic=encodeURIComponent(s.clinicId||query.get('clinic')||'clinic-1');
+    extra.forEach(item=>{item.a.hidden=!isAdmin;item.a.textContent=T(item.ar,item.en);item.a.href=item.href(clinic);item.a.classList.toggle('active',item.id==='v2PulseLink'&&PULSE)});
+    if(PULSE&&admin)admin.classList.remove('active');
+  };
+  tasks();window.addEventListener('bestcare:render',tasks);new MutationObserver(tasks).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
 }
 
 /* شاشة «اختر مهمتك»: أربع مهام واللغة، بقالب المسودة وأسمائها كما هي */
@@ -288,7 +326,8 @@ if(roleOptions&&TPL.entry){
       rec:()=>go(`./index.html?view=admin&desk=reception&clinic=${clinic}`),
       adm:()=>{const button=roleOptions.querySelector(`[data-role-view="${s.role==='admin'?'admin':'clinic'}"]`);if(button)button.click();else go(`./index.html?view=${s.role==='admin'?'admin':'clinic'}&clinic=${clinic}`)},
       nurse:()=>go(`./nurse.html?clinic=${clinic}`),
-      view:()=>{window.open(`./waiting-display.html?clinic=${clinic}`,'bestcareWaitingDisplay')}
+      // نفس التبويب: النوافذ المنبثقة تُحجب في التطبيق المثبّت فتبقى شاشة اختيار المهمة
+      view:()=>go(`./waiting-display.html?clinic=${clinic}`)
     };
     const role=(key,tn)=>({title:L[key][0],desc:L[key][1],tone:tn,on:cur===key,isRec:key==='rec',isAdm:key==='adm',isNurse:key==='nurse',isView:key==='view',bd:cur===key?tn:'#e3ebe7',bg:cur===key?'#f4faf7':'#ffffff',pick:picks[key]});
     const roles=[role('adm','#176344'),role('nurse','#6b4fb3'),role('view','#2e7dd1')];

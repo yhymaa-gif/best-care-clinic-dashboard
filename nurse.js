@@ -10,16 +10,23 @@
   document.head.append(style);
   const get = async url => { const response = await fetch(url, { credentials: 'include', cache: 'no-store' }); const data = await response.json().catch(() => ({})); if (!response.ok) throw Object.assign(new Error(data.error || 'request failed'), { status: response.status }); return data; };
   const pad = v => String(v).padStart(2, '0'), now = new Date(), today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const normalizeFile = value => String(value ?? '').trim().replace(/^0+(?=\d)/, '');
-  const zeroFile = value => !normalizeFile(value) || /^0+$/.test(String(value).trim());
-  const requested = new URLSearchParams(location.search).get('clinic') || '';
+  // مطابق لـ normalizePatientFile في الخادم: أرقام عربية ← لاتينية، بلا حذف للأصفار البادئة، والصفري فارغ
+  const normalizeFile = value => {
+    const latin = String(value ?? '').trim().slice(0, 40).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+    const compact = latin.toUpperCase().replace(/[\s,،٬-]+/g, ''), normalized = /^\d+\.0+$/.test(compact) ? compact.replace(/\.0+$/, '') : compact;
+    return normalized && !/^0+$/.test(normalized) ? normalized : '';
+  };
+  const zeroFile = value => !normalizeFile(value);
+  const query = new URLSearchParams(location.search);
+  let day = /^\d{4}-\d{2}-\d{2}$/.test(query.get('date') || '') ? query.get('date') : today;
+  const requested = query.get('clinic') || '';
   const ui = { clinics: [], clinic: '', patients: [], plans: [], loading: true, error: '', loadedAt: 0 };
   let generation = 0, view = null;
   const refresh = () => view && view.update();
   async function loadClinic(id) {
     const run = ++generation; ui.clinic = id; ui.loading = true; ui.error = ''; refresh();
     try {
-      const [state, plans] = await Promise.all([get(`/api/state?date=${today}&clinic=${encodeURIComponent(id)}`), get(`/api/quick-treatment-plans?clinic=${encodeURIComponent(id)}`)]);
+      const [state, plans] = await Promise.all([get(`/api/state?date=${day}&clinic=${encodeURIComponent(id)}`), get(`/api/quick-treatment-plans?clinic=${encodeURIComponent(id)}`)]);
       if (run !== generation) return;
       ui.patients = Array.isArray(state.patients) ? state.patients : []; ui.plans = (Array.isArray(plans.plans) ? plans.plans : []).filter(plan => plan && !plan.deletedAt); ui.loadedAt = Date.now();
     } catch (error) { if (run !== generation) return; ui.patients = []; ui.plans = []; ui.error = error.status === 401 ? 'سجّلي الدخول من الشاشة الرئيسية أولًا' : 'تعذر تحميل القائمة — اضغطي اسم الطبيب للمحاولة مرة أخرى'; }
@@ -54,6 +61,21 @@
       stateLine: ui.error ? ` · ⚠ ${ui.error}` : ui.loading ? ' · جارٍ التحميل…' : !rows.length ? ' · لا مرضى في قائمة اليوم لهذه العيادة' : '' };
   }
   view = ENGINE.mount(root, TPL.nurse, values);
+  /* يوم العرض والعودة للداشبورد */
+  const dateInput = document.getElementById('nurseDate'), back = document.getElementById('nurseBackBtn');
+  const shift = (iso, delta) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + delta); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const setDay = next => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(next || '')) return;
+    day = next; if (dateInput) dateInput.value = day;
+    const url = new URL(location.href); if (day === today) url.searchParams.delete('date'); else url.searchParams.set('date', day); history.replaceState(null, '', url);
+    if (ui.clinic) loadClinic(ui.clinic);
+  };
+  if (dateInput) { dateInput.value = day; dateInput.addEventListener('change', () => setDay(dateInput.value)); }
+  document.getElementById('nurseDayPrev')?.addEventListener('click', () => setDay(shift(day, -1)));
+  document.getElementById('nurseDayNext')?.addEventListener('click', () => setDay(shift(day, 1)));
+  document.getElementById('nurseToday')?.addEventListener('click', () => setDay(today));
+  const syncBack = () => { if (back) back.href = `./index.html?${new URLSearchParams({ view: 'admin', clinic: ui.clinic || requested || 'clinic-1' }).toString()}`; };
+  syncBack(); back?.addEventListener('click', syncBack);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.clinic && Date.now() - ui.loadedAt > 60000) loadClinic(ui.clinic); });
   start();
 })();

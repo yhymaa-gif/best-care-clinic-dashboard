@@ -6,12 +6,21 @@
   <meta name="robots" content="noindex">
   <title>الممرضة — الخطط السريعة | أفضل عناية</title>
   <link rel="icon" href="./assets/icons/icon-192.png">
-  <link rel="stylesheet" href="./nurse.css?v=20261211">
+  <link rel="stylesheet" href="./nurse.css?v=20261211b">
 </head>
 <body>
+  <nav class="nurse-bar" aria-label="تنقل صفحة الممرضة">
+    <a id="nurseBackBtn" class="nurse-bar-btn" href="./">← العودة للداشبورد</a>
+    <span class="nurse-day">
+      <button id="nurseDayPrev" class="nurse-bar-btn" type="button" aria-label="اليوم السابق">‹</button>
+      <input id="nurseDate" type="date" aria-label="يوم العرض">
+      <button id="nurseDayNext" class="nurse-bar-btn" type="button" aria-label="اليوم التالي">›</button>
+      <button id="nurseToday" class="nurse-bar-btn" type="button">اليوم</button>
+    </span>
+  </nav>
   <main id="nurseRoot" class="v2-root" aria-live="polite"></main>
-  <script src="./ui-v2-engine.js?v=20261211"></script>
-  <script src="./ui-v2-templates.js?v=20261211"></script>
-  <script src="./nurse.js?v=20261211"></script>
+  <script src="./ui-v2-engine.js?v=20261211b"></script>
+  <script src="./ui-v2-templates.js?v=20261211b"></script>
+  <script src="./nurse.js?v=20261211b"></script>
 </body>
 </html>

@@ -268,6 +268,11 @@ export default async request => {
     if (previousStatus === 'approved_signed' && existingHasVerifiedConsent && !preservesSignedConsent) {
       return reply({ error: 'الخطة الموقعة محمية ولا يمكن مسح توقيع المريض أو استبدال موافقته. أنشئ خطة أو ملحقًا جديدًا للتعديل.' }, 409);
     }
+    // البنود المحتملة (من الخطة السريعة) يؤكدها التنسيق أو يحذفها قبل الإرسال أو الاعتماد — يُفرض هنا لا في الواجهة فقط
+    const hasPendingItems = (plan.phases || []).some(phase => (phase?.items || []).some(item => item?.pendingConfirmation === true));
+    if (hasPendingItems && ['submitted', 'approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus) {
+      return reply({ error: 'في الخطة بنود محتملة لم تُؤكَّد. أكّدها أو احذفها قبل الإرسال أو الاعتماد.', code: 'PENDING_ITEMS' }, 409);
+    }
     if (plan.meta.status === 'patient_accepted' && previousStatus !== 'patient_accepted') {
       return reply({ error: 'Patient consent must be completed through the plan signature flow' }, 409);
     }

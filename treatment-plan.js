@@ -292,8 +292,15 @@
       normalized.consent.photoConsentRecorded=next.consent?.photoConsentRecorded===true||(Number(next.consent?.termsVersion||0)>=2&&Number(normalized.meta.patientAcceptedAt||0)>0);
       return normalized;
     }
-    function applyPaymentSourceToNewPlan(){
-      const items=Array.isArray(source?.paymentItems)?source.paymentItems.filter(item=>String(item?.name||'').trim()):[];if(!items.length)return;
+    function applyPaymentSourceToNewPlan(previous=null){
+      // الملحق يحمل فقط ما هو خارج الخطة المعتمدة السابقة؛ ما سُعّر من الخطة أو وُجد فيها بنفس السن لا يُعاد توقيعه
+      const covered=item=>{
+        if(!previous)return false;
+        if(item?.priceSource==='plan')return true;
+        const teeth=(Array.isArray(item?.teeth)?item.teeth:[]).map(String);
+        return previous.phases.some(phase=>phase.items.some(old=>old.code&&old.code===item?.code&&(!teeth.length||!old.teeth.length||teeth.some(tooth=>old.teeth.includes(tooth)))));
+      };
+      const items=Array.isArray(source?.paymentItems)?source.paymentItems.filter(item=>String(item?.name||'').trim()&&!covered(item)):[];if(!items.length)return;
       state.phases=defaultTreatmentPhases();
       state.phases.forEach(phase=>{phase.items=[]});
       items.forEach(item=>{
@@ -329,7 +336,7 @@
         state.meta.sourceType='payment_order';
         state.meta.sourcePaymentRequestedAt=Number(source.paymentRequestedAt||0);
       }
-      applyPaymentSourceToNewPlan();
+      applyPaymentSourceToNewPlan(previous);
     }
     async function verifyAuth(){
       const setLocked=locked=>{
@@ -573,7 +580,7 @@
       planProgress={key,loading:true,loaded:false,error:false,visits:[]};
       try{
         const response=await fetch(`${PATIENT_PROFILE_API}?${new URLSearchParams({type:'file',value:file,clinic:clinicId}).toString()}`,{credentials:'include',cache:'no-store'});
-        const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error('profile');
+        const data=await response.json().catch(()=>null);if(!response.ok||!data||!Array.isArray(data.appointments))throw new Error('profile');
         const since=planProgressDate();
         planProgress.visits=(Array.isArray(data.appointments)?data.appointments:[]).filter(item=>item.status==='done'&&(!since||String(item.date||'')>=since)).map(item=>({date:String(item.date||''),items:(Array.isArray(item.paymentItems)?item.paymentItems:[]).map(entry=>({code:String(entry.code||''),quantity:Number(entry.quantity||1),teeth:Array.isArray(entry.teeth)?entry.teeth.map(String):[]}))}));
         planProgress.loaded=true;
@@ -584,8 +591,13 @@
       if(!planProgress.loaded||!item?.code||item.code==='other')return null;
       const teeth=(Array.isArray(item.teeth)?item.teeth:[]).map(String);
       if(teeth.length){const done=teeth.filter(tooth=>planProgress.visits.some(visit=>visit.items.some(entry=>entry.code===item.code&&entry.teeth.includes(tooth))));return{done:done.length,total:teeth.length,doneTeeth:done}}
-      const total=Math.max(1,Number(item.qty||1)),done=Math.min(total,planProgress.visits.reduce((sum,visit)=>sum+visit.items.filter(entry=>entry.code===item.code).reduce((a,entry)=>a+Math.max(1,entry.quantity),0),0));
-      return{done,total,doneTeeth:[]};
+      // بنود بلا أسنان وبنفس الرمز في أكثر من مرحلة: تُوزَّع الزيارات عليها بالترتيب ولا تُحسب الزيارة لكل بند
+      let pool=planProgress.visits.reduce((sum,visit)=>sum+visit.items.filter(entry=>entry.code===item.code).reduce((a,entry)=>a+Math.max(1,entry.quantity),0),0);
+      for(const other of state.phases.flatMap(phase=>phase.items).filter(entry=>entry.code===item.code&&!(entry.teeth||[]).length)){
+        const total=Math.max(1,Number(other.qty||1)),done=Math.min(total,pool);pool-=done;
+        if(other===item)return{done,total,doneTeeth:[]};
+      }
+      return{done:0,total:Math.max(1,Number(item.qty||1)),doneTeeth:[]};
     }
     function progressChip(item){
       const progress=itemProgress(item);if(!progress)return'';
@@ -599,14 +611,14 @@
       const ready=['approved','approved_signed'].includes(state?.meta?.status)&&workflowRole()==='admin';
       const items=ready?state.phases.flatMap(phase=>phase.items).filter(item=>LAB_WORK[item.code]&&!item.pendingConfirmation):[];
       if(!items.length){if(box)box.hidden=true;return}
-      if(!box){box=document.createElement('section');box.id='planLabFollowUp';box.className='plan-progress-box no-print';$('phasesContainer').before(box)}
+      if(!box){box=document.createElement('section');box.id='planLabFollowUp';box.className='plan-progress-box no-print';($('paper')||$('phasesContainer')).before(box)}
       box.hidden=false;
       const link=item=>{const teeth=(item.teeth||[]).map(String);const q=new URLSearchParams({clinic:clinicId,create:'1',file:String(state.patient.fileNo||''),work:LAB_WORK[item.code],units:String(Math.max(1,teeth.length||Number(item.qty||1))),teeth:teeth.join(','),plan:String(state.meta.planNo||'')});return`./lab.html?${q.toString()}`};
       box.innerHTML=`<div><strong>${tr('تركيبات تحتاج حالة معمل','Prosthetics that need a lab case')}</strong><small>${tr('اختر المعمل واحفظ الحالة من صفحة المعمل؛ النظام يمنع تكرار حالة نشطة لنفس الإجراء.','Choose the lab and save the case on the lab page; an active duplicate is blocked.')}</small></div><span></span>${items.map(item=>`<a class="row-action" style="grid-column:1/-1;justify-self:start" href="${escapeAttr(link(item))}" target="_blank" rel="noopener">${escapeHtml(item.service||item.code)}${(item.teeth||[]).length?` · ${tr('سن','Tooth')} ${escapeHtml(item.teeth.join('، '))}`:''} — ${tr('فتح حالة معمل','Open lab case')}</a>`).join('')}`;
     }
     function renderPlanProgress(){
       let box=$('planProgressBox');
-      if(!box){box=document.createElement('section');box.id='planProgressBox';box.className='plan-progress-box no-print';$('phasesContainer').before(box)}
+      if(!box){box=document.createElement('section');box.id='planProgressBox';box.className='plan-progress-box no-print';($('paper')||$('phasesContainer')).before(box)}
       if(!planProgress.key){box.hidden=true;return}
       box.hidden=false;
       if(planProgress.loading){box.innerHTML=`<strong>${tr('المنجز والمتبقي','Done and remaining')}</strong><small>${tr('جارٍ حساب المنجز من الزيارات المكتملة…','Counting completed visits…')}</small>`;return}

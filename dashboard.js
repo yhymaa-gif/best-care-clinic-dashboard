@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261211-ui-v2d';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261211-ui-v2e';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -800,7 +800,7 @@ function cleanupOldLocalPatientData(){
   }
 }
 function purgeSensitiveLocalData(){
-  const prefixes=['bestcare_dashboard_v4_','bestcare_treatment_source_','bestcare_treatment_plan_'];
+  const prefixes=['bestcare_dashboard_v4_','bestcare_treatment_source_','bestcare_treatment_plan_','bestcare_patient_directory_corrections_'];
   for(let index=localStorage.length-1;index>=0;index--){
     const key=localStorage.key(index);
     if(prefixes.some(prefix=>key?.startsWith(prefix)))localStorage.removeItem(key);
@@ -820,7 +820,8 @@ function dailyQuickActionsVisible(date=selectedDate){
   const hour=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
   return hour<23;
 }
-const firstName=v=>String(v||'مريض').trim().split(/\s+/)[0];
+// الاسم الأول؛ والأسماء المركبة (عبد الله، أبو بكر…) تبقى كلمتين حتى لا يتطابق المرضى على شاشة الانتظار
+const firstName=v=>{const parts=String(v||'مريض').trim().split(/\s+/);return /^(عبد|عبدال|أبو|ابو|أم|ام)$/.test(parts[0]||'')&&parts[1]?`${parts[0]} ${parts[1]}`:parts[0]};
 const mins=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return h*60+m};
 const timeDate=t=>{const d=/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)?new Date(`${selectedDate}T00:00:00`):new Date();const [h,m]=String(t||'0:0').split(':').map(Number);d.setHours(h,m,0,0);return d};
 const fmtMs=ms=>{const sign=ms<0?'-':'';ms=Math.abs(ms);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);return sign+[h,m,s].map(v=>String(v).padStart(2,'0')).join(':')};
@@ -1238,7 +1239,7 @@ function schedulePatientDirectoryCorrectionRetry(delay=30000){
 }
 // Corrections the server rejects for good (conflicting file/ID, incomplete
 // data, no access) are parked on this device instead of retried every minute.
-// They are kept, never deleted, retried once per app load, and shown once.
+// They are kept until logout (purgeSensitiveLocalData clears them with other patient data), retried once per app load, and shown once.
 const PERMANENT_CORRECTION_STATUSES=new Set([400,403,404,409,422]);
 function parkedCorrectionStorageKey(){return `${directoryCorrectionStorageKey}_parked`}
 function parkedPatientDirectoryCorrections(){
@@ -5111,7 +5112,8 @@ window.BestCareBridge=Object.freeze({
   openPrescription(id){openPrescription(id)},
   openLab(id){openLabCaseEditor(id)},
   openAftercare(id){openRootCanalAftercare(id)},
-  requestUrgent(id,button){if(VIEW_MODE==='clinic')return requestEarliestAppointment(id,button)},
+  // يعمل من الإدارة والطبيب معًا؛ الدالة نفسها تنبّه إن لم يكتمل علاج المريض أو كان الطلب مسجلًا
+  requestUrgent(id,button){return requestEarliestAppointment(id,button)},
   openPayment(id){if(VIEW_MODE==='clinic')finishPatient(id);else openMissingPaymentOrder(id)},
   editPatient(id){openPatient(id)},
   addPatient(){openPatient()},
@@ -6937,7 +6939,7 @@ $('authBackBtn')?.addEventListener('click',()=>{$('authRequestStep').hidden=fals
 $('usersBtn').addEventListener('click',()=>{setSettingsMenuOpen(false);openUsersModal()});
 ensureChangePasswordButton()?.addEventListener('click',openChangePasswordModal);
 if(!$('newEmail')){const base=$('newPhone')?.parentElement;if(base){const label=document.createElement('label');label.innerHTML='البريد الإلكتروني (للدخول بالرمز)<input id="newEmail" type="email" autocomplete="email" placeholder="name@example.com">';base.parentElement.insertBefore(label,base.nextSibling)}}
-saveUser=async function(){const body={username:$('newUsername').value.trim(),displayName:$('newDisplayName').value.trim(),phone:$('newPhone').value.trim(),email:($('newEmail')?.value||'').trim(),role:$('newRole').value,jobTitle:$('newJobTitle')?.value||'doctor',clinicId:$('newClinicId').value.trim()};$('usersError').textContent='جارٍ الحفظ…';try{const {data}=await authRequest('?action=users',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!data.ok){$('usersError').textContent=data.error||'تعذر حفظ المستخدم';return}closeModal('usersModal');toast('تم حفظ المستخدم','سيتمكن من الدخول بالبريد الإلكتروني أو الجوال حسب الخيار المتاح.')}catch(error){$('usersError').textContent=error.message}};
+saveUser=async function(){const body={username:$('newUsername').value.trim(),displayName:$('newDisplayName').value.trim(),phone:$('newPhone').value.trim(),email:($('newEmail')?.value||'').trim(),role:$('newRole').value,jobTitle:$('newJobTitle')?.value||'doctor',clinicId:$('newClinicId').value.trim()||($('newRole').value==='clinic'?ACTIVE_CLINIC_ID:'')};$('usersError').textContent='جارٍ الحفظ…';try{const {data}=await authRequest('?action=users',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!data.ok){$('usersError').textContent=data.error||'تعذر حفظ المستخدم';return}closeModal('usersModal');toast('تم حفظ المستخدم','سيتمكن من الدخول بالبريد الإلكتروني أو الجوال حسب الخيار المتاح.')}catch(error){$('usersError').textContent=error.message}};
 $('saveUserBtn').addEventListener('click',saveUser);
 $('flowStage').addEventListener('click',event=>{
   const button=event.target.closest('button');if(!button)return;

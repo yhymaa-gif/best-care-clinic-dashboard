@@ -271,7 +271,7 @@ const $=id=>document.getElementById(id);
       $('labLookupResults').innerHTML='';
       clearSelectedLookupPatient();
     }
-    function resetNewCaseFields(){
+    function resetNewCaseFields(){planTeeth=[];
       $('newLabWorkType').value='';
       $('newLabCustomWork').value='';
       $('newLabCustomWorkLabel').hidden=true;
@@ -361,10 +361,12 @@ const $=id=>document.getElementById(id);
       finally{lookupBusy=false;$('labLookupBtn').disabled=false;$('labLookupBtn').textContent=tx('search')}
     }
     /* فتح حالة معمل من خطة معتمدة: يُملأ رقم الملف ونوع التركيبة وعدد الوحدات والأسنان، ويختار الموظف المعمل ويحفظ بنفسه */
+    let planTeeth=[];
     function prefillNewCaseFromPlan(){
-      const file=String(params.get('file')||'').trim(),work=String(params.get('work')||''),units=Math.max(1,Math.min(99,Number(params.get('units')||1))),teeth=String(params.get('teeth')||'').split(',').map(value=>value.trim()).filter(value=>/^[1-4][1-8]$/.test(value));
+      const file=String(params.get('file')||'').trim(),work=String(params.get('work')||''),units=Math.max(1,Math.min(99,Math.round(Number(params.get('units'))||1))),teeth=String(params.get('teeth')||'').split(',').map(value=>value.trim()).filter(value=>/^[1-4][1-8]$/.test(value));
       if(work&&[...$('newLabWorkType').options].some(option=>option.value===work)){$('newLabWorkType').value=work;$('newLabWorkType').dispatchEvent(new Event('change'))}
       $('newLabUnits').value=String(units);
+      planTeeth=teeth;
       if(teeth.length)$('newLabNotes').value=`${lang==='en'?'Teeth':'الأسنان'}: ${teeth.join(lang==='en'?', ':'، ')}${params.get('plan')?` · ${lang==='en'?'Plan':'الخطة'} ${String(params.get('plan')).slice(0,40)}`:''}`;
       if(file){$('labLookupType').value='file';$('labLookupValue').value=file;performPatientLookup()}
     }
@@ -378,7 +380,7 @@ const $=id=>document.getElementById(id);
       if(!labName)return{error:labMessage('اختر اسم معمل الأسنان.','Choose the dental laboratory.'),focus:'newLabName'};
       if(labName==='other'&&!customLabName)return{error:labMessage('اكتب اسم المعمل الآخر.','Enter the other laboratory name.'),focus:'newLabCustomName'};
       const units=Math.max(1,Math.min(99,Number($('newLabUnits').value||1)));
-      return{labName,customLabName:labName==='other'?customLabName:'',items:[{code:'lab-page-entry',name:work==='other'?customWork:work,quantity:units}],units,material:$('newLabMaterial').value.trim(),shade:$('newLabShade').value.trim(),notes:$('newLabNotes').value.trim(),status:$('newLabSentNow').checked?'sent':'pending_send',sentAt:$('newLabSentNow').checked?Date.now():0};
+      return{labName,customLabName:labName==='other'?customLabName:'',items:[{code:'lab-page-entry',name:work==='other'?customWork:work,quantity:units,...(planTeeth.length?{teeth:planTeeth}:{})}],units,material:$('newLabMaterial').value.trim(),shade:$('newLabShade').value.trim(),notes:$('newLabNotes').value.trim(),status:$('newLabSentNow').checked?'sent':'pending_send',sentAt:$('newLabSentNow').checked?Date.now():0};
     }
     async function postNewLabCase(draft,allowDuplicate=false){
       const match=selectedLookupPatient,patient=match.patient||{},clinic=clinics.find(item=>item.id===match.clinicId);

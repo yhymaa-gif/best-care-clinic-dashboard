@@ -44,5 +44,5 @@ test('administration subscriptions and notification surfaces support named color
   assert.match(push, /المريض \$\{event\.patientName\}/);
   assert.match(push, /color: safeColor\(event\.color\)/);
   assert.match(worker, /color:payload\.color\|\|'#176344'/);
-  assert.match(html, /dashboard\.js\?v=20261210-uiv2a1/);
+  assert.match(html, /dashboard\.js\?v=20261211-qa1/);
 });

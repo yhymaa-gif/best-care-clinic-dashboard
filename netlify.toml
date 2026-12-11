@@ -7,6 +7,151 @@
   external_node_modules = ["@netlify/blobs", "web-push", "pdfkit"]
   included_files = ["assets/fonts/IBMPlexSansArabic-Regular.ttf", "assets/fonts/IBMPlexSansArabic-Bold.ttf", "assets/best-care-logo-header.png"]
 
+# حجب ملفات المستودع الداخلية عن النشر العام (الموقع يُنشر من جذر المستودع)
+[[redirects]]
+  from = "/tests/*"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/tools/*"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/docs/*"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/scripts/*"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/netlify/*"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/node_modules/*"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/CHECKPOINT_ADMIN_QUEUE_2026-10-06.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/CHECKPOINT_ADMIN_QUEUE_VISIBILITY_2026-10-06.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/CHECKPOINT_BILINGUAL_WORKFLOWS_2026-10-03.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/CHECKPOINT_COMPLETION_PAYMENT_LAB_2026-10-06.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/CHECKPOINT_FAST_SYNC_2026-10-06.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/CHECKPOINT_QUICK_PLAN.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/CHECKPOINT_QUICK_TREATMENT_PLAN_2026-10-06.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/CHECKPOINT_REMOVE_AMOUNT_ENTRY_2026-10-06.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/PATIENT_SUMMARY.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/README.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/SECURITY_DEPLOYMENT_AR.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/SECURITY_SETUP_AR.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/netlify.toml"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/package-lock.json"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/package.json"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/pnpm-lock.yaml"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/pnpm-workspace.yaml"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/sample-patients.csv"
+  to = "/__not-found"
+  status = 404
+  force = true
+
 [[redirects]]
   from = "/review"
   to = "https://search.google.com/local/writereview?placeid=ChIJAxR3lwir_BURVIDAw3qPaWM"

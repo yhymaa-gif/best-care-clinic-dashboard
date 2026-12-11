@@ -17,7 +17,9 @@ const managedSyncValue = plan => ({
       code: item?.code || '', service: item?.service || '', variant: item?.variant || '', customService: item?.customService || '',
       teeth: item?.teeth || [], qty: Number(item?.qty || 0), unitPriceBefore: item?.unitPriceBefore ?? '', unitPriceAfter: item?.unitPriceAfter ?? '',
       beforePriceSource: item?.beforePriceSource || '', afterPriceSource: item?.afterPriceSource || '', priceSource: item?.priceSource || '',
-      type: item?.type || '', includedWith: item?.includedWith || '', includedLabel: item?.includedLabel || ''
+      type: item?.type || '', includedWith: item?.includedWith || '', includedLabel: item?.includedLabel || '',
+      // يُضاف فقط عند وجوده حتى لا تتغير بصمة الخطط القديمة؛ تأكيد البند في المحرر = تعديل منفصل لا يُستبدل بصمت
+      ...(item?.pendingConfirmation === true ? { pendingConfirmation: true } : {})
     }))
   })),
   clinicalNotes: clean(plan?.clinical?.notes, 2000)

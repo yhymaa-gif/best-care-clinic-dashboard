@@ -289,7 +289,9 @@
       if(before!==undefined&&before!==print)dataChanged(500);
     }).catch(()=>{});
   }
-  const isAdminView=()=>{const body=document.body.classList;return body.contains('role-admin')&&!body.contains('view-clinic')&&!body.contains('auth-locked')&&!body.contains('auth-checking')};
+  // نبض العيادات صفحة مستقلة (?view=admin&pulse=1) حتى لا تزدحم الواجهة؛ لا يعمل ولا يستدعي الخادم خارجها
+  const PULSE_PAGE=new URLSearchParams(location.search).get('pulse')==='1';
+  const isAdminView=()=>{const body=document.body.classList;return PULSE_PAGE&&body.contains('role-admin')&&!body.contains('view-clinic')&&!body.contains('auth-locked')&&!body.contains('auth-checking')};
   async function loadClinics(){
     try{const response=await nativeFetch('/api/clinics',{credentials:'include',cache:'no-store'}),data=await response.json().catch(()=>({}));
       if(response.ok)state.clinics=(Array.isArray(data.clinics)?data.clinics:[]).filter(item=>item&&item.active);}

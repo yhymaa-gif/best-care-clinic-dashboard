@@ -15,6 +15,8 @@ out={};styles=[]
 # ---- الشاشة الرئيسية ----
 css,h=parts('Final');styles.append(css)
 h=must(h,'width: 1040px; height: 1290px; box-sizing: border-box; padding: 20px;','box-sizing: border-box; padding: 0;')
+# لون خفيف لكل مريض حسب حالته + ضغط الصف على الجوال (طلب د. يحيى 2026-12-11)
+h=must(h,'<sc-for list="{{ items }}" as="p" hint-placeholder-count="5">\n<div style="display: flex; flex-direction: column; gap: 10px; padding: 10px 16px;','<sc-for list="{{ items }}" as="p" hint-placeholder-count="5">\n<div class="v2-pt" data-st="{{p.st}}" style="display: flex; flex-direction: column; gap: 10px; padding: 10px 16px;')
 h=must(h,'background: #ffffff; font-family','background: transparent; font-family')
 h=must(h,'<div style="display: grid; grid-template-columns: minmax(0, 1fr) 400px 250px;','<div class="v2g-hero" style="display: grid; grid-template-columns: minmax(0, 1fr) 400px 250px;')
 h=must(h,'<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">','<div class="v2g-four" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">',0)
@@ -48,6 +50,8 @@ h=must(h,'<div style="display: grid; grid-template-columns: minmax(0, 1fr) 400px
 h=must(h,'<div style="display: flex; align-items: center; justify-content: space-between">\n<div style="display: flex; flex-direction: column; gap: 2px"><h1','<div class="v2g-deskhead" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">\n<div style="display: flex; flex-direction: column; gap: 2px"><h1')
 h=must(h,'<div style="display: flex; gap: 8px">\n<sc-for list="{{ kpis }}"','<div style="display: flex; gap: 8px; flex-wrap: wrap">\n<sc-for list="{{ kpis }}"')
 h=must(h,'الخميس 10 ديسمبر 2026 · بيانات تجريبية','{{dateLine}}')
+# اختيار يوم العرض في الاستقبال (طلب د. يحيى 2026-12-11): حاوية ثابتة يملؤها ui-v2.js ولا يمسها التحديث
+h=must(h,'{{dateLine}}</span></div>','{{dateLine}}</span><div id="v2DeskDay" class="v2-daynav" data-keep="1"></div></div>')
 h=must(h,'>الاستقبال</h1>','>{{t.title}}</h1>')
 h=must(h,'>مرضى اليوم — الدور والحالة</h2>','>{{t.queue}}</h2>')
 h=must(h,'>أوامر الدفع</h2>','>{{t.orders}}</h2>')

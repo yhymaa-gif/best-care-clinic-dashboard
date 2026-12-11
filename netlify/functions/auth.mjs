@@ -305,7 +305,9 @@ export default async request => {
     const role = body.role === 'admin' ? 'admin' : 'clinic';
     const clinicId = role === 'clinic' ? String(body.clinicId || '') : '';
     const jobTitle = role === 'clinic' && ['doctor', 'nurse', 'reception'].includes(body.jobTitle) ? body.jobTitle : role === 'admin' ? 'admin' : 'doctor';
-    if (role === 'clinic' && !/^clinic-([1-9]|1[0-5])$/.test(clinicId)) return reply({ error: 'A valid clinic assignment is required' }, 400);
+    if (role === 'clinic' && !/^clinic-([1-9]|1[0-5])$/.test(clinicId)) return reply({ error: 'اختر عيادة صحيحة لهذا المستخدم.' }, 400);
+    // لا كتابة فوق حساب قائم: كانت الإضافة باسم موجود تستبدل بياناته وتعيد الحساب الموقوف نشطًا بصمت
+    if (await store('clinic-dashboard-auth-users').get(`users/${username}`, { type: 'json', consistency: 'strong' })) return reply({ error: 'اسم المستخدم مستخدم لحساب قائم. اختر اسمًا آخر.' }, 409);
     await store('clinic-dashboard-auth-users').setJSON(`users/${username}`, { username, phone, email, displayName: String(body.displayName || username).slice(0, 80), role, clinicId, jobTitle, createdAt: Date.now() });
     return reply({ ok: true });
   }
