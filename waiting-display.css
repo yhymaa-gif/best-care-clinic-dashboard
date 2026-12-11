@@ -13,27 +13,18 @@ button{font-family:inherit;cursor:pointer}
 .wd-back{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:700 14px "Best Care Arabic",sans-serif;text-decoration:none;opacity:.55}
 .wd-back:hover,.wd-back:focus-visible{opacity:1}
 
-/* مؤقت الإجراءات: 15 ث / 60 ث / 3 د، يتجدد تلقائيًا */
-.wd-timer{position:fixed;bottom:66px;left:50%;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:8px;font-family:"Best Care Arabic",sans-serif;color:#fff;width:min(560px,calc(100vw - 24px))}
-.wd-timer-toggle{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(15,42,33,.92);color:#fff;font:700 15px "Best Care Arabic",sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25)}
-.wd-timer-panel{display:none;width:100%;box-sizing:border-box;padding:14px 16px 12px;border-radius:22px;background:linear-gradient(180deg,#123a2d,#0f2f25);border:1px solid rgba(82,214,153,.35);box-shadow:0 18px 40px rgba(0,0,0,.35)}
-.wd-timer.is-open .wd-timer-panel{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"face presets" "face controls" "meta meta";gap:10px 16px;align-items:center}
-.wd-timer-presets{grid-area:presets;display:flex;gap:8px}
-.wd-timer-preset{flex:1;min-height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e9f3ee;font:700 18px "Best Care Arabic",sans-serif}
-.wd-timer-preset.active{background:#3fcf8e;border-color:#3fcf8e;color:#0f2a21}
-.wd-timer-face{grid-area:face;--p:1;width:132px;height:132px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(closest-side,#0f2f25 79%,transparent 80% 100%),conic-gradient(#3fcf8e calc(var(--p) * 360deg),rgba(255,255,255,.12) 0);transition:background .1s linear}
-.wd-timer-num{font:700 46px/1 "Best Care Arabic",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.5px}
-.wd-timer-unit{margin-top:4px;font-size:13px;color:#a9cdbd}
-.wd-timer.is-last .wd-timer-face{background:radial-gradient(closest-side,#0f2f25 79%,transparent 80% 100%),conic-gradient(#f5b83d calc(var(--p) * 360deg),rgba(255,255,255,.12) 0)}
-.wd-timer.is-last .wd-timer-num{color:#ffd27a}
-.wd-timer.is-flash .wd-timer-panel{animation:wdTimerFlash .9s ease}
-@keyframes wdTimerFlash{0%,100%{box-shadow:0 18px 40px rgba(0,0,0,.35)}30%{box-shadow:0 0 0 6px rgba(63,207,142,.75),0 18px 40px rgba(0,0,0,.35);background:#1d5a44}}
-.wd-timer-controls{grid-area:controls;display:flex;gap:8px;flex-wrap:wrap}
-.wd-timer-btn{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:700 15px "Best Care Arabic",sans-serif}
-.wd-timer-main{flex:1 1 140px;background:#3fcf8e;border-color:#3fcf8e;color:#0f2a21;font-size:17px}
-.wd-timer.is-running .wd-timer-main{background:#f5b83d;border-color:#f5b83d}
-.wd-timer-repeat[aria-pressed="false"]{opacity:.7}
-.wd-timer-meta{grid-area:meta;text-align:center;font-size:12px;color:#a9cdbd}
-@media(max-width:520px){.wd-timer.is-open .wd-timer-panel{grid-template-columns:1fr;grid-template-areas:"presets" "face" "controls" "meta";justify-items:center}.wd-timer-presets,.wd-timer-controls{width:100%}}
-/* داخل الشاشة بين صفوف المرضى والسطر السفلي: لا يغطي شيئًا */
+/* مؤقتات الإجراءات: 15 ث و60 ث و3 د تعمل معًا وتتجدد تلقائيًا */
+.wd-timer{position:fixed;bottom:66px;left:50%;transform:translateX(-50%);z-index:6;font-family:"Best Care Arabic",sans-serif;color:#fff;width:min(620px,calc(100vw - 24px));box-sizing:border-box;padding:12px 16px 14px;border-radius:22px;background:linear-gradient(180deg,#123a2d,#0f2f25);border:1px solid rgba(82,214,153,.35);box-shadow:0 18px 40px rgba(0,0,0,.3)}
 .wd-timer.is-placed{position:static;transform:none;margin:4px auto 0}
+.wd-timer-title{text-align:center;font-size:13px;font-weight:700;color:#a9cdbd;margin-bottom:10px}
+.wd-timer-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;justify-items:center}
+.wd-timer-dial{display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:20px;padding:4px}
+.wd-timer-face{--p:1;width:128px;height:128px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(closest-side,#0f2f25 79%,transparent 80% 100%),conic-gradient(#3fcf8e calc(var(--p) * 360deg),rgba(255,255,255,.12) 0)}
+.wd-timer-num{font:700 44px/1 "Best Care Arabic",sans-serif;font-variant-numeric:tabular-nums}
+.wd-timer-unit{margin-top:4px;font-size:12px;color:#a9cdbd}
+.wd-timer-name{font-size:14px;font-weight:700;color:#e9f3ee}
+.wd-timer-dial.is-last .wd-timer-face{background:radial-gradient(closest-side,#0f2f25 79%,transparent 80% 100%),conic-gradient(#f5b83d calc(var(--p) * 360deg),rgba(255,255,255,.12) 0)}
+.wd-timer-dial.is-last .wd-timer-num{color:#ffd27a}
+.wd-timer-dial.is-flash{animation:wdTimerFlash 1s ease}
+@keyframes wdTimerFlash{0%,100%{background:transparent}25%{background:rgba(63,207,142,.35);box-shadow:0 0 0 4px rgba(63,207,142,.6)}}
+@media(max-width:520px){.wd-timer-face{width:92px;height:92px}.wd-timer-num{font-size:30px}.wd-timer-row{gap:6px}}
