@@ -69,6 +69,8 @@ h=must(h,'<div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 
 h=must(h,'<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">','<div class="v2g-four" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">')
 for ar,key in [('الآن عند الطبيب','now'),('منذ دخوله','since'),('التالي — استعد','next'),('من بعده','after')]:
     h=must(h,f'>{ar}</span>',f'>{{{{t.{key}}}}}</span>')
+# مكان مؤقت الإجراءات داخل الشاشة قبل السطر السفلي (طلب د. يحيى 2026-12-12): حاوية ثابتة لا يمسها التحديث
+h=must(h,'<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px">','<div id="wdTimerSlot" data-keep="1" style="display: flex; justify-content: center"></div>\n<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px">')
 out['display']=h
 # ---- اختر مهمتك ----
 css,h=parts('Entry');styles.append(css)

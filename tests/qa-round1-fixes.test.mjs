@@ -139,3 +139,12 @@ test('زر «تحديث الآن»: عامل الخدمة لا يمسك طلبا
   assert.match(click,/sessionStorage\.setItem\('bestcare_pwa_update','1'\)/);
   assert.match(dashboard,/pending=sessionStorage\.getItem\('bestcare_pwa_update'\)==='1'/);
 });
+
+test('مؤقت الإجراءات في شاشة العيادة: 15 ث و60 ث و3 د، يتجدد تلقائيًا، محلي بلا خادم',async()=>{
+  const [html,js,sw]=await Promise.all([read('waiting-display.html'),read('waiting-display-timer.js'),read('service-worker.js')]);
+  assert.match(html,/id="wdTimer"/);assert.match(html,/waiting-display-timer\.js/);
+  assert.match(js,/const PRESETS = \[15, 60, 180\];/);
+  assert.match(js,/if \(st\.repeat\) \{ st\.left = st\.total;/);
+  assert.doesNotMatch(js,/fetch\(|localStorage|sessionStorage/);
+  assert.match(sw,/'\.\/waiting-display-timer\.js'/);
+});
