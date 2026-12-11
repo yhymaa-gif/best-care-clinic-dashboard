@@ -9,5 +9,6 @@ button{font-family:inherit;cursor:pointer}
 @media(min-width:2200px){.v2-root>div{zoom:1.9;min-height:calc(100vh / 1.9)!important}}
 
 /* زر العودة للداشبورد: صغير وهادئ حتى لا يزعج عرض الدور */
-.wd-back{position:fixed;top:10px;inset-inline-start:10px;z-index:5;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:700 14px "Best Care Arabic",sans-serif;text-decoration:none;opacity:.55}
+/* أسفل الشاشة في المنتصف: لا يتراكب مع اسم العيادة في الأعلى ولا مع العدادات وسطر الخصوصية في الأسفل */
+.wd-back{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:700 14px "Best Care Arabic",sans-serif;text-decoration:none;opacity:.55}
 .wd-back:hover,.wd-back:focus-visible{opacity:1}
