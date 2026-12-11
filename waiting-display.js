@@ -37,10 +37,20 @@
     const empty = { name: '—', timer: '--:--', sub: '' };
     const card = item => item ? { name: item.first, timer: item.arrivedAt ? mmss(waited(item)) : item.time || '--:--', sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${item.arrivedAt ? T('وقت الانتظار', 'waiting time') : T('لم يصل بعد', 'not arrived yet')}` } : empty;
     const row = item => {
-      if (item.status === 'done') return { name: item.first, status: T('مكتمل', 'Completed'), tone: '#5aa9e6', timer: item.visitMinutes ? `${item.visitMinutes} ${T('د', 'min')}` : '—', sub: T('مدة الزيارة', 'Visit duration') };
-      if (item.arrivedAt && item.status !== 'active') return { name: item.first, status: T('وصل', 'Arrived'), tone: '#3fcf8e', timer: mmss(waited(item)), sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${T('ينتظر', 'waiting')}` };
-      if (item.status === 'late') return { name: item.first, status: T('متأخر', 'Late'), tone: '#f2b33d', timer: '+' + mmss(Math.max(0, sinceAppointment(item))), sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${T('لم يصل', 'not arrived')}` };
-      return { name: item.first, status: T('بانتظار الوصول', 'Awaiting arrival'), tone: '#9fb3a9', timer: item.time || '--:--', sub: T('الموعد القادم', 'Upcoming appointment') };
+      if (item.status === 'done') return { name: item.first, status: T('مكتمل', 'Completed'), tone: '#2e7dd1', bg: '#eef5fd', line: '#cfe0f5', timer: item.visitMinutes ? `${item.visitMinutes} ${T('د', 'min')}` : '—', sub: T('مدة الزيارة', 'Visit duration') };
+      if (item.arrivedAt && item.status !== 'active') return { name: item.first, status: T('وصل', 'Arrived'), tone: '#1f9d63', bg: '#e9f7ef', line: '#c4e8d3', timer: mmss(waited(item)), sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${T('ينتظر', 'waiting')}` };
+      if (item.status === 'late') return { name: item.first, status: T('متأخر', 'Late'), tone: '#d0583f', bg: '#fdeeea', line: '#f4cfc6', timer: '+' + mmss(Math.max(0, sinceAppointment(item))), sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${T('لم يصل', 'not arrived')}` };
+      return { name: item.first, status: T('بانتظار الوصول', 'Awaiting arrival'), tone: '#6f8a7e', bg: '#f4f7f6', line: '#dde6e2', timer: item.time || '--:--', sub: T('الموعد القادم', 'Upcoming appointment') };
+    };
+    // الساعة تتفاعل مع المواعيد: أحمر لموعد فات ولم يصل صاحبه، برتقالي لموعد خلال 5 دقائق (وينبض عند حلوله)، أخضر في غير ذلك
+    const clockState = () => {
+      const pending = items.filter(item => ['waiting', 'late'].includes(item.status) && /^\d{1,2}:\d{2}/.test(item.time || '')).map(item => ({ item, since: sinceAppointment(item) })).sort((a, b) => b.since - a.since);
+      const overdue = pending.find(entry => entry.since >= 60), soon = pending.find(entry => entry.since > -300 && entry.since < 60);
+      if (overdue) return { clockCls: 'is-late', clockBg: '#fdeeea', clockFg: '#b3261e', clockRing: '#d0583f', clockNote: T(`موعد ${overdue.item.first} ${overdue.item.time} — تأخر ${Math.floor(overdue.since / 60)} د`, `${overdue.item.first} ${overdue.item.time} — ${Math.floor(overdue.since / 60)} min late`) };
+      if (soon) { const mins = Math.ceil(-soon.since / 60); return { clockCls: soon.since >= 0 ? 'is-due' : 'is-soon', clockBg: '#fff4dc', clockFg: '#8a5a00', clockRing: '#e0a020', clockNote: soon.since >= 0 ? T(`حان موعد ${soon.item.first}`, `${soon.item.first}'s appointment is now`) : T(`موعد ${soon.item.first} بعد ${mins} د`, `${soon.item.first} in ${mins} min`) }; }
+      if (active && over) return { clockCls: 'is-over', clockBg: '#fdeeea', clockFg: '#b3261e', clockRing: '#d0583f', clockNote: T('الزيارة الحالية تجاوزت الوقت المتوقع', 'Current visit is over time') };
+      const nextUp = pending.find(entry => entry.since < 0)?.item || null;
+      return { clockCls: '', clockBg: '#e3f6ec', clockFg: '#176344', clockRing: '#1f9d63', clockNote: nextUp ? T(`الموعد القادم ${nextUp.time} — ${nextUp.first}`, `Next ${nextUp.time} — ${nextUp.first}`) : T('لا مواعيد قادمة', 'No upcoming appointments') };
     };
     const queue = [...upcoming.slice(2), ...done.slice(-4).reverse()].slice(0, 12).map(row);
     const clinicName = snapshot?.clinicName || T('عيادات أفضل عناية', 'Best Care Clinics');
@@ -49,14 +59,15 @@
     const state = !snapshot ? T('بانتظار بيانات لوحة العيادة — افتح هذه الشاشة من لوحة العيادة على الجهاز نفسه', 'Waiting for the clinic dashboard — open this screen from the dashboard on the same device') : stale ? T('انقطع الاتصال بلوحة العيادة — تأكد أنها ما زالت مفتوحة', 'Lost contact with the clinic dashboard — make sure it is still open') : '';
     return {
       fs, clock: pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()), toggleFs,
-      fsLabel: fs ? T('خروج من العرض الكامل', 'Exit full screen') : T('عرض شاشة كاملة', 'Full screen'), fsBg: fs ? '#3fcf8e' : 'transparent', fsFg: fs ? '#0f2a21' : '#3fcf8e',
+      fsLabel: fs ? T('خروج من العرض الكامل', 'Exit full screen') : T('عرض شاشة كاملة', 'Full screen'), fsBg: fs ? '#1f9d63' : '#ffffff', fsFg: fs ? '#ffffff' : '#1f8a5c',
       clinicTitle: fs ? `${clinicName} — ${T('شاشة الدور', 'Queue screen')}` : `${T('شاشة العيادة', 'Clinic screen')} · ${clinicName}`, titleSize: fs ? '30px' : '24px',
       dateLine: state ? `${dateText} · ${state}` : dateText,
       t: { now: T('الآن عند الطبيب', 'Now with the dentist'), since: T('منذ دخوله', 'since entering'), next: T('التالي — استعد', 'Next — get ready'), after: T('من بعده', 'After that') },
-      now: active ? { name: active.first, timer: active.startedAt ? mmss(inRoom) : '--:--', sub: `${T('الموعد', 'Appointment')} ${active.time || '—'}`, off: Math.round(264 * (1 - Math.min(1, inRoom / (EXPECTED_MINUTES * 60)))), ring: over ? '#ff8a7a' : inRoom > EXPECTED_MINUTES * 48 ? '#f2b33d' : '#3fcf8e', note: over ? T('تجاوز الوقت المتوقع', 'Over the expected time') : T(`الوقت المتوقع ${EXPECTED_MINUTES} دقيقة`, `Expected ${EXPECTED_MINUTES} minutes`), noteFg: over ? '#ffd0c9' : '#c9f3de' }
-        : { name: T('لا يوجد مريض الآن', 'No patient right now'), timer: '--:--', sub: '', off: 264, ring: '#3fcf8e', note: '', noteFg: '#c9f3de' },
+      now: active ? { name: active.first, timer: active.startedAt ? mmss(inRoom) : '--:--', sub: `${T('الموعد', 'Appointment')} ${active.time || '—'}`, off: Math.round(264 * (1 - Math.min(1, inRoom / (EXPECTED_MINUTES * 60)))), ring: over ? '#c0392b' : inRoom > EXPECTED_MINUTES * 48 ? '#f2b33d' : '#3fcf8e', note: over ? T('تجاوز الوقت المتوقع', 'Over the expected time') : T(`الوقت المتوقع ${EXPECTED_MINUTES} دقيقة`, `Expected ${EXPECTED_MINUTES} minutes`), noteFg: over ? '#b3261e' : '#2d6b52' }
+        : { name: T('لا يوجد مريض الآن', 'No patient right now'), timer: '--:--', sub: '', off: 264, ring: '#3fcf8e', note: '', noteFg: '#2d6b52' },
       next: card(upcoming[0]), after: card(upcoming[1]), queue,
-      kpis: [{ label: T('في الانتظار', 'Waiting'), n: arrived.length, tone: '#3fcf8e' }, { label: T('متأخر', 'Late'), n: items.filter(item => item.status === 'late').length, tone: '#f2b33d' }, { label: T('مكتمل اليوم', 'Completed today'), n: done.length, tone: '#5aa9e6' }],
+      kpis: [{ label: T('في الانتظار', 'Waiting'), n: arrived.length, tone: '#1f9d63' }, { label: T('متأخر', 'Late'), n: items.filter(item => item.status === 'late').length, tone: '#d0583f' }, { label: T('مكتمل اليوم', 'Completed today'), n: done.length, tone: '#2e7dd1' }],
+      ...clockState(),
       footNote: fs ? T('وضع العرض: الاسم الأول فقط، بلا أرقام ملفات أو جوالات', 'Display mode: first names only, no file numbers or phones') : T('يُعرض الاسم الأول فقط حفاظًا على الخصوصية', 'First names only, for privacy')
     };
   }
