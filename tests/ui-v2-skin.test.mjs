@@ -143,3 +143,9 @@ test('مسودة الخطة المسعّرة تضع البند المحتمل ف
   const none=buildQuickPlanCostDraft({quickPlan:{id:'abcdef1234',createdAt:Date.UTC(2026,11,10),patientMrn:'90001',numberingSystem:'fdi',items:[{toothNumber:'46',procedureId:'implant-surgery'}]},catalog});
   assert.ok(none.plan.phases.flatMap(phase=>phase.items).every(item=>!('pendingConfirmation' in item)));
 });
+
+test('شاشة مكتمل الجديدة لا تختار توصية المسكنات تلقائيًا',async()=>{
+  const dashboard=await read('dashboard.js');
+  const block=dashboard.slice(dashboard.indexOf('async prefillCompletion'),dashboard.indexOf('async listUsers'));
+  assert.doesNotMatch(block,/rootCanalAftercareRecommendationCheck/);
+});

@@ -5170,7 +5170,6 @@ window.BestCareBridge=Object.freeze({
     renderPaymentRowTeeth();renderPaymentToothBar();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement();
     const selection=collectPaymentItems().items||[];
     if(selection.some(paymentItemRequiresLab)&&!patientLabCases(patient).length&&$('labOrderCheck')){$('labOrderCheck').checked=true;$('labOrderCheck').dispatchEvent(new Event('change',{bubbles:true}))}
-    if(rootCanalAftercareRequired(selection)&&$('rootCanalAftercareRecommendationCheck'))$('rootCanalAftercareRecommendationCheck').checked=true;
     return {ok:true,missing};
   },
   async listUsers(){if(authUser?.role!=='admin')return[];const {response,data}=await authRequest('?action=users-list');if(!response.ok)throw new Error(data.error||'');return Array.isArray(data.users)?data.users:[]},
