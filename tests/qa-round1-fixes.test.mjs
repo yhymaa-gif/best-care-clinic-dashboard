@@ -100,3 +100,11 @@ test('شاشة العيادة فيها زر عودة للداشبورد',async()
   const [html,js]=await Promise.all([read('waiting-display.html'),read('waiting-display.js')]);
   assert.match(html,/id="wdBackBtn"/);assert.match(js,/view: 'admin'/);
 });
+
+test('خيار عرض الكمبيوتر / عرض الجوال في شريط المهام',async()=>{
+  const [ui,css]=await Promise.all([read('ui-v2.js'),read('ui-v2.css')]);
+  assert.match(ui,/id='v2ViewModeBtn'|viewBtn\.id='v2ViewModeBtn'/);
+  assert.match(ui,/'width=1100'/);assert.match(ui,/B\.setViewMode/);
+  assert.match(css,/body\.ui-v2\.v2-mobile-view \.app\{max-width:430px!important/);
+  assert.match(css,/body\.ui-v2\.v2-mobile-view \.v2-root \.v2g-row\{grid-template-columns:20px/);
+});

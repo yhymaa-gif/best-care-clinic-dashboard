@@ -184,7 +184,7 @@ function mainValues(){
       urgent:p.urgentRequested?2:0
     };
     const labels={plan:[T('لا توجد خطة','No plan'),p.planLabel,p.planLabel,p.planLabel||T('أنشئ واعتمد الخطة','Create and approve the plan')],quick:[T('فتح الخطة السريعة','Open quick plan')],rx:[T('فتح الوصفات','Open prescriptions')],lab:[T('لا يوجد طلب','No request'),p.labStatus,p.labStatus,T('يلزم إضافة حالة معمل','Lab case required')],endo:[T('غير مطلوبة','Not required'),T('تمت المشاركة','Shared'),'',T('شاركها مع المريض الآن','Share with the patient now')],urgent:[T('لم يُطلب','Not requested'),'',T('أُرسل الطلب للإدارة','Sent to administration')]};
-    const actions={plan:()=>B.openPlan(p.id),quick:()=>B.openQuickPlan(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id)},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
+    const actions={plan:()=>B.openPlan(p.id),quick:()=>B.openQuickPlan(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id);else B.notify(T('تعليمات العصب','Root canal instructions'),T('غير مطلوبة لهذا المريض الآن.','Not required for this patient now.'))},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
     const svc={};
     Object.keys(names).forEach(k=>{const v=st[k],l=look[v];
       svc[k+'_bg']=l[0];svc[k+'_bd']=l[1];svc[k+'_fg']=l[2];svc[k+'_cls']=v===3?'ib ur':'ib';
@@ -306,6 +306,19 @@ if(switcher){
     extra.forEach(item=>{item.a.hidden=!isAdmin;item.a.textContent=T(item.ar,item.en);item.a.href=item.href(clinic);item.a.classList.toggle('active',item.id==='v2PulseLink'&&PULSE)});
     if(PULSE&&admin)admin.classList.remove('active');
   };
+  /* عرض الكمبيوتر / عرض الجوال: تفضيل عرض محفوظ على الجهاز (ليس بيانات مرضى) */
+  const viewBtn=doc.createElement('button');viewBtn.type='button';viewBtn.id='v2ViewModeBtn';switcher.insertBefore(viewBtn,tools);
+  const meta=doc.querySelector('meta[name="viewport"]'),narrow=()=>Math.min(screen.width||innerWidth,innerWidth)<700;
+  const readMode=()=>B.viewMode?B.viewMode():'';
+  const applyMode=mode=>{
+    const desktop=mode==='desktop'||(!mode&&!narrow());
+    if(meta)meta.setAttribute('content',mode==='desktop'&&narrow()?'width=1100':'width=device-width, initial-scale=1');
+    body.classList.toggle('v2-mobile-view',mode==='mobile'&&!narrow());
+    viewBtn.textContent=desktop?T('📱 عرض الجوال','📱 Phone view'):T('🖥️ عرض الكمبيوتر','🖥️ Desktop view');
+    viewBtn.setAttribute('aria-pressed',String(Boolean(mode)));
+  };
+  viewBtn.addEventListener('click',()=>{const current=readMode(),desktop=current==='desktop'||(!current&&!narrow()),next=desktop?'mobile':'desktop';B.setViewMode?.(next);applyMode(next)});
+  applyMode(readMode());new MutationObserver(()=>applyMode(readMode())).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   // شريط المهام أعلى الصفحة لا بعد قائمة المرضى
   if(switcher.parentElement===app&&root.parentElement===app)app.insertBefore(switcher,root);
   tasks();window.addEventListener('bestcare:render',tasks);new MutationObserver(tasks).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});

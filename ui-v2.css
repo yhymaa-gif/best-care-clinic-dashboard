@@ -107,3 +107,31 @@ body.ui-v2 .v2-root .v2-pt[data-st="cancel"]{background:#f7f7f7!important;border
 body.ui-v2 .theme-toggle{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 60px)!important}
 body.ui-v2 .yahya-assistant-fab.is-idle{pointer-events:none}
 body.ui-v2 .app{padding-bottom:96px}
+
+/* «عرض الجوال» على شاشة كبيرة: نفس قواعد الجوال مفروضة بالصنف، والصفحة بعرض جوال في المنتصف */
+body.ui-v2.v2-mobile-view .app{max-width:430px!important;margin-inline:auto!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-hero>:first-child{grid-column:1/-1}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-desk{grid-template-columns:minmax(0,1fr)!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-desk>:nth-child(2){order:-1}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-hero{grid-template-columns:minmax(0,1fr)!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-four{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  body.ui-v2.v2-mobile-view .view-switch{width:100%;border-radius:18px}
+  body.ui-v2.v2-mobile-view .view-switch>a,body.ui-v2.v2-mobile-view .view-switch>button{flex:1 1 auto;justify-content:center;padding:0 10px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2-pt{padding:8px 10px!important;gap:6px!important;box-shadow:0 2px 8px rgba(23,61,48,.06)!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row{grid-template-columns:20px minmax(0,1fr) auto auto!important;grid-template-areas:"n name time act" "svc svc svc svc";gap:6px 8px!important;min-height:0!important;align-items:center!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(1){grid-area:n;font-size:12px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(2){grid-area:name;flex-flow:row wrap!important;align-items:baseline;column-gap:8px!important;row-gap:0!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(2)>*{font-size:12px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(2)>:first-child{font-size:15px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(3){grid-area:time;gap:0!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(3)>div:has(>div){display:none!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(3)>div>span:first-child{display:none}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(3):has(button){grid-area:auto;grid-column:1/-1;grid-row:3}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(4){grid-area:act;gap:6px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(4) button{flex:0 0 auto!important;min-height:40px!important;padding:0 14px!important;border-radius:10px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(4) button.pulse-r{font-size:0!important;padding:0 10px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5){grid-area:svc;justify-content:flex-start!important;flex-wrap:wrap;gap:4px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:2px!important;font-size:9.5px!important;border-radius:10px!important}
+  body.ui-v2.v2-mobile-view .v2-root div:has(>.v2-pt){gap:6px!important}
+  body.ui-v2.v2-mobile-view .v2-root .v2g-row{grid-template-columns:16px minmax(0,1fr) auto auto!important;gap:4px 6px!important}

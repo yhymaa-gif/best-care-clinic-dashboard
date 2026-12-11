@@ -5107,6 +5107,10 @@ window.BestCareBridge=Object.freeze({
     if(status==='done'){finishPatient(id);return}
     mutate(()=>{const p=patientById(id);if(p){p.status=status;applyAutomaticStatusAlert(p,status)}});
   },
+  notify(title,message){toast(String(title||''),String(message||''))},
+  // تفضيل العرض (كمبيوتر/جوال) فقط، لا بيانات مرضى
+  viewMode(){try{const v=localStorage.getItem('bestcare_view_mode');return v==='desktop'||v==='mobile'?v:''}catch{return''}},
+  setViewMode(mode){try{if(mode==='desktop'||mode==='mobile')localStorage.setItem('bestcare_view_mode',mode)}catch{}},
   openPlan(id){openTreatmentPlan(id)},
   openQuickPlan(id){openQuickPlanForPatient(id)},
   openPrescription(id){openPrescription(id)},
