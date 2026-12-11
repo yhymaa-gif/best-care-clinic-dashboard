@@ -167,3 +167,11 @@ test('شاشة الانتظار تعرض كل تنبيهات المرضى: ال�
   assert.match(js,/if \(soonIds\.has\(item\)\)/);
   assert.match(js,/زيارة \$\{active\.first\} تجاوزت الوقت المتوقع/);
 });
+
+test('رابط «صفحة الإدارة» من الاستقبال أو النبض يفتح الإدارة لا الاستقبال',async()=>{
+  const dashboard=await read('dashboard.js');
+  const body=dashboard.slice(dashboard.indexOf('function viewUrl('),dashboard.indexOf('function applyViewMode'));
+  const viewUrl=new Function('location','selectedDate','today',`${body};return viewUrl`)({pathname:'/index.html',search:'?view=admin&desk=reception&clinic=clinic-3&pulse=1'},'2026-12-09',()=>'2026-12-12');
+  const url=viewUrl('admin','clinic-3');
+  assert.doesNotMatch(url,/desk=|pulse=/);assert.match(url,/view=admin/);
+});
