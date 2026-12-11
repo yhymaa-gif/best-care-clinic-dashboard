@@ -268,7 +268,7 @@ test('dashboard and public aftercare page expose the complete share/print workfl
   assert.match(dashboard,/rootCanalAftercareRecommendationCheck/);
   assert.match(dashboard,/id="aftercareSourceNotice"/);
   assert.doesNotMatch(dashboard,/AUTHORIZED CLINICIAN SIGN-OFF REQUIRED/);
-  assert.match(dashboard,/choice\.hidden=!required\|\|VIEW_MODE!=='clinic'\|\|authUser\?\.role!=='clinic'/);
+  assert.match(dashboard,/if\(choice&&input\)\{choice\.hidden=true;input\.checked=false\}/);
   assert.match(dashboard,/if\(saved===false&&openRecommendation\)\{openRecommendation=false/);
   assert.match(dashboard,/if\(openRecommendation\)\{pendingAftercareCompletionAction=finishFollowUp;openRootCanalAftercare\(p\.id\);return\}/);
   assert.match(dashboard,/these instructions explain how to manage the discomfort commonly associated with root-canal treatment/);
