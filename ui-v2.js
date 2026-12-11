@@ -304,6 +304,8 @@ if(switcher){
     extra.forEach(item=>{item.a.hidden=!isAdmin;item.a.textContent=T(item.ar,item.en);item.a.href=item.href(clinic);item.a.classList.toggle('active',item.id==='v2PulseLink'&&PULSE)});
     if(PULSE&&admin)admin.classList.remove('active');
   };
+  // شريط المهام أعلى الصفحة لا بعد قائمة المرضى
+  if(switcher.parentElement===app&&root.parentElement===app)app.insertBefore(switcher,root);
   tasks();window.addEventListener('bestcare:render',tasks);new MutationObserver(tasks).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
 }
 

@@ -35,8 +35,7 @@ body.ui-v2 .view-switch>#v2ToolsBtn[aria-expanded="true"]{background:#e3ebe7!imp
 body.ui-v2.v2-entry #roleModal .role-options,body.ui-v2.v2-entry #roleModalTitle,body.ui-v2.v2-entry #roleModalHelp,body.ui-v2.v2-entry #rolePrivacyNote{display:none!important}
 body.ui-v2.v2-entry #roleModal .role-modal-card{background:#ffffff!important;border-radius:24px!important;max-width:430px!important;padding:18px!important}
 body.ui-v2.v2-entry #v2Entry{margin:0}
-/* روابط الصفحات القديمة تظهر مع الأدوات فقط؛ التنقل الأساسي من «تغيير المهمة» */
-body.ui-v2:not(.v2-tools-open) .view-switch>#clinicViewLink,body.ui-v2:not(.v2-tools-open) .view-switch>#adminViewLink,body.ui-v2:not(.v2-tools-open) .view-switch>#v2DeskLink{display:none!important}
+/* شريط المهام ظاهر دائمًا: الطبيب، الإدارة، الاستقبال، التمريض، شاشة العيادة، نبض العيادات (طلب د. يحيى 2026-12-11) */
 
 /* شاشة الدخول بقالب المسودة */
 body.ui-v2.v2-login #authGate{padding:16px;background:#0b1f18!important;overflow:auto}
