@@ -83,3 +83,16 @@ test('اتجاه القوالب يتبع اللغة: لا dir="rtl" ثابت إ�
   const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
   for(const key of ['main','reception','display','users','lab','entry','login'])assert.ok(T[key].startsWith('<div dir="{{dir}}"'),key);
 });
+
+test('عامل الخدمة يخزّن كل صفحة بمسارها: صفحة الممرضة وشاشة العيادة لا تحلّان محل الرئيسية',async()=>{
+  const sw=await read('service-worker.js');
+  const start=sw.indexOf("    const page=url.pathname.split('/').pop()||'';"),end=sw.indexOf("    event.respondWith(",start);
+  const pick=new Function('url',`${sw.slice(start,end)};return shellPage`);
+  const at=path=>pick(new URL(path,'https://x.test'));
+  assert.equal(at('/nurse.html?clinic=clinic-1'),'./nurse.html');
+  assert.equal(at('/waiting-display.html'),'./waiting-display.html');
+  assert.equal(at('/quick-plan'),'./quick-plan.html');
+  assert.equal(at('/treatment-plan.html'),'./treatment-plan.html');
+  assert.equal(at('/'),'./index.html');
+  assert.equal(at('/index.html?view=admin'),'./index.html');
+});
