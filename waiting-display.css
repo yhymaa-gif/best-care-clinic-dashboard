@@ -1,7 +1,7 @@
 /* شاشة العيادة: التصميم كله من قالب المسودة (ui-v2-templates.js)؛ هنا الخط والتجاوب فقط. */
 @font-face{font-family:"Best Care Arabic";src:url("./assets/fonts/IBMPlexSansArabic-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Best Care Arabic";src:url("./assets/fonts/IBMPlexSansArabic-Bold.woff2") format("woff2");font-weight:600 700;font-display:swap}
-html,body{margin:0;background:#0f2a21}
+html,body{margin:0;background:#f1f8f4}
 button{font-family:inherit;cursor:pointer}
 .v2-root{display:block;min-height:100vh}
 @media(max-width:820px){.v2-root .v2g-three{grid-template-columns:minmax(0,1fr)!important}.v2-root .v2g-four{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
@@ -9,5 +9,27 @@ button{font-family:inherit;cursor:pointer}
 @media(min-width:2200px){.v2-root>div{zoom:1.9;min-height:calc(100vh / 1.9)!important}}
 
 /* زر العودة للداشبورد: صغير وهادئ حتى لا يزعج عرض الدور */
-.wd-back{position:fixed;top:10px;inset-inline-start:10px;z-index:5;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:700 14px "Best Care Arabic",sans-serif;text-decoration:none;opacity:.55}
+/* أسفل الشاشة في المنتصف: لا يتراكب مع اسم العيادة في الأعلى ولا مع العدادات وسطر الخصوصية في الأسفل */
+.wd-back{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:rgba(23,61,48,.08);color:#173d30;font:700 14px "Best Care Arabic",sans-serif;text-decoration:none;opacity:.55}
 .wd-back:hover,.wd-back:focus-visible{opacity:1}
+
+/* مؤقتات الإجراءات: 15 ث و60 ث و3 د تعمل معًا وتتجدد تلقائيًا */
+.wd-timer{position:fixed;bottom:66px;left:50%;transform:translateX(-50%);z-index:6;font-family:"Best Care Arabic",sans-serif;color:#173d30;width:min(720px,calc(100vw - 24px));box-sizing:border-box;padding:14px 18px 16px;border-radius:24px;background:#ffffff;border:1px solid #cfe5d9;box-shadow:0 14px 34px rgba(23,61,48,.12)}
+.wd-timer.is-placed{position:static;transform:none;margin:4px auto 0}
+.wd-timer-title{text-align:center;font-size:15px;font-weight:700;color:#2d6b52;margin-bottom:10px}
+.wd-timer-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;justify-items:center}
+.wd-timer-dial{display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:20px;padding:4px}
+.wd-timer-face{--p:1;width:158px;height:158px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(closest-side,#ffffff 80%,transparent 81% 100%),conic-gradient(#1f9d63 calc(var(--p) * 360deg),#e3ece7 0)}
+.wd-timer-num{font:700 56px/1 "Best Care Arabic",sans-serif;font-variant-numeric:tabular-nums;color:#173d30}
+.wd-timer-unit{margin-top:4px;font-size:13px;color:#5b7a6d}
+.wd-timer-name{font-size:16px;font-weight:700;color:#173d30}
+.wd-timer-dial.is-last .wd-timer-face{background:radial-gradient(closest-side,#ffffff 80%,transparent 81% 100%),conic-gradient(#e0a020 calc(var(--p) * 360deg),#f3ead6 0)}
+.wd-timer-dial.is-last .wd-timer-num{color:#b07400}
+.wd-timer-dial.is-flash{animation:wdTimerFlash 1s ease}
+@keyframes wdTimerFlash{0%,100%{background:transparent}25%{background:rgba(31,157,99,.16);box-shadow:0 0 0 4px rgba(31,157,99,.45)}}
+@media(max-width:520px){.wd-timer-face{width:100px;height:100px}.wd-timer-num{font-size:32px}.wd-timer-row{gap:6px}}
+/* الساعة: نبض عند حلول موعد، ووميض هادئ عند التأخر */
+.v2-root .wd-clock.is-due{animation:wdClockPulse 1.2s ease-in-out infinite}
+.v2-root .wd-clock.is-late,.v2-root .wd-clock.is-over{animation:wdClockPulse 2.4s ease-in-out infinite}
+@keyframes wdClockPulse{0%,100%{box-shadow:0 0 0 0 rgba(224,160,32,0)}50%{box-shadow:0 0 0 8px rgba(224,160,32,.28)}}
+@media(max-width:820px){.v2-root .wd-clock span:first-child{font-size:50px!important}}

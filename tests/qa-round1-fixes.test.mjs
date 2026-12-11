@@ -127,3 +127,35 @@ test('صفحة الممرضة بلغتين واتجاهها يتبع اللغة'
   const literal=nurse.split('\n').filter(line=>/[\u0621-\u064A]/.test(line)&&!/T\(|setText\(|'العربية'|\/\/|\/\*/.test(line));
   assert.deepEqual(literal,[]);
 });
+
+test('زر «تحديث الآن»: عامل الخدمة لا يمسك طلبات الخادم، والزر يعيد التحميل مضمونًا',async()=>{
+  const [sw,dashboard]=await Promise.all([read('service-worker.js'),read('dashboard.js')]);
+  assert.doesNotMatch(sw,/startsWith\('\/api\/'\)\)\{\s*event\.respondWith/);
+  assert.match(sw,/url\.pathname\.startsWith\('\/api\/'\)\)return;/);
+  assert.match(sw,/if\(event\.data\?\.type==='SKIP_WAITING'\)self\.skipWaiting\(\);/);
+  const click=dashboard.slice(dashboard.indexOf("$('pwaUpdateBtn').addEventListener('click'"),dashboard.indexOf("$('authRequestBtn')"));
+  assert.match(click,/postMessage\(\{type:'SKIP_WAITING'\}\)/);
+  assert.match(click,/setTimeout\(\(\)=>location\.reload\(\),worker\?4000:300\)/);
+  assert.match(click,/sessionStorage\.setItem\('bestcare_pwa_update','1'\)/);
+  assert.match(dashboard,/pending=sessionStorage\.getItem\('bestcare_pwa_update'\)==='1'/);
+});
+
+test('مؤقتات الإجراءات في شاشة العيادة: 15 ث و60 ث و3 د تعمل وتتجدد تلقائيًا بلا ضغط، محلية بلا خادم',async()=>{
+  const [html,js,sw]=await Promise.all([read('waiting-display.html'),read('waiting-display-timer.js'),read('service-worker.js')]);
+  assert.match(html,/id="wdTimer"/);assert.match(html,/waiting-display-timer\.js/);
+  assert.match(js,/const PERIODS = \[15, 60, 180\];/);
+  assert.match(js,/const elapsed = \(now \/ 1000\) % d\.period/);
+  assert.doesNotMatch(js,/addEventListener\('click'/);
+  assert.doesNotMatch(js,/fetch\(|localStorage|sessionStorage/);
+  assert.match(sw,/'\.\/waiting-display-timer\.js'/);
+});
+
+test('شاشة الانتظار: خلفية بيضاء متدرجة، بطاقات ملوّنة حسب الحالة، وساعة كبيرة تتغير ألوانها مع المواعيد',async()=>{
+  const [src,js]=await Promise.all([read('ui-v2-templates.js'),read('waiting-display.js')]);
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  assert.match(T.display,/linear-gradient\(180deg, #ffffff 0%/);
+  assert.match(T.display,/class="wd-clock \{\{clockCls\}\}"/);assert.match(T.display,/font-size: 80px/);
+  assert.match(T.display,/background: \{\{q\.bg\}\}/);
+  assert.match(js,/const clockState = \(\) =>/);
+  assert.match(js,/clockCls: 'is-late'/);assert.match(js,/'is-due' : 'is-soon'/);
+});

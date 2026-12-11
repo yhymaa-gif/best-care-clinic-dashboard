@@ -6332,10 +6332,13 @@ async function registerPwa(){
       });
     });
     navigator.serviceWorker.addEventListener('controllerchange',()=>{
-      if(!pwaReloadRequested)return;
+      // يعيد التحميل مرة واحدة إذا طلب المستخدم التحديث في هذه الصفحة أو قبل إعادة تحميلها
+      let pending=false;try{pending=sessionStorage.getItem('bestcare_pwa_update')==='1';sessionStorage.removeItem('bestcare_pwa_update')}catch{}
+      if(!pwaReloadRequested&&!pending)return;
       pwaReloadRequested=false;
       location.reload();
     });
+    try{if(sessionStorage.getItem('bestcare_pwa_update')==='1'&&!registration.waiting&&!registration.installing)sessionStorage.removeItem('bestcare_pwa_update')}catch{}
   }catch(error){console.warn('PWA registration failed',error)}
 }
 function renderPwaUpdateCopy(){
@@ -6936,9 +6939,13 @@ $('clinicAlwaysOnTopBtn')?.addEventListener('click',openClinicTopmostDisplay);
 $('iosInstallGuideBtn').addEventListener('click',()=>{setSettingsMenuOpen(false);openIosInstallGuide()});
 $('copyAppLinkBtn').addEventListener('click',copyAppLink);
 $('pwaUpdateBtn').addEventListener('click',()=>{
-  if(!waitingServiceWorker)return;
+  // «تحديث الآن»: تفعيل النسخة الجديدة ثم إعادة التحميل؛ وإن تأخر التفعيل تُعاد الصفحة على أي حال بعد ثوانٍ
+  const button=$('pwaUpdateBtn');button.disabled=true;button.textContent=lang==='en'?'Updating…':'جارٍ التحديث…';
   pwaReloadRequested=true;
-  waitingServiceWorker.postMessage({type:'SKIP_WAITING'});
+  try{sessionStorage.setItem('bestcare_pwa_update','1')}catch{}
+  const worker=waitingServiceWorker||sync.pwaRegistration?.waiting;
+  if(worker)worker.postMessage({type:'SKIP_WAITING'});
+  setTimeout(()=>location.reload(),worker?4000:300);
 });
 $('authRequestBtn')?.addEventListener('click',()=>requestAuthOtp());
 $('authVerifyBtn')?.addEventListener('click',verifyAuthOtp);

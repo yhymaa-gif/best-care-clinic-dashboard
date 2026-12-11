@@ -69,6 +69,28 @@ h=must(h,'<div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 
 h=must(h,'<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">','<div class="v2g-four" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">')
 for ar,key in [('الآن عند الطبيب','now'),('منذ دخوله','since'),('التالي — استعد','next'),('من بعده','after')]:
     h=must(h,f'>{ar}</span>',f'>{{{{t.{key}}}}}</span>')
+# مكان مؤقت الإجراءات داخل الشاشة قبل السطر السفلي (طلب د. يحيى 2026-12-12): حاوية ثابتة لا يمسها التحديث
+h=must(h,'<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px">','<div id="wdTimerSlot" data-keep="1" style="display: flex; justify-content: center"></div>\n<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px">')
+# شاشة الانتظار بخلفية بيضاء متدرجة وبطاقات ملوّنة حسب الحالة، وساعة كبيرة تتغير ألوانها مع المواعيد (طلب د. يحيى 2026-12-12)
+for old,new in [
+ ('background: #0f2a21; font-family','background: linear-gradient(180deg, #ffffff 0%, #f1f8f4 55%, #e2f0e9 100%); font-family'),
+ ("sans-serif; color: #ffffff\">","sans-serif; color: #173d30\">"),
+ ('<span style="font-size: 14px; color: #a9c7ba">{{dateLine}}</span>','<span style="font-size: 15px; color: #5b7a6d">{{dateLine}}</span>'),
+ ('<span style="font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums">{{clock}}</span>','<div class="wd-clock {{clockCls}}" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 22px; border-radius: 20px; background: {{clockBg}}; color: {{clockFg}}; border: 3px solid {{clockRing}}; transition: background .6s, color .6s, border-color .6s"><span style="font-size: 80px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 1px">{{clock}}</span><span style="font-size: 17px; font-weight: 700">{{clockNote}}</span></div>'),
+ ('background: #176344; border: 2px solid #3fcf8e','background: #e3f6ec; border: 3px solid #1f9d63; box-shadow: 0 10px 28px rgba(31,157,99,.18)'),
+ ('color: #c9f3de">{{t.now}}','color: #1f7a4f">{{t.now}}'),('color: #c9f3de; font-variant-numeric: tabular-nums">{{now.sub}}','color: #2d6b52; font-variant-numeric: tabular-nums">{{now.sub}}'),
+ ('stroke="rgba(255,255,255,.18)"','stroke="rgba(23,61,48,.12)"'),('<span style="font-size: 11px; color: #c9f3de">{{t.since}}','<span style="font-size: 11px; color: #2d6b52">{{t.since}}'),
+ ('background: #5a3d00; border: 2px solid #f2b33d','background: #fff4dc; border: 3px solid #e0a020; box-shadow: 0 10px 28px rgba(224,160,32,.16)'),
+ ('color: #ffe2a6">{{t.next}}','color: #8a5a00">{{t.next}}'),('color: #ffe2a6; font-variant-numeric: tabular-nums">{{next.sub}}','color: #8a5a00; font-variant-numeric: tabular-nums">{{next.sub}}'),
+ ('background: #173a52; border: 2px solid #5aa9e6','background: #e8f1fb; border: 3px solid #2e7dd1; box-shadow: 0 10px 28px rgba(46,125,209,.14)'),
+ ('color: #cfe6f8">{{t.after}}','color: #1d4f91">{{t.after}}'),('color: #cfe6f8; font-variant-numeric: tabular-nums">{{after.sub}}','color: #1d4f91; font-variant-numeric: tabular-nums">{{after.sub}}'),
+ ('background: #173d30; border-inline-start: 6px solid {{q.tone}}','background: {{q.bg}}; border: 1px solid {{q.line}}; border-inline-start: 7px solid {{q.tone}}'),
+ ('background: {{q.tone}}; color: #0f2a21; font-size: 12px','background: {{q.tone}}; color: #ffffff; font-size: 12px'),
+ ('<span style="font-size: 13px; color: #a9c7ba; font-variant-numeric: tabular-nums">{{q.sub}}','<span style="font-size: 13px; color: #5b7a6d; font-variant-numeric: tabular-nums">{{q.sub}}'),
+ ('border-radius: 999px; background: #173d30; font-size: 14px; font-weight: 600','border-radius: 999px; background: #ffffff; border: 1px solid #d5e4dc; font-size: 14px; font-weight: 600'),
+ ('<span style="font-size: 13px; color: #a9c7ba">{{footNote}}','<span style="font-size: 13px; color: #5b7a6d">{{footNote}}'),
+]:
+    h=must(h,old,new)
 out['display']=h
 # ---- اختر مهمتك ----
 css,h=parts('Entry');styles.append(css)
