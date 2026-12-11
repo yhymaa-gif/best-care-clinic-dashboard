@@ -71,7 +71,7 @@ test('profile response includes only sanitized quantities and visit timestamps w
   const item=visit({arrivedAt:120,paymentItems:[{name:'Filling',code:'filling',quantity:2,price:999,secret:'hidden'}]});
   const input=JSON.stringify(item);
   const payload=profileApi.profilePayload({name:'Test'},[{date:item.date,clinicId:item.clinicId,matches:[item],state:{}}],[],[]);
-  assert.deepEqual(payload.appointments[0].paymentItems,[{name:'Filling',code:'filling',quantity:2}]);
+  assert.deepEqual(payload.appointments[0].paymentItems,[{name:'Filling',code:'filling',quantity:2,free:false,teeth:[]}]);
   assert.equal(payload.appointments[0].arrivedAt,120);assert.equal(JSON.stringify(item),input);
 });
 

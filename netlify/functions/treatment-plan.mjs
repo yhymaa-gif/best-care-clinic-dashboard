@@ -44,7 +44,8 @@ const cleanItem = (item, numberingSystem) => ({
   unitPriceAfter: cleanNumber(item?.unitPriceAfter),
   type: item?.type === 'included' ? 'included' : 'billable',
   includedWith: cleanText(item?.includedWith, 50),
-  includedLabel: cleanText(item?.includedLabel, 120)
+  includedLabel: cleanText(item?.includedLabel, 120),
+  ...(item?.pendingConfirmation === true ? { pendingConfirmation: true } : {})
 });
 const cleanPhase = (phase, index, numberingSystem) => ({
   index,

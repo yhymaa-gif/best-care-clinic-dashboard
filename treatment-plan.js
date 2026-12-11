@@ -578,8 +578,8 @@
             <td class="num"><div class="qty-stepper" aria-label="${tr('عدد الإجراءات','Procedure quantity')}"><button type="button" data-qty-action="decrease" aria-label="${tr('إنقاص العدد','Decrease quantity')}">−</button><output>${Number(item.qty||1)}</output><button type="button" data-qty-action="increase" aria-label="${tr('زيادة العدد','Increase quantity')}">+</button></div></td>
             <td class="money"><input class="line-input money" data-field="unitPriceBefore" inputmode="decimal" aria-label="${tr(`السعر قبل الخصم للإجراء ${iIndex+1}`,`Before-discount price for procedure ${iIndex+1}`)}" value="${escapeAttr(item.unitPriceBefore)}" placeholder="${item.type==='included'?tr('مجاني','Included'):'—'}" ${item.type==='included'?'disabled':''}></td>
             <td class="money"><input class="line-input money" data-field="unitPriceAfter" inputmode="decimal" aria-label="${tr(`السعر بعد الخصم للإجراء ${iIndex+1}`,`After-discount price for procedure ${iIndex+1}`)}" value="${escapeAttr(item.unitPriceAfter)}" placeholder="${item.type==='included'?tr('مجاني','Included'):'—'}" ${item.type==='included'?'disabled':''}></td>
-            <td class="money"><span>${formatMoney(total.after)}</span>${total.before!==null&&total.after!==null&&total.before!==total.after?`<br><small style="text-decoration:line-through;color:var(--ink-2)">${formatMoney(total.before)}</small>`:''}${item.type==='included'?`<br><span class="included-chip">${tr('مجاني','Included')}${item.includedLabel?` — ${escapeHtml(item.includedLabel)}`:''}</span>`:''}</td>
-            <td class="edit-only"><button type="button" class="row-action" data-toggle-included="${pIndex}:${iIndex}" title="${tr('تبديل مجاني','Toggle included')}">${item.type==='included'?tr('مدفوع','Paid'):tr('مجاني','Included')}</button><button type="button" class="row-action" data-delete-item="${pIndex}:${iIndex}" title="${tr('حذف','Delete')}">×</button></td>
+            <td class="money"><span>${formatMoney(total.after)}</span>${total.before!==null&&total.after!==null&&total.before!==total.after?`<br><small style="text-decoration:line-through;color:var(--ink-2)">${formatMoney(total.before)}</small>`:''}${item.pendingConfirmation?`<br><span class="included-chip pending-chip">${tr('محتمل — يؤكده التنسيق','Possible — coordination confirms')}</span>`:''}${item.type==='included'?`<br><span class="included-chip">${tr('مجاني','Included')}${item.includedLabel?` — ${escapeHtml(item.includedLabel)}`:''}</span>`:''}</td>
+            <td class="edit-only">${item.pendingConfirmation?`<button type="button" class="row-action pending-confirm" data-confirm-pending="${pIndex}:${iIndex}" title="${tr('تأكيد البند المحتمل وإدخاله في الخطة','Confirm the possible item into the plan')}">${tr('✓ تأكيد','✓ Confirm')}</button>`:''}<button type="button" class="row-action" data-toggle-included="${pIndex}:${iIndex}" title="${tr('تبديل مجاني','Toggle included')}">${item.type==='included'?tr('مدفوع','Paid'):tr('مجاني','Included')}</button><button type="button" class="row-action" data-delete-item="${pIndex}:${iIndex}" title="${tr('حذف','Delete')}">×</button></td>
           </tr>`}).join('');
         const collapsed=collapsedPhases.has(pIndex);
         const definition=TREATMENT_PHASES.find(item=>item.kind===phase.kind),displayTitle=phaseDisplayTitle(phase,pIndex),displayHint=phaseDisplayHint(phase);
@@ -603,6 +603,7 @@
       if(!normalizeWhatsAppPhone(state.patient.mobile))missing.push(tr('رقم الجوال','Mobile number'));
       if(!state.phases.some(phase=>phase.items.some(item=>(item.service||'').trim()&&(item.code!=='other'||(item.customService||'').trim()))))missing.push(tr('إجراء علاجي واحد','At least one treatment procedure'));
       if(state.phases.some(phase=>phase.items.some(item=>item.code==='ceramic-veneer'&&!item.variant)))missing.push(tr('نوع الفينير','Veneer type'));
+      if(state.phases.some(phase=>phase.items.some(item=>item.pendingConfirmation)))missing.push(tr('تأكيد البنود المحتملة أو حذفها (التنسيق)','Confirm or remove the possible items (coordination)'));
       return missing;
     }
     function approvalMissing(){
@@ -1382,6 +1383,7 @@
         if(delItem){const [p,i]=delItem.dataset.deleteItem.split(':').map(Number);deleteItem(p,i)}
         if(delPhase)deletePhase(Number(delPhase.dataset.deletePhase));
         if(included){const [p,i]=included.dataset.toggleIncluded.split(':').map(Number);toggleIncluded(p,i)}
+        const pendingConfirm=event.target.closest('[data-confirm-pending]');if(pendingConfirm){const [p,i]=pendingConfirm.dataset.confirmPending.split(':').map(Number);const item=state.phases[p]?.items[i];if(item){delete item.pendingConfirmation;markDirty();renderPhases();renderProgress()}}
         if(togglePhase){const index=Number(togglePhase.dataset.togglePhase);if(collapsedPhases.has(index))collapsedPhases.delete(index);else collapsedPhases.add(index);renderPhases()}
       });
       $('phasesContainer').addEventListener('change',event=>{if(event.target.matches('[data-phase-order]')){movePhaseToOrder(Number(event.target.dataset.phaseOrder),Number(event.target.value));return}});

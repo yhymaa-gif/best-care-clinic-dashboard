@@ -185,11 +185,11 @@ function mainValues(){
       lineStart:isCancelled?(p.status==='left'?T('غادر المريض','Patient left'):T('ملغي الموعد','Cancelled')):waitingRow?(p.status==='late'?T('متأخر — لم يصل بعد','Late — not arrived'):T('لم يصل بعد','Not arrived yet')):isDone?T('مدة الزيارة','Visit duration'):T('منذ الوصول','Since arrival'),
       lineValue:waitingRow||isCancelled?'—':isDone?(el?mins(el)+T(' د',' min'):'—'):fmt(el),
       actionLabel:waitingRow?T('وصل','Arrived'):T('مكتمل','Complete'),btnBg:live?'#176344':'#ffffff',btnFg:live?'#ffffff':'#176344',
-      act:()=>B.setStatus(p.id,waitingRow?'arrived':'done'),
+      act:()=>{if(!waitingRow&&snapshot.view==='clinic'&&window.BestCareDone){window.BestCareDone(p.id);return}B.setStatus(p.id,waitingRow?'arrived':'done')},
       open,chev:open?180:0,toggleOpen:()=>{if(open)ui.open.delete(p.id);else ui.open.add(p.id);refresh()},
       payLabel,payBg:payDone?'#e8f6ee':payWarn?'#fff4df':'#f1f5f3',payFg:payDone?'#125c3b':payWarn?'#7a4b06':'#40544a',
       showPay:isDone&&snapshot.view==='clinic',payCls:paySent?'ib':'ib pulse-a',payBtn:paySent?T('أُرسل أمر الدفع للإدارة','Payment order sent'):T('أمر الدفع — اضغط للإرسال','Payment order — tap to send'),
-      payBd:paySent?'#9fd1b8':'#d98a00',payBtnBg:paySent?'#e8f6ee':'#fff4df',payBtnFg:paySent?'#125c3b':'#7a4b06',paySend:()=>B.openPayment(p.id),
+      payBd:paySent?'#9fd1b8':'#d98a00',payBtnBg:paySent?'#e8f6ee':'#fff4df',payBtnFg:paySent?'#125c3b':'#7a4b06',paySend:()=>{if(!paySent&&window.BestCareDone){window.BestCareDone(p.id);return}B.openPayment(p.id)},
       openName:()=>{if(open)ui.open.delete(p.id);else ui.open.add(p.id);refresh()},edit:()=>B.editPatient(p.id),remove:()=>B.deletePatient(p.id),review:()=>B.requestReview(p.id)};
   });
   const t={stats:T('الإحصائيات','Statistics'),week:T('هذا الأسبوع · أيام حضورك بالأخضر','This week · your clinic days in green'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
@@ -205,7 +205,7 @@ function deskValues(){
   const pts=snapshot.patients.slice().sort((a,b)=>String(a.start).localeCompare(String(b.start))).map(p=>({...p,st:key(p.status)}));
   const setSt=(p,status)=>{ui.previous.set(p.id,p.rawStatus||'waiting');B.setStatus(p.id,status)};
   const rows=pts.map(p=>{const d=ST[p.st],prev=ui.previous.get(p.id);
-    return {time:p.start,name:p.name,meta:[snapshot.clinicName,p.fileMissing?T('بلا رقم ملف','No file number'):`${T('ملف','File')} ${p.file}`,p.procedure].filter(Boolean).join(' · '),st:p.st,
+    return {time:p.start,name:p.name,meta:[snapshot.clinicName,p.fileMissing?T('بلا رقم ملف','No file number'):`${T('ملف','File')} ${p.file}`,p.procedure,p.labActive?`🦷 ${T('المعمل','Lab')}: ${p.labStatus}`:''].filter(Boolean).join(' · '),st:p.st,
       status:d[0],stripe:d[1],rowBg:d[2],badgeFg:d[3],icon:d[4],rowBd:d[5],rowCls:p.st==='in'?'row-doc':'row-in',strike:p.st==='cancel'?'line-through':'none',nameFg:p.st==='cancel'||p.st==='noshow'?'#7d8f86':'#173d30',
       canArrive:p.st==='wait'||p.st==='late',canCancel:p.st==='wait'||p.st==='late'||p.st==='arrived',canUndo:p.st==='arrived'||p.st==='noshow'||p.st==='cancel',editing:false,editBg:'#ffffff',editFg:'#173d30',
       arrive:()=>setSt(p,'arrived'),late:()=>setSt(p,'late'),noShow:()=>setSt(p,'left'),cancel:()=>setSt(p,'cancel'),
@@ -318,5 +318,89 @@ if(usersCard&&TPL.users){
   const placeForm=()=>{const slot=host.querySelector('[data-keep="form"]');if(slot&&grid&&grid.parentElement!==slot){slot.appendChild(grid);if(errorNode)slot.appendChild(errorNode)}if(us.adding)applyRole(us.nr)};
   new MutationObserver(()=>{if(usersModal.classList.contains('open')||usersModal.classList.contains('show')||getComputedStyle(usersModal).display!=='none'){if(!us.loading&&Date.now()-(us.at||0)>1500){us.at=Date.now();us.adding=false;load()}}}).observe(usersModal,{attributes:true,attributeFilter:['class','style','hidden']});
   new MutationObserver(()=>usersView.update()).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+}
+
+/* «مكتمل — إثبات المنجز وأمر الدفع» بتصميم المسودة (وضع الطبيب في الخطة السريعة).
+   يعرض خطة المريض الحالية؛ المنجز سابقًا (من زيارات مسجلة برقم الملف) أخضر، والطبيب يحدد ما أُنجز اليوم أو يضيف الجديد.
+   عند الاعتماد تُملأ نافذة «مكتمل» الحالية بالإجراءات وأسنانها، ويراجعها الطبيب ويؤكد: الحفظ والأسعار والملحق والمعمل بالمسار القائم. */
+const DoneLogic=window.BestCareQuickPlan;
+if(DoneLogic&&TPL.done){
+  const CODES={'حشوة تجميلية':'cosmetic-filling','حشوة بعد علاج العصب':'post-rct-filling','علاج عصب':'root-canal','إعادة علاج عصب':'root-canal-retreatment','تركيب تاج سيراميك':'ceramic-crown','تاج سيراميك فوق الزرعة':'implant-crown','تركيب مؤقت':'temporary','فينير سيراميك':'ceramic-veneer','إزالة تاج':'remove-crown','تركيب وتد':'place-post','إزالة وتد':'remove-post','خلع':'extraction','زراعة — الجزء الجراحي':'implant-surgery','دعامة زراعة':'implant-prosthetic-abutment','تطعيم عظمي':'bone-graft','رفع جيب أنفي':'sinus-lift','علاج لثة':'periodontal-treatment','تحويل: تنظيف GBT':'cleaning-gbt','تحويل: تقويم':'ortho-referral','طقم متحرك':'removable-denture','قالب تبييض':'whitening-trays','قالب حماية العضة':'night-guard','تصميم ابتسامة':'smile-design','تركيبة على زرعة قديمة':'prosthesis-old-implant','إزالة زرعة':'implant-removal','حل مشكلة إجراء سابق':'fix-previous-procedure'};
+  const NAMES=Object.fromEntries(Object.entries(CODES).map(([name,code])=>[code,name]));
+  const PHASE={initial:1,implant:2,prosthetic:3};
+  const host=doc.createElement('div');host.id='v2Done';host.className='v2-root';host.hidden=true;host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');
+  host.innerHTML='<button type="button" class="v2-done-close" data-done-close>✕</button><div class="v2-done-body"></div>';
+  body.appendChild(host);
+  const bodyNode=host.querySelector('.v2-done-body'),closeBtn=host.querySelector('[data-done-close]');
+  const logic=new DoneLogic();
+  let current=null,notice='',busy=false;
+  const L=(a,b)=>en()?b:a;
+  const close=()=>{host.hidden=true;body.classList.remove('v2-done-open');current=null};
+  closeBtn.addEventListener('click',close);
+  doc.addEventListener('keydown',event=>{if(event.key==='Escape'&&!host.hidden)close()});
+  const toothNumbers=teeth=>teeth.map(Number).filter(n=>n>=11&&n<=48);
+  function linesFrom(ctx){
+    const lines=[],st={};let id=1;
+    const done=(code,tooth)=>ctx.history.some(entry=>entry.code===code&&(tooth===null?true:entry.teeth.includes(String(tooth))));
+    (ctx.plan?.items||[]).forEach(item=>{
+      if(!item.code&&!item.service)return;
+      const proc=NAMES[item.code]||item.service||item.code,teeth=toothNumbers(item.teeth),line={id:id++,proc,code:item.code,teeth,ph:PHASE[item.kind]||1};
+      if(item.code==='implant-surgery')line.ref='imp';if(item.code==='extraction')line.ref='ext';
+      if(item.pending)line.opt=true;
+      if(!teeth.length)Object.assign(line,{jaw:'b',tag:L('كل الفم','Full mouth'),tagEn:'Full mouth'});
+      lines.push(line);
+      (teeth.length?teeth:[0]).forEach(tooth=>{if(done(item.code,teeth.length?tooth:null))st[`${line.id}:${tooth}`]='done'});
+    });
+    return {lines,st};
+  }
+  function todayItems(){
+    const s=logic.state,st=s.st||{},out=[];
+    (s.lines||[]).forEach(line=>{
+      if(line.opt)return;
+      const fr=s.fr||{},all=(line.teeth&&line.teeth.length?line.teeth:[0]).filter(tooth=>st[`${line.id}:${tooth}`]==='today');
+      [false,true].forEach(free=>{const teeth=all.filter(tooth=>Boolean(fr[`${line.id}:${tooth}`])===free);if(teeth.length)out.push({code:line.code||CODES[line.proc]||'',name:line.proc,teeth:teeth.filter(Boolean).map(String),quantity:teeth.length,free})});
+    });
+    return out;
+  }
+  async function send(){
+    if(busy||!current)return;
+    const items=todayItems();
+    if(!items.length){notice=L('حدد المنجز اليوم أولًا: اضغط السن ثم الإجراء','Mark today’s work first: tap the tooth, then the procedure');view.update();return}
+    const unknown=items.filter(item=>!item.code);
+    busy=true;notice=L('جارٍ تجهيز نافذة التأكيد…','Preparing the confirmation…');view.update();
+    const result=await B.prefillCompletion(current.patientId,items.filter(item=>item.code));
+    busy=false;
+    const missing=[...unknown.map(item=>item.name),...(result.missing||[])];
+    close();
+    if(missing.length)setTimeout(()=>alert(L(`هذه الإجراءات غير موجودة في قائمة إجراءات العيادة ولم تُضف لأمر الدفع: ${missing.join('، ')}\nأضفها من «إجراء آخر» في النافذة.`,`These procedures are not in the clinic procedure list and were not added: ${missing.join(', ')}\nAdd them under “Other procedure”.`)),50);
+  }
+  function values(){
+    const vals=logic.renderVals(),ctx=current;
+    const state=ctx?(ctx.loading?L(' · جارٍ تحميل الخطة والزيارات السابقة…',' · loading plan and previous visits…'):ctx.errors?.length?L(' · تعذّر تحميل جزء من الخطة أو الزيارات السابقة — ما يظهر قد يكون ناقصًا',' · part of the plan or previous visits could not be loaded'):!ctx.plan?L(' · لا خطة محفوظة لهذا المريض — ما تختاره يصبح خطة مرتبطة بأمر الدفع',' · no saved plan — what you pick becomes a payment-linked plan'):''):'';
+    return {...vals,
+      idFields:[{label:L('المريض','Patient'),value:ctx?`${ctx.name}${ctx.file?` · ${L('ملف','File')} ${ctx.file}`:''}`:''},{label:L('الطبيب','Dentist'),value:ctx?.doctor||'—'},{label:L('ترقيم الأسنان','Tooth numbering'),value:'FDI (11–48)'}],
+      selText:notice?'⚠ '+notice:vals.selText,
+      tHint:vals.tHint+state,
+      modePlan:()=>{if(current){const id=current.patientId;close();B.openQuickPlan(id)}},modeDone:()=>{},
+      toggleLang:()=>doc.getElementById('langBtn')?.click(),
+      tText:L('النافذة الكاملة بدون مخطط','Full window without the chart'),openText:()=>{if(current){const id=current.patientId;close();B.openPayment(id)}},
+      send,sendLabel:busy?L('جارٍ التجهيز…','Preparing…'):vals.sendLabel};
+  }
+  const view=ENGINE.mount(bodyNode,TPL.done,values);
+  logic.onChange=()=>{notice='';view.update()};
+  new MutationObserver(()=>{logic.state.lang=en()?'en':'ar';closeBtn.setAttribute('aria-label',L('إغلاق','Close'));view.update()}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  closeBtn.setAttribute('aria-label',L('إغلاق','Close'));
+  window.BestCareDone=async patientId=>{
+    current={patientId:String(patientId),loading:true,name:'',file:'',doctor:'',plan:null,history:[],errors:[]};notice='';
+    logic.state={lang:en()?'en':'ar',mode:'done',lines:[],sel:[],st:{},sent:false};
+    host.hidden=false;body.classList.add('v2-done-open');view.update();host.scrollTop=0;
+    const ctx=await B.completionContext(patientId);
+    if(!current||current.patientId!==String(patientId))return;
+    if(!ctx){close();return}
+    current={...ctx,loading:false};
+    const built=linesFrom(ctx);
+    logic.state={...logic.state,lines:built.lines,st:built.st};
+    view.update();
+  };
 }
 })();

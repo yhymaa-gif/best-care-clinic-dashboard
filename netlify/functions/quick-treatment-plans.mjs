@@ -203,12 +203,17 @@ export default async request => {
     if (!catalog) return reply({ error: 'Procedure catalog unavailable' }, 503);
     const validated = validateItems(body.items, catalog, numberingSystem);
     if (validated.error) return reply({ error: validated.error }, 400);
+    // Possible items (bone graft, sinus lift…) go to coordination for confirmation; they are not part of the confirmed plan.
+    const optionalSource = Array.isArray(body.optionalItems) ? body.optionalItems.slice(0, 20) : [];
+    const optional = optionalSource.length ? validateItems(optionalSource, catalog, numberingSystem) : { items: [] };
+    if (optional.error) return reply({ error: optional.error }, 400);
     if (String(body.originalInput ?? '').length > 6000) return reply({ error: 'Original entry is too long' }, 400);
     const originalInput = clean(body.originalInput, 6000);
     if (!originalInput) return reply({ error: 'Original nurse entry required' }, 400);
     if (countQuickEntries(originalInput) > 60) return reply({ error: 'Too many procedure entries (maximum 60)' }, 400);
     const fingerprint = sha(JSON.stringify([
       clinicId, patientMrn, numberingSystem, originalInput, validated.items,
+      ...(optional.items.length ? [optional.items] : []),
       body.examinationConfirmed === true, body.discussionConfirmed === true
     ]));
     const id = sha(`${clinicId}|${actorId(user)}|${idempotencyKey}`);
@@ -232,7 +237,7 @@ export default async request => {
       patientAge: Math.max(0, Math.min(120, Math.round(Number(body.patientAge) || 0))),
       treatingDentist: clean(body.treatingDentist, 120),
       numberingSystem, originalInput, originalParsedItems: structuredClone(validated.items),
-      items: validated.items, clinicianData: {}, status: 'pending_review',
+      items: validated.items, ...(optional.items.length ? { optionalItems: optional.items } : {}), clinicianData: {}, status: 'pending_review',
       documentationConfirmations: {
         examination: body.examinationConfirmed === true,
         discussion: body.discussionConfirmed === true

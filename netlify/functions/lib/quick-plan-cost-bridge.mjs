@@ -50,12 +50,14 @@ const normalizedTooth = (value, numberingSystem) => {
 function groupedPlanItems(quickPlan, catalog) {
   const byId = new Map((catalog || []).map(item => [item.id, item]));
   const grouped = new Map();
-  for (const source of quickPlan.items || []) {
+  const sources = [...(quickPlan.items || []).map(item => ({ ...item, optional: false })), ...(quickPlan.optionalItems || []).map(item => ({ ...item, optional: true }))];
+  for (const source of sources) {
     const procedure = byId.get(source.procedureId);
     if (!procedure) continue;
     const kind = phaseKind(procedure.category);
     // A whole-arch entry (UPPER/LOWER/FULL) is one billable unit, never one per tooth.
-    const key = `${kind}|${procedure.id}`;
+    // Possible items stay on their own line so coordination can confirm or remove them.
+    const key = `${kind}|${procedure.id}${source.optional ? '|pending' : ''}`;
     const current = grouped.get(key) || {
       code: procedure.id,
       service: clean(procedure.name, 160),
@@ -65,7 +67,8 @@ function groupedPlanItems(quickPlan, catalog) {
       beforePriceSource: procedure.beforePrice === '' || procedure.beforePrice == null ? '' : 'catalog',
       afterPriceSource: (procedure.afterPrice ?? procedure.price) === '' || (procedure.afterPrice ?? procedure.price) == null ? '' : 'catalog',
       priceSource: (procedure.afterPrice ?? procedure.price) === '' || (procedure.afterPrice ?? procedure.price) == null ? '' : 'catalog',
-      type: 'billable', includedWith: '', includedLabel: '', kind
+      type: 'billable', includedWith: '', includedLabel: '', kind,
+      ...(source.optional ? { pendingConfirmation: true } : {})
     };
     current.qty += 1;
     const tooth = normalizedTooth(source.toothNumber, quickPlan.numberingSystem);

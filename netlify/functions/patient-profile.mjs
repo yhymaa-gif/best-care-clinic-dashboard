@@ -220,7 +220,8 @@ function profilePayload(patient, dayMatches, plans, labs, communications = [], p
     paymentAcknowledgedAt: Number(item.paymentAcknowledgedAt || 0), paymentCompletedAt: Number(item.paymentCompletedAt || 0), paymentNotRequiredAt: Number(item.paymentNotRequiredAt || 0),
     arrivedAt: Number(item.arrivedAt || 0), actualStartedAt: Number(item.actualStartedAt || 0), completedAt: Number(item.completedAt || 0),
     paymentItems: (Array.isArray(item.paymentItems) ? item.paymentItems : []).slice(0, 100).map(entry => ({
-      code: cleanText(entry?.code, 50), name: cleanText(entry?.name, 160),
+      code: cleanText(entry?.code, 50), name: cleanText(entry?.name, 160), free: Boolean(entry?.free),
+      teeth: (Array.isArray(entry?.teeth) ? entry.teeth : []).map(value => String(value ?? '').trim()).filter(value => /^[1-4][1-8]$/.test(value)).slice(0, 32),
       quantity: Number.isFinite(Number(entry?.quantity)) && Number(entry.quantity) > 0 ? Math.min(99, Number(entry.quantity)) : null
     })),
     treatmentPlanStatus: cleanText(item.treatmentPlanStatus, 30), updatedAt: Number(day.state?.updatedAt || 0)

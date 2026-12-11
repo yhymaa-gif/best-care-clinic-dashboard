@@ -6,7 +6,7 @@ const read=name=>readFile(new URL(`../${name}`,import.meta.url),'utf8');
 
 test('واجهة v2 تُحمَّل من ملفات محلية بالترتيب ومدرجة في كاش التطبيق',async()=>{
   const [dashboard,worker]=await Promise.all([read('dashboard.js'),read('service-worker.js')]);
-  assert.match(dashboard,/\['ui-v2-engine\.js','ui-v2-templates\.js','ui-v2\.js'\]/);
+  assert.match(dashboard,/\['ui-v2-engine\.js','ui-v2-templates\.js','ui-v2-quickplan-logic\.js','ui-v2\.js'\]/);
   assert.match(dashboard,/sc\.async=false/);
   for(const file of ['ui-v2.css','ui-v2.js','ui-v2-engine.js','ui-v2-templates.js'])assert.ok(worker.includes(`'./${file}'`),file);
   assert.match(worker,/const CACHE_NAME='[^']*draft-exact'/);
@@ -115,4 +115,31 @@ test('شاشة الدخول بواجهة المسودة تستخدم حقول ا
   assert.match(script,/submit:\(\)=>\{if\(mode==='otp'\)return;go\.click\(\)\}/);
   assert.doesNotMatch(script,/\.value\s*=\s*['"`][^'"`]+['"`];?\s*\/\/\s*password/i);
   assert.match(engine,/if\(!old\.hasAttribute\('data-keep'\)\)morph\(/);
+});
+
+test('مكتمل بتصميم المسودة: يملأ نافذة مكتمل الحالية ولا يحفظ بنفسه، والملحق فقط لما خارج الخطة الموقعة',async()=>{
+  const [dashboard,script]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
+  assert.match(dashboard,/async prefillCompletion\(id,items\)\{\n    const patient=patientById\(id\);if\(!patient\|\|VIEW_MODE!=='clinic'\)return/);
+  assert.match(dashboard,/function paymentSelectionOutsidePlan\(\)\{[^\n]*return items\.some\(item=>!paymentPlanPrices\.prices\.has\(item\.code\)\)\}/);
+  assert.doesNotMatch(script.slice(script.indexOf('const DoneLogic')),/confirmPatientCompletion|mutate\(|fetch\(/);
+  assert.match(script,/if\(!waitingRow&&snapshot\.view==='clinic'&&window\.BestCareDone\)/);
+});
+
+test('البنود المحتملة: تُحفظ منفصلة في الخطة السريعة، وتصل الخطة موسومة، وتمنع المشاركة والاعتماد قبل تأكيدها',async()=>{
+  const [server,bridge,plan,editor]=await Promise.all([read('netlify/functions/quick-treatment-plans.mjs'),read('netlify/functions/lib/quick-plan-cost-bridge.mjs'),read('netlify/functions/treatment-plan.mjs'),read('treatment-plan.js')]);
+  assert.match(server,/optionalSource = Array\.isArray\(body\.optionalItems\) \? body\.optionalItems\.slice\(0, 20\) : \[\]/);
+  assert.match(bridge,/\.\.\.\(source\.optional \? \{ pendingConfirmation: true \} : \{\}\)/);
+  assert.match(plan,/\.\.\.\(item\?\.pendingConfirmation === true \? \{ pendingConfirmation: true \} : \{\}\)/);
+  assert.match(editor,/if\(state\.phases\.some\(phase=>phase\.items\.some\(item=>item\.pendingConfirmation\)\)\)missing\.push\(/);
+});
+
+test('مسودة الخطة المسعّرة تضع البند المحتمل في سطر مستقل موسوم دون دمجه مع المؤكد',async()=>{
+  const {buildQuickPlanCostDraft}=await import('../netlify/functions/lib/quick-plan-cost-bridge.mjs');
+  const catalog=[{id:'implant-surgery',name:'زراعة',category:'implant',afterPrice:3000},{id:'bone-graft',name:'تطعيم عظمي',category:'implant',afterPrice:1500}];
+  const draft=buildQuickPlanCostDraft({quickPlan:{id:'abcdef1234',createdAt:Date.UTC(2026,11,10),patientMrn:'90001',numberingSystem:'fdi',items:[{toothNumber:'46',procedureId:'implant-surgery'}],optionalItems:[{toothNumber:'46',procedureId:'bone-graft'}]},catalog});
+  const items=draft.plan.phases.flatMap(phase=>phase.items);
+  assert.equal(items.find(item=>item.code==='implant-surgery').pendingConfirmation,undefined);
+  assert.equal(items.find(item=>item.code==='bone-graft').pendingConfirmation,true);
+  const none=buildQuickPlanCostDraft({quickPlan:{id:'abcdef1234',createdAt:Date.UTC(2026,11,10),patientMrn:'90001',numberingSystem:'fdi',items:[{toothNumber:'46',procedureId:'implant-surgery'}]},catalog});
+  assert.ok(none.plan.phases.flatMap(phase=>phase.items).every(item=>!('pendingConfirmation' in item)));
 });

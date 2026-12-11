@@ -17,6 +17,9 @@ logic.state={lang:doc.documentElement.lang==='en'?'en':'ar',mode:'plan',lines:[]
 const en=()=>logic.state.lang==='en',L=(ar,e)=>en()?e:ar;
 let notice='',lastText=null;
 function planLines(){return (logic.state.lines||[]).filter(line=>!line.opt)}
+function optionalLines(){return (logic.state.lines||[]).filter(line=>line.opt)}
+/* البنود المحتملة تُرسل منفصلة: تصل خطة المريض موسومة «محتمل — يؤكده التنسيق»، ولا تُشارك أو تُعتمد الخطة قبل تأكيدها أو حذفها */
+window.BestCareQuickPlanOptional=()=>optionalLines().flatMap(line=>{const code=CODES[line.proc];if(!code)return[];return (line.teeth&&line.teeth.length?line.teeth:[JAW[line.jaw]||'full']).map(tooth=>({procedureId:code,toothNumber:String(tooth)}))});
 function entryText(){
   const rows=[],missing=new Set();
   planLines().forEach(line=>{
@@ -44,7 +47,7 @@ function send(){
   if(logic.state.mode==='done'){notice=L('إثبات المنجز وأمر الدفع يُسجَّلان من زر «مكتمل» في الشاشة الرئيسية؛ هذا التبويب غير مربوط بالحفظ بعد.','Completed work and the payment order are recorded from “Complete” on the main screen; this tab is not connected to saving yet.');view.update();return}
   const lines=planLines();
   if(!lines.length){notice=L('أضف بندًا واحدًا على الأقل قبل الاعتماد','Add at least one item first');view.update();return}
-  const {missing}=entryText();
+  const {missing:planMissing}=entryText(),missing=[...new Set([...planMissing,...optionalLines().filter(line=>!CODES[line.proc]).map(line=>line.proc)])];
   if(missing.length){notice=L(`غير موجود في قائمة إجراءات العيادة: ${missing.join('، ')} — أضفه للقائمة أو احذفه من الخطة`,`Not in the clinic procedure list: ${missing.join(', ')} — add it to the list or remove it`);view.update();return}
   if(!$('patientMrn').value.trim()){notice=L('اكتب رقم الملف وتحقق من المريض أولًا','Enter the file number and verify the patient first');view.update();return}
   ensureNumbering();syncEntry();
@@ -57,7 +60,7 @@ function values(){
   return {...vals,
     f:{mrnLabel:L('رقم الملف *','File number *'),docLabel:L('الطبيب *','Dentist *'),numLabel:L('ترقيم الأسنان','Tooth numbering'),mrnState:stateText,mrnFg:/error|bad|fail|missing/.test(state.className)?'#b3261e':'#125c3b'},
     selText:message?'⚠ '+message:vals.selText,
-    tLegend:logic.state.mode!=='done'&&optional?`${vals.tLegend} · ${L('البنود المحتملة (البرتقالي المنقّط) لا تُرسل ضمن الخطة','Possible items (dashed amber) are not sent with the plan')}`:vals.tLegend,
+    tLegend:logic.state.mode!=='done'&&optional?`${vals.tLegend} · ${L('البنود المحتملة تصل خطة المريض موسومة «محتمل» ويؤكدها التنسيق قبل مشاركة الخطة','Possible items reach the patient plan marked “possible”; coordination confirms them before the plan is shared')}`:vals.tLegend,
     toggleLang:()=>{$('languageToggle').click();logic.setState({lang:en()?'ar':'en'})},
     send,openText:()=>{doc.body.classList.toggle('qp-v2-legacy');$('quickEntry')?.scrollIntoView({block:'center'})}};
 }

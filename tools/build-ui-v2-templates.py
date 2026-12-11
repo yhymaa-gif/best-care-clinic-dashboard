@@ -124,6 +124,11 @@ h=must(h,'<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 
 h=must(h,'<div style="display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; align-items: center; padding: 12px 14px;','<div class="v2g-lab" style="display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; align-items: center; padding: 12px 14px;')
 h=must(h,'<div style="margin-top: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">','<div class="v2g-four" style="margin-top: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">')
 out['lab']=h
+# ---- «مكتمل — إثبات المنجز وأمر الدفع»: قالب الخطة السريعة نفسه في وضع الطبيب ----
+css,h=parts('QuickPlan')
+h=must(h,'width: 820px; height: 1820px; box-sizing: border-box; padding: 20px;','max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 20px;')
+h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
+out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
 css=re.sub(r'body\{margin:0\}|button\{font-family:inherit;cursor:pointer\}','',css)

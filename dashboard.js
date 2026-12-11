@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261211-ui-v2c';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261211-ui-v2d';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -4411,6 +4411,8 @@ async function ensureTreatmentPlanFromPayment(patient,items,requestedAt,{vatConf
   return{created:true,status:plan.meta.status,planNo:plan.meta.planNo,carriedForward:false,registryPending:!indexed};
 }
 function syncPaymentPlanChoice(){syncPaymentPlanChoiceCore();syncPlanNeededChoiceState()}
+// A procedure priced from the approved plan is already in the signed plan: only procedures outside it need an addendum.
+function paymentSelectionOutsidePlan(){const selection=collectPaymentItems(),items=Array.isArray(selection.items)?selection.items:[];if(!items.length)return false;if(paymentPlanPrices.loading||paymentPlanPrices.failed||!paymentPlanPrices.planNo)return true;return items.some(item=>!paymentPlanPrices.prices.has(item.code))}
 function paymentSelectionHasProcedures(){const selection=collectPaymentItems();return Array.isArray(selection.items)&&selection.items.length>0}
 function syncPaymentPlanChoiceCore(){
   const input=$('planDraftCheck'),title=$('planDraftChoiceTitle'),help=$('planDraftChoiceHelp'),choice=input?.closest('.completion-choice'),vatField=$('paymentPlanVatField'),vatInput=$('paymentPlanVatConfirmedCheck');if(!input||!title||!help)return;
@@ -4424,7 +4426,7 @@ function syncPaymentPlanChoiceCore(){
     const wasAutomatic=input.dataset.autoLinked==='1';delete input.dataset.autoLinked;input.disabled=false;choice?.classList.remove('is-auto-linked');if(wasAutomatic)input.checked=false;
     title.textContent=hasExistingPlan?(lang==='en'?'Add an additional treatment plan':'إضافة خطة علاجية إضافية'):(lang==='en'?'Create a treatment plan draft':'إنشاء مسودة خطة علاجية');
     // A signed plan is protected: new paid procedures go to an addendum the patient signs.
-    const signedPlan=hasExistingPlan&&effectiveTreatmentPlanStatus(patient)==='approved_signed',suggestAddendum=Boolean(signedPlan&&$('paymentRequiredCheck')?.checked&&paymentSelectionHasProcedures());
+    const signedPlan=hasExistingPlan&&effectiveTreatmentPlanStatus(patient)==='approved_signed',suggestAddendum=Boolean(signedPlan&&$('paymentRequiredCheck')?.checked&&paymentSelectionOutsidePlan());
     if(suggestAddendum&&input.dataset.addendumSuggested!=='1'){input.checked=true;input.dataset.addendumSuggested='1'}else if(!suggestAddendum&&input.dataset.addendumSuggested==='1'){input.checked=false;delete input.dataset.addendumSuggested}
     choice?.classList.toggle('is-suggested',suggestAddendum);
     help.textContent=suggestAddendum?(lang==='en'?'The current plan is signed and protected. These procedures go into a new addendum, with their teeth, sent to the patient to sign.':'الخطة الحالية موقّعة ومحمية؛ تُضاف هذه الإجراءات بأسنانها في ملحق جديد يُرسل للمريض للتوقيع.'):hasExistingPlan?(lang==='en'?'Creates a new addendum without changing or overwriting the existing plan.':'ينشئ خطة إلحاقية برقم جديد دون تعديل الخطة السابقة أو الكتابة عليها.'):(lang==='en'?'Open the plan form after saving so the doctor can complete and approve it.':'يفتح نموذج الخطة بعد الحفظ ليكمله الطبيب ثم يعتمده ويرسله للإدارة');
@@ -5123,6 +5125,54 @@ window.BestCareBridge=Object.freeze({
   completePayment(id){if(VIEW_MODE!=='admin')return;mutate(()=>{const p=patientById(id);if(p){p.paymentAcknowledgedAt=p.paymentAcknowledgedAt||Date.now();p.paymentCompletedAt=Date.now();updateAlert={active:true,message:lang==='en'?`Payment completed for ${firstName(p.name)}`:`تم تنفيذ الدفع للمريض ${firstName(p.name)}`,updatedAt:Date.now(),kind:'payment-completed'}}})},
   setPaid(id,amount){if(VIEW_MODE==='admin')setPaymentPaidAmount(id,amount)},
   setDate(value){if(/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))){els.datePicker.value=value;setDate(value)}},
+  /* شاشة «مكتمل» بتصميم المسودة: خطة المريض الحالية + ما أُنجز سابقًا (من زيارات سابقة مسجلة برقم الملف) */
+  async completionContext(id){
+    const patient=patientById(id);if(!patient)return null;
+    const identity=patientWithDirectoryIdentity(patient),file=String(identity.file||'').trim(),record=treatmentPlanRecord(patient);
+    const result={patientId:String(patient.id),name:String(identity.name||patient.name||''),file:isZeroFileNumber(file)?'':file,doctor:[currentClinic?.doctorName,currentClinic?.name].filter(Boolean).join(' · '),plan:null,history:[],catalog:paymentProcedureCatalog().map(item=>({id:item.id,name:String(item.name||'')})),errors:[]};
+    loadPaymentPlanPrices(patient);
+    const tasks=[];
+    if(record?.planNo&&record?.sourcePatientId&&record?.sourceDate)tasks.push((async()=>{
+      const params=new URLSearchParams({clinic:record.clinicId||ACTIVE_CLINIC_ID,patientId:record.sourcePatientId,date:record.sourceDate,planNo:record.planNo});
+      const response=await request(`${PLAN_API}?${params.toString()}`,{},20000),data=await response.json().catch(()=>({}));
+      if(!response.ok||!data?.plan)throw new Error('plan');
+      result.plan={status:String(data.plan.meta?.status||record.status||''),planNo:String(record.planNo),items:(Array.isArray(data.plan.phases)?data.plan.phases:[]).flatMap(phase=>(Array.isArray(phase?.items)?phase.items:[]).map(item=>({code:String(item?.code||''),service:String(item?.service||item?.customService||''),teeth:(Array.isArray(item?.teeth)?item.teeth:[]).map(String),kind:String(phase?.kind||''),pending:Boolean(item?.pendingConfirmation)})))};
+    })().catch(()=>result.errors.push('plan')));
+    if(result.file)tasks.push((async()=>{
+      const response=await request(`${PATIENT_PROFILE_API}?${new URLSearchParams({type:'file',value:result.file,clinic:ACTIVE_CLINIC_ID}).toString()}`,{},25000),data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error('history');
+      result.history=(Array.isArray(data.appointments)?data.appointments:[]).filter(item=>String(item.id)!==String(patient.id)||item.date!==selectedDate).flatMap(item=>(Array.isArray(item.paymentItems)?item.paymentItems:[]).map(entry=>({date:String(item.date||''),code:String(entry.code||''),teeth:Array.isArray(entry.teeth)?entry.teeth.map(String):[]})));
+    })().catch(()=>result.errors.push('history')));
+    await Promise.all(tasks);
+    return result;
+  },
+  /* يملأ نافذة «مكتمل» الحالية بما اختاره الطبيب ويتركها مفتوحة للمراجعة والتأكيد: الحفظ والخطة والملحق والمعمل وتعليمات العصب كلها بالمسار القائم */
+  async prefillCompletion(id,items){
+    const patient=patientById(id);if(!patient||VIEW_MODE!=='clinic')return {ok:false,missing:[]};
+    finishPatient(id);
+    const required=$('paymentRequiredCheck');required.checked=true;required.dispatchEvent(new Event('change',{bubbles:true}));
+    await refreshTreatmentCatalog({}).catch(()=>{});await paymentPlanPricesReady();renderPaymentProcedureOptions(true);
+    const catalog=new Set(paymentProcedureCatalog().map(item=>item.id)),missing=[],merged=new Map();
+    (Array.isArray(items)?items:[]).forEach(item=>{
+      const code=String(item?.code||'');if(!catalog.has(code)){missing.push(String(item?.name||code));return}
+      const entry=merged.get(code)||{quantity:0,teeth:new Set(),free:false};
+      const teeth=(Array.isArray(item.teeth)?item.teeth:[]).map(String).filter(tooth=>/^[1-4][1-8]$/.test(tooth));
+      teeth.forEach(tooth=>entry.teeth.add(tooth));entry.quantity+=Math.max(1,teeth.length||Number(item.quantity||1));entry.free=entry.free||Boolean(item.free);merged.set(code,entry);
+    });
+    paymentTeethByProcedure.clear();
+    merged.forEach((entry,code)=>{
+      const select=document.querySelector(`[data-payment-select="${CSS.escape(code)}"]`);if(!select)return;
+      select.checked=true;select.dispatchEvent(new Event('change',{bubbles:true}));
+      const quantity=document.querySelector(`[data-payment-quantity="${CSS.escape(code)}"]`);if(quantity){quantity.value=String(Math.min(99,entry.quantity));quantity.dispatchEvent(new Event('input',{bubbles:true}))}
+      const free=document.querySelector(`[data-payment-free="${CSS.escape(code)}"]`);if(free&&entry.free){free.checked=true;free.dispatchEvent(new Event('change',{bubbles:true}))}
+      if(entry.teeth.size)paymentTeethByProcedure.set(code,[...entry.teeth].sort());
+    });
+    renderPaymentRowTeeth();renderPaymentToothBar();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement();
+    const selection=collectPaymentItems().items||[];
+    if(selection.some(paymentItemRequiresLab)&&!patientLabCases(patient).length&&$('labOrderCheck')){$('labOrderCheck').checked=true;$('labOrderCheck').dispatchEvent(new Event('change',{bubbles:true}))}
+    if(rootCanalAftercareRequired(selection)&&$('rootCanalAftercareRecommendationCheck'))$('rootCanalAftercareRecommendationCheck').checked=true;
+    return {ok:true,missing};
+  },
   async listUsers(){if(authUser?.role!=='admin')return[];const {response,data}=await authRequest('?action=users-list');if(!response.ok)throw new Error(data.error||'');return Array.isArray(data.users)?data.users:[]},
   async setUserDisabled(username,disabled){if(authUser?.role!=='admin')return false;if(disabled&&!confirm(lang==='en'?`Suspend @${username}? Their open sessions end now.`:`إيقاف الحساب @${username}؟ ستنتهي جلساته المفتوحة الآن.`))return false;const {response,data}=await authRequest('?action=user-status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,disabled})});if(!response.ok)throw new Error(data.error||'');return true}
 });
