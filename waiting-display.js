@@ -40,16 +40,24 @@
       if (item.status === 'done') return { name: item.first, status: T('مكتمل', 'Completed'), tone: '#2e7dd1', bg: '#eef5fd', line: '#cfe0f5', timer: item.visitMinutes ? `${item.visitMinutes} ${T('د', 'min')}` : '—', sub: T('مدة الزيارة', 'Visit duration') };
       if (item.arrivedAt && item.status !== 'active') return { name: item.first, status: T('وصل', 'Arrived'), tone: '#1f9d63', bg: '#e9f7ef', line: '#c4e8d3', timer: mmss(waited(item)), sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${T('ينتظر', 'waiting')}` };
       if (item.status === 'late') return { name: item.first, status: T('متأخر', 'Late'), tone: '#d0583f', bg: '#fdeeea', line: '#f4cfc6', timer: '+' + mmss(Math.max(0, sinceAppointment(item))), sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${T('لم يصل', 'not arrived')}` };
+      if (soonIds.has(item)) { const since = soonIds.get(item); return { name: item.first, status: since >= 0 ? T('حان موعده', 'Due now') : T(`بعد ${Math.ceil(-since / 60)} د`, `In ${Math.ceil(-since / 60)} min`), tone: '#e0a020', bg: '#fff6e3', line: '#f3dca8', timer: item.time || '--:--', sub: T('موعد قريب — استعد', 'Appointment soon — get ready') }; }
       return { name: item.first, status: T('بانتظار الوصول', 'Awaiting arrival'), tone: '#6f8a7e', bg: '#f4f7f6', line: '#dde6e2', timer: item.time || '--:--', sub: T('الموعد القادم', 'Upcoming appointment') };
     };
     // الساعة تتفاعل مع المواعيد: أحمر لموعد فات ولم يصل صاحبه، برتقالي لموعد خلال 5 دقائق (وينبض عند حلوله)، أخضر في غير ذلك
+    // تنبيهات المرضى كلها على الساعة: كل متأخر، وكل موعد خلال 5 دقائق أو حلّ الآن، وتجاوز الزيارة الحالية للوقت.
+    // إن تعددت تتناوب كل 4 ثوانٍ مع عدّاد (1/3)، ولونها بحسب التنبيه المعروض.
+    const pendingAll = items.filter(item => ['waiting', 'late'].includes(item.status) && /^\d{1,2}:\d{2}/.test(item.time || '')).map(item => ({ item, since: sinceAppointment(item) })).sort((a, b) => b.since - a.since);
+    const soonIds = new Map(pendingAll.filter(entry => entry.since > -300 && entry.since < 60).map(entry => [entry.item, entry.since]));
     const clockState = () => {
-      const pending = items.filter(item => ['waiting', 'late'].includes(item.status) && /^\d{1,2}:\d{2}/.test(item.time || '')).map(item => ({ item, since: sinceAppointment(item) })).sort((a, b) => b.since - a.since);
-      const overdue = pending.find(entry => entry.since >= 60), soon = pending.find(entry => entry.since > -300 && entry.since < 60);
-      if (overdue) return { clockCls: 'is-late', clockBg: '#fdeeea', clockFg: '#b3261e', clockRing: '#d0583f', clockNote: T(`موعد ${overdue.item.first} ${overdue.item.time} — تأخر ${Math.floor(overdue.since / 60)} د`, `${overdue.item.first} ${overdue.item.time} — ${Math.floor(overdue.since / 60)} min late`) };
-      if (soon) { const mins = Math.ceil(-soon.since / 60); return { clockCls: soon.since >= 0 ? 'is-due' : 'is-soon', clockBg: '#fff4dc', clockFg: '#8a5a00', clockRing: '#e0a020', clockNote: soon.since >= 0 ? T(`حان موعد ${soon.item.first}`, `${soon.item.first}'s appointment is now`) : T(`موعد ${soon.item.first} بعد ${mins} د`, `${soon.item.first} in ${mins} min`) }; }
-      if (active && over) return { clockCls: 'is-over', clockBg: '#fdeeea', clockFg: '#b3261e', clockRing: '#d0583f', clockNote: T('الزيارة الحالية تجاوزت الوقت المتوقع', 'Current visit is over time') };
-      const nextUp = pending.find(entry => entry.since < 0)?.item || null;
+      const alerts = [];
+      pendingAll.filter(entry => entry.since >= 60 || entry.item.status === 'late' && entry.since >= 0).forEach(entry => alerts.push({ cls: 'is-late', bg: '#fdeeea', fg: '#b3261e', ring: '#d0583f', text: T(`موعد ${entry.item.first} ${entry.item.time} — تأخر ${Math.floor(entry.since / 60)} د`, `${entry.item.first} ${entry.item.time} — ${Math.floor(entry.since / 60)} min late`) }));
+      pendingAll.filter(entry => entry.since > -300 && entry.since < 60 && !(entry.item.status === 'late' && entry.since >= 0)).sort((a, b) => b.since - a.since).forEach(entry => alerts.push({ cls: entry.since >= 0 ? 'is-due' : 'is-soon', bg: '#fff4dc', fg: '#8a5a00', ring: '#e0a020', text: entry.since >= 0 ? T(`حان موعد ${entry.item.first}`, `${entry.item.first}'s appointment is now`) : T(`موعد ${entry.item.first} بعد ${Math.ceil(-entry.since / 60)} د`, `${entry.item.first} in ${Math.ceil(-entry.since / 60)} min`) }));
+      if (active && over) alerts.push({ cls: 'is-over', bg: '#fdeeea', fg: '#b3261e', ring: '#d0583f', text: T(`زيارة ${active.first} تجاوزت الوقت المتوقع`, `${active.first}'s visit is over time`) });
+      if (alerts.length) {
+        const k = Math.floor(nowMs / 4000) % alerts.length, a = alerts[k];
+        return { clockCls: a.cls, clockBg: a.bg, clockFg: a.fg, clockRing: a.ring, clockNote: alerts.length > 1 ? `${a.text} · (${k + 1}/${alerts.length})` : a.text };
+      }
+      const nextUp = pendingAll.find(entry => entry.since < 0)?.item || null;
       return { clockCls: '', clockBg: '#e3f6ec', clockFg: '#176344', clockRing: '#1f9d63', clockNote: nextUp ? T(`الموعد القادم ${nextUp.time} — ${nextUp.first}`, `Next ${nextUp.time} — ${nextUp.first}`) : T('لا مواعيد قادمة', 'No upcoming appointments') };
     };
     const queue = [...upcoming.slice(2), ...done.slice(-4).reverse()].slice(0, 12).map(row);
