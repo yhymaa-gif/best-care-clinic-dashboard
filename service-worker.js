@@ -1,4 +1,4 @@
-const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en';
+const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update';
 const APP_SHELL=[
   './',
   './index.html',
@@ -123,10 +123,9 @@ self.addEventListener('fetch',event=>{
   const url=new URL(request.url);
 
   // Patient data must always come from Netlify; never serve it from a cache.
-  if(url.pathname.startsWith('/.netlify/functions/')||url.pathname.startsWith('/api/')){
-    event.respondWith(fetch(request));
-    return;
-  }
+  // The worker does not proxy these requests at all: a long request held by the old
+  // worker kept the new one stuck in "waiting", so «تحديث الآن» did nothing.
+  if(url.pathname.startsWith('/.netlify/functions/')||url.pathname.startsWith('/api/'))return;
 
   if(request.mode==='navigate'){
     // كل صفحة تُخزَّن وتُخدم بمسارها هي. سابقًا كانت أي صفحة غير مدرجة (nurse.html، waiting-display.html…)

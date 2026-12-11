@@ -127,3 +127,15 @@ test('صفحة الممرضة بلغتين واتجاهها يتبع اللغة'
   const literal=nurse.split('\n').filter(line=>/[\u0621-\u064A]/.test(line)&&!/T\(|setText\(|'العربية'|\/\/|\/\*/.test(line));
   assert.deepEqual(literal,[]);
 });
+
+test('زر «تحديث الآن»: عامل الخدمة لا يمسك طلبات الخادم، والزر يعيد التحميل مضمونًا',async()=>{
+  const [sw,dashboard]=await Promise.all([read('service-worker.js'),read('dashboard.js')]);
+  assert.doesNotMatch(sw,/startsWith\('\/api\/'\)\)\{\s*event\.respondWith/);
+  assert.match(sw,/url\.pathname\.startsWith\('\/api\/'\)\)return;/);
+  assert.match(sw,/if\(event\.data\?\.type==='SKIP_WAITING'\)self\.skipWaiting\(\);/);
+  const click=dashboard.slice(dashboard.indexOf("$('pwaUpdateBtn').addEventListener('click'"),dashboard.indexOf("$('authRequestBtn')"));
+  assert.match(click,/postMessage\(\{type:'SKIP_WAITING'\}\)/);
+  assert.match(click,/setTimeout\(\(\)=>location\.reload\(\),worker\?4000:300\)/);
+  assert.match(click,/sessionStorage\.setItem\('bestcare_pwa_update','1'\)/);
+  assert.match(dashboard,/pending=sessionStorage\.getItem\('bestcare_pwa_update'\)==='1'/);
+});
