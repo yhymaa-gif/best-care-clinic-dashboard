@@ -83,3 +83,81 @@ test('R1: the patient signature link is not created, nor signed, before administ
   assert.equal(sign.status, 409);
   assert.equal(sign.data.code, 'ADMIN_APPROVAL_REQUIRED');
 });
+
+// ---------------------------------------------------------------- R3
+const registryRecordFor = async planNo => Object.values((await registry()).records).find(entry => entry.planNo === planNo);
+
+test('R3: a costed plan is not approvable before the dentist approves its Quick Plan (awaitingDoctor + QUICK_PLAN_NOT_APPROVED)', async () => {
+  await seed();
+  const plan = (await submit()).data.plan;
+  assert.equal((await registryRecordFor(plan.costPlan.planNo)).sourceQuickPlanStatus, 'pending_review', 'mirrored at creation');
+  const early = await adminList();
+  assert.equal(early.status, 200);
+  assert.equal(early.data.pending.length, 0, 'not offered for approval');
+  assert.equal(early.data.counts.awaitingDoctor, 1);
+  assert.equal(early.data.counts.total, 0);
+  assert.equal(early.data.awaitingDoctor[0].planNo, plan.costPlan.planNo);
+  assert.equal(early.data.awaitingDoctor[0].approvalState, 'awaiting_doctor');
+  assert.equal(early.data.awaitingDoctor[0].canApprove, false);
+  const refused = await approveCosted(plan.costPlan);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.data.code, 'QUICK_PLAN_NOT_APPROVED');
+  assert.equal(refused.data.quickPlanStatus, 'pending_review');
+  assert.match(refused.data.errorAr, arabic);
+  assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.adminApprovalStatus, 'pending', 'nothing was written');
+  const approvedQuick = await quickAction('doctor', plan, 'approve');
+  assert.equal(approvedQuick.status, 200);
+  assert.equal((await registryRecordFor(plan.costPlan.planNo)).sourceQuickPlanStatus, 'approved', 'the dentist approval is mirrored');
+  const after = await adminList();
+  assert.equal(after.data.pending.length, 1);
+  assert.equal(after.data.pending[0].quickPlanStatus, 'approved');
+  assert.equal(after.data.counts.awaitingDoctor, 0);
+  assert.equal((await approveCosted(plan.costPlan)).status, 200);
+});
+
+test('R3: the list reads a Quick Plan only when the mirror is missing or not final (legacy records self-heal)', async () => {
+  await seed();
+  const plan = await submitAndApprove();
+  const quickStore = getStore({ name: 'clinic-quick-treatment-plans' });
+  const originalGet = quickStore.get;
+  let reads = 0;
+  quickStore.get = async (...args) => { reads += 1; return originalGet.apply(quickStore, args); };
+  try {
+    assert.equal((await adminList()).data.pending.length, 1);
+    assert.equal(reads, 0, 'a mirrored approval needs no extra read');
+    const regStore = getStore({ name: 'clinic-treatment-plan-registry' });
+    const current = await regStore.get('registry/global');
+    for (const record of Object.values(current.records)) delete record.sourceQuickPlanStatus; // legacy record
+    await regStore.setJSON('registry/global', current);
+    const legacy = await adminList();
+    assert.equal(legacy.data.pending.length, 1, 'legacy record with an approved Quick Plan stays approvable');
+    assert.equal(reads, 1);
+    for (const record of Object.values(current.records)) record.sourceQuickPlanStatus = 'pending_review'; // a lost mirror write
+    await regStore.setJSON('registry/global', current);
+    assert.equal((await adminList()).data.pending.length, 1, 'a stale mirror is corrected from the Quick Plan itself');
+  } finally { quickStore.get = originalGet; }
+});
+
+// ---------------------------------------------------------------- R4
+test('R4: deleting the Quick Plan removes its costed plan from the queue and marks sourceDeleted, without deleting or cancelling it', async () => {
+  await seed();
+  const plan = await submitAndApprove();
+  assert.equal((await adminList()).data.pending.length, 1);
+  const deleted = await quickAction('admin', plan, 'delete');
+  assert.equal(deleted.status, 200, JSON.stringify(deleted.data));
+  const record = await registryRecordFor(plan.costPlan.planNo);
+  assert.equal(record.sourceDeleted, true);
+  assert.equal(record.sourceQuickPlanStatus, 'deleted');
+  assert.ok(record.sourceDeletedAt > 0);
+  assert.notEqual(record.status, 'cancelled');
+  const list = await adminList();
+  assert.equal(list.data.pending.length, 0);
+  assert.equal(list.data.awaitingDoctor.length, 0);
+  const costed = versionRecord(plan.costPlan.planNo);
+  assert.ok(costed, 'the costed plan itself still exists');
+  assert.equal(costed.plan.meta.status, 'draft');
+  const refused = await approveCosted(plan.costPlan);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.data.code, 'SOURCE_DELETED');
+  assert.match(refused.data.errorAr, arabic);
+});

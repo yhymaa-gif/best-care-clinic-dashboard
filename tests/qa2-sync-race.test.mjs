@@ -239,9 +239,14 @@ test('category "all" (other procedures) gets its own phase instead of initial', 
 test('admin approval: pending on creation, admin-only, clinic-scoped, revision-checked, race-safe, and not forgeable through PUT', async () => {
   await seed();
   assert.ok(adminApproval, 'admin approval endpoint exists');
-  const plan = (await submit()).data.plan;
+  const submitted = (await submit()).data.plan;
+  assert.equal(versionRecord(submitted.costPlan.planNo).plan.meta.adminApprovalStatus, 'pending');
+  // QA3 R3: until the dentist approves the Quick Plan the costed plan is listed as awaiting the doctor, not approvable.
+  const early = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
+  assert.equal(early.data.pending.length, 0);
+  assert.equal(early.data.counts.awaitingDoctor, 1);
+  const plan = (await qp('doctor', 'PATCH', { clinicId: 'clinic-1', id: submitted.id, expectedRevision: submitted.revision, action: 'approve' })).data.plan;
   const cost = versionRecord(plan.costPlan.planNo);
-  assert.equal(cost.plan.meta.adminApprovalStatus, 'pending');
   const list = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
   assert.equal(list.status, 200);
   assert.equal(list.data.pending.length, 1);
@@ -270,15 +275,18 @@ test('admin approval: pending on creation, admin-only, clinic-scoped, revision-c
   const after = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
   assert.equal(after.data.pending[0]?.adminApprovalStatus, 'approved', 'still listed until patient consent is confirmed');
   assert.equal(after.data.pending[0]?.patientConsentConfirmedAt, 0);
-  // A later Quick Plan content change re-opens the administration approval.
-  const reopened = await update('doctor', plan, [item('16', 'root-canal'), item('27', 'root-canal')]);
-  assert.equal(reopened.status, 200, JSON.stringify(reopened.data));
+  // A later content change by a non-admin editor re-opens the administration approval.
+  // (QA3: an approved Quick Plan can no longer be edited, so the re-open path is the costed-plan editor.)
+  const reopenEditor = await editorLoad(plan.costPlan, 'doctor');
+  allItems(reopenEditor.plan)[0].qty = 2;
+  assert.equal((await editorSave(plan.costPlan, reopenEditor.plan, 'doctor')).status, 200);
   assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.adminApprovalStatus, 'pending');
 });
 
 test('confirm_consent reuses the existing admin_verified consent model and clears the pending list', async () => {
   await seed();
-  const plan = (await submit({ mrn: '900002' })).data.plan;
+  const submitted = (await submit({ mrn: '900002' })).data.plan;
+  const plan = (await qp('doctor', 'PATCH', { clinicId: 'clinic-1', id: submitted.id, expectedRevision: submitted.revision, action: 'approve' })).data.plan;
   const scope = { clinicId: 'clinic-1', patientId: plan.costPlan.patientId, date: plan.costPlan.date, planNo: plan.costPlan.planNo };
   const post = (who, body) => call(adminApproval, who, 'POST', '/api/treatment-plan-admin-approval', { ...scope, ...body });
   let record = versionRecord(scope.planNo);

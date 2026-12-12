@@ -135,7 +135,7 @@ export function buildQuickPlanCostDraft({ quickPlan, catalog, patientRecord = {}
     signatures: { patientSignature: '', signerName: patient.fullName, guardianRelation: '', doctorName: doctor, doctorSignedAt: '', witnessName: '', witnessSignedAt: '' }
   };
   plan.meta.sourceQuickPlanSyncHash = phaseSyncHash(plan);
-  return { clinicId: quickPlan.clinicId, patientId, date, plan, actor: clean(actor, 120) };
+  return { clinicId: quickPlan.clinicId, patientId, date, plan, actor: clean(actor, 120), sourceQuickPlanStatus: clean(quickPlan.status, 30) };
 }
 
 // Bilingual, accurate messages (QA2 #22). English first: existing callers/tests match on it.
@@ -222,7 +222,8 @@ export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
   };
 }
 
-// Updates only the administration-approval fields of one registry record (etag-guarded retry).
+// Updates only the given fields of one registry record (etag-guarded retry): administration
+// approval (QA2 S9) and the mirrored source Quick Plan state (QA3 R3/R4).
 export async function updateRegistryAdminApproval(scope, fields, store = registryStore()) {
   const target = store || registryStore();
   const key = 'registry/global';
@@ -348,6 +349,8 @@ async function indexPlan(draft, record, store = registryStore()) {
       consentMethod: plan.meta.consentMethod || '', consentEvidenceId: plan.meta.consentEvidenceId || '', consentVerifiedAt: Number(plan.meta.consentVerifiedAt || 0),
       consentVerifiedBy: plan.meta.consentVerifiedBy || '', consentVerificationNote: plan.meta.consentVerificationNote || '', photoConsent: Boolean(plan.consent?.photoConsent),
       photoConsentRecorded: Boolean(plan.consent?.photoConsentRecorded), consentTermsVersion: Number(plan.consent?.termsVersion || 0), lastPrintedAt: Number(plan.meta.lastPrintedAt || 0),
+      // حالة الخطة السريعة المصدر (QA3 R3): تمنع اعتماد الإدارة قبل اعتماد الطبيب دون قراءة إضافية
+      ...(draft.sourceQuickPlanStatus ? { sourceQuickPlanStatus: draft.sourceQuickPlanStatus } : {}),
       ...(plan.meta.adminApprovalStatus ? { adminApprovalStatus: plan.meta.adminApprovalStatus, adminApprovalRequestedAt: Number(plan.meta.adminApprovalRequestedAt || 0), adminApprovedAt: Number(plan.meta.adminApprovedAt || 0), adminApprovedBy: plan.meta.adminApprovedBy || '' } : {}),
       createdAt: Number(previous.createdAt || record.updatedAt),
       ...previous,
@@ -379,3 +382,14 @@ export async function ensureQuickPlanCostDraft(input, dependencies = {}) {
 
 export const __test = { riyadhDate, groupedPlanItems, normalizedTooth, phaseSyncHash, managedSyncValue, saveCurrentPlan, indexPlan };
 export { phaseSyncHash, versionedPlanKey, legacyPlanKey, permanentPlanKey, riyadhDate };
+
+// QA3 R3/R4: mirror the Quick Plan state on its costed plan's registry record (best effort; the
+// approval endpoint re-checks the Quick Plan itself before approving).
+export async function mirrorQuickPlanState(quickPlan, store) {
+  const costPlan = quickPlan?.costPlan;
+  if (!costPlan?.planNo || !costPlan?.clinicId) return null;
+  const fields = quickPlan.deletedAt
+    ? { sourceQuickPlanStatus: 'deleted', sourceDeleted: true, sourceDeletedAt: Number(quickPlan.deletedAt) || Date.now() }
+    : { sourceQuickPlanStatus: clean(quickPlan.status, 30) };
+  return updateRegistryAdminApproval({ clinicId: costPlan.clinicId, planNo: costPlan.planNo, patientId: costPlan.patientId, date: costPlan.date }, fields, store);
+}

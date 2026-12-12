@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { getPatientDirectory } from './lib/patient-directory.mjs';
 import { normalizePatientFile } from './lib/patient-identity.mjs';
-import { ensureQuickPlanCostDraft, synchronizeQuickPlanCostDraft, riyadhDate } from './lib/quick-plan-cost-bridge.mjs';
+import { ensureQuickPlanCostDraft, synchronizeQuickPlanCostDraft, riyadhDate, mirrorQuickPlanState, versionedPlanKey } from './lib/quick-plan-cost-bridge.mjs';
 import { normalizeToothOrScope, countQuickEntries, generateTreatmentPlanText, generateClinicalNote, generatePatientFileSummary, generateWhatsAppText, DRAFT_NOTICE } from '../../quick-plan-core.js';
 import { DEFAULT_CATALOG_ITEMS, normalizeCatalogItems } from './treatment-catalog.mjs';
 
@@ -199,7 +199,10 @@ async function deletePlan({ blobStore, key, snapshot, user, clinicId, expectedRe
   if (Number(expectedRevision) !== existing.revision) return reply({ error: 'Revision conflict', revision: existing.revision }, 409);
   const plan = tombstonePlan(existing, user, Date.now());
   const write = await blobStore.setJSON(key, plan, { onlyIfMatch: snapshot.etag });
-  return write.modified ? reply({ ok: true, plan }) : reply({ error: 'Concurrent update conflict' }, 409);
+  if (!write.modified) return reply({ error: 'Concurrent update conflict' }, 409);
+  // QA3 R4: the linked costed plan leaves the administration queue (marked, never deleted or cancelled).
+  await mirrorQuickPlanState(plan).catch(() => null);
+  return reply({ ok: true, plan });
 }
 
 export default async request => {
@@ -396,6 +399,8 @@ export default async request => {
   Object.assign(plan, generated(plan));
   const write = await blobStore.setJSON(key, plan, { onlyIfMatch: snapshot.etag });
   if (!write.modified) return reply({ error: MESSAGES.concurrent[0], errorAr: MESSAGES.concurrent[1], code: 'REVISION_CONFLICT' }, 409);
+  // QA3 R3: the administration queue learns that the dentist approved (or completed) the Quick Plan.
+  if (action === 'approve' || action === 'complete') await mirrorQuickPlanState(plan).catch(() => null);
   if (action === 'update' && linkedContentChanged) {
     try {
       const patientRef = await resolvePatient(existing.patientMrn, clinicId);
