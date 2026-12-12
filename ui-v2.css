@@ -171,3 +171,7 @@ body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:has(#fNationalI
 .lab-followup-row{display:grid;gap:6px;margin:10px 0 0;padding:10px;border-radius:14px;background:#f1f8f4;border:1px dashed #9fd3c3}
 .lab-followup-label{font-size:13px;font-weight:800;color:#176344}
 .lab-followup-row input[type=date]{min-height:44px;padding:0 10px;border:1px solid #d5dfda;border-radius:12px;font-family:inherit}
+/* زر «اختيار المنجز من الخطة» داخل نافذة اكتمال العلاج */
+.done-chart-btn{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:10px 0 14px;padding:10px 14px;border-radius:16px;border:2px solid #176344;background:linear-gradient(135deg,#e8f6ee,#f6fbf8);color:#173d30;text-align:start;font-family:inherit;cursor:pointer}
+.done-chart-btn>span:first-child{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:12px;background:#176344;color:#fff;font-size:22px}
+.done-chart-btn strong{display:block;font-size:16px}.done-chart-btn small{display:block;font-size:12px;color:#55695f;margin-top:2px}

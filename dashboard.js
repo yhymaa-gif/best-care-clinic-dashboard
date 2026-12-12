@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261212-ui-v2k';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2l';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -4552,9 +4552,21 @@ async function continuePatientCompletionAction({patientId,createPrescription=fal
   }
   return false;
 }
+// زر داخل نافذة «اكتمال علاج المريض»: يفتح رسم الأسنان بخطة المريض لاختيار المنجز اليوم، ثم يعود هنا معبّأً
+function ensureDoneChartButton(){
+  if(!window.BestCareDone)return;
+  let button=$('doneChartBtn');
+  if(!button){
+    button=document.createElement('button');button.type='button';button.id='doneChartBtn';button.className='done-chart-btn';
+    button.addEventListener('click',()=>{const id=pendingCompletionId;if(!id)return;closeModal('paymentModal');window.BestCareDone(id)});
+    $('paymentPatientText')?.insertAdjacentElement('afterend',button);
+  }
+  button.innerHTML=`<span aria-hidden="true">🦷</span><span><strong>${lang==='en'?'Pick today’s work from the plan':'اختيار المنجز من الخطة على رسم الأسنان'}</strong><small>${lang==='en'?'Tap the tooth, then the procedure — it is added here as done':'اضغط السن ثم الإجراء — يُضاف هنا كمنجز من الخطة'}</small></span>`;
+}
 function finishPatient(id){
   const p=patientById(id);if(!p)return;
   pendingCompletionId=String(id);
+  ensureDoneChartButton();
   $('paymentPatientText').textContent=lang==='en'?`Complete ${firstName(p.name)} and choose the required next actions.`:`اكتمل علاج ${firstName(p.name)} — اختر ما يلزم بعد الإكمال.`;
   $('paymentRequiredCheck').checked=false;
   $('noPaymentRequiredCheck').checked=false;
@@ -5214,7 +5226,7 @@ window.BestCareBridge=Object.freeze({
   labOptions(){const labs=[...($('labNameSelect')?.options||[])].map(o=>o.value).filter(v=>v&&v!=='other');let last='';try{last=localStorage.getItem(LAST_LAB_KEY)||''}catch{}return{labs,last,works:labWorkTypesByUsage().map(v=>({value:v,label:lang==='en'?(LAB_WORK_EN[v]||v):v})),suggest:items=>labWorkTypeFromPaymentItems(items||[])}},
   requiresLab(item){return paymentItemRequiresLab(item||{})},
   async prefillCompletion(id,items,lab=null){
-    const patient=patientById(id);if(!patient||VIEW_MODE!=='clinic')return {ok:false,missing:[]};
+    const patient=patientById(id);if(!patient||(VIEW_MODE!=='clinic'&&authUser?.role!=='admin'))return {ok:false,missing:[]};
     pendingLabPrefill=lab&&(lab.name||lab.work||lab.material||lab.shade||lab.sentNow)?{patientId:String(id),...lab}:null;
     finishPatient(id);
     const required=$('paymentRequiredCheck');required.checked=true;required.dispatchEvent(new Event('change',{bubbles:true}));

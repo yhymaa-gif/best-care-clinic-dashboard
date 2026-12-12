@@ -288,3 +288,9 @@ test('الخطة السريعة: زر مشاركة صورة مسودة الخط�
   assert.match(js,/const \{sharePlanImage\}=await import\('\.\/quick-plan-share-image\.js'\)/);
   assert.match(js,/label:`\$\{r\.proc\} × \$\{r\.count\}/);assert.match(js,/draft:true\}/);
 });
+
+test('اكتمال العلاج: زر يفتح رسم الأسنان بخطة المريض لاختيار المنجز ثم يعود للنافذة معبّأً',async()=>{
+  const dash=await read('dashboard.js');
+  assert.match(dash,/function finishPatient\(id\)\{\n  const p=patientById\(id\);if\(!p\)return;\n  pendingCompletionId=String\(id\);\n  ensureDoneChartButton\(\);/);
+  assert.match(dash,/closeModal\('paymentModal'\);window\.BestCareDone\(id\)/);
+});
