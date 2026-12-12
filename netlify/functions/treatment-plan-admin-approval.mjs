@@ -10,6 +10,7 @@ import { getStore } from '@netlify/blobs';
 import { createHash } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
+import { writePlanPointer } from './lib/plan-pointer.mjs';
 import { versionedPlanKey, legacyPlanKey, permanentPlanKey, updateRegistryAdminApproval } from './lib/quick-plan-cost-bridge.mjs';
 
 const headers = apiHeaders('GET,POST,OPTIONS');
@@ -59,18 +60,12 @@ export function pendingList(registry, clinicId) {
     .sort((left, right) => left.adminApprovalRequestedAt - right.adminApprovalRequestedAt);
 }
 
-async function writeCopies(store, scope, previousPlanNo, record) {
-  // Same rule as the consent flow: only pointers that still hold this exact plan number are updated.
-  const writes = [];
-  const legacyKey = legacyPlanKey(scope.clinicId, scope.date, scope.patientId);
-  const legacy = await store.get(legacyKey, { type: 'json', consistency: 'strong' }).catch(() => null);
-  if (legacy?.plan?.meta?.planNo === previousPlanNo) writes.push(store.setJSON(legacyKey, record));
-  for (const identity of patientIdentityKeys(record.plan.patient)) {
-    const key = permanentPlanKey(scope.clinicId, identity);
-    const pointer = await store.get(key, { type: 'json', consistency: 'strong' }).catch(() => null);
-    if (pointer?.plan?.meta?.planNo === previousPlanNo) writes.push(store.setJSON(key, record));
-  }
-  await Promise.all(writes);
+async function writeCopies(store, scope, record) {
+  // Same rule as the consent flow: only pointers that still hold this exact plan number are updated,
+  // and never with an older revision than they already hold (QA3 R2).
+  const options = { replaceOtherPlan: false, createIfMissing: false };
+  await writePlanPointer(store, legacyPlanKey(scope.clinicId, scope.date, scope.patientId), record, options);
+  await Promise.all(patientIdentityKeys(record.plan.patient).map(identity => writePlanPointer(store, permanentPlanKey(scope.clinicId, identity), record, options)));
 }
 
 export default async request => {
@@ -154,7 +149,7 @@ export default async request => {
   const nextRecord = { ...record, plan, revision: Number(record.revision || 0) + 1, updatedAt: now, updatedBy: actor };
   const write = await store.setJSON(key, nextRecord, { onlyIfMatch: snapshot.etag });
   if (!write.modified) return fail(409, 'REVISION_CONFLICT', 'Concurrent update; reload the plan', 'حُفظت نسخة أخرى في اللحظة نفسها؛ أعد تحميل الخطة');
-  await writeCopies(store, scope, scope.planNo, nextRecord);
+  await writeCopies(store, scope, nextRecord);
   await updateRegistryAdminApproval(scope, registryFields, registryStore());
   return reply({ ok: true, action, plan, revision: nextRecord.revision, patientConsentConfirmedAt: patientConsentConfirmedAt(plan.meta) });
 };
