@@ -58,14 +58,27 @@ async function loadCatalog(clinicId) {
   return Array.isArray(record?.items) && record.items.length ? normalizeCatalogItems(record.items) : DEFAULT_CATALOG_ITEMS;
 }
 
+// Maximum procedures in one Quick Plan (QA3 R7). Exported so clients and tests share the same limit;
+// every TOO_MANY_ITEMS reply also carries it in `limit`.
+export const MAX_QUICK_PLAN_ITEMS = 60;
+const ITEM_MESSAGES = Object.freeze({
+  none: ['At least one procedure is required', 'أضف إجراءً واحدًا على الأقل إلى الخطة.'],
+  tooMany: [`Too many procedures: a Quick Plan holds at most ${MAX_QUICK_PLAN_ITEMS}`, `عدد الإجراءات أكبر من الحد: الخطة السريعة تتسع لـ ${MAX_QUICK_PLAN_ITEMS} إجراءً كحد أقصى. قسّمها أو احذف المكرر.`],
+  invalid: ['Invalid tooth or procedure; resolve all entries before submission', 'سن أو إجراء غير صالح؛ عالج كل البنود قبل الإرسال.']
+});
+const tooManyItems = () => ({ error: bilingual(ITEM_MESSAGES.tooMany), errorAr: ITEM_MESSAGES.tooMany[1], code: 'TOO_MANY_ITEMS', limit: MAX_QUICK_PLAN_ITEMS });
+// Legacy English text stays first in `error` (existing callers match on it); code/errorAr are additive.
+const itemErrorBody = result => Object.fromEntries(Object.entries({ error: result.error, errorAr: result.errorAr, code: result.code, limit: result.limit }).filter(([, value]) => value !== undefined));
+
 function validateItems(source, catalog, numberingSystem) {
-  if (!Array.isArray(source) || !source.length || source.length > 60) return { error: 'At least one procedure is required' };
+  if (!Array.isArray(source) || !source.length) return { error: ITEM_MESSAGES.none[0], errorAr: ITEM_MESSAGES.none[1], code: 'NO_ITEMS' };
+  if (source.length > MAX_QUICK_PLAN_ITEMS) return tooManyItems();
   const byId = new Map((catalog || []).filter(item => item?.status !== 'inactive' && item?.active !== false).map(item => [item.id, item]));
   const items = [];
   for (const input of source) {
     const item = byId.get(clean(input?.procedureId, 50));
     const toothNumber = normalizeToothOrScope(input?.toothNumber, numberingSystem, item?.id);
-    if (!toothNumber || !item) return { error: 'Invalid tooth or procedure; resolve all entries before submission' };
+    if (!toothNumber || !item) return { error: ITEM_MESSAGES.invalid[0], errorAr: ITEM_MESSAGES.invalid[1], code: 'INVALID_ITEM' };
     items.push({
       toothNumber,
       procedureId: item.id,
@@ -253,15 +266,15 @@ export default async request => {
     const catalog = await loadCatalog(clinicId);
     if (!catalog) return reply({ error: 'Procedure catalog unavailable' }, 503);
     const validated = validateItems(body.items, catalog, numberingSystem);
-    if (validated.error) return reply({ error: validated.error }, 400);
+    if (validated.error) return reply(itemErrorBody(validated), 400);
     // Possible items (bone graft, sinus lift…) go to coordination for confirmation; they are not part of the confirmed plan.
     const optionalSource = Array.isArray(body.optionalItems) ? body.optionalItems.slice(0, 20) : [];
     const optional = optionalSource.length ? validateItems(optionalSource, catalog, numberingSystem) : { items: [] };
-    if (optional.error) return reply({ error: optional.error }, 400);
+    if (optional.error) return reply(itemErrorBody(optional), 400);
     if (String(body.originalInput ?? '').length > 6000) return reply({ error: 'Original entry is too long' }, 400);
     const originalInput = clean(body.originalInput, 6000);
     if (!originalInput) return reply({ error: 'Original nurse entry required' }, 400);
-    if (countQuickEntries(originalInput) > 60) return reply({ error: 'Too many procedure entries (maximum 60)' }, 400);
+    if (countQuickEntries(originalInput) > MAX_QUICK_PLAN_ITEMS) return reply(tooManyItems(), 400);
     const fingerprint = sha(JSON.stringify([
       clinicId, patientMrn, numberingSystem, originalInput, validated.items,
       ...(optional.items.length ? [optional.items] : []),
@@ -357,7 +370,7 @@ export default async request => {
     const catalog = await loadCatalog(clinicId);
     if (!catalog) return reply({ error: 'Procedure catalog unavailable' }, 503);
     const validated = validateItems(body.items, catalog, existing.numberingSystem);
-    if (validated.error) return reply({ error: validated.error }, 400);
+    if (validated.error) return reply(itemErrorBody(validated), 400);
     const before = existing.items.map(item => ({ toothNumber: item.toothNumber, procedureId: item.procedureId }));
     const after = validated.items.map(item => ({ toothNumber: item.toothNumber, procedureId: item.procedureId }));
     // optionalItems (possible items) are accepted on update (QA2 #23). Omitted → unchanged (legacy callers).
@@ -365,7 +378,7 @@ export default async request => {
     if (Object.hasOwn(body, 'optionalItems')) {
       if (!Array.isArray(body.optionalItems) || body.optionalItems.length > 20) return reply({ error: 'Invalid optional items / البنود المحتملة غير صالحة' }, 400);
       const optional = body.optionalItems.length ? validateItems(body.optionalItems, catalog, existing.numberingSystem) : { items: [] };
-      if (optional.error) return reply({ error: optional.error }, 400);
+      if (optional.error) return reply(itemErrorBody(optional), 400);
       nextOptional = optional.items;
     }
     const optionalKey = list => JSON.stringify((list || []).map(item => [item.toothNumber, item.procedureId]));
@@ -427,4 +440,4 @@ export default async request => {
   return reply({ ok: true, plan });
 };
 
-export const __test = { claimPatientDay, patientDayKey, MESSAGES, validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, isVerifiedClinicNurse, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };
+export const __test = { MAX_QUICK_PLAN_ITEMS, claimPatientDay, patientDayKey, MESSAGES, validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, isVerifiedClinicNurse, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };

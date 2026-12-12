@@ -217,3 +217,28 @@ test('R6: editing the Quick Plan keeps the stored price of existing items; only 
   assert.equal(priceOf('root-canal').qty, 1);
   assert.equal(priceOf('cosmetic-filling').unitPriceAfter, 777);
 });
+
+// ---------------------------------------------------------------- R7
+test('R7: more than MAX_QUICK_PLAN_ITEMS procedures is refused with TOO_MANY_ITEMS (bilingual, with the limit), not "At least one procedure"', async () => {
+  await seed();
+  const limit = quickPlansModule.MAX_QUICK_PLAN_ITEMS;
+  assert.equal(limit, 60, 'exported limit');
+  const teeth = ['11', '12', '13', '14', '15', '16', '17', '21', '22', '23', '24', '25', '26', '27', '31', '32', '33', '34', '35', '36', '37', '41', '42', '43', '44', '45', '46', '47'];
+  const many = count => Array.from({ length: count }, (_, index) => item(teeth[index % teeth.length], 'cosmetic-filling'));
+  const tooMany = await submit({ items: many(limit + 1) });
+  assert.equal(tooMany.status, 400);
+  assert.equal(tooMany.data.code, 'TOO_MANY_ITEMS');
+  assert.equal(tooMany.data.limit, limit);
+  assert.match(tooMany.data.errorAr, arabic);
+  assert.doesNotMatch(tooMany.data.error, /At least one procedure/);
+  const empty = await submit({ items: [] });
+  assert.equal(empty.status, 400);
+  assert.equal(empty.data.error, 'At least one procedure is required', 'legacy text kept for an empty plan');
+  assert.equal(empty.data.code, 'NO_ITEMS');
+  const atLimit = await submit({ items: many(limit) });
+  assert.equal(atLimit.status, 201, JSON.stringify(atLimit.data));
+  const tooManyUpdate = await update('doctor', atLimit.data.plan, many(limit + 1));
+  assert.equal(tooManyUpdate.status, 400);
+  assert.equal(tooManyUpdate.data.code, 'TOO_MANY_ITEMS');
+  assert.equal(tooManyUpdate.data.limit, limit);
+});
