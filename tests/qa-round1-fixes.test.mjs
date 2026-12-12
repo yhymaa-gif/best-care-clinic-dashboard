@@ -294,3 +294,9 @@ test('اكتمال العلاج: زر يفتح رسم الأسنان بخطة ا
   assert.match(dash,/function finishPatient\(id\)\{\n  const p=patientById\(id\);if\(!p\)return;\n  pendingCompletionId=String\(id\);\n  ensureDoneChartButton\(\);/);
   assert.match(dash,/closeModal\('paymentModal'\);window\.BestCareDone\(id\)/);
 });
+
+test('مكتمل: «النافذة الكاملة» لا تُضيّع ما حُدد في رسم الأسنان، ويعود كما هو عند الرجوع للمخطط',async()=>{
+  const ui=await read('ui-v2.js');
+  assert.match(ui,/openText:\(\)=>\{if\(!current\)return;keepDone\(\);if\(todayItems\(\)\.length\)\{send\(\);return\}/);
+  assert.match(ui,/if\(kept&&kept\.patientId===String\(patientId\)&&Date\.now\(\)-kept\.at<60\*60\*1000/);
+});
