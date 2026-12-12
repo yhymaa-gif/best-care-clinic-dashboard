@@ -120,10 +120,12 @@ test('شاشة الدخول بواجهة المسودة تستخدم حقول ا
 
 test('مكتمل بتصميم المسودة: يملأ نافذة مكتمل الحالية ولا يحفظ بنفسه، والملحق فقط لما خارج الخطة الموقعة',async()=>{
   const [dashboard,script]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  assert.match(dashboard,/async prefillCompletion\(id,items,lab=null\)\{\n    const patient=patientById\(id\);if\(!patient\|\|\(VIEW_MODE!=='clinic'&&authUser\?\.role!=='admin'\)\)return/);
+  assert.match(dashboard,/async prefillCompletion\(id,items,lab=null,options=\{\}\)\{\n    const patient=patientById\(id\);if\(!patient\|\|\(VIEW_MODE!=='clinic'&&authUser\?\.role!=='admin'\)\)return/);
   assert.match(dashboard,/function paymentSelectionOutsidePlan\(\)\{[^\n]*return items\.some\(item=>!paymentPlanPrices\.prices\.has\(item\.code\)\)\}/);
   assert.doesNotMatch(script.slice(script.indexOf('const DoneLogic')),/confirmPatientCompletion|mutate\(|fetch\(/);
-  assert.match(script,/if\(!waitingRow&&snapshot\.view==='clinic'&&window\.BestCareDone\)/);
+  // قرار المالك 2026-12-12: «مكتمل» يفتح نافذة الخيارات مباشرة (لا شاشة المنجز أولًا)
+  assert.match(script,/act:\(\)=>B\.setStatus\(p\.id,waitingRow\?'arrived':'done'\),/);
+  assert.doesNotMatch(script,/if\(!waitingRow&&snapshot\.view==='clinic'&&window\.BestCareDone\)/);
 });
 
 test('البنود المحتملة: تُحفظ منفصلة في الخطة السريعة، وتصل الخطة موسومة، وتمنع المشاركة والاعتماد قبل تأكيدها',async()=>{

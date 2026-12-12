@@ -63,6 +63,8 @@ const cleanPatient=p=>({
  paymentRequired:Boolean(p?.paymentRequired),
  paymentAction:String(p?.paymentAction||'').slice(0,120),
  paymentItems:cleanPaymentItems(p?.paymentItems),
+ // المنجز المسجل مع الإكمال دون أمر دفع (قرار المالك 2026-12-12) — نفس شكل بنود الدفع
+ doneItems:cleanPaymentItems(p?.doneItems),
  paymentDiscount:String(p?.paymentDiscount||'').slice(0,120),
  paymentNote:String(p?.paymentNote||'').slice(0,120),
  paymentRequestedAt:Number(p?.paymentRequestedAt||0),

@@ -115,3 +115,12 @@ html[data-theme="dark"] body.review-page .eyebrow{color:#1d6b59!important}
 html[data-theme="dark"] body.review-page.quick-plan-page :is(.review-fold,.outputs-fold)>summary,html[data-theme="dark"] body.review-page.quick-plan-page :is(.review-fold,.outputs-fold)>summary span{color:#173b35}
 html[data-theme="dark"] body.review-page.quick-plan-page .editor-actions button:not(.approve){background:#fff;color:var(--green)}
 html[data-theme="dark"] body.review-page.quick-plan-page #openCostPlan{color:#315f85}
+/* قرار المالك 2026-12-12: ما أُنجز من الخطة */
+.review-progress{display:inline-flex;align-items:center;min-height:32px;margin:6px 0 0;padding:4px 12px;border-radius:999px;background:#fff4df;color:#7a4b06;font-weight:800}
+.review-progress.is-complete{background:#e8f6ee;color:#125c3b}
+.review-progress[hidden]{display:none}
+.flag-badge.done-badge{background:#e8f6ee;color:#125c3b;border-color:#9fd1b8}
+.flag-badge.remaining-badge{background:#fff;color:#55695f;border-color:#d5dfda}
+html[data-theme="dark"] .review-progress{background:#2a2414;color:#f3d9a4}
+html[data-theme="dark"] .review-progress.is-complete,html[data-theme="dark"] .flag-badge.done-badge{background:#14271f;color:#bfe9d1;border-color:#3f7d5d}
+html[data-theme="dark"] .flag-badge.remaining-badge{background:#1d2a24;color:#c9d6cf;border-color:#3f5a4d}

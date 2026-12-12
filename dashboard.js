@@ -2351,7 +2351,7 @@ function mergePatientVersions(remote={},local={}){
   const merged=localStamp>=remoteStamp?{...remote,...local}:{...local,...remote};
   const groups=[
     [['name','file','phone','nationalId','phoneRelationship','start','end','procedure','adminUpdatedAt'],value=>Number(value?.adminUpdatedAt||value?.recordUpdatedAt||0)],
-    [['status','statusUpdatedAt','arrivedAt','actualStartedAt','actualEndedAt','completedAt','lastCalledAt','callCount','treatmentPlanNeededAt'],value=>Math.max(Number(value?.statusUpdatedAt||0),Number(value?.arrivedAt||0),Number(value?.actualStartedAt||0),Number(value?.actualEndedAt||0),Number(value?.completedAt||0),Number(value?.lastCalledAt||0))],
+    [['status','statusUpdatedAt','arrivedAt','actualStartedAt','actualEndedAt','completedAt','lastCalledAt','callCount','treatmentPlanNeededAt','doneItems'],value=>Math.max(Number(value?.statusUpdatedAt||0),Number(value?.arrivedAt||0),Number(value?.actualStartedAt||0),Number(value?.actualEndedAt||0),Number(value?.completedAt||0),Number(value?.lastCalledAt||0))],
     [['paymentRequired','paymentAction','paymentItems','paymentDiscount','paymentNote','paymentRequestedAt','paymentAcknowledgedAt','paymentCompletedAt','paymentNotRequiredAt','paymentReceipts'],value=>Math.max(Number(value?.paymentRequestedAt||0),Number(value?.paymentAcknowledgedAt||0),Number(value?.paymentCompletedAt||0),Number(value?.paymentNotRequiredAt||0),paymentReceiptStamp(value))],
     [['treatmentPlanStatus','treatmentPlanUpdatedAt'],value=>Number(value?.treatmentPlanUpdatedAt||0)],
     [['treatmentPlanPrintedAt'],value=>Number(value?.treatmentPlanPrintedAt||0)],
@@ -4618,21 +4618,44 @@ async function continuePatientCompletionAction({patientId,createPrescription=fal
   }
   return false;
 }
-// زر داخل نافذة «اكتمال علاج المريض»: يفتح رسم الأسنان بخطة المريض لاختيار المنجز اليوم، ثم يعود هنا معبّأً
-function ensureDoneChartButton(){
-  if(!window.BestCareDone)return;
-  let button=$('doneChartBtn');
-  if(!button){
-    button=document.createElement('button');button.type='button';button.id='doneChartBtn';button.className='done-chart-btn';
-    button.addEventListener('click',()=>{const id=pendingCompletionId;if(!id)return;closeModal('paymentModal');window.BestCareDone(id)});
-    $('paymentPatientText')?.insertAdjacentElement('afterend',button);
-  }
-  button.innerHTML=`<span aria-hidden="true">🦷</span><span><strong>${lang==='en'?'Pick today’s work from the plan':'اختيار المنجز من الخطة على رسم الأسنان'}</strong><small>${lang==='en'?'Tap the tooth, then the procedure — it is added here as done':'اضغط السن ثم الإجراء — يُضاف هنا كمنجز من الخطة'}</small></span>`;
+/* قرار المالك 2026-12-12: «مكتمل» يفتح نافذة الخيارات مباشرة، ولا زر «اختيار المنجز» فيها.
+   شاشة المنجز (رسم الأسنان) تُفتح بعد اختيار الإجراء المطلوب:
+   - «يوجد أمر دفع» ← شاشة المنجز مباشرة ← زر واحد «إكمال أمر الدفع» (يملأ النافذة ثم مراجعة الإكمال والحفظ الآمن القائم).
+   - «لا توجد دفعة» / «خطة إضافية» / «يحتاج خطة» ← «هل تريد تسجيل إجراء منجز؟» نعم ← شاشة المنجز ← «تسجيل المنجز وإكمال»؛
+     لا ← الإكمال بالخيار نفسه + تنبيه داخل اللوحة للتنسيق والاستقبال «طلب الطبيب: …» (آلية updateAlert القائمة؛ لا رسائل خارجية). */
+let pendingDoneRecord=null,completionDoctorRequest=null;
+const COMPLETION_CHOICES={
+  noPayment:{input:'noPaymentRequiredCheck',ar:'لا توجد دفعة مطلوبة',en:'No payment required'},
+  planDraft:{input:'planDraftCheck',ar:'إضافة خطة علاجية إضافية',en:'Add an additional treatment plan'},
+  planNeeded:{input:'planNeededCheck',ar:'المريض يحتاج خطة علاجية',en:'Patient needs a treatment plan'}
+};
+function completionChoiceLabel(key){const choice=COMPLETION_CHOICES[key];return choice?(lang==='en'?choice.en:choice.ar):''}
+function hideDoneAsk(){const panel=$('doneAskPanel');if(panel){panel.hidden=true;panel.innerHTML=''}}
+function openDoneScreen(mode,choice=''){
+  const id=pendingCompletionId;if(!id||typeof window.BestCareDone!=='function')return false;
+  window.BestCareDone(id,{mode,choice,choiceLabel:completionChoiceLabel(choice)});return true;
+}
+function askRecordDone(choice){
+  const id=pendingCompletionId,input=$(COMPLETION_CHOICES[choice]?.input);if(!id||!input)return;
+  let panel=$('doneAskPanel');
+  if(!panel){panel=document.createElement('div');panel.id='doneAskPanel';panel.className='done-ask-panel';panel.setAttribute('role','group');$('paymentPatientText')?.insertAdjacentElement('afterend',panel)}
+  const en=lang==='en';
+  panel.innerHTML=`<strong id="doneAskTitle">${escapeHtml(en?'Do you want to record a completed procedure?':'هل تريد تسجيل إجراء منجز؟')}</strong><small>${escapeHtml(completionChoiceLabel(choice))}</small><div class="done-ask-actions"><button type="button" class="primary" data-done-ask="yes">${escapeHtml(en?'Yes — open the chart':'نعم — فتح شاشة المنجز')}</button><button type="button" data-done-ask="no">${escapeHtml(en?'No — complete and notify coordination':'لا — إكمال وتنبيه التنسيق')}</button></div>`;
+  panel.setAttribute('aria-labelledby','doneAskTitle');panel.hidden=false;panel.dataset.choice=choice;panel.dataset.patientId=String(id);
+  panel.querySelector('[data-done-ask="yes"]')?.focus();
+}
+async function answerRecordDone(answer){
+  const panel=$('doneAskPanel');if(!panel||panel.hidden)return;
+  const choice=panel.dataset.choice,id=panel.dataset.patientId;if(!choice||id!==String(pendingCompletionId))return hideDoneAsk();
+  hideDoneAsk();
+  if(answer==='yes'){completionDoctorRequest=null;openDoneScreen('record',choice);return}
+  completionDoctorRequest={patientId:String(id),choice,label:completionChoiceLabel(choice)};pendingDoneRecord=null;
+  await confirmPatientCompletion();
 }
 function finishPatient(id){
   const p=patientById(id);if(!p)return;
   pendingCompletionId=String(id);
-  ensureDoneChartButton();
+  pendingDoneRecord=null;completionDoctorRequest=null;hideDoneAsk();
   renderCompletionSyncRetry();
   $('paymentPatientText').textContent=lang==='en'?`Complete ${firstName(p.name)} and choose the required next actions.`:`اكتمل علاج ${firstName(p.name)} — اختر ما يلزم بعد الإكمال.`;
   $('paymentRequiredCheck').checked=false;
@@ -4661,8 +4684,8 @@ function openMissingPaymentOrder(id){
   const p=patientById(id);
   if(!p||!paymentMissingAfterCompletion(p))return;
   pendingCompletionId=String(id);
+  pendingDoneRecord=null;completionDoctorRequest=null;hideDoneAsk();
   renderCompletionSyncRetry();
-  ensureDoneChartButton();
   $('paymentPatientText').textContent=lang==='en'?`Complete the remaining payment for ${firstName(p.name)}.`:`استكمل دفع المبلغ المتبقي على المريض ${firstName(p.name)}.`;
   $('paymentRequiredCheck').checked=true;
   $('noPaymentRequiredCheck').checked=false;
@@ -4841,7 +4864,13 @@ async function confirmPatientCompletion(){
   const paymentAction=paymentRequired?paymentItemsSummary(selection.items,selection.discount,selection.note).slice(0,120):'';
   const paymentRequestedAt=paymentRequired?Date.now():0;
   const paymentPlanVatConfirmed=Boolean($('paymentPlanVatConfirmedCheck')?.checked);
-  if(!await reviewCompletionChoices(p,completionReviewRows({paymentRequired,noPaymentRequired,selection,autoPaymentPlan,manualPlanDraft,planNeeded,createPrescription,createLabOrder,openRecommendation})))return;
+  // المنجز المسجل بلا أمر دفع (من شاشة المنجز) وطلب الطبيب للتنسيق — لهذا المريض فقط
+  const doneRecord=!paymentRequired&&pendingDoneRecord?.patientId===String(p.id)?pendingDoneRecord.items:[];
+  const doctorRequest=!paymentRequired&&completionDoctorRequest?.patientId===String(p.id)?completionDoctorRequest:null;
+  const reviewRows=completionReviewRows({paymentRequired,noPaymentRequired,selection,autoPaymentPlan,manualPlanDraft,planNeeded,createPrescription,createLabOrder,openRecommendation});
+  if(doneRecord.length)reviewRows.unshift({icon:'🦷',title:lang==='en'?'Completed procedures recorded':'إجراءات منجزة مسجلة',procedures:doneRecord.map(item=>({name:`${procedureDisplayName(item.name,item.code)}${item.teeth?.length?` (${item.teeth.join(lang==='en'?', ':'، ')})`:''}`,quantity:item.quantity,free:item.free}))});
+  if(doctorRequest)reviewRows.push({icon:'🔔',title:lang==='en'?`Coordination and reception will be notified: ${doctorRequest.label}`:`سيصل تنبيه للتنسيق والاستقبال: ${doctorRequest.label}`});
+  if(!await reviewCompletionChoices(p,reviewRows))return;
   // A sync may have replaced the patient object while the review was open.
   p=patientById(pendingCompletionId);if(!p)return;
   const confirmButton=$('confirmCompletionBtn');
@@ -4873,6 +4902,8 @@ async function confirmPatientCompletion(){
     p.paymentCompletedAt=0;
     p.paymentNotRequiredAt=noPaymentRequired?Date.now():0;
     p.treatmentPlanNeededAt=planNeeded?Date.now():0;
+    // المنجز المسجل دون أمر دفع: يدخل سجل الزيارة (يظهر «منجز» في الخطة وشاشة المنجز لاحقًا)
+    p.doneItems=doneRecord.length?doneRecord.map(item=>({code:String(item.code||'other'),name:String(item.name||''),quantity:Math.max(1,Number(item.quantity||1)),free:Boolean(item.free),teeth:(Array.isArray(item.teeth)?item.teeth:[]).map(String).filter(tooth=>/^[1-4][1-8]$/.test(tooth))})):[];
     if(manualPlanDraft&&!hadExistingPlan){
       p.treatmentPlanStatus='draft';
       p.treatmentPlanUpdatedAt=Date.now();
@@ -4887,9 +4918,12 @@ async function confirmPatientCompletion(){
       p.paymentMissingAlertAt=Date.now();
       updateAlert={active:true,message:lang==='en'?`Treatment completed for ${firstName(p.name)} — administration must collect the remaining balance.`:`اكتمل علاج المريض ${firstName(p.name)} — يلزم الإدارة تحصيل المبلغ المتبقي عليه.`,updatedAt:Date.now(),kind:'payment-missing'};
     }
+    // «لا» على «هل تريد تسجيل إجراء منجز؟»: تنبيه للتنسيق والاستقبال بطلب الطبيب (نفس قناة التنبيه داخل اللوحة)
+    if(doctorRequest)updateAlert={active:true,message:lang==='en'?`Dentist request: ${doctorRequest.label} — ${firstName(p.name)}`:`طلب الطبيب: ${doctorRequest.label} — ${firstName(p.name)}`,updatedAt:Date.now(),kind:'doctor-request'};
     });
     // اكتمل محليًا: تُنسى تحديدات رسم الأسنان لهذا المريض، فما أُرسل يظهر «أُرسل اليوم» عند إعادة الفتح ولا يُرسل مرتين
     window.dispatchEvent(new CustomEvent('bestcare:completion-saved',{detail:{patientId:String(p.id)}}));
+    pendingDoneRecord=null;completionDoctorRequest=null;
     // Persist the completion and the administration alert immediately, and do not
     // announce success (or start side requests) until the server accepted it.
     const completionVersion=sync.localVersion;
@@ -5501,7 +5535,7 @@ window.BestCareBridge=Object.freeze({
     const patient=patientById(id);if(!patient)return null;
     const identity=patientWithDirectoryIdentity(patient),file=String(identity.file||'').trim(),record=treatmentPlanRecord(patient);
     // ما أُرسل اليوم لهذا المريض (من سجل اليوم نفسه): يظهر «أُرسل اليوم» ولا يُعاد تعبئته في أمر دفع جديد
-    const sentToday=(Number(patient.paymentRequestedAt||0)>0&&Array.isArray(patient.paymentItems)?patient.paymentItems:[]).map(entry=>({code:String(entry?.code||''),name:String(entry?.name||''),teeth:(Array.isArray(entry?.teeth)?entry.teeth:[]).map(String),quantity:Math.max(1,Number(entry?.quantity||1))})).filter(entry=>entry.code&&entry.code!=='other');
+    const sentToday=[...(Number(patient.paymentRequestedAt||0)>0&&Array.isArray(patient.paymentItems)?patient.paymentItems:[]),...(Array.isArray(patient.doneItems)?patient.doneItems:[])].map(entry=>({code:String(entry?.code||''),name:String(entry?.name||''),teeth:(Array.isArray(entry?.teeth)?entry.teeth:[]).map(String),quantity:Math.max(1,Number(entry?.quantity||1))})).filter(entry=>entry.code&&entry.code!=='other');
     const result={patientId:String(patient.id),name:String(identity.name||patient.name||''),file:isZeroFileNumber(file)?'':file,doctor:[currentClinic?.doctorName,currentClinic?.name].filter(Boolean).join(' · '),plan:null,history:[],sentToday,pendingSync:completionAwaitingSync(patient.id),catalogIds:paymentProcedureCatalog().map(item=>String(item.id)),catalog:paymentProcedureCatalog().map(item=>({id:item.id,name:String(item.name||'')})),errors:[]};
     loadPaymentPlanPrices(patient);
     const tasks=[];
@@ -5514,7 +5548,8 @@ window.BestCareBridge=Object.freeze({
     if(result.file)tasks.push((async()=>{
       const response=await request(`${PATIENT_PROFILE_API}?${new URLSearchParams({type:'file',value:result.file,clinic:ACTIVE_CLINIC_ID}).toString()}`,{},25000),data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error('history');
-      result.history=(Array.isArray(data.appointments)?data.appointments:[]).filter(item=>String(item.id)!==String(patient.id)||item.date!==selectedDate).flatMap(item=>(Array.isArray(item.paymentItems)?item.paymentItems:[]).map(entry=>({date:String(item.date||''),code:String(entry.code||''),teeth:Array.isArray(entry.teeth)?entry.teeth.map(String):[]})));
+      // المنجز سابقًا = أوامر الدفع + المنجز المسجل بلا دفعة (doneItems) في زيارات المريض نفسه (برقم الملف)
+      result.history=(Array.isArray(data.appointments)?data.appointments:[]).filter(item=>String(item.id)!==String(patient.id)||item.date!==selectedDate).flatMap(item=>[...(Array.isArray(item.paymentItems)?item.paymentItems:[]),...(Array.isArray(item.doneItems)?item.doneItems:[])].map(entry=>({date:String(item.date||''),code:String(entry.code||''),teeth:Array.isArray(entry.teeth)?entry.teeth.map(String):[]})));
     })().catch(()=>result.errors.push('history')));
     await Promise.all(tasks);
     // لا توجد خطة مسعّرة مرتبطة؟ نعرض آخر خطة سريعة للمريض (برقم الملف فقط) لتظهر أسنانها المخططة تلقائيًا على الرسم
@@ -5543,11 +5578,14 @@ window.BestCareBridge=Object.freeze({
   labOptions(){const labs=[...($('labNameSelect')?.options||[])].map(o=>o.value).filter(v=>v&&v!=='other');let last='';try{last=localStorage.getItem(LAST_LAB_KEY)||''}catch{}return{labs,last,works:labWorkTypesByUsage().map(v=>({value:v,label:lang==='en'?(LAB_WORK_EN[v]||v):v})),suggest:items=>labWorkTypeFromPaymentItems(items||[])}},
   requiresLab(item){return paymentItemRequiresLab(item||{})},
   procedureName(name,code=''){return procedureDisplayName(name,code)},
-  async prefillCompletion(id,items,lab=null){
+  async prefillCompletion(id,items,lab=null,options={}){
     const patient=patientById(id);if(!patient||(VIEW_MODE!=='clinic'&&authUser?.role!=='admin'))return {ok:false,missing:[]};
     pendingLabPrefill=lab&&(lab.name||lab.work||lab.material||lab.shade||lab.sentNow||lab.followUpDays)?{patientId:String(id),...lab}:null;
+    // نافذة الخيارات مفتوحة لهذا المريض (المسار الجديد): لا تُعاد تهيئتها فتبقى اختيارات الطبيب الأخرى (وصفة…)
+    const modalOpen=$('paymentModal')?.classList.contains('open')&&String(pendingCompletionId)===String(id);
     // الإدارة تستكمل أمر دفع ناقص بنافذتها الخاصة؛ غير ذلك نافذة «مكتمل» المعتادة
-    if(VIEW_MODE==='admin'&&paymentMissingAfterCompletion(patient))openMissingPaymentOrder(id);else finishPatient(id);
+    if(!modalOpen){if(VIEW_MODE==='admin'&&paymentMissingAfterCompletion(patient))openMissingPaymentOrder(id);else finishPatient(id)}
+    pendingDoneRecord=null;completionDoctorRequest=null;hideDoneAsk();
     const required=$('paymentRequiredCheck');required.checked=true;required.dispatchEvent(new Event('change',{bubbles:true}));
     await refreshTreatmentCatalog({}).catch(()=>{});await paymentPlanPricesReady();renderPaymentProcedureOptions(true);
     const catalog=new Set(paymentProcedureCatalog().map(item=>item.id)),missing=[],merged=new Map();
@@ -5582,7 +5620,23 @@ window.BestCareBridge=Object.freeze({
     renderPaymentRowTeeth();renderPaymentToothBar();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement();
     const selection=collectPaymentItems().items||[];
     if(selection.some(paymentItemRequiresLab)&&!patientLabCases(patient).length&&$('labOrderCheck')){$('labOrderCheck').checked=true;$('labOrderCheck').dispatchEvent(new Event('change',{bubbles:true}))}
+    // زر واحد في شاشة المنجز: بعد التعبئة تُفتح مراجعة الإكمال مباشرة، والحفظ الآمن القائم (لا نجاح قبل قبول الخادم)
+    if(options?.complete)await confirmPatientCompletion();
     return {ok:true,missing:[],mappedToOther:missing};
+  },
+  /* المنجز بلا أمر دفع (لا توجد دفعة / خطة إضافية / يحتاج خطة): يُسجَّل مع الإكمال بالخيار نفسه */
+  async recordDone(id,items){
+    const patient=patientById(id);if(!patient||String(pendingCompletionId)!==String(id)||!$('paymentModal')?.classList.contains('open'))return {ok:false};
+    const clean=(Array.isArray(items)?items:[]).filter(item=>item&&item.code).slice(0,10).map(item=>({code:String(item.code).slice(0,40),name:String(item.name||'').slice(0,100),quantity:Math.max(1,Math.min(99,Number(item.quantity||1))),free:Boolean(item.free),teeth:(Array.isArray(item.teeth)?item.teeth:[]).map(String).filter(tooth=>/^[1-4][1-8]$/.test(tooth))}));
+    pendingDoneRecord=clean.length?{patientId:String(id),items:clean}:null;completionDoctorRequest=null;
+    await confirmPatientCompletion();
+    return {ok:true};
+  },
+  /* هوية المريض لشاشة المنجز فورًا (قبل تحميل الخطة) — لا تبقى الحقول فارغة */
+  completionIdentity(id){
+    const patient=patientById(id);if(!patient)return null;
+    const identity=patientWithDirectoryIdentity(patient),file=String(identity.file||'').trim();
+    return {name:String(identity.name||patient.name||''),file:isZeroFileNumber(file)?'':file,doctor:[currentClinic?.doctorName,currentClinic?.name].filter(Boolean).join(' · ')};
   },
   /* الدخول برمز التحقق (جوال أو بريد) بالمسار القائم request-otp / verify-otp */
   async requestLoginCode(username,contact){
@@ -7565,6 +7619,10 @@ document.addEventListener('keydown',event=>{
 });
 document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>closeModal(button.dataset.close)));
 document.querySelectorAll('.modal').forEach(modal=>modal.addEventListener('click',event=>{if(event.target===modal&&modal.id!=='roleModal')closeModal(modal.id)}));
+/* بعد اختيار الإجراء المطلوب فقط (نقرة المستخدم، لا التعبئة البرمجية): شاشة المنجز أو سؤال «هل تريد تسجيل إجراء منجز؟» */
+$('paymentRequiredCheck').addEventListener('change',event=>{if(event.isTrusted&&$('paymentRequiredCheck').checked){hideDoneAsk();completionDoctorRequest=null;pendingDoneRecord=null;openDoneScreen('payment')}});
+Object.entries(COMPLETION_CHOICES).forEach(([key,choice])=>{document.addEventListener('change',event=>{if(event.target?.id!==choice.input||!event.isTrusted)return;if(event.target.checked)askRecordDone(key);else if($('doneAskPanel')?.dataset.choice===key)hideDoneAsk()})});
+document.addEventListener('click',event=>{const button=event.target.closest?.('[data-done-ask]');if(button)answerRecordDone(button.dataset.doneAsk)});
 $('paymentRequiredCheck').addEventListener('change',()=>{if($('paymentRequiredCheck').checked)$('noPaymentRequiredCheck').checked=false;$('paymentActionField').hidden=!$('paymentRequiredCheck').checked;if($('paymentRequiredCheck').checked&&!$('paymentProcedureList').children.length)renderPaymentProcedureOptions();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
 $('noPaymentRequiredCheck').addEventListener('change',()=>{if($('noPaymentRequiredCheck').checked){$('paymentRequiredCheck').checked=false;$('paymentActionField').hidden=true}syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
 $('paymentProcedureList').addEventListener('change',event=>{const select=event.target.closest('input[data-payment-select]');if(!select)return;const id=select.dataset.paymentSelect;if(select.checked)attachSelectedTeeth(id);else if(paymentTeethByProcedure.delete(id)){renderPaymentRowTeeth();renderPaymentToothBar()}});

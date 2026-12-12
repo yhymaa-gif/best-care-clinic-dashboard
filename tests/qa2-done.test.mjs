@@ -72,7 +72,7 @@ test('QA2-1: صف المريض يعرض «⏳ بانتظار المزامنة» 
 
 test('QA2-2: ما أُرسل اليوم يظهر منجزًا «أُرسل اليوم» ولا يُعاد تعبئته',async()=>{
   const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  assert.match(dash,/const sentToday=\(Number\(patient\.paymentRequestedAt\|\|0\)>0&&Array\.isArray\(patient\.paymentItems\)/);
+  assert.match(dash,/const sentToday=\[\.\.\.\(Number\(patient\.paymentRequestedAt\|\|0\)>0&&Array\.isArray\(patient\.paymentItems\)\?patient\.paymentItems:\[\]\),\.\.\.\(Array\.isArray\(patient\.doneItems\)\?patient\.doneItems:\[\]\)\]/);
   const code=between(ui,'  function linesFrom(ctx){','  function todayItems(){');
   const ctx=vm.createContext({NAMES:{'root-canal':'علاج عصب','cosmetic-filling':'حشوة تجميلية'},PHASE:{initial:1,implant:2,prosthetic:3},L:(a)=>a,toothNumbers:t=>t.map(Number).filter(n=>n>=11&&n<=48)});
   vm.runInContext(code,ctx);
@@ -138,7 +138,7 @@ test('QA2-8: تذكير المتابعة في طلب المعمل السريع �
 
 test('QA2-10: إجراء المخطط غير الموجود في قائمة الدفع يُنقل إلى «إجراء آخر» بدل إسقاطه',async()=>{
   const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  const prefill=between(dash,'  async prefillCompletion(id,items,lab=null){','  /* الدخول برمز التحقق');
+  const prefill=between(dash,'  async prefillCompletion(id,items,lab=null,options={}){','  /* المنجز بلا أمر دفع');
   assert.match(prefill,/otherCheck\.checked=true;otherCheck\.dispatchEvent/);
   assert.match(prefill,/\$\('paymentOtherInput'\)\.value=text;/);
   assert.match(prefill,/return \{ok:true,missing:\[\],mappedToOther:missing\};/);
@@ -160,10 +160,10 @@ test('QA2-11: لا تظهر مرحلة فارغة، والسن المنجزة ك
   assert.equal(out.lower[0].cls,'tb alldone');assert.equal(out.lower[1].cls,'tb');
 });
 
-test('QA2-12: زر «اختيار المنجز من الخطة» متاح في نافذة الإدارة لاستكمال الدفع',async()=>{
+test('QA2-12 (قرار المالك 2026-12-12): لا زر «اختيار المنجز» في نافذة الإدارة؛ استكمال الدفع بالمسار القائم',async()=>{
   const dash=await read('dashboard.js');
-  assert.match(between(dash,'function openMissingPaymentOrder(id){','function completionReviewProceduresMarkup('),/ensureDoneChartButton\(\);/);
-  assert.match(dash,/if\(VIEW_MODE==='admin'&&paymentMissingAfterCompletion\(patient\)\)openMissingPaymentOrder\(id\);else finishPatient\(id\);/);
+  assert.doesNotMatch(between(dash,'function openMissingPaymentOrder(id){','function completionReviewProceduresMarkup('),/ensureDoneChartButton|BestCareDone/);
+  assert.match(dash,/if\(!modalOpen\)\{if\(VIEW_MODE==='admin'&&paymentMissingAfterCompletion\(patient\)\)openMissingPaymentOrder\(id\);else finishPatient\(id\)\}/);
 });
 
 test('QA2 ميزة (مبسّطة 2026-12-12): الخطة المسعّرة من خطة سريعة تنتظر اعتماد الإدارة فقط — نفس قاعدة الخادم',async()=>{

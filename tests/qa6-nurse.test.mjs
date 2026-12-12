@@ -68,8 +68,8 @@ test('QA6-2: نص لافتة خطة اليوم حسب الحالة: المعتم
   const adminApproved = new Function('planState', `${layer.match(/const pendingApproved=\(\)=>[^\n]*;/)[0]}${layer.match(/const pendingAdminApproved=\(\)=>[^\n]*;/)[0]}return pendingAdminApproved();`);
   assert.equal(adminApproved({ pendingPlan: { status: 'approved', approvedVia: 'administration' } }), true);
   assert.equal(adminApproved({ pendingPlan: { status: 'approved' } }), false, 'an optional clinic sign-off is not administration approval');
-  assert.match(post, /pendingAdminApproved\(\)\?L\('✓ اعتمدتها الإدارة — خطة اليوم لهذا المريض · فتح للعرض','✓ Approved by administration — today’s plan for this patient · open to view'\):pendingApproved\(\)\?L\('⏳ أُرسلت — بانتظار اعتماد الإدارة · فتح للعرض'/);
-  assert.match(post, /L\('⏳ أُرسلت — بانتظار اعتماد الإدارة · فتح وتعديل','⏳ Sent — awaiting administration approval · open and edit'\)/);
+  assert.match(post, /pendingAdminApproved\(\)\?L\('✓ اعتمدتها الإدارة — خطة اليوم لهذا المريض · فتح للعرض','✓ Approved by administration — today’s plan for this patient · open to view'\):pendingApproved\(\)\?L\('⏳ أُرسلت للتنسيق — بانتظار اعتماد الإدارة · فتح للعرض'/);
+  assert.match(post, /L\('⏳ أُرسلت للتنسيق — بانتظار اعتماد الإدارة · فتح وتعديل','⏳ Sent to coordination — awaiting administration approval · open and edit'\)/);
   assert.doesNotMatch(post, /الطبيب|dentist/);
   assert.match(post, /slots\.pending\.classList\.toggle\('is-approved',Boolean\(pending\)&&pendingAdminApproved\(\)\)/);
   const send = between(layer, 'function send(){', '\nconst textOf');

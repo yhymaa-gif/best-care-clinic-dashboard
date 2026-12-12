@@ -14,7 +14,7 @@ const [dash, ui, uiCss, reviewJs, reviewCss, planJs, planHtml, centerJs, shareJs
 const T = JSON.parse(templatesSrc.slice(templatesSrc.indexOf('(') + 1, templatesSrc.lastIndexOf(')')));
 
 test('QA3-1: لوحة المعمل تُبنى بعد استعادة الاختيار المحفوظ في «مكتمل»', () => {
-  const open = between(ui, 'window.BestCareDone=async patientId=>{', '\n  };');
+  const open = between(ui, 'window.BestCareDone=async(patientId,options={})=>{', '\n  };');
   const restore = open.indexOf('lines:kept.lines'), lab = open.indexOf('renderLab();', restore);
   assert.ok(restore > 0 && lab > restore, 'renderLab() runs after the kept selection is restored');
 });

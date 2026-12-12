@@ -252,3 +252,14 @@ html[data-theme="dark"] body.ui-v2 .v2-root .v2g-deskhead h1{color:#173d30}
 body.ui-v2.desk-reception .v2-quickadd-btn{background:linear-gradient(135deg,#176344,#157a4b)}
 body.ui-v2.desk-reception .v2-quickadd-btn :is(span,small){color:#fff}
 body.ui-v2.desk-reception .v2-quickadd-btn small{opacity:1}
+/* قرار المالك 2026-12-12: «هل تريد تسجيل إجراء منجز؟» داخل نافذة «اكتمال علاج المريض» */
+.done-ask-panel{display:grid;gap:8px;margin:10px 0;padding:12px 14px;border:1.5px solid #176344;border-radius:14px;background:#e8f6ee;color:#173d30}
+.done-ask-panel[hidden]{display:none}
+.done-ask-panel small{color:#3c5a4c;font-weight:700}
+.done-ask-actions{display:flex;flex-wrap:wrap;gap:8px}
+.done-ask-actions button{flex:1 1 160px;min-height:44px;padding:0 14px;border:1.5px solid #176344;border-radius:12px;background:#fff;color:#176344;font:inherit;font-weight:800;cursor:pointer}
+.done-ask-actions button.primary{background:#176344;color:#fff}
+html[data-theme="dark"] .done-ask-panel{background:#14271f;color:#e3f3ea;border-color:#3f7d5d}
+html[data-theme="dark"] .done-ask-panel small{color:#bfe9d1}
+html[data-theme="dark"] .done-ask-actions button{background:#0f1f18;color:#bfe9d1;border-color:#3f7d5d}
+html[data-theme="dark"] .done-ask-actions button.primary{background:#2c8a5f;color:#fff}

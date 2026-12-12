@@ -212,6 +212,12 @@ function communicationPayload(matches) {
   };
 }
 
+const profileItems = items => (Array.isArray(items) ? items : []).slice(0, 100).map(entry => ({
+  code: cleanText(entry?.code, 50), name: cleanText(entry?.name, 160), free: Boolean(entry?.free),
+  teeth: (Array.isArray(entry?.teeth) ? entry.teeth : []).map(value => String(value ?? '').trim()).filter(value => /^[1-4][1-8]$/.test(value)).slice(0, 32),
+  quantity: Number.isFinite(Number(entry?.quantity)) && Number(entry.quantity) > 0 ? Math.min(99, Number(entry.quantity)) : null
+}));
+
 function profilePayload(patient, dayMatches, plans, labs, communications = [], prescriptions = [], directoryRecord = null, quickPlans = []) {
   const appointments = dayMatches.flatMap(day => day.matches.map(item => ({
     id: cleanText(item.id, 100), clinicId: day.clinicId, date: day.date, start: cleanText(item.start, 8), end: cleanText(item.end, 8),
@@ -219,11 +225,9 @@ function profilePayload(patient, dayMatches, plans, labs, communications = [], p
     paymentRequired: Boolean(item.paymentRequired), paymentAction: cleanText(item.paymentAction, 180), paymentRequestedAt: Number(item.paymentRequestedAt || 0),
     paymentAcknowledgedAt: Number(item.paymentAcknowledgedAt || 0), paymentCompletedAt: Number(item.paymentCompletedAt || 0), paymentNotRequiredAt: Number(item.paymentNotRequiredAt || 0),
     arrivedAt: Number(item.arrivedAt || 0), actualStartedAt: Number(item.actualStartedAt || 0), completedAt: Number(item.completedAt || 0),
-    paymentItems: (Array.isArray(item.paymentItems) ? item.paymentItems : []).slice(0, 100).map(entry => ({
-      code: cleanText(entry?.code, 50), name: cleanText(entry?.name, 160), free: Boolean(entry?.free),
-      teeth: (Array.isArray(entry?.teeth) ? entry.teeth : []).map(value => String(value ?? '').trim()).filter(value => /^[1-4][1-8]$/.test(value)).slice(0, 32),
-      quantity: Number.isFinite(Number(entry?.quantity)) && Number(entry.quantity) > 0 ? Math.min(99, Number(entry.quantity)) : null
-    })),
+    paymentItems: profileItems(item.paymentItems),
+    // Completed work recorded without a payment order (owner decision 2026-12-12); same shape.
+    doneItems: profileItems(item.doneItems),
     treatmentPlanStatus: cleanText(item.treatmentPlanStatus, 30), updatedAt: Number(day.state?.updatedAt || 0)
   }))).sort((left, right) => `${right.date} ${right.start}`.localeCompare(`${left.date} ${left.start}`));
   const planItems = plans.map(({ canonical, record }) => ({ canonical, ...record }));

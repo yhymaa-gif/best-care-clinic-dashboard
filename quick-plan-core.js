@@ -308,3 +308,29 @@ export function generateWhatsAppText(items, numberingSystem = 'universal', { app
   const body = `Treatment Plan\nTooth numbering: ${numberingLabel(numberingSystem)}\n${sections}`;
   return approved ? body : `${DRAFT_NOTICE}\n\n${body}`;
 }
+
+// قرار المالك 2026-12-12: تقدم الخطة السريعة يُشتق للعرض فقط (بلا كتابة) من المنجز المسجل في زيارات المريض نفسه
+// (أوامر الدفع paymentItems والمنجز بلا دفعة doneItems)، منذ يوم إنشاء الخطة. البند منجز إذا سُجّل الإجراء نفسه
+// (procedureId = code) على السن نفسه؛ بند الفك الكامل (UPPER/LOWER/FULL) يكفيه تسجيل الإجراء. كل تسجيل يُحتسب لبند واحد.
+// visits: [{ date: 'YYYY-MM-DD', entries: [{ code, teeth: [] }] }]
+export function quickPlanProgress(items, visits, { sinceDate = '' } = {}) {
+  const pool = [];
+  (Array.isArray(visits) ? visits : [])
+    .filter(visit => /^\d{4}-\d{2}-\d{2}$/.test(String(visit?.date || '')) && (!sinceDate || String(visit.date) >= sinceDate))
+    .sort((left, right) => String(left.date).localeCompare(String(right.date)))
+    .forEach(visit => (Array.isArray(visit.entries) ? visit.entries : []).forEach(entry => {
+      const code = String(entry?.code || '');
+      if (!code) return;
+      const teeth = (Array.isArray(entry?.teeth) ? entry.teeth : []).map(String).filter(tooth => /^[1-4][1-8]$/.test(tooth));
+      if (teeth.length) teeth.forEach(tooth => pool.push({ code, tooth, date: visit.date, used: false }));
+      else pool.push({ code, tooth: '', date: visit.date, used: false });
+    }));
+  const result = (Array.isArray(items) ? items : []).map(item => {
+    const code = String(item?.procedureId || item?.code || ''), tooth = String(item?.toothNumber || '');
+    const toothed = /^[1-4][1-8]$/.test(tooth);
+    const hit = pool.find(entry => !entry.used && entry.code === code && (toothed ? entry.tooth === tooth : true));
+    if (hit) hit.used = true;
+    return { done: Boolean(hit), date: hit ? hit.date : '' };
+  });
+  return { items: result, done: result.filter(entry => entry.done).length, total: result.length };
+}
