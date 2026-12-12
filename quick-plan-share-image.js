@@ -85,6 +85,8 @@ export async function renderPlanImage({ patientName = '', date = '', doctor = ''
   return canvas;
 }
 
+export const __test = { layoutBody, wrap };
+
 export async function sharePlanImage(data) {
   const canvas = await renderPlanImage(data);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));

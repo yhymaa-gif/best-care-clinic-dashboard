@@ -389,7 +389,7 @@
         const response=await fetch(url,{credentials:'include',cache:'no-store'});
         if(!response.ok)return null;
         const data=await response.json();
-        return data.exists?{plan:data.plan,carriedForward:Boolean(data.carriedForward)}:null;
+        return data.exists?{plan:data.plan,carriedForward:Boolean(data.carriedForward),revision:Number(data.revision||0)}:null;
       }catch{return null}
     }
     async function loadProcedureCatalog(rerender=false,force=false){
@@ -628,6 +628,47 @@
       const pct=totals.total?Math.round(totals.done/totals.total*100):0;
       box.innerHTML=`<div><strong>${tr('المنجز والمتبقي','Done and remaining')}</strong><small>${tr(`من زيارات «مكتمل» منذ ${planProgressDate()||'تاريخ الخطة'}`,`From completed visits since ${planProgressDate()||'the plan date'}`)}</small></div><b>${tr(`أُنجز ${totals.done} من ${totals.total}`,`${totals.done} of ${totals.total} done`)}</b><span class="plan-progress-bar"><span style="width:${pct}%"></span></span>`;
     }
+    // الأسنان ونطاق الفك تحت كل إجراء — للعرض فقط (QA2 #19)
+    const JAW_SCOPE_TEXT={UPPER:['الفك العلوي','Upper arch'],LOWER:['الفك السفلي','Lower arch'],FULL:['كامل الفم','Full mouth']};
+    function itemTeethText(item){
+      const teeth=(Array.isArray(item?.teeth)?item.teeth:[]).map(String).filter(Boolean);
+      const scopes=(Array.isArray(item?.scopes)?item.scopes:[]).filter(scope=>JAW_SCOPE_TEXT[scope]).map(scope=>JAW_SCOPE_TEXT[scope][uiLang==='en'?1:0]);
+      const parts=[];
+      if(teeth.length)parts.push(uiLang==='en'?`${teeth.length>1?'Teeth':'Tooth'} ${teeth.map(tooth=>`#${tooth}`).join(', ')}`:`${teeth.length>1?'الأسنان':'السن'} ${teeth.join('، ')}`);
+      if(scopes.length)parts.push(scopes.join(uiLang==='en'?', ':'، '));
+      return parts.join(' · ');
+    }
+    // اعتماد الإدارة وتأكيد موافقة المريض للخطة المولّدة من الخطة السريعة (QA2، قرار المالك)
+    const ADMIN_APPROVAL_API='/api/treatment-plan-admin-approval';
+    function patientConsentConfirmed(meta=state?.meta||{}){return meta.status==='approved_signed'&&['patient_link','in_clinic','admin_verified'].includes(meta.consentMethod)&&Boolean(meta.consentEvidenceId)&&Number(meta.patientAcceptedAt||0)>0}
+    function renderAdminApproval(){
+      const box=$('adminApprovalBanner');if(!box)return;
+      const meta=state?.meta||{},tracked=meta.sourceType==='quick_plan'&&['pending','approved'].includes(meta.adminApprovalStatus);
+      const adminDone=meta.adminApprovalStatus==='approved',consentDone=patientConsentConfirmed(meta);
+      if(!tracked||meta.status==='cancelled'||(adminDone&&consentDone)){box.hidden=true;box.innerHTML='';return}
+      const admin=workflowRole()==='admin'&&currentUser?.role==='admin';
+      const chip=(done,ar,en)=>`<span class="approval-chip ${done?'done':'pending'}">${done?'✓':'⏳'} ${tr(ar,en)}</span>`;
+      const consentHint=meta.status==='submitted'?tr('أرسل رابط التوقيع للمريض، أو أكّد موافقته الحضورية هنا.','Send the signature link, or confirm in-person consent here.'):tr('بعد الحفظ والتجهيز للتوقيع: رابط توقيع المريض أو تأكيد الإدارة.','After saving and preparing for signature: the patient signature link or administration confirmation.');
+      box.innerHTML=`<strong>${tr('بانتظار اعتماد الإدارة وتأكيد موافقة المريض','Awaiting administration approval and patient consent confirmation')}</strong><div class="approval-chips">${chip(adminDone,adminDone?`اعتمدتها الإدارة${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`:'اعتماد الإدارة: معلّق',adminDone?`Approved by administration${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`:'Administration approval: pending')}${chip(consentDone,consentDone?'موافقة المريض مؤكدة':'موافقة المريض: لم تُؤكد بعد',consentDone?'Patient consent confirmed':'Patient consent: not confirmed yet')}</div><small>${escapeHtml(consentHint)}</small>${admin?`<div class="approval-actions">${adminDone?'':`<button type="button" id="adminApproveBtn">${tr('اعتماد الإدارة','Approve (administration)')}</button>`}${consentDone?'':`<button type="button" id="adminConsentBtn" ${meta.status==='submitted'?'':'disabled'}>${tr('تأكيد موافقة المريض','Confirm patient consent')}</button>`}</div>`:''}`;
+      box.hidden=false;
+    }
+    async function adminApprovalAction(action){
+      const body={action,clinicId,patientId,date:appointmentDate,planNo:state.meta.planNo};
+      if(action==='approve'&&!confirm(tr('اعتماد هذه الخطة المسعّرة من الإدارة؟ أي تعديل لاحق على الإجراءات من غير الإدارة يعيدها للاعتماد.','Approve this costed plan as administration? Later procedure edits by non-administration re-open approval.')))return;
+      if(action==='confirm_consent'){
+        const signerName=prompt(tr('اسم المريض أو الوصي الذي وافق:','Name of the consenting patient or guardian:'),state.signatures?.signerName||state.patient?.fullName||'');if(signerName===null)return;
+        const note=prompt(tr('كيف تأكدت الإدارة من موافقة المريض؟ (مثال: حضوريًا بعد شرح الخطة)','How did administration confirm the consent? (e.g. in person after explaining the plan)'),'');if(note===null)return;
+        Object.assign(body,{signerName,note});
+      }
+      try{
+        if(hasUnsyncedChanges){const saved=await savePlan(true);if(!saved)return}
+        const remote=await loadRemote();body.expectedRevision=Number(remote?.revision||0);
+        const response=await fetch(ADMIN_APPROVAL_API,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.errorAr&&uiLang!=='en'?data.errorAr:String(data.error||tr('تعذر تنفيذ الإجراء','Action failed')).split(' / ')[0]);
+        state=normalizeState(data.plan);hydrateFields();render();
+        toast(action==='approve'?tr('اعتمدت الإدارة الخطة ✓','Approved by administration ✓'):tr('تم تأكيد موافقة المريض ✓','Patient consent confirmed ✓'));
+      }catch(error){toast(tr('تعذر تنفيذ الإجراء','Action failed'),error.message)}
+    }
     function renderPhases(){
       $('phasesContainer').innerHTML=state.phases.map((phase,pIndex)=>{
         const total=phaseTotals(phase);
@@ -637,8 +678,9 @@
           const procedureOptions=`<option value="">${uiLang==='en'?'Select procedure':'اختر الإجراء'}</option>`+phaseCatalog.map(option=>`<option value="${escapeAttr(option.id)}" ${(item.code===option.id||(!item.code&&item.service===option.name))?'selected':''}>${escapeHtml(procedureDisplayName(option))}</option>`).join('');
           const variant=item.code==='ceramic-veneer'?`<select class="line-input variant-select" data-field="variant"><option value="">${tr('اختر النوع','Select type')}</option><option value="with-prep" ${item.variant==='with-prep'?'selected':''}>${tr('بتحضير','With preparation')}</option><option value="without-prep" ${item.variant==='without-prep'?'selected':''}>${tr('بدون تحضير','Without preparation')}</option></select>`:'';
           const custom=item.code==='other'?`<input class="line-input custom-procedure" data-field="customService" value="${escapeAttr(item.customService||'')}" placeholder="${tr('اكتب الإجراء','Enter procedure')}">`:'';
+          const teethLine=itemTeethText(item);
           return`<tr data-item-row="${pIndex}:${iIndex}" style="${active?'box-shadow:inset -3px 0 0 var(--teal)':''}">
-            <td><select class="line-input procedure-select" data-field="procedureCode" aria-label="${tr(`اختيار الإجراء في المرحلة ${pIndex+1}`,`Select procedure in stage ${pIndex+1}`)}">${procedureOptions}</select>${variant}${custom}</td>
+            <td><select class="line-input procedure-select" data-field="procedureCode" aria-label="${tr(`اختيار الإجراء في المرحلة ${pIndex+1}`,`Select procedure in stage ${pIndex+1}`)}">${procedureOptions}</select>${variant}${custom}${teethLine?`<div class="item-teeth" dir="auto">${escapeHtml(teethLine)}</div>`:''}</td>
             <td class="num"><div class="qty-stepper" aria-label="${tr('عدد الإجراءات','Procedure quantity')}"><button type="button" data-qty-action="decrease" aria-label="${tr('إنقاص العدد','Decrease quantity')}">−</button><output>${Number(item.qty||1)}</output><button type="button" data-qty-action="increase" aria-label="${tr('زيادة العدد','Increase quantity')}">+</button></div></td>
             <td class="money"><input class="line-input money" data-field="unitPriceBefore" inputmode="decimal" aria-label="${tr(`السعر قبل الخصم للإجراء ${iIndex+1}`,`Before-discount price for procedure ${iIndex+1}`)}" value="${escapeAttr(item.unitPriceBefore)}" placeholder="${item.type==='included'?tr('مجاني','Included'):'—'}" ${item.type==='included'?'disabled':''}></td>
             <td class="money"><input class="line-input money" data-field="unitPriceAfter" inputmode="decimal" aria-label="${tr(`السعر بعد الخصم للإجراء ${iIndex+1}`,`After-discount price for procedure ${iIndex+1}`)}" value="${escapeAttr(item.unitPriceAfter)}" placeholder="${item.type==='included'?tr('مجاني','Included'):'—'}" ${item.type==='included'?'disabled':''}></td>
@@ -747,7 +789,7 @@
       return missing;
     }
     function render(){
-      renderDocMeta();renderPhases();renderFinancials();renderProgress();renderWorkflow();applyUiLanguage();renderPlanProgress();loadPlanProgress();renderLabFollowUp();
+      renderDocMeta();renderPhases();renderFinancials();renderProgress();renderWorkflow();renderAdminApproval();applyUiLanguage();renderPlanProgress();loadPlanProgress();renderLabFollowUp();
     }
     function focusRequestedAction(){
       if(requestedAction!=='share'||workflowRole()!=='admin'||state.meta.status!=='submitted')return;
@@ -1435,6 +1477,7 @@
       document.addEventListener('input',event=>{if(event.target.matches('.edit-field')&&!event.target.closest('#phasesContainer'))markDirty();if(event.target.matches('[data-field]'))updateItemFromInput(event.target,false)});
       document.addEventListener('change',event=>{if(event.target.matches('.edit-field')&&!event.target.closest('#phasesContainer'))markDirty();if(event.target.matches('[data-field]'))updateItemFromInput(event.target,true)});
       $('phasesContainer').addEventListener('focusin',event=>{const row=event.target.closest('[data-item-row]');if(row){const [phase,item]=row.dataset.itemRow.split(':').map(Number);activeItem={phase,item};document.querySelectorAll('[data-item-row]').forEach(itemRow=>itemRow.style.boxShadow=itemRow===row?'inset -3px 0 0 var(--teal)':'')}});
+      $('adminApprovalBanner')?.addEventListener('click',event=>{const id=event.target.closest('button')?.id;if(id==='adminApproveBtn')adminApprovalAction('approve');else if(id==='adminConsentBtn')adminApprovalAction('confirm_consent')});
       $('phasesContainer').addEventListener('click',event=>{
         const add=event.target.closest('[data-add-item]'),delItem=event.target.closest('[data-delete-item]'),delPhase=event.target.closest('[data-delete-phase]'),included=event.target.closest('[data-toggle-included]'),togglePhase=event.target.closest('[data-toggle-phase]'),toggleDeferred=event.target.closest('[data-toggle-deferred]'),qtyButton=event.target.closest('[data-qty-action]');
         if(toggleDeferred){togglePhaseDeferred(Number(toggleDeferred.dataset.toggleDeferred));return}
