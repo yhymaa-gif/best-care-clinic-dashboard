@@ -242,3 +242,26 @@ test('R7: more than MAX_QUICK_PLAN_ITEMS procedures is refused with TOO_MANY_ITE
   assert.equal(tooManyUpdate.data.code, 'TOO_MANY_ITEMS');
   assert.equal(tooManyUpdate.data.limit, limit);
 });
+
+// ---------------------------------------------------------------- R8
+test('R8: the server drops a possible bone graft / sinus lift whose tooth has no surgical implant, even without optionalItems', async () => {
+  await seed();
+  const optional = (toothNumber, procedureId) => ({ toothNumber, procedureId, matchState: 'manual', originalInput: 'optional' });
+  const created = await submit({
+    items: [item('46', 'implant-surgery'), item('16', 'root-canal')],
+    optionalItems: [optional('46', 'bone-graft'), optional('26', 'sinus-lift'), optional('16', 'remove-crown')]
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const plan = created.data.plan;
+  assert.deepEqual(plan.optionalItems.map(entry => `${entry.procedureId}@${entry.toothNumber}`), ['bone-graft@46', 'remove-crown@16'], 'orphan sinus lift dropped at submission; other possible items kept');
+  const costed = () => allItems(versionRecord(plan.costPlan.planNo).plan);
+  assert.ok(costed().some(entry => entry.code === 'bone-graft' && entry.pendingConfirmation));
+  assert.ok(!costed().some(entry => entry.code === 'sinus-lift'));
+  // The client removes the implant but does not send optionalItems.
+  const edited = await update('doctor', plan, [item('16', 'root-canal')]);
+  assert.equal(edited.status, 200, JSON.stringify(edited.data));
+  assert.deepEqual(edited.data.plan.optionalItems.map(entry => entry.procedureId), ['remove-crown']);
+  assert.ok(edited.data.plan.audit.some(entry => entry.action === 'optional_items_updated'));
+  assert.ok(!costed().some(entry => entry.code === 'bone-graft'), 'the orphan possible item left the costed plan');
+  assert.ok(costed().some(entry => entry.code === 'remove-crown' && entry.pendingConfirmation));
+});

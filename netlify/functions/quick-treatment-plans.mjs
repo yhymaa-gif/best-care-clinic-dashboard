@@ -93,6 +93,16 @@ function validateItems(source, catalog, numberingSystem) {
   return { items };
 }
 
+// QA3 R8: possible items that exist only for an implant on the same tooth (catalog ids; the
+// client offers them only after 'implant-surgery', see quick-plan-visuals.js). The server drops
+// them when no surgical implant remains on that tooth, even if the client did not send optionalItems.
+const IMPLANT_DEPENDENT_OPTIONALS = new Set(['bone-graft', 'sinus-lift']);
+export function pruneOrphanOptionalItems(items, optionalItems) {
+  const implantTeeth = new Set((items || []).filter(entry => entry?.procedureId === 'implant-surgery').map(entry => String(entry.toothNumber)));
+  return (optionalItems || []).filter(entry => !IMPLANT_DEPENDENT_OPTIONALS.has(entry?.procedureId)
+    || !/^\d{1,2}$/.test(String(entry?.toothNumber || '')) || implantTeeth.has(String(entry.toothNumber)));
+}
+
 async function resolvePatient(patientMrn, clinicId) {
   const directory = await getPatientDirectory();
   const canonical = directory.aliases?.[`file:${patientMrn}`];
@@ -271,6 +281,7 @@ export default async request => {
     const optionalSource = Array.isArray(body.optionalItems) ? body.optionalItems.slice(0, 20) : [];
     const optional = optionalSource.length ? validateItems(optionalSource, catalog, numberingSystem) : { items: [] };
     if (optional.error) return reply(itemErrorBody(optional), 400);
+    optional.items = pruneOrphanOptionalItems(validated.items, optional.items);
     if (String(body.originalInput ?? '').length > 6000) return reply({ error: 'Original entry is too long' }, 400);
     const originalInput = clean(body.originalInput, 6000);
     if (!originalInput) return reply({ error: 'Original nurse entry required' }, 400);
@@ -381,6 +392,7 @@ export default async request => {
       if (optional.error) return reply(itemErrorBody(optional), 400);
       nextOptional = optional.items;
     }
+    nextOptional = pruneOrphanOptionalItems(validated.items, nextOptional);
     const optionalKey = list => JSON.stringify((list || []).map(item => [item.toothNumber, item.procedureId]));
     const optionalChanged = optionalKey(existing.optionalItems) !== optionalKey(nextOptional);
     const nextClinicianData = body.clinicianData ? clinicianData(body.clinicianData) : (existing.clinicianData || {});
@@ -440,4 +452,4 @@ export default async request => {
   return reply({ ok: true, plan });
 };
 
-export const __test = { MAX_QUICK_PLAN_ITEMS, claimPatientDay, patientDayKey, MESSAGES, validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, isVerifiedClinicNurse, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };
+export const __test = { MAX_QUICK_PLAN_ITEMS, pruneOrphanOptionalItems, claimPatientDay, patientDayKey, MESSAGES, validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, isVerifiedClinicNurse, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };
