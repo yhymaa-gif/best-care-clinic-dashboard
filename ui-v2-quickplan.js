@@ -65,6 +65,42 @@ function values(){
     send,openText:()=>{doc.body.classList.toggle('qp-v2-legacy');$('quickEntry')?.scrollIntoView({block:'center'})}};
 }
 const view=ENGINE.mount(root,TPL.quickplan,values);
+/* مشاركة صورة مسودة الخطة بالواتساب: تُرسم على الجهاز (quick-plan-share-image.js) وتُشارك من قائمة المشاركة في الجوال */
+function shareData(){
+  const PH={1:['initial','المعالجات الأولية · Initial treatment'],2:['implant','الجراحة والزراعة · Surgery'],3:['prosthetic','التركيبات · Prosthetics']};
+  const JAW_AR={u:'الفك العلوي',l:'الفك السفلي',b:'كامل الفم'},groups=new Map();
+  (logic.state.lines||[]).forEach(line=>{
+    const ph=PH[line.ph]||PH[1],key=`${ph[0]}|${line.proc}|${line.opt?1:0}`;
+    if(!groups.has(ph[0]))groups.set(ph[0],{phase:ph[0],title:ph[1],rows:new Map()});
+    const rows=groups.get(ph[0]).rows;if(!rows.has(key))rows.set(key,{proc:line.proc,opt:Boolean(line.opt),teeth:[],jaws:[],count:0});
+    const row=rows.get(key);
+    if(line.teeth&&line.teeth.length){line.teeth.forEach(t=>{if(!row.teeth.includes(String(t)))row.teeth.push(String(t))});row.count+=line.teeth.length}
+    else{const jaw=JAW_AR[line.jaw]||JAW_AR.b;if(!row.jaws.includes(jaw))row.jaws.push(jaw);row.count+=1}
+  });
+  const order=['initial','implant','prosthetic'];
+  const out=[...groups.values()].sort((a,b)=>order.indexOf(a.phase)-order.indexOf(b.phase)).map(g=>({phase:g.phase,title:g.title,rows:[...g.rows.values()].map(r=>({
+    label:`${r.proc} × ${r.count}${r.opt?' (محتمل)':''}`,
+    teeth:[r.teeth.length?`الأسنان: ${r.teeth.sort((x,y)=>Number(x)-Number(y)).join('، ')}`:'',r.jaws.join('، ')].filter(Boolean).join(' · ')}))}));
+  const found=($('patientLookupState')?.textContent||'').split(/[:：]/).slice(1).join(':').trim();
+  const clinic=$('clinicId'),doctor=clinic?.selectedOptions?.[0]?.textContent?.split('·').map(x=>x.trim()).find(x=>/د\.|dr|يحي|[ء-ي]{3,}/i.test(x)&&!/عياد|room/i.test(x))||'';
+  return {patientName:found,date:new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-latn'),doctor:doctor?(/^(د\.|dr)/i.test(doctor)?doctor:`د. ${doctor}`):'',groups:out,draft:true};
+}
+async function shareImage(button){
+  const data=shareData();
+  if(!data.groups.length){notice=L('أضف بندًا واحدًا على الأقل قبل المشاركة','Add at least one item before sharing');view.update();return}
+  const previous=button.textContent;button.disabled=true;button.textContent='…';
+  try{const {sharePlanImage}=await import('./quick-plan-share-image.js');const result=await sharePlanImage(data);button.textContent=result==='downloaded'?L('✓ حُفظت الصورة','✓ Image saved'):result==='shared'?L('✓ تمت المشاركة','✓ Shared'):previous}
+  catch{notice=L('تعذّر إنشاء الصورة','Could not create the image');view.update()}
+  finally{button.disabled=false;setTimeout(()=>{button.textContent=shareLabel()},1600)}
+}
+const shareLabel=()=>L('🖼 مشاركة المسودة واتساب','🖼 Share draft (WhatsApp)');
+function mountShare(){
+  const slot=root.querySelector('#qpShareSlot');if(!slot||slot.firstChild)return;
+  const button=doc.createElement('button');button.type='button';button.id='qpShareImage';button.className='qp-share-image';button.textContent=shareLabel();
+  button.addEventListener('click',()=>shareImage(button));slot.appendChild(button);
+  new MutationObserver(()=>{if(!button.disabled)button.textContent=shareLabel()}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+}
+mountShare();
 function syncControls(){
   const input=root.querySelector('[data-qp="mrn"]'),select=root.querySelector('[data-qp="clinic"]'),clinic=$('clinicId');
   if(input&&doc.activeElement!==input&&input.value!==$('patientMrn').value)input.value=$('patientMrn').value;
@@ -74,7 +110,7 @@ function syncControls(){
     if(select.value!==clinic.value)select.value=clinic.value;
   }
 }
-logic.onChange=()=>{notice='';view.update();syncControls();syncEntry()};
+logic.onChange=()=>{notice='';view.update();syncControls();syncEntry();mountShare()};
 root.addEventListener('change',event=>{
   const target=event.target;
   if(target.matches('[data-qp="mrn"]'))lookup(target.value);
