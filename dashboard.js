@@ -5223,7 +5223,8 @@ window.BestCareBridge=Object.freeze({
     if(!result.plan&&result.file){
       try{
         const response=await request(`/api/quick-treatment-plans?${new URLSearchParams({clinic:ACTIVE_CLINIC_ID}).toString()}`,{},20000),data=await response.json().catch(()=>({}));
-        const same=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,'');
+        // مطابقة تامة برقم الملف بعد التطبيع نفسه المستخدم في الخادم (لا حذف للحروف أو الأصفار البادئة) — الخط الأحمر 6
+        const same=v=>normalizedPlanFile(toLatinDigits(v));
         const plan=response.ok?(Array.isArray(data.plans)?data.plans:[]).filter(item=>!item.deletedAt&&item.status!=='rejected'&&same(item.patientMrn)&&same(item.patientMrn)===same(result.file)).sort((a,b)=>Number(b.updatedAt||b.createdAt||0)-Number(a.updatedAt||a.createdAt||0))[0]:null;
         if(plan){
           const grouped=new Map();
