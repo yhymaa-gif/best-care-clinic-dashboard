@@ -15,14 +15,14 @@ doc.head.append(style);
   if(!gate||!user||!pass||!go||!TPL.login)return;
   const host=doc.createElement('div');host.id='v2Login';host.className='v2-root';gate.insertBefore(host,gate.firstChild);body.classList.add('v2-login');
   let mode='pw',otpStage='contact',otpNote='',otpBusy=false;
-  const contact=doc.createElement('input');contact.id='v2LoginContact';contact.type='text';contact.autocomplete='tel';contact.dir='ltr';contact.maxLength=80;
+  const contact=doc.createElement('input');contact.id='v2LoginContact';contact.type='email';contact.autocomplete='email';contact.inputMode='email';contact.dir='ltr';contact.maxLength=80;
   const code=doc.createElement('input');code.id='v2LoginCode';code.type='text';code.inputMode='numeric';code.autocomplete='one-time-code';code.dir='ltr';code.maxLength=4;
   const AR_ERRORS={'Invalid or expired code':'الرمز غير صحيح أو منتهي.','SMS provider is not configured':'خدمة الرسائل النصية غير مهيأة في الخادم — استخدم البريد أو كلمة المرور.','Email provider is not configured':'خدمة البريد غير مهيأة في الخادم — استخدم الجوال أو كلمة المرور.','Account unavailable':'الحساب غير متاح أو موقوف.'};
   const arError=text=>doc.documentElement.lang==='en'?text:(AR_ERRORS[text]||text);
   const otpSubmit=async()=>{
     if(otpBusy)return;otpBusy=true;loginView.update();
     const e=doc.documentElement.lang==='en';
-    if(otpStage==='contact'){const r=await B.requestLoginCode(user.value,contact.value);otpBusy=false;if(r.ok){otpStage='code';otpNote=e?'If the details match an account, a 4-digit code was sent.':'إن طابقت البيانات حسابًا فقد أُرسل رمز من 4 أرقام.';code.value=''}else otpNote='⚠ '+arError(r.error)}
+    if(otpStage==='contact'){const r=await B.requestLoginCode(user.value,contact.value);otpBusy=false;if(r.ok){otpStage='code';otpNote=e?'If the details match an account, a 4-digit code was emailed (check spam). Not received? Tap «Email code» to request again.':'إن طابقت البيانات حسابًا فقد أُرسل رمز من 4 أرقام إلى بريدك (راجع الرسائل غير المرغوبة). لم يصل؟ اضغط «رمز تحقق بالبريد» لطلبه مجددًا.';code.value=''}else otpNote='⚠ '+arError(r.error)}
     else{const r=await B.verifyLoginCode(code.value);otpBusy=false;if(!r.ok)otpNote='⚠ '+arError(r.error)}
     loginView.update();place();if(otpStage==='code')code.focus();
   };
@@ -33,8 +33,8 @@ doc.head.append(style);
     return {dir:e?'ltr':'rtl',langBtn:e?'العربية':'English',toggleLang:()=>doc.getElementById('langBtn')?.click(),
       brand:L('عيادات أفضل عناية الاستشارية للأسنان','Best Care Dental Clinics'),tagline:L('لوحة تشغيل العيادات — الدور، الخطط، والمتابعة في مكان واحد.','Clinic operations — queue, plans and follow-up in one place.'),
       today:`${DAYS[d.getDay()][k]} ${d.getDate()} ${MONTHS[d.getMonth()][k]} ${d.getFullYear()} · ${L('أبها','Abha')}`,secure:L('اتصال آمن · الجلسة تنتهي تلقائيًا عند عدم الاستخدام','Secure connection · the session ends when idle'),
-      welcome:L('تسجيل الدخول','Sign in'),modes:[tab('pw',L('كلمة المرور','Password')),tab('otp',L('رمز تحقق للجوال','Phone code'))],
-      userLabel:L('اسم المستخدم','Username'),passLabel:otp?(otpStage==='code'?L('رمز التحقق','Verification code'):L('الجوال أو البريد المسجّل','Registered phone or email')):L('كلمة المرور','Password'),
+      welcome:L('تسجيل الدخول','Sign in'),modes:[], /* الدخول برمز التحقق أُلغي من صفحة الدخول (لا يعمل حاليًا) — الدخول بكلمة المرور فقط */
+      userLabel:L('اسم المستخدم','Username'),passLabel:otp?(otpStage==='code'?L('رمز التحقق','Verification code'):L('البريد الإلكتروني المسجّل','Registered email')):L('كلمة المرور','Password'),
       cta:otpBusy?L('جارٍ…','Working…'):otp?(otpStage==='code'?L('تحقق ودخول','Verify and sign in'):L('إرسال الرمز','Send code')):L('دخول','Sign in'),
       error:otp?otpNote:(error?.textContent||''),
       submit:()=>{if(mode==='otp'){otpSubmit();return}go.click()},
@@ -257,6 +257,12 @@ function deskValues(){
 view=ENGINE.mount(root,DESK?TPL.reception:TPL.main,DESK?deskValues:mainValues);
 /* يوم العرض في الاستقبال: السابق/التالي/اليوم واختيار تاريخ، عبر setDate القائم */
 if(DESK){
+  /* زر واضح لإضافة مريض جديد بسرعة من الاستقبال (الاسم والوقت فقط إلزاميان) */
+  const quick=doc.createElement('button');quick.type='button';quick.id='v2QuickAddBtn';quick.className='v2-quickadd-btn';
+  const quickLabel=()=>{quick.innerHTML=`<span aria-hidden="true">＋</span><span>${T('مريض جديد','New patient')}</span><small>${T('الاسم والوقت فقط','Name and time only')}</small>`};
+  quickLabel();new MutationObserver(quickLabel).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  quick.addEventListener('click',()=>B.quickAddPatient&&B.quickAddPatient());
+  root.insertAdjacentElement('beforebegin',quick);
   const slot=doc.getElementById('v2DeskDay');
   if(slot){
     const pad=v=>String(v).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -439,7 +445,9 @@ if(DoneLogic&&TPL.done){
     if(!items.length){notice=L('حدد المنجز اليوم أولًا: اضغط السن ثم الإجراء','Mark today’s work first: tap the tooth, then the procedure');view.update();return}
     const unknown=items.filter(item=>!item.code);
     busy=true;notice=L('جارٍ تجهيز نافذة التأكيد…','Preparing the confirmation…');view.update();
-    const result=await B.prefillCompletion(current.patientId,items.filter(item=>item.code));
+    const labItems=items.filter(item=>B.requiresLab&&B.requiresLab(item));
+    const lab=labItems.length?{work:labUi.work,name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow}:null;
+    const result=await B.prefillCompletion(current.patientId,items.filter(item=>item.code),lab);
     busy=false;
     const missing=[...unknown.map(item=>item.name),...(result.missing||[])];
     close();
@@ -458,12 +466,44 @@ if(DoneLogic&&TPL.done){
       send,sendLabel:busy?L('جارٍ التجهيز…','Preparing…'):vals.sendLabel};
   }
   const view=ENGINE.mount(bodyNode,TPL.done,values);
-  logic.onChange=()=>{notice='';view.update()};
-  new MutationObserver(()=>{logic.state.lang=en()?'en':'ar';closeBtn.setAttribute('aria-label',L('إغلاق','Close'));view.update()}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  /* طلب المعمل السريع: يظهر تلقائيًا عند تحديد تاج أو أي إجراء معملي، ويعبّئ نموذج المعمل بعد تأكيد الدفع */
+  const labUi={name:'',custom:'',work:'',material:'',shade:'',sentNow:false};
+  const MATERIALS=['زركون','E-max','PFM','مؤقت'];
+  const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const chip=(attr,value,label,on)=>`<button type="button" class="v2-chip${on?' on':''}" ${attr}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
+  function renderLab(){
+    const slot=bodyNode.querySelector('#v2DoneLab');if(!slot)return;
+    const items=current?todayItems().filter(item=>B.requiresLab&&B.requiresLab(item)):[];
+    if(!items.length){slot.innerHTML='';slot.hidden=true;return}
+    slot.hidden=false;
+    const opts=B.labOptions?B.labOptions():{},labs=opts.labs||[],works=opts.works||[];
+    if(!labUi.work&&opts.suggest)labUi.work=opts.suggest(items)||'';
+    const units=items.reduce((n,item)=>n+Math.max(1,Number(item.quantity||1)),0),teeth=[...new Set(items.flatMap(item=>item.teeth||[]))];
+    slot.innerHTML=`<div class="v2-donelab" role="group" aria-label="${esc(L('طلب المعمل','Lab order'))}">
+<div class="v2-donelab-head">🧪 ${esc(L('طلب المعمل','Lab order'))} · ${esc(items.map(item=>item.name).join('، '))} · ${units} ${esc(L('وحدة','unit(s)'))}${teeth.length?` · ${esc(L('الأسنان','Teeth'))} ${esc(teeth.join(', '))}`:''}</div>
+<div class="v2-donelab-row"><span>${esc(L('نوع العمل','Work'))}</span><div class="v2-chips">${works.map(w=>chip('data-work',w.value,w.label,labUi.work===w.value)).join('')}</div></div>
+<div class="v2-donelab-row"><span>${esc(L('المعمل','Lab'))}</span><div class="v2-chips">${labs.map(name=>chip('data-lab',name,name,labUi.name===name)).join('')}${chip('data-lab','other',L('معمل آخر','Other lab'),labUi.name==='other')}${labUi.name==='other'?`<input data-lab-custom maxlength="100" value="${esc(labUi.custom)}" placeholder="${esc(L('اسم المعمل','Lab name'))}">`:''}</div></div>
+<div class="v2-donelab-row"><span>${esc(L('المادة','Material'))}</span><div class="v2-chips">${MATERIALS.map(m=>chip('data-mat',m,m,labUi.material===m)).join('')}<input data-lab-shade maxlength="50" value="${esc(labUi.shade)}" placeholder="${esc(L('اللون (اختياري)','Shade (optional)'))}"></div></div>
+<div class="v2-donelab-row"><span>${esc(L('الحالة','Status'))}</span><div class="v2-chips">${chip('data-sent','0',L('⏳ بانتظار التسليم','⏳ Awaiting handoff'),!labUi.sentNow)}${chip('data-sent','1',L('📦 سُلّم للمعمل الآن','📦 Handed to lab now'),labUi.sentNow)}</div></div>
+<small class="v2-donelab-note">${esc(L('بعد تأكيد أمر الدفع يُفتح نموذج المعمل معبّأً بهذه البيانات — راجعه واضغط حفظ.','After confirming the payment order, the lab form opens pre-filled — review it and press save.'))}</small></div>`;
+  }
+  bodyNode.addEventListener('click',event=>{
+    const t=event.target.closest('[data-lab],[data-mat],[data-sent],[data-work]');if(!t||!bodyNode.querySelector('#v2DoneLab')?.contains(t))return;
+    if(t.dataset.lab!==undefined)labUi.name=labUi.name===t.dataset.lab?'':t.dataset.lab;
+    if(t.dataset.work!==undefined)labUi.work=t.dataset.work;
+    if(t.dataset.mat!==undefined)labUi.material=labUi.material===t.dataset.mat?'':t.dataset.mat;
+    if(t.dataset.sent!==undefined)labUi.sentNow=t.dataset.sent==='1';
+    renderLab();if(labUi.name==='other')bodyNode.querySelector('[data-lab-custom]')?.focus();
+  });
+  bodyNode.addEventListener('input',event=>{if(event.target.matches('[data-lab-custom]'))labUi.custom=event.target.value;if(event.target.matches('[data-lab-shade]'))labUi.shade=event.target.value});
+  logic.onChange=()=>{notice='';view.update();renderLab()};
+  new MutationObserver(()=>{logic.state.lang=en()?'en':'ar';closeBtn.setAttribute('aria-label',L('إغلاق','Close'));view.update();renderLab()}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   closeBtn.setAttribute('aria-label',L('إغلاق','Close'));
   window.BestCareDone=async patientId=>{
     current={patientId:String(patientId),loading:true,name:'',file:'',doctor:'',plan:null,history:[],errors:[]};notice='';
     logic.state={lang:en()?'en':'ar',mode:'done',lines:[],sel:[],st:{},sent:false};
+    Object.assign(labUi,{name:(B.labOptions?B.labOptions().last:'')||'',custom:'',work:'',material:'',shade:'',sentNow:false});
+    if(labUi.name&&B.labOptions&&!B.labOptions().labs.includes(labUi.name)){labUi.custom=labUi.name;labUi.name='other'}
     host.hidden=false;body.classList.add('v2-done-open');view.update();host.scrollTop=0;
     const ctx=await B.completionContext(patientId);
     if(!current||current.patientId!==String(patientId))return;
@@ -475,3 +515,7 @@ if(DoneLogic&&TPL.done){
   };
 }
 })();
+
+/* رقم النسخة أسفل الصفحة: يكشف الأجهزة العالقة على نسخة قديمة (يكفي مقارنته بين جهازين) */
+(()=>{try{const v=(/[?&]v=([^&]+)/.exec(document.querySelector('script[src*="dashboard.js"]')?.getAttribute('src')||'')||[])[1];if(!v||document.getElementById('v2Version'))return;
+const el=document.createElement('div');el.id='v2Version';el.className='v2-version';el.textContent='v'+v;el.setAttribute('aria-hidden','true');document.body.appendChild(el)}catch{}})();

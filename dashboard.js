@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261211-ui-v2f';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2j';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -608,7 +608,7 @@ const PROCEDURE_EN_BY_ID=Object.freeze({
   'examination':'Examination','cosmetic-filling':'Cosmetic filling','post-rct-filling':'Post-root-canal filling','root-canal':'Root canal treatment','root-canal-retreatment':'Root canal retreatment','remove-post':'Post removal','place-post':'Post placement','remove-crown':'Crown removal','recement-crown':'Crown recementation','ceramic-crown':'Ceramic crown','ceramic-veneer':'Ceramic veneer','implant-prosthetic-abutment':'Implant prosthetic abutment','implant-crown':'Implant crown','implant-surgery':'Dental implant — surgical stage','cbct-scan':'CBCT scan','extraction':'Tooth extraction','temporary':'Temporary restoration','smile-design':'Smile design','smile-analysis':'Smile analysis','cleaning-standard':'Standard dental cleaning','cleaning-gbt':'GBT dental cleaning','whitening-trays':'Whitening trays','other':'Other procedure'
 });
 const PROCEDURE_EN_BY_AR=Object.freeze(Object.fromEntries(DEFAULT_TREATMENT_CATALOG.map(item=>[item.name,PROCEDURE_EN_BY_ID[item.id]||item.name])));
-const LAB_WORK_EN=Object.freeze({'تركيب تاج':'Crown','فينير':'Veneer','تركيبة زراعة':'Implant restoration','قوالب تبييض':'Whitening trays','تركيبة مؤقتة':'Temporary restoration','إجراء معملي آخر':'Other laboratory procedure','تركيب سيراميك تاج':'Ceramic crown','دعامة زراعة للتركيب':'Implant prosthetic abutment'});
+const LAB_WORK_EN=Object.freeze({'جسر':'Bridge','طقم كامل':'Complete denture','طقم جزئي':'Partial denture','تصميم ابتسامة':'Smile design','واقي ليلي':'Night guard','تركيب تاج':'Crown','فينير':'Veneer','تركيبة زراعة':'Implant restoration','قوالب تبييض':'Whitening trays','تركيبة مؤقتة':'Temporary restoration','إجراء معملي آخر':'Other laboratory procedure','تركيب سيراميك تاج':'Ceramic crown','دعامة زراعة للتركيب':'Implant prosthetic abutment'});
 function procedureDisplayName(value,code=''){
   const name=String(value||'').trim();
   return lang==='en'?(PROCEDURE_EN_BY_ID[String(code||'')]||PROCEDURE_EN_BY_AR[name]||LAB_WORK_EN[name]||name):name;
@@ -2215,7 +2215,7 @@ function patientLabCases(patient,{activeOnly=true}={}){
 }
 function paymentItemRequiresLab(item={}){
   const value=`${item.code||''} ${item.name||item.service||''}`.toLocaleLowerCase('en');
-  return /(?:crown|bridge|veneer|implant-crown|ceramic-crown|ceramic-veneer)|(?:تاج|كراون|جسر|فينير|تركيبة\s*زراعة|سيراميك)/i.test(value);
+  return /(?:crown|bridge|veneer|implant-crown|ceramic-crown|ceramic-veneer|denture|night-guard)|(?:تاج|كراون|جسر|فينير|تركيبة\s*زراعة|سيراميك|طقم|واقي\s*ليلي)/i.test(value);
 }
 function patientNeedsLabCase(patient){
   return Boolean(patient?.status==='done'&&patient?.paymentRequired&&(patient.paymentItems||[]).some(paymentItemRequiresLab)&&!patientLabCases(patient,{activeOnly:false}).length);
@@ -4132,6 +4132,9 @@ function labAssignmentText(){
 }
 function labWorkTypeFromPaymentItems(items=[]){
   const value=items.map(item=>`${item.code||''} ${item.name||item.service||''}`).join(' ').toLocaleLowerCase('en');
+  if(/(?:denture|طقم\s*جزئي|partial)/i.test(value)&&/(?:partial|جزئي)/i.test(value))return'طقم جزئي';
+  if(/(?:denture|طقم)/i.test(value))return'طقم كامل';
+  if(/(?:night-guard|واقي\s*ليلي)/i.test(value))return'واقي ليلي';
   if(/(?:implant-crown|تركيبة\s*زراعة)/i.test(value))return'تركيبة زراعة';
   if(/(?:veneer|ceramic-veneer|فينير)/i.test(value))return'فينير';
   if(/(?:crown|bridge|ceramic-crown|تاج|كراون|جسر|سيراميك)/i.test(value))return'تركيب تاج';
@@ -4153,9 +4156,54 @@ function openLabCaseEditor(patientId,{paymentItems=[]}={}){
   $('labPatientIdentity').textContent=[patient.file?`${lang==='en'?'File':'ملف'} ${patient.file}`:'',patient.phone?`${lang==='en'?'Mobile':'جوال'} ${patient.phone}`:''].filter(Boolean).join(' · ')||(lang==='en'?'Patient details':'بيانات المريض');
   const assignment=$('labAssignedDoctor');
   if(assignment)assignment.textContent=labAssignmentText();
+  applyLabPrefill(patient.id);
+  renderLabWorkChips();
   openModal('labCaseModal');
 }
 let pendingLabTeeth=[];
+// تعبئة مسبقة لنموذج المعمل من شاشة «مكتمل» (اسم المعمل، المادة، اللون، الحالة) — إعداد مؤقت لا يُحفظ
+let pendingLabPrefill=null;const LAST_LAB_KEY='bestcare_last_lab_name',LAB_WORK_COUNT_KEY='bestcare_lab_work_counts';
+// أنواع العمل المعملي مرتبة حسب الأكثر استخدامًا على هذا الجهاز (إعداد واجهة لا بيانات مرضى)
+function labWorkUsage(){try{return JSON.parse(localStorage.getItem(LAB_WORK_COUNT_KEY)||'{}')||{}}catch{return{}}}
+function labWorkTypesByUsage(){ensureLabWorkOptions();const counts=labWorkUsage(),values=[...($('labWorkType')?.options||[])].map(o=>o.value).filter(v=>v&&v!=='other');return values.map((v,i)=>({v,i,n:Number(counts[v]||0)})).sort((a,b)=>b.n-a.n||a.i-b.i).map(x=>x.v)}
+function bumpLabWorkUsage(value){if(!value||value==='other')return;const counts=labWorkUsage();counts[value]=Math.min(9999,Number(counts[value]||0)+1);try{localStorage.setItem(LAB_WORK_COUNT_KEY,JSON.stringify(counts))}catch{}}
+// أنواع معملية إضافية (طقوم، ابتسامة، جسر، واقي ليلي) تُضاف للقائمة قبل «إجراء آخر» + حاوية الأزرار السريعة
+function ensureLabWorkOptions(){
+  const select=$('labWorkType');if(!select||select.dataset.extended)return;select.dataset.extended='1';
+  const other=[...select.options].find(o=>o.value==='other');
+  ['جسر','طقم كامل','طقم جزئي','تصميم ابتسامة','واقي ليلي'].forEach(v=>{if(![...select.options].some(o=>o.value===v)){const o=new Option(v,v);select.insertBefore(o,other||null)}});
+  if(!$('labWorkChips')){const box=document.createElement('div');box.id='labWorkChips';box.className='lab-work-chips';box.setAttribute('role','group');select.closest('.lab-payment-grid')?.insertAdjacentElement('beforebegin',box);box.addEventListener('click',event=>{const chip=event.target.closest('[data-lab-work]');if(!chip)return;select.value=chip.dataset.labWork;select.dispatchEvent(new Event('change',{bubbles:true}))})}
+}
+// تذكير متابعة الحالة: يختاره الطبيب هنا ويظهر للممرضة في شاشة الخطة السريعة عند حلوله
+let labFollowUpDays=0;
+function labFollowUpTime(){
+  const custom=$('labFollowUpDate')?.value;
+  if(labFollowUpDays===-1&&custom){const [y,m,d]=custom.split('-').map(Number);return new Date(y,m-1,d,9,0,0,0).getTime()}
+  if(labFollowUpDays>0){const at=new Date();at.setDate(at.getDate()+labFollowUpDays);at.setHours(9,0,0,0);return at.getTime()}
+  return 0;
+}
+function renderLabFollowUp(){
+  let box=$('labFollowUpRow');
+  if(!box){box=document.createElement('div');box.id='labFollowUpRow';box.className='lab-followup-row';$('labWorkType')?.closest('.lab-payment-grid')?.insertAdjacentElement('afterend',box);
+    box.addEventListener('click',event=>{const chip=event.target.closest('[data-followup]');if(!chip)return;labFollowUpDays=Number(chip.dataset.followup);renderLabFollowUp();if(labFollowUpDays===-1)$('labFollowUpDate')?.focus()})}
+  const en=lang==='en',opts=[[0,en?'No reminder':'بدون'],[3,en?'3 days':'3 أيام'],[7,en?'1 week':'أسبوع'],[14,en?'2 weeks':'أسبوعين'],[-1,en?'Pick a date':'تاريخ محدد']];
+  const keep=$('labFollowUpDate')?.value||'';
+  box.innerHTML=`<span class="lab-followup-label">⏰ ${en?'Follow-up reminder for the nurse':'تذكير متابعة للممرضة'}</span><div class="lab-work-chips">${opts.map(([d,l])=>`<button type="button" class="lab-work-chip${labFollowUpDays===d?' on':''}" data-followup="${d}" aria-pressed="${labFollowUpDays===d}">${l}</button>`).join('')}${labFollowUpDays===-1?`<input id="labFollowUpDate" type="date" min="${today()}" value="${escapeHtml(keep)}" aria-label="${en?'Follow-up date':'تاريخ المتابعة'}">`:''}</div>`;
+}
+function renderLabWorkChips(){
+  ensureLabWorkOptions();renderLabFollowUp();
+  const box=$('labWorkChips');if(!box)return;box.setAttribute('aria-label',lang==='en'?'Quick case type':'اختيار سريع لنوع الحالة');const current=$('labWorkType').value,label=v=>lang==='en'?(LAB_WORK_EN[v]||v):v;
+  box.innerHTML=labWorkTypesByUsage().map(v=>`<button type="button" class="lab-work-chip${v===current?' on':''}" data-lab-work="${escapeHtml(v)}" aria-pressed="${v===current}">${escapeHtml(label(v))}</button>`).join('');
+}
+function applyLabPrefill(patientId){
+  const fill=pendingLabPrefill;pendingLabPrefill=null;if(!fill||fill.patientId!==String(patientId))return;
+  const select=$('labNameSelect'),known=[...select.options].some(o=>o.value===fill.name);
+  if(fill.name){select.value=known?fill.name:'other';$('labCustomNameLabel').hidden=known;if(!known)$('labCustomNameInput').value=String(fill.name).slice(0,100)}
+  if(fill.work){const known=[...$('labWorkType').options].some(o=>o.value===fill.work);$('labWorkType').value=known?fill.work:'other';$('labCustomWorkLabel').hidden=known;if(!known)$('labCustomWorkInput').value=String(fill.work).slice(0,120)}
+  if(fill.material)$('labMaterialInput').value=String(fill.material).slice(0,80);
+  if(fill.shade)$('labShadeInput').value=String(fill.shade).slice(0,50);
+  $('labSentNowCheck').checked=Boolean(fill.sentNow);
+}
 function renderLabTeethLine(){
   const strip=$('labPatientIdentity');if(!strip)return;
   let line=$('labTeethLine');
@@ -4177,6 +4225,7 @@ function resetLabCaseEditor(){
   $('labMaterialInput').value='';
   $('labShadeInput').value='';
   $('labSentNowCheck').checked=false;
+  labFollowUpDays=0;if($('labFollowUpDate'))$('labFollowUpDate').value='';
   $('labCaseError').textContent='';
 }
 function collectLabCaseDraft(){
@@ -4188,8 +4237,9 @@ function collectLabCaseDraft(){
   if(!labName)return{error:lang==='en'?'Choose the dental laboratory.':'اختر اسم معمل الأسنان.',focus:'labNameSelect'};
   if(labName==='other'&&!customLabName)return{error:lang==='en'?'Enter the other laboratory name.':'اكتب اسم المعمل الآخر.',focus:'labCustomNameInput'};
   const units=Math.max(1,Math.min(99,Number($('labUnitsInput').value||1)));
+  const followUpAt=labFollowUpTime();
   const procedureName=workType==='other'?customWork:workType;
-  return{labName,customLabName:labName==='other'?customLabName:'',items:[{code:'direct-lab-entry',name:procedureName,quantity:units,...(pendingLabTeeth.length?{teeth:[...pendingLabTeeth]}:{})}],units,material:$('labMaterialInput').value.trim(),shade:$('labShadeInput').value.trim(),status:$('labSentNowCheck').checked?'sent':'pending_send',sentAt:$('labSentNowCheck').checked?Date.now():0};
+  return{labName,customLabName:labName==='other'?customLabName:'',items:[{code:'direct-lab-entry',name:procedureName,quantity:units,...(pendingLabTeeth.length?{teeth:[...pendingLabTeeth]}:{})}],units,material:$('labMaterialInput').value.trim(),shade:$('labShadeInput').value.trim(),status:$('labSentNowCheck').checked?'sent':'pending_send',sentAt:$('labSentNowCheck').checked?Date.now():0,...(followUpAt?{followUpAt}:{})};
 }
 async function createLabCase(patient,draft){
   const resolvedPatient=patientWithDirectoryIdentity(patient);
@@ -4209,6 +4259,8 @@ async function saveLabCase(){
   const patient=patientById(pendingLabPatientId);if(!patient)return;
   const draft=collectLabCaseDraft();
   if(draft.error){$('labCaseError').textContent=draft.error;$(draft.focus)?.focus();return}
+  try{const chosen=draft.labName==='other'?draft.customLabName:draft.labName;if(chosen)localStorage.setItem(LAST_LAB_KEY,chosen)}catch{}
+  bumpLabWorkUsage($('labWorkType').value);
   const button=$('saveLabCaseBtn'),original=button.textContent;
   button.disabled=true;button.textContent=lang==='en'?'Saving…':'جارٍ الحفظ…';$('labCaseError').textContent='';
   try{
@@ -5118,6 +5170,7 @@ window.BestCareBridge=Object.freeze({
   openQuickPlan(id){openQuickPlanForPatient(id)},
   openPrescription(id){openPrescription(id)},
   openLab(id){openLabCaseEditor(id)},
+  quickAddPatient(){openQuickAddPatient()},
   openAftercare(id){openRootCanalAftercare(id)},
   // يعمل من الإدارة والطبيب معًا؛ الدالة نفسها تنبّه إن لم يكتمل علاج المريض أو كان الطلب مسجلًا
   requestUrgent(id,button){return requestEarliestAppointment(id,button)},
@@ -5157,8 +5210,12 @@ window.BestCareBridge=Object.freeze({
     return result;
   },
   /* يملأ نافذة «مكتمل» الحالية بما اختاره الطبيب ويتركها مفتوحة للمراجعة والتأكيد: الحفظ والخطة والملحق والمعمل وتعليمات العصب كلها بالمسار القائم */
-  async prefillCompletion(id,items){
+  /* طلب المعمل السريع من شاشة «مكتمل»: قائمة المعامل، آخر معمل مختار، وهل الإجراء معملي */
+  labOptions(){const labs=[...($('labNameSelect')?.options||[])].map(o=>o.value).filter(v=>v&&v!=='other');let last='';try{last=localStorage.getItem(LAST_LAB_KEY)||''}catch{}return{labs,last,works:labWorkTypesByUsage().map(v=>({value:v,label:lang==='en'?(LAB_WORK_EN[v]||v):v})),suggest:items=>labWorkTypeFromPaymentItems(items||[])}},
+  requiresLab(item){return paymentItemRequiresLab(item||{})},
+  async prefillCompletion(id,items,lab=null){
     const patient=patientById(id);if(!patient||VIEW_MODE!=='clinic')return {ok:false,missing:[]};
+    pendingLabPrefill=lab&&(lab.name||lab.work||lab.material||lab.shade||lab.sentNow)?{patientId:String(id),...lab}:null;
     finishPatient(id);
     const required=$('paymentRequiredCheck');required.checked=true;required.dispatchEvent(new Event('change',{bubbles:true}));
     await refreshTreatmentCatalog({}).catch(()=>{});await paymentPlanPricesReady();renderPaymentProcedureOptions(true);
@@ -5184,8 +5241,9 @@ window.BestCareBridge=Object.freeze({
   },
   /* الدخول برمز التحقق (جوال أو بريد) بالمسار القائم request-otp / verify-otp */
   async requestLoginCode(username,contact){
-    const value=String(contact||'').trim(),email=value.includes('@'),body={username:String(username||'').trim(),method:email?'email':'phone',[email?'email':'phone']:value};
-    if(!body.username||!value)return {ok:false,error:lang==='en'?'Enter the username and the phone or email.':'أدخل اسم المستخدم ورقم الجوال أو البريد.'};
+    // رمز التحقق يُرسل بالبريد الإلكتروني فقط (بلا رسائل SMS)
+    const value=String(contact||'').trim(),body={username:String(username||'').trim(),method:'email',email:value};
+    if(!body.username||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return {ok:false,error:lang==='en'?'Enter the username and the email registered on your account.':'أدخل اسم المستخدم والبريد الإلكتروني المسجّل في حسابك.'};
     try{const {data}=await authRequest('?action=request-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!data.ok)return {ok:false,error:localizeAuthError(data.error||'')};authChallenge=String(data.challengeId||'');return {ok:true,sent:Boolean(authChallenge)}}catch(error){return {ok:false,error:localizeAuthError(error.message||'')}}
   },
   async verifyLoginCode(code){
@@ -5482,13 +5540,29 @@ async function autofillPatientFromRecord(){
 function updatePatientFormReadiness(){
   const button=$('savePatientBtn');if(!button)return;
   if(editingId){button.classList.remove('patient-form-ready');button.textContent=tr('saveChanges');return}
+  if(quickAddMode){const ok=cleanDirectoryName($('fName').value).length>=2&&Boolean($('fStart').value);button.classList.toggle('patient-form-ready',ok);button.textContent=lang==='en'?'＋ Add to today’s list':'＋ إضافة إلى قائمة اليوم';return}
   const name=cleanDirectoryName($('fName').value),file=normalizeDirectoryFile($('fFile').value),phone=normalizeDirectoryPhone($('fPhone').value);
   const national=normalizeDirectoryNationalId($('fNationalId').value);
   const ready=name.split(/\s+/).filter(Boolean).length>=2&&Boolean(file||national)&&Boolean(/^05\d{8}$/.test(phone)||(!phone&&national));
   button.classList.toggle('patient-form-ready',ready);
   button.textContent=ready?(lang==='en'?'📅 Add to appointment list':'📅 إضافة إلى قائمة المواعيد'):tr('saveAdd');
 }
+// إضافة سريعة من الاستقبال: الاسم ووقت الموعد فقط إلزاميان، وباقي البيانات (الملف، الجوال، الهوية) اختيارية تُكمل لاحقًا
+let quickAddMode=false;
+function closeQuickAdd(){if(quickAddMode&&$('cancelEditBtn'))$('cancelEditBtn').textContent=tr('cancelEdit');quickAddMode=false;document.body.classList.remove('v2-quickadd-open');const note=$('quickAddNote');if(note)note.hidden=true}
+function openQuickAddPatient(){
+  if(VIEW_MODE!=='admin')return;
+  resetPatientForm(false);quickAddMode=true;
+  const card=$('patientFormCard');card.open=true;document.body.classList.add('v2-quickadd-open');
+  $('patientFormTitle').textContent=lang==='en'?'Quick add patient':'إضافة مريض سريعة';
+  let note=$('quickAddNote');
+  if(!note){note=document.createElement('p');note.id='quickAddNote';note.className='quick-add-note';$('patientFormTitle').insertAdjacentElement('afterend',note)}
+  note.textContent=lang==='en'?'Only the name and appointment time are required. File, mobile and ID are optional and can be completed later.':'الاسم ووقت الموعد فقط إلزاميان. الملف والجوال والهوية اختيارية ويمكن إكمالها لاحقًا.';note.hidden=false;
+  const close=$('cancelEditBtn');close.hidden=false;close.textContent=lang==='en'?'Close':'إغلاق';
+  setTimeout(()=>$('fName').focus(),60);
+}
 function resetPatientForm(focusName=false){
+  if(!focusName||quickAddMode)closeQuickAdd();
   editingId=null;
   patientAutofillGeneration+=1;setPatientFormNote('');
   const suggested=suggestedTimes();
@@ -5694,13 +5768,14 @@ function queuePatientDirectoryCorrection(existing,item){
   return true;
 }
 async function savePatient(){
+  if(quickAddMode&&$('fStart').value&&!$('fEnd').value){const [h,m]=$('fStart').value.split(':').map(Number),t=Math.min(23*60+59,h*60+m+30);$('fEnd').value=`${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`}
   const rawName=$('fName').value.trim();
   const normalizedName=tidyPatientName(rawName);
   const fileNumber=toLatinDigits($('fFile').value).replace(/\D/g,'').slice(0,40);
   const phoneDigits=normalizeSearchPhone($('fPhone').value);
   const nationalDigits=toLatinDigits($('fNationalId').value).replace(/\D/g,'');
   if(nationalDigits&&!/^\d{10}$/.test(nationalDigits)){toast(lang==='en'?'Invalid national ID':'رقم الهوية غير صحيح',lang==='en'?'Enter all 10 digits.':'أدخل 10 أرقام كاملة.');$('fNationalId').focus();return}
-  const requireComplete=VIEW_MODE==='admin'&&!editingId;
+  const requireComplete=VIEW_MODE==='admin'&&!editingId&&!quickAddMode;
   const start=$('fStart').value,end=$('fEnd').value;
   if(!normalizedName||(requireComplete&&normalizedName.split(' ').filter(Boolean).length<2)){toast(lang==='en'?'Full name required':'الاسم الكامل مطلوب',lang==='en'?'Enter at least the patient’s two-part full name.':'اكتب اسم المريض كاملًا من كلمتين على الأقل.');$('fName').focus();return}
   if(requireComplete&&(!fileNumber||isZeroFileNumber(fileNumber))&&!nationalDigits){toast(lang==='en'?'File number or national ID required':'الملف أو الهوية مطلوب',lang==='en'?'Enter a file number or national ID. Mobile numbers are never used to merge patients.':'أدخل رقم ملف أو هوية لتمييز المريض، ولا يُستخدم الجوال للدمج.');$('fNationalId').focus();return}
@@ -6389,8 +6464,7 @@ function translateTreatmentAndLabModals(){
   setLabelLead('#labCaseModal .lab-payment-grid>label:nth-child(5)',lang==='en'?'Units':'عدد الوحدات');
   setLabelLead('#labCaseModal .lab-payment-grid>label:nth-child(6)',lang==='en'?'Material or type':'المادة أو النوع');
   setLabelLead('#labCaseModal .lab-payment-grid>label:nth-child(7)',lang==='en'?'Shade':'درجة اللون');
-  const workOptions=lang==='en'?['Choose case type','Crown','Veneer','Implant restoration','Whitening trays','Temporary restoration','Other laboratory procedure']:['اختر نوع الحالة','تركيب تاج','فينير','تركيبة زراعة','قوالب تبييض','تركيبة مؤقتة','إجراء معملي آخر'];
-  Array.from($('labWorkType')?.options||[]).forEach((option,index)=>{if(workOptions[index])option.textContent=workOptions[index]});
+  ensureLabWorkOptions();Array.from($('labWorkType')?.options||[]).forEach(option=>{const v=option.value;option.textContent=!v?(lang==='en'?'Choose case type':'اختر نوع الحالة'):v==='other'?(lang==='en'?'Other laboratory procedure':'إجراء معملي آخر'):(lang==='en'?(LAB_WORK_EN[v]||v):v)});
   if($('labNameSelect')?.options[0])$('labNameSelect').options[0].textContent=lang==='en'?'Choose laboratory':'اختر المعمل';
   const otherLab=[...($('labNameSelect')?.options||[])].find(option=>option.value==='other');if(otherLab)otherLab.textContent=lang==='en'?'Other laboratory':'معمل آخر';
   setLocalizedPlaceholder($('labCustomWorkInput'),'Enter the required procedure','اكتب الإجراء المطلوب');
@@ -6841,7 +6915,7 @@ $('addBtn').addEventListener('click',()=>openPatient());
 $('patientFormDirectorySearchBtn')?.addEventListener('click',openPatientIdentitySearch);
 $('patientIdentitySearchBtn').addEventListener('click',openPatientIdentitySearch);
 $('savePatientBtn').addEventListener('click',savePatient);
-$('resetPatientBtn').addEventListener('click',()=>resetPatientForm(true));
+$('resetPatientBtn').addEventListener('click',()=>{if(quickAddMode){openQuickAddPatient();return}resetPatientForm(true)});
 $('cancelEditBtn').addEventListener('click',()=>resetPatientForm(false));
 $('patientFormCard').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName!=='SELECT'){event.preventDefault();savePatient()}});
 [$('fName'),$('fFile'),$('fPhone'),$('fNationalId')].forEach(input=>input?.addEventListener('input',updatePatientFormReadiness));
@@ -7168,7 +7242,8 @@ $('paymentActionField').addEventListener('change',event=>{if(event.target.matche
 $('labUnitsMinus').addEventListener('click',()=>changeLabUnits(-1));
 $('labUnitsPlus').addEventListener('click',()=>changeLabUnits(1));
 $('labNameSelect').addEventListener('change',()=>{$('labCustomNameLabel').hidden=$('labNameSelect').value!=='other';if(!$('labCustomNameLabel').hidden)$('labCustomNameInput').focus()});
-$('labWorkType').addEventListener('change',()=>{$('labCustomWorkLabel').hidden=$('labWorkType').value!=='other';if(!$('labCustomWorkLabel').hidden)$('labCustomWorkInput').focus()});
+$('labWorkType').addEventListener('change',()=>{$('labCustomWorkLabel').hidden=$('labWorkType').value!=='other';if(!$('labCustomWorkLabel').hidden)$('labCustomWorkInput').focus();renderLabWorkChips()});
+ensureLabWorkOptions();
 $('saveLabCaseBtn').addEventListener('click',saveLabCase);
 $('openLabCasesPageBtn').addEventListener('click',()=>openLabCasesPage(patientById(pendingLabPatientId)));
 $('newLabCaseShortcutBtn').addEventListener('click',()=>{const params=new URLSearchParams({clinic:ACTIVE_CLINIC_ID,create:'1',lang});location.href=`./lab.html?${params.toString()}`});

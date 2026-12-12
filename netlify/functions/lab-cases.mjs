@@ -78,6 +78,8 @@ const cleanHistory = history => (Array.isArray(history) ? history : [])
   }))
   .filter(event => event.status && event.at);
 
+// موعد تذكير المتابعة الذي يختاره الطبيب، ووقت إنهاء الممرضة للمتابعة (0 = لا يوجد)
+const cleanTime = input => { const n = Math.round(Number(input) || 0); return n > 0 && n < Date.now() + 400 * 86400000 ? n : 0; };
 const cleanCase = (value, fallback = {}, touch = true) => {
   const now = Date.now();
   const status = allowedStatuses.has(value?.status) ? value.status : (fallback.status || 'pending_send');
@@ -101,6 +103,8 @@ const cleanCase = (value, fallback = {}, touch = true) => {
     shade: cleanText(value?.shade ?? fallback.shade, 50),
     deliveryMethod: cleanText(value?.deliveryMethod ?? fallback.deliveryMethod, 80),
     expectedAt: Number(value?.expectedAt ?? fallback.expectedAt ?? 0),
+    followUpAt: cleanTime(value?.followUpAt ?? fallback.followUpAt),
+    followUpDoneAt: cleanTime(value?.followUpDoneAt ?? fallback.followUpDoneAt),
     notes: cleanText(value?.notes ?? fallback.notes, 600),
     status,
     sentAt,

@@ -26,12 +26,13 @@
     return { fajr: toDate(fajr), sunrise: toDate(sunrise), dhuhr: toDate(dhuhr + 1 / 60), asr: toDate(asr), maghrib: toDate(maghrib), isha: toDate(isha) };
   }
   const NAMES = { fajr: ['الفجر', 'Fajr'], dhuhr: ['الظهر', 'Dhuhr'], jumuah: ['الجمعة', 'Jumuah'], asr: ['العصر', 'Asr'], maghrib: ['المغرب', 'Maghrib'], isha: ['العشاء', 'Isha'] };
+  // adjust: تعديل يدوي بالدقائق لكل صلاة (±30) لمطابقة تقويم أم القرى الرسمي
   // الصلاة القادمة، والصلاة التي حلّ وقتها منذ أقل من alertSeconds ثانية (إن وُجدت)
-  function status(now = new Date(), alertSeconds = 45) {
+  function status(now = new Date(), alertSeconds = 45, adjust = {}) {
     const list = [];
     for (const offset of [-1, 0, 1]) {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset), t = times(day);
-      for (const key of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) list.push({ key: key === 'dhuhr' && day.getDay() === 5 ? 'jumuah' : key, at: t[key] });
+      for (const key of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) list.push({ key: key === 'dhuhr' && day.getDay() === 5 ? 'jumuah' : key, at: new Date(t[key].getTime() + (Math.max(-30, Math.min(30, Number(adjust[key]) || 0)) * 60000)) });
     }
     const ms = now.getTime();
     const next = list.find(p => p.at.getTime() > ms);

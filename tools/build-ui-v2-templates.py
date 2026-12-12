@@ -95,9 +95,12 @@ for old,new in [
 import re as _re
 _btn=_re.search(r'<button type="button" class="tb" onClick="\{\{ toggleFs \}\}".*?</button>',h,_re.S).group(0)
 h=h.replace(_btn,'',1)
-h=must(h,'<span style="font-size: 15px; color: #5b7a6d">{{dateLine}}</span></div>','<span style="font-size: 15px; color: #5b7a6d">{{dateLine}}</span><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px">'+_btn+'<span class="wd-prayer {{prayerCls}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 12px; background: {{prayerBg}}; color: {{prayerFg}}; border: 2px solid {{prayerRing}}; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c0 2-2 3-2 5h4c0-2-2-3-2-5z"/><path d="M5 21V12a7 7 0 0 1 14 0v9"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>{{prayerText}}</span></div></div>')
+h=must(h,'<span style="font-size: 15px; color: #5b7a6d">{{dateLine}}</span></div>','<span style="font-size: 15px; color: #5b7a6d">{{dateLine}}</span><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px">'+_btn+'<button type="button" class="wd-prayer {{prayerCls}}" onClick="{{ adjustPrayer }}" title="{{prayerTip}}" style="cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 24px; border-radius: 18px; background: {{prayerBg}}; color: {{prayerFg}}; border: 3px solid {{prayerRing}}; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums"><svg class="wd-mosque" aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c0 2-2 3-2 5h4c0-2-2-3-2-5z"/><path d="M5 21V12a7 7 0 0 1 14 0v9"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>{{prayerText}}</button></div></div>')
 h=h.replace('sans-serif; color: #173d30">','sans-serif; color: #173d30">\n<sc-if value="{{ prayerNow }}" hint-placeholder-val="{{ false }}"><div class="wd-prayer-alert" role="alert" style="display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 22px; border-radius: 20px; background: #176344; color: #ffffff; font-size: 34px; font-weight: 700; box-shadow: 0 12px 30px rgba(23,99,68,.35)">{{prayerAlert}}</div></sc-if>',1)
 assert 'wd-prayer-alert' in h
+# شريط انقطاع واضح: عند توقف تحديثات لوحة العيادة لا تبدو الشاشة وكأنها تعمل
+h=h.replace('<sc-if value="{{ prayerNow }}"','<sc-if value="{{ lostLink }}" hint-placeholder-val="{{ false }}"><div class="wd-lost" role="alert" style="display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 20px; border-radius: 18px; background: #b3261e; color: #ffffff; font-size: 24px; font-weight: 700">{{lostText}}</div></sc-if>\n<sc-if value="{{ prayerNow }}"',1)
+assert 'wd-lost' in h
 out['display']=h
 # ---- اختر مهمتك ----
 css,h=parts('Entry');styles.append(css)
@@ -128,6 +131,7 @@ lab='display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weig
 box='display: flex; align-items: center; min-height: 52px; padding: 0 16px; border: 1.5px solid #d5dfda; border-radius: 14px; background: #fbfdfc; color: #173d30; font-size: 15px; font-weight: 600'
 h=h[:i]+f'<label style="{lab}">{{{{userLabel}}}}<span data-keep="username" style="{box}"></span></label><label style="{lab}">{{{{passLabel}}}}<span data-keep="password" style="{box}"></span></label><span role="alert" style="min-height: 20px; font-size: 13px; font-weight: 700; color: #b3261e">{{{{error}}}}</span>'+h[j:]
 h=must(h,'box-shadow: 0 12px 24px rgba(23,99,68,.28)">{{cta}}</button>','box-shadow: 0 12px 24px rgba(23,99,68,.28)" onClick="{{ submit }}">{{cta}}</button>')
+h=must(h,'<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 4px; border-radius: 14px; background: #eef2f0">\n<sc-for list="{{ modes }}"','<div class="v2-login-modes" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 4px; border-radius: 14px; background: #eef2f0">\n<sc-for list="{{ modes }}"')
 out['login']=h
 # ---- صفحة الممرضة ----
 css,h=parts('Nurse');styles.append(css)
@@ -167,6 +171,8 @@ out['lab']=h
 css,h=parts('QuickPlan')
 h=must(h,'width: 820px; height: 1820px; box-sizing: border-box; padding: 20px;','max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 20px;')
 h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
+# خانة طلب المعمل السريع (تظهر عند اختيار تاج أو أي إجراء معملي) قبل زر الإرسال
+h=must(h,'<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">','<div id="v2DoneLab" data-keep="1"></div>\n<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">')
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
