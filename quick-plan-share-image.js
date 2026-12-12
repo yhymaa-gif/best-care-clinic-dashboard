@@ -78,14 +78,20 @@ export async function renderPlanImage({ patientName = '', date = '', doctor = ''
   const grad = ctx.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, '#21867a'); grad.addColorStop(1, BRAND.teal);
   ctx.fillStyle = grad; ctx.fillRect(0, 0, W, 210);
   const logo = await loadImage('./best-care-logo.webp');
-  if (logo) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(PAD, 45, 120, 120, 26); ctx.fill(); ctx.drawImage(logo, PAD + 10, 55, 100, 100); }
+  if (logo) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(PAD, 45, 120, 120, 26); ctx.fill(); const box = fitContain(logo.naturalWidth || logo.width, logo.naturalHeight || logo.height, PAD + 10, 55, 100, 100); ctx.drawImage(logo, box.x, box.y, box.w, box.h); }
   ctx.fillStyle = '#ffffff'; ctx.font = font(700, 50); ctx.fillText('خطة العلاج المقترحة', W - PAD, 108);
   ctx.font = font(400, 28); ctx.fillText('عيادات أفضل عناية الاستشارية للأسنان', W - PAD, 160);
   layoutBody(ctx, data, true);
   return canvas;
 }
 
-export const __test = { layoutBody, wrap };
+// QA3: الشعار يُرسم بنسبته الأصلية داخل المربع (لا تشويه 306×450 → 100×100)
+function fitContain(width, height, x, y, boxW, boxH) {
+  const w0 = Number(width) || boxW, h0 = Number(height) || boxH, scale = Math.min(boxW / w0, boxH / h0);
+  const w = w0 * scale, h = h0 * scale;
+  return { x: x + (boxW - w) / 2, y: y + (boxH - h) / 2, w, h };
+}
+export const __test = { layoutBody, wrap, fitContain };
 
 export async function sharePlanImage(data) {
   const canvas = await renderPlanImage(data);

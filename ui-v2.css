@@ -213,3 +213,16 @@ html[data-theme="dark"] .admin-costed-approval{background:#2a2414;border-color:#
 html[data-theme="dark"] .admin-costed-approval p,html[data-theme="dark"] .admin-costed-approval-list small{color:#cbbf9f}
 html[data-theme="dark"] .admin-costed-approval-list li{background:#1d1a10;border-color:#6b5420}
 html[data-theme="dark"] .completion-sync-retry{background:#2a2414;color:#f6d79a;border-color:#b07a10}
+/* QA3 (قرار المالك): رسمة الأسنان في «مكتمل» على الجوال — كل فك صفان (8 لكل صف) بنفس الترتيب السريري، وأهداف لمس ≥44px */
+@media(max-width:600px){
+  body.ui-v2 #v2Done .v2-done-jaw{grid-template-columns:repeat(8,minmax(0,1fr))!important;row-gap:6px!important;column-gap:2px!important}
+  body.ui-v2 #v2Done .v2-done-jaw>button{min-width:44px;min-height:72px!important}
+}
+/* QA3: زر اسم المريض في صف الإدارة — منطقة نقر ≥44px دون تغيير مكان النص */
+body.ui-v2 .v2-root .v2-pt-name{display:inline-flex;align-items:center;min-height:44px;margin-block:-10px;cursor:pointer}
+/* QA3: الوضع الداكن — بطاقة «مكتمل» بيضاء في الوضعين، فالعناوين تبقى داكنة (كان التباين 1.13) */
+html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-body :is(h1,h2,h3,h4,strong){color:#173d30}
+/* شارة «اليوم» الصغيرة فوق السن: برتقالي أغمق لتباين ≥4.5 مع النص الأبيض */
+body.ui-v2 #v2Done .v2-done-jaw>button>span[style*="background: #d98a00"]{background:#9a5b00!important}
+/* QA3: على الشاشات الأكبر يبقى كل فك صفًا واحدًا، والنافذة أعرض قليلًا لتصل أسنان الصف إلى 44px */
+@media(min-width:960px){body.ui-v2 #v2Done .v2-done-body{max-width:980px}body.ui-v2 #v2Done .v2-done-body>div{max-width:none!important}}

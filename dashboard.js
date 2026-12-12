@@ -774,6 +774,8 @@ let sync={
   autoStarted:false,
   cycleRunning:false,
   pendingWake:false,
+  conflictStreak:0,
+  conflictRetryAt:0,
   pwaRegistration:null,
   pwaCheckAt:0,
   pwaChecking:false,
@@ -1309,7 +1311,7 @@ function markDirty(){
   clearTimeout(sync.pushTimer);
   sync.pushTimer=setTimeout(async()=>{
     await pushState();
-    scheduleAutomaticSync(sync.dirty&&!sync.error?250:syncCadence().delay);
+    scheduleAutomaticSync(syncConflictDelay(sync.dirty&&!sync.error?250:syncCadence().delay));
   },100);
 }
 async function request(url,options={},timeout=12000){const c=new AbortController();const timer=setTimeout(()=>c.abort(),timeout);try{return await fetch(url,{...options,signal:c.signal,cache:'no-store',headers:{accept:'application/json',...(options.headers||{})}})}finally{clearTimeout(timer)}}
@@ -1769,7 +1771,8 @@ async function reconcileRevisionConflict(date,snapshot){
   sync.localUpdatedAt=Date.now();
   persistLocal(true);
   render();
-  toast(lang==='en'?'Updates merged safely':'تم دمج تحديثين بأمان',lang==='en'?'Another device updated the list; both sets of changes were preserved.':'عدّل جهاز آخر القائمة في الوقت نفسه؛ حُفظت القائمتان وسيعاد الإرسال تلقائيًا.');
+  // لا ادعاء للحفظ قبل قبول الخادم؛ ورسالة واحدة لكل سلسلة رفض متتالية
+  if(!Number(sync.conflictStreak||0))toast(lang==='en'?'Changes merged — not saved yet':'دُمجت التعديلات — لم تُحفظ بعد',lang==='en'?'Another device updated the list. Both sets of changes were merged on this device and will be sent again automatically; they are saved once the server accepts them.':'عدّل جهاز آخر القائمة في الوقت نفسه. دُمجت التعديلات على هذا الجهاز وسيُعاد إرسالها تلقائيًا، ولا تُعد محفوظة حتى يقبلها الخادم.');
   return true;
 }
 async function pushState(){
@@ -1793,6 +1796,7 @@ async function pushState(){
         return false;
       }
       await reconcileRevisionConflict(sentDate,snapshot);
+      noteSyncConflict();
       return false;
     }
     if(!res.ok)throw new Error(`HTTP ${res.status}`);
@@ -1811,6 +1815,7 @@ async function pushState(){
     sync.lastSync=Date.now();
     // تتبّع محلي للواجهة فقط (لا يغيّر عقد المزامنة): آخر نسخة محلية قبلها الخادم، لإظهار «بانتظار المزامنة» في «مكتمل»
     sync.acceptedVersion=Math.max(Number(sync.acceptedVersion||0),sentVersion);sync.acceptedDate=sentDate;
+    resetSyncConflictBackoff();
     try{settleCompletionPending()}catch(error){console.warn('completion sync marker',error)}
     persistLocal(sync.dirty);
     announceSyncedState(sentDate,sync.revision);
@@ -1832,10 +1837,23 @@ async function pushState(){
     sync.pushing=false;
     if(sync.dirty&&!sync.blockedCode){
       const cadence=syncCadence();
-      scheduleAutomaticSync(sync.error?(cadence.workHours?30000:cadence.delay):2500);
+      scheduleAutomaticSync(syncConflictDelay(sync.error?(cadence.workHours?30000:cadence.delay):2500));
     }
   }
 }
+/* QA3: تأخير متزايد بعد رفض 409 المتكرر (1، 2، 4، 8… حتى 30 ث)، ويُصفَّر عند قبول الخادم.
+   توقيت فقط: شكل الطلب ومنطق الدمج (reconcileRevisionConflict) كما هما. */
+const SYNC_CONFLICT_MAX_DELAY=30000;
+function syncConflictBackoffMs(streak){return streak>0?Math.min(SYNC_CONFLICT_MAX_DELAY,1000*2**Math.min(15,streak-1)):0}
+function noteSyncConflict(now=Date.now()){
+  sync.conflictStreak=Number(sync.conflictStreak||0)+1;
+  const wait=syncConflictBackoffMs(sync.conflictStreak);
+  sync.conflictRetryAt=now+wait;
+  setBadge('saving',lang==='en'?`Not saved yet — the server has a newer list; merged here, retrying in ${Math.round(wait/1000)}s`:`لم يُحفظ بعد — لدى الخادم نسخة أحدث؛ دُمجت هنا وستُعاد المحاولة خلال ${Math.round(wait/1000)} ث`);
+  return wait;
+}
+function resetSyncConflictBackoff(){sync.conflictStreak=0;sync.conflictRetryAt=0}
+function syncConflictDelay(delay,now=Date.now()){return Math.max(Number(delay)||0,Number(sync.conflictRetryAt||0)-now)}
 function applyRemote(data){
   if(sync.dirty)return false;
   patients=Array.isArray(data.patients)?data.patients.map(p=>({...p,name:String(p.name||'').trim()})):[];
@@ -1922,7 +1940,8 @@ async function runAutomaticSync(){
   sync.pendingWake=false;
   try{
     if(sync.dirty){
-      await pushState();
+      // بعد 409 متكرر: لا إعادة إرسال قبل انقضاء التأخير المتزايد
+      if(!(Number(sync.conflictRetryAt||0)>Date.now()))await pushState();
     }else{
       await pullState(false);
     }
@@ -1938,7 +1957,7 @@ async function runAutomaticSync(){
     if(!sync.error&&!sync.dirty&&!cadence.workHours){
       setIdleSyncBadge();
     }
-    scheduleAutomaticSync(nextDelay);
+    scheduleAutomaticSync(Math.max(nextDelay,Number(sync.conflictRetryAt||0)-Date.now()));
   }
 }
 
@@ -2765,7 +2784,8 @@ async function refreshTreatmentPlanRegistry(force=false){
   if(!authReady)return false;
   if(!force&&Date.now()-Number(treatmentPlanRegistry.lastFetchedAt||0)<15000)return false;
   try{
-    const keys=[...new Set(patients.flatMap(planRegistryIdentityKeys))];
+    // QA3: مفاتيح الخطط المسعّرة المعلّقة (برقم ملف غير صفري فقط) تُضاف لنفس الطلب، فتتحدث حالة مريض ليس في قائمة اليوم
+    const keys=[...new Set([...patients.flatMap(planRegistryIdentityKeys),...pendingCostedPlanRegistryKeys()])].slice(0,500);
     if(!keys.length){
       treatmentPlanRegistry={records:{},aliases:{},revision:0,updatedAt:0,lastFetchedAt:Date.now()};
       updateTreatmentPlanCenterTrigger();renderOperationsCenter();
@@ -2784,7 +2804,7 @@ async function refreshTreatmentPlanRegistry(force=false){
     };
     const changed=registryContentChanged(treatmentPlanRegistry,nextRegistry);
     treatmentPlanRegistry=nextRegistry;
-    if(!changed&&!force)return true;
+    if(!changed&&!force){renderCostedApprovalBox();return true}
     updateTreatmentPlanCenterTrigger();
     render();
     return true;
@@ -4148,6 +4168,8 @@ function labWorkTypeFromPaymentItems(items=[]){
 }
 function openLabCaseEditor(patientId,{paymentItems=[]}={}){
   const patient=patientById(patientId);if(!patient)return;
+  // فتح من صف المريض بعد استكمال خلفي: الأسنان ونوع العمل من أمر الدفع المحفوظ
+  if(!(Array.isArray(paymentItems)&&paymentItems.length)&&storedLabPrefill(patient.id)&&Array.isArray(patient.paymentItems))paymentItems=patient.paymentItems;
   pendingLabPatientId=String(patient.id);
   resetLabCaseEditor();
   pendingLabTeeth=[...new Set((Array.isArray(paymentItems)?paymentItems:[]).filter(paymentItemRequiresLab).flatMap(item=>Array.isArray(item.teeth)?item.teeth:[]))].sort();
@@ -4202,6 +4224,9 @@ function renderLabWorkChips(){
   box.innerHTML=labWorkTypesByUsage().map(v=>`<button type="button" class="lab-work-chip${v===current?' on':''}" data-lab-work="${escapeHtml(v)}" aria-pressed="${v===current}">${escapeHtml(label(v))}</button>`).join('');
 }
 function applyLabPrefill(patientId){
+  // التعبئة المباشرة لنفس المريض أولًا، وإلا المحفوظة له بعد استكمال خلفي (تُستهلك مرة واحدة)
+  const stored=takeStoredLabPrefill(patientId);
+  if(stored&&!(pendingLabPrefill&&pendingLabPrefill.patientId===String(patientId)))pendingLabPrefill={...stored,patientId:String(patientId)};
   const fill=pendingLabPrefill;pendingLabPrefill=null;if(!fill||fill.patientId!==String(patientId))return;
   const select=$('labNameSelect'),known=[...select.options].some(o=>o.value===fill.name);
   if(fill.name){select.value=known?fill.name:'other';$('labCustomNameLabel').hidden=known;if(!known)$('labCustomNameInput').value=String(fill.name).slice(0,100)}
@@ -4213,6 +4238,23 @@ function applyLabPrefill(patientId){
   const followUp=Number(fill.followUpDays||0);
   if([3,7,14].includes(followUp)){labFollowUpDays=followUp;renderLabFollowUp()}
 }
+/* QA3: اختيارات المعمل من «مكتمل» تبقى مرتبطة بمعرّف المريض إذا اكتمل الإرسال في الخلفية بعد فشل الحفظ،
+   فتُطبّق عند فتح نموذج المعمل من صف المريض. الذاكرة + sessionStorage، بلا أسماء مرضى (معرّف داخلي واختيارات المعمل فقط). */
+const LAB_PREFILL_TTL=12*60*60*1000;
+const labPrefillStoreKey=()=>`bestcare_lab_prefill_${ACTIVE_CLINIC_ID}`;
+let labPrefillByPatient=null;
+function labPrefillStore(){
+  if(!labPrefillByPatient){labPrefillByPatient=new Map();try{Object.entries(JSON.parse(sessionStorage.getItem(labPrefillStoreKey())||'{}')||{}).forEach(([id,fill])=>{if(fill&&Date.now()-Number(fill.at||0)<LAB_PREFILL_TTL)labPrefillByPatient.set(String(id),fill)})}catch{}}
+  return labPrefillByPatient;
+}
+function persistLabPrefillStore(){try{const store=labPrefillStore();if(store.size)sessionStorage.setItem(labPrefillStoreKey(),JSON.stringify(Object.fromEntries(store)));else sessionStorage.removeItem(labPrefillStoreKey())}catch{}}
+function keepLabPrefillForPatient(patientId,fill){
+  if(!fill)return;
+  const clean={patientId:String(patientId),name:String(fill.name||'').slice(0,100),work:String(fill.work||'').slice(0,120),material:String(fill.material||'').slice(0,80),shade:String(fill.shade||'').slice(0,50),sentNow:Boolean(fill.sentNow),followUpDays:Number(fill.followUpDays||0),at:Date.now()};
+  labPrefillStore().set(String(patientId),clean);persistLabPrefillStore();
+}
+function storedLabPrefill(patientId){const fill=labPrefillStore().get(String(patientId));return fill&&Date.now()-Number(fill.at||0)<LAB_PREFILL_TTL?fill:null}
+function takeStoredLabPrefill(patientId){const fill=storedLabPrefill(patientId);if(labPrefillStore().delete(String(patientId)))persistLabPrefillStore();return fill}
 function renderLabTeethLine(){
   const strip=$('labPatientIdentity');if(!strip)return;
   let line=$('labTeethLine');
@@ -4775,6 +4817,8 @@ async function confirmPatientCompletion(){
   if(paymentRequired&&!selection.items.length&&!selection.note){toast(lang==='en'?'Payment action required':'اختر إجراء الدفع أو ملاحظة',lang==='en'?'Select a procedure or a guidance note.':'اختر إجراءً أو ملاحظة توجيهية للإدارة.');$('paymentNoteInput')?.focus();return}
   if(createPrescription&&manualPlanDraft){toast(lang==='en'?'Choose one document to open first':'اختر مستندًا واحدًا لفتحه أولًا',lang==='en'?'Complete the prescription or the additional treatment plan first, then open the other from the patient row. Both cannot open on the same screen.':'اختر الوصفة أو الخطة العلاجية الإضافية أولًا، ثم افتح الأخرى من صف المريض؛ لا يمكن فتح المستندين في الشاشة نفسها.');return}
   const createLabOrder=Boolean(paymentRequired&&$('labOrderCheck').checked&&selection.items.some(paymentItemRequiresLab)&&!patientLabCases(p).length);
+  // اختيارات المعمل من «مكتمل» تُلتقط الآن، فلا تضيع إن اكتمل الإرسال لاحقًا في الخلفية
+  const labPrefillSnapshot=createLabOrder&&pendingLabPrefill&&pendingLabPrefill.patientId===String(p.id)?{...pendingLabPrefill}:null;
   const labUpdates=collectCompletionLabUpdates();
   const paymentAction=paymentRequired?paymentItemsSummary(selection.items,selection.discount,selection.note).slice(0,120):'';
   const paymentRequestedAt=paymentRequired?Date.now():0;
@@ -4862,7 +4906,12 @@ async function confirmPatientCompletion(){
     }
     if(!interactive){
       // اكتمل الإرسال لاحقًا في الخلفية بعد إغلاق النافذة: إشعار فقط، دون فتح نوافذ فوق عمل الطبيب
-      if(createLabOrder)pendingLabPrefill=null;
+      if(createLabOrder){
+        if(pendingLabPrefill?.patientId===String(p.id))pendingLabPrefill=null;
+        keepLabPrefillForPatient(p.id,labPrefillSnapshot||{});
+        toast(lang==='en'?'Delivered to administration — complete the lab order':'وصل للإدارة — أكمل طلب المعمل',lang==='en'?`The completion of ${firstName(p.name)} was synchronized. Open the lab order from the patient row; your lab choices are kept.`:`تمت مزامنة إكمال ${firstName(p.name)} مع الإدارة. افتح طلب المعمل من صف المريض؛ اختياراتك محفوظة.`);
+        return;
+      }
       toast(lang==='en'?'Delivered to administration':'وصل للإدارة',lang==='en'?`The completion of ${firstName(p.name)} was synchronized.`:`تمت مزامنة إكمال ${firstName(p.name)} مع الإدارة.`);
       return;
     }
@@ -4870,7 +4919,7 @@ async function confirmPatientCompletion(){
     pendingCompletionId=null;
     const completionFollowUp={patientId:p.id,createPrescription,manualPlanDraft,hadExistingPlan,paymentPlanResult,paymentPlanError};
     const finishFollowUp=async()=>{
-      if(createLabOrder){pendingLabCompletionFollowUp=completionFollowUp;toast(lang==='en'?'Payment order saved — complete the laboratory order':'حُفظ أمر الدفع — أكمل أمر المعمل',lang==='en'?'The prosthetic procedure was transferred to the laboratory form without creating a duplicate case.':'نُقلت بيانات التركيبة إلى نموذج المعمل دون إنشاء حالة مكررة.');openLabCaseEditor(p.id,{paymentItems:selection.items});return}
+      if(createLabOrder){if(labPrefillSnapshot&&!pendingLabPrefill)pendingLabPrefill=labPrefillSnapshot;pendingLabCompletionFollowUp=completionFollowUp;toast(lang==='en'?'Payment order saved — complete the laboratory order':'حُفظ أمر الدفع — أكمل أمر المعمل',lang==='en'?'The prosthetic procedure was transferred to the laboratory form without creating a duplicate case.':'نُقلت بيانات التركيبة إلى نموذج المعمل دون إنشاء حالة مكررة.');openLabCaseEditor(p.id,{paymentItems:selection.items});return}
       if(await continuePatientCompletionAction(completionFollowUp))return;
       const upcoming=flowLeadPatient();
       toast(lang==='en'?(paymentRequired?'Payment action sent to administration':noPaymentRequired?'Treatment completed — no payment required':'Treatment completed'):(paymentRequired?'تم إرسال إجراء الدفع للإدارة':noPaymentRequired?'اكتمل العلاج — لا توجد دفعة مطلوبة':'اكتمل العلاج'),paymentRequired?(lang==='en'?selection.items.map(item=>`${procedureDisplayName(item.name,item.code)} ×${item.quantity}`).join(', '):paymentAction):(upcoming?(lang==='en'?`${firstName(upcoming.name)} is now first in the waiting list`:`أصبح ${firstName(upcoming.name)} في مقدمة الانتظار`):(lang==='en'?'No next patient':'لا يوجد مريض تالٍ')));
@@ -5257,6 +5306,8 @@ function render(){
   renderAdminPatientHub();
   renderPaymentPanel();
   renderDoctorWorkspace();
+  // صندوق «خطط مسعّرة بانتظار اعتماد الإدارة» يتبع آخر سجل محمّل (بلا طلبات إضافية)
+  if(VIEW_MODE==='admin')renderCostedApprovalBox();
   updateModernAdminSidebar();
   publishWaitingDisplay();
   window.dispatchEvent(new Event('bestcare:render'));
@@ -5287,6 +5338,8 @@ function v2PatientSnapshot(p){
    القائمة والإشعار يتحدثان مع تحديث وارد الخطط السريعة القائم (لا استطلاع جديد). */
 function costedPlanPendingApproval(record){
   if(!record||typeof record!=='object')return false;
+  // QA3 (عقد الخادم qa3-srv): الخطة السريعة المصدر محذوفة أو ما زالت بانتظار الطبيب — لا تُعرض كبانتظار اعتماد الإدارة
+  if(record.sourceDeleted===true||['pending_review','deleted'].includes(String(record.sourceQuickPlanStatus||'')))return false;
   const status=String(record.status||'');
   if(['rejected','cancelled'].includes(status))return false;
   // نفس قاعدة الخادم (treatment-plan-admin-approval.mjs): معتمدة من الإدارة + موافقة موثقة = لا انتظار
@@ -5299,7 +5352,9 @@ function costedPlanPendingApproval(record){
 }
 function costedPlanRecordFor(costPlan){
   const canonical=String(costPlan?.registryCanonical||'');
-  const known=canonical?(treatmentPlanCenter.records?.[canonical]||treatmentPlanRegistry.records?.[canonical]):null;
+  // الأحدث من سجل المركز (يُحمّل عند فتحه) أو سجل الخطط (يتحدث دوريًا) — لا يبقى «بانتظار» بعد الاعتماد بسبب نسخة قديمة
+  const fromCenter=canonical?treatmentPlanCenter.records?.[canonical]:null,fromRegistry=canonical?treatmentPlanRegistry.records?.[canonical]:null;
+  const known=fromCenter&&fromRegistry?(Number(fromRegistry.updatedAt||0)>=Number(fromCenter.updatedAt||0)?fromRegistry:fromCenter):(fromCenter||fromRegistry);
   return known?{...known,sourceType:known.sourceType||'quick_plan'}:{...costPlan,sourceType:'quick_plan'};
 }
 function pendingCostedPlans(){
@@ -5308,6 +5363,10 @@ function pendingCostedPlans(){
     id:String(plan.id),planNo:String(plan.costPlan.planNo),patientName:String(plan.patientName||''),patientMrn:String(plan.patientMrn||''),at:Number(plan.updatedAt||plan.createdAt||0),
     url:`./treatment-plan.html?${new URLSearchParams({patientId:String(plan.costPlan.patientId||''),date:String(plan.costPlan.date||''),planNo:String(plan.costPlan.planNo),clinic:String(plan.costPlan.clinicId||ACTIVE_CLINIC_ID),view:'admin',lang}).toString()}`
   }));
+}
+// مفاتيح سجل الخطط للخطط المسعّرة المعلّقة: نفس صيغة planRegistryIdentityKeys (file:رقم) وبرقم ملف غير صفري فقط
+function pendingCostedPlanRegistryKeys(){
+  return [...new Set(pendingCostedPlans().map(plan=>normalizedPlanFile(toLatinDigits(plan.patientMrn))).filter(file=>file&&!isZeroFileNumber(file)).map(file=>`file:${file}`))];
 }
 function costedApprovalBadgeText(){return lang==='en'?'Plan awaiting administration approval and patient consent':'خطة بانتظار اعتماد الإدارة وموافقة المريض'}
 // صف المريض: سجل خطته (بالمفاتيح القائمة للسجل) أو خطة سريعة له برقم ملف مطابق تمامًا وغير صفري — لا ربط بالاسم أو الجوال
@@ -6761,6 +6820,10 @@ function applyLang(){
   setText('#statisticsTopLink strong',lang==='en'?'Statistics':'الإحصائيات');
   setText('#adminNotificationsTopLink strong',lang==='en'?'Admin alerts':'تنبيهات الإدارة');
   $('adminNotificationsTopLink')?.setAttribute('title',lang==='en'?'Open alerts requiring administration action':'فتح التنبيهات التي تحتاج تدخل الإدارة');
+  // QA3: أزرار استيراد قائمة المرضى بلغة الواجهة (كانت «CSV أو Excel» عربية في الإنجليزية)
+  setLocalizedNode(document.querySelector('#patientDirectoryImportShortcutBtn strong'),'Import patient list','استيراد قائمة مرضى');
+  setLocalizedNode(document.querySelector('#patientDirectoryImportShortcutBtn small'),'CSV or Excel','CSV أو Excel');
+  setLocalizedNode(document.querySelector('#patientDirectoryImportBtn small'),'CSV or Excel — full name, file, mobile, ID, notes','CSV أو Excel — الاسم الكامل، الملف، الجوال، الهوية، الملاحظات');
   setText('[data-modern-action="admin-alerts"] strong',lang==='en'?'Admin alerts':'تنبيهات الإدارة');
   setText('[data-modern-action="admin-alerts"] small',lang==='en'?'Overdue and required actions':'المتأخر والإجراءات المطلوبة');
   setText('.modern-sidebar-brand strong',lang==='en'?'Best Care administration':'إدارة أفضل عناية');

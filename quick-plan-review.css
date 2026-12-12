@@ -26,7 +26,7 @@ details.clinical-fields>p{grid-column:1/-1}
 .short-note-head h3{margin:2px 0 0;font-size:15px}
 .short-note-actions{display:flex;gap:6px;flex-wrap:wrap}
 .short-note-actions button{min-height:44px;padding:0 14px;border:1px solid #9fd3c3;border-radius:12px;background:#fff;color:var(--green);font-size:12px;font-weight:950;cursor:pointer}
-.short-note-actions .share-image{background:#25d366;border-color:#1fb457;color:#fff}
+.short-note-actions .share-image{background:#0f7a40;border-color:#0b6534;color:#fff}
 .short-note textarea{width:100%;min-height:360px;padding:12px;border:1px solid #c7d9d2;border-radius:12px;background:#fff;color:var(--ink);font:500 14px/1.6 BCArabic,system-ui,sans-serif;resize:vertical;unicode-bidi:plaintext;text-align:start}
 .short-note small{color:var(--muted);font-size:10px}
 .editor-actions button{font-size:11px!important;min-height:44px!important}
@@ -99,3 +99,19 @@ html[data-theme="dark"] .flag-badge.no-tooth{background:#3a1a20;color:#ffc1cb}
 html[data-theme="dark"] .flag-badge.duplicate{background:#3a2f14;color:#ffe09a}
 html[data-theme="dark"] .scope-badge{background:#15303d;color:#b6dcef}
 html[data-theme="dark"] .review-editor .procedure-card.card-invalid{--card-bg:#2a181c;--card-line:#82414d}
+/* QA3: تباين ≥4.5 — النص الثانوي أغمق قليلًا. صفحة المراجعة فاتحة دائمًا (quick-plan-runtime.css يثبّت النص الداكن والخلفية البيضاء)،
+   فاللوحات التي كان theme.css يحوّلها لداكنة تعود فاتحة في الوضع الداكن — لا نص داكن على خلفية داكنة */
+.review-page{--muted:#55695f}
+html[data-theme="dark"] body.review-page.quick-plan-page :where(p,small,.muted){color:#55695f}
+html[data-theme="dark"] body.review-page :is(.review-queue,.review-editor,.review-empty){background:#fff;border-color:#d4e3de;color:#173b35}
+html[data-theme="dark"] body.review-page :is(.original-entry,.structured-editor,.clinical-fields,.generated-output article,.review-fold){background:#fbfdfc;border-color:#d4e3de;color:#173b35}
+html[data-theme="dark"] body.review-page .optional-items{background:#fffaf0;border-color:#e5c772}
+html[data-theme="dark"] body.review-page .optional-items li.orphan{color:#9b2336}
+html[data-theme="dark"] body.review-page :is(.queue-item){background:#fbfdfc;border-color:#d3e0dc;color:#173b35}
+html[data-theme="dark"] body.review-page .queue-item.active{background:#edf8f4}
+html[data-theme="dark"] body.review-page .documentation-confirmations label,html[data-theme="dark"] body.review-page .documentation-confirmations label span{background:#fff;color:#173b35}
+html[data-theme="dark"] body.review-page .outputs-fold>summary,html[data-theme="dark"] body.review-page .outputs-fold>summary span{color:#173b35}
+html[data-theme="dark"] body.review-page .eyebrow{color:#1d6b59!important}
+html[data-theme="dark"] body.review-page.quick-plan-page :is(.review-fold,.outputs-fold)>summary,html[data-theme="dark"] body.review-page.quick-plan-page :is(.review-fold,.outputs-fold)>summary span{color:#173b35}
+html[data-theme="dark"] body.review-page.quick-plan-page .editor-actions button:not(.approve){background:#fff;color:var(--green)}
+html[data-theme="dark"] body.review-page.quick-plan-page #openCostPlan{color:#315f85}
