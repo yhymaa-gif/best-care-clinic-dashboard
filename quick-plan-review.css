@@ -124,3 +124,40 @@ html[data-theme="dark"] body.review-page.quick-plan-page #openCostPlan{color:#31
 html[data-theme="dark"] .review-progress{background:#2a2414;color:#f3d9a4}
 html[data-theme="dark"] .review-progress.is-complete,html[data-theme="dark"] .flag-badge.done-badge{background:#14271f;color:#bfe9d1;border-color:#3f7d5d}
 html[data-theme="dark"] .flag-badge.remaining-badge{background:#1d2a24;color:#c9d6cf;border-color:#3f5a4d}
+/* ===== تقدم الخطة (طلب المالك 2026-12-12): المنجز والمتبقي أعلى الخطة، والبنود القابلة للتعديل مطوية ===== */
+.plan-progress-section{display:grid;gap:10px;padding:14px;border:2px solid #9fd3c3;border-radius:16px;background:#fbfdfc}
+.plan-progress-section .section-heading h3{margin:2px 0 0;font-size:16px}
+.plan-progress-body{display:grid;gap:12px;min-width:0}
+.review-progress{display:none!important}
+.items-fold .structured-editor{border:0;padding:0;background:transparent}
+.items-hint{margin:0 0 8px;color:var(--muted);font-size:11px;font-weight:700}
+.review-editor .procedure-card.is-done{--card-line:#9fd1b8;--card-bg:#f1fbf5}
+.review-editor .card-actions .locked-item{opacity:1!important;background:#eafaf1;border:1px solid #9fd1b8;color:#125c3b;cursor:not-allowed}
+.print-sheet{display:none}
+html[data-theme="dark"] body.review-page .plan-progress-section{background:#fbfdfc;border-color:#9fd3c3;color:#173d30}
+html[data-theme="dark"] body.review-page .plan-progress-section :is(.pp-phase,.pp-chart-card){background:#fff;color:#173d30}
+html[data-theme="dark"] body.review-page .items-fold>summary small{color:#55695f}
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body{background:#fff!important;color:#173d30!important}
+  body.review-page>*:not(#printSheet){display:none!important}
+  #printSheet.print-sheet{display:grid!important;gap:10px;width:100%;font-family:'Best Care Arabic','IBM Plex Sans Arabic',Tahoma,sans-serif;color:#173d30}
+  .print-head{display:flex;align-items:center;gap:12px;padding-bottom:8px;border-bottom:2px solid #2A9D8F}
+  .print-head img{width:54px;height:auto}
+  .print-head div{display:grid;gap:2px;flex:1}.print-head strong{font-size:15px}.print-head span{font-size:11px;color:#40544a}
+  .print-head h1{margin:0;font-size:20px;color:#264653}
+  .print-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;margin:0}
+  .print-fields div{display:grid;gap:1px;padding:5px 8px;border:1px solid #d5dfda;border-radius:8px}
+  .print-fields dt{font-size:10px;color:#55695f}.print-fields dd{margin:0;font-size:13px;font-weight:700}
+  .print-block{break-inside:avoid-page}
+  .print-block h2{margin:6px 0;font-size:14px;color:#264653}
+  .print-note{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:500 12px/1.6 'Best Care Arabic','IBM Plex Sans Arabic',Tahoma,sans-serif;unicode-bidi:plaintext}
+  .print-chart{break-inside:avoid}
+  .print-chart .pp-chart-card{box-shadow:none!important;padding:6px!important}
+  .print-chart .pp-jaw{grid-template-columns:1.3fr 1.3fr 1.3fr 1fr 1fr 1fr .9fr .9fr .9fr .9fr 1fr 1fr 1fr 1.3fr 1.3fr 1.3fr!important}
+  .print-chart .pp-jaw>button{min-height:70px!important}
+  #printSheet *{animation:none!important;transition:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-sheet .pp-lists{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .print-sheet .pp-phase{break-inside:avoid}
+}
+@media print{.print-chart .pp-chart-card>div[style*="min-height: 40px"]{display:none!important}.print-chart .pp-chart-card>div:first-child>span:last-child{display:none}}

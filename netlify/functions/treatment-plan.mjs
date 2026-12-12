@@ -102,6 +102,8 @@ export const cleanPlan = plan => {
     consentPlanRevision: cleanNumber(plan?.meta?.consentPlanRevision, 0, 100_000),
     consentVersion: cleanNumber(plan?.meta?.consentVersion, 0, 100),
     lastPrintedAt: cleanNumber(plan?.meta?.lastPrintedAt, 0, Number.MAX_SAFE_INTEGER),
+    // قرار المالك 2026-12-12: أول طباعة PDF/مشاركة واتساب/رابط توقيع — يُخفي «📤 بانتظار الإرسال للمريض» في صف المريض
+    sharedWithPatientAt: cleanNumber(plan?.meta?.sharedWithPatientAt, 0, Number.MAX_SAFE_INTEGER),
     rejectedAt: cleanNumber(plan?.meta?.rejectedAt, 0, Number.MAX_SAFE_INTEGER),
     rejectedBy: cleanText(plan?.meta?.rejectedBy, 120),
     rejectionReason: cleanText(plan?.meta?.rejectionReason, 500),

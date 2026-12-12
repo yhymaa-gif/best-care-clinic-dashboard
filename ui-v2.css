@@ -289,3 +289,10 @@ html[data-theme="dark"] .completion-review-price-error{color:#f4a59a}
 .completion-review-price-error[hidden],.completion-review-edited[hidden]{display:none!important}
 /* طلب المالك 2026-12-12: نموذج المعمل كان يُقص أسفله (overflow:hidden) — يتمرر داخل حدود الشاشة */
 #labCaseModal .modal-card.lab-case-modal-card{overflow-y:auto!important;max-height:min(92vh,calc(100dvh - 24px))!important;overscroll-behavior:contain}
+/* بلاغ المالك 2026-12-12 «شاشة المعمل لا يوجد بها زر تأكيد وإرسال»: الزر موجود لكنه أسفل البطاقة القابلة للتمرير (خارج الإطار على 390).
+   شريط الأزرار ثابت أسفل النافذة دائمًا (sticky) — 390 و1280 والوضع الحديث للإدارة */
+#labCaseModal .modal-card.lab-case-modal-card>.lab-case-actions{position:sticky;bottom:calc(-1 * var(--lab-card-pad,0px));z-index:5;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:inherit;background-color:#ffffff;border-top:1px solid #e3ebe7;box-shadow:0 -10px 18px -8px rgba(23,61,48,.18)}
+#labCaseModal .lab-case-actions button{min-height:44px;padding:0 14px}
+#labCaseModal .lab-case-actions #saveLabCaseBtn{flex:1 1 180px;font-weight:900}
+@media(max-width:520px){#labCaseModal .lab-case-actions button{flex:1 1 40%}#labCaseModal .lab-case-actions .lab-case-open-page{flex-basis:100%}}
+html[data-theme="dark"] #labCaseModal .modal-card.lab-case-modal-card>.lab-case-actions{background-color:var(--panel,#13201c);border-top-color:#34483f}

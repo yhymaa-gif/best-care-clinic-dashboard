@@ -206,9 +206,13 @@ test('QA2 ميزة (مبسّطة 2026-12-12): الخطة المسعّرة من �
   // ربط الصف برقم ملف مطابق تمامًا وغير صفري فقط
   assert.match(block,/if\(!file\|\|isZeroFileNumber\(file\)\)return false;/);
   assert.match(block,/normalizedPlanFile\(toLatinDigits\(plan\.patientMrn\)\)===file/);
-  assert.match(dash,/costedPending:patientCostedPlanPending\(p\)/);
-  assert.match(ui,/approvalBadge:p\.costedPending\?T\('خطة بانتظار اعتماد الإدارة','Plan awaiting administration approval'\):''/);
-  assert.match(T.main,/<sc-if value="\{\{ p\.approvalBadge \}\}" hint-placeholder-val="\{\{ false \}\}"><span class="v2-approval-badge" role="status">⏳ \{\{p\.approvalBadge\}\}<\/span><\/sc-if>/);
+  // قرار المالك 2026-12-12: «بانتظار اعتماد الإدارة» أُلغي من الصف والصندوق؛ الشارة الوحيدة «📤 بانتظار الإرسال للمريض»
+  assert.match(dash,/awaitingShare:patientPlanAwaitingShare\(p\)/);
+  assert.doesNotMatch(dash,/costedPending:/);
+  assert.match(dash,/const COSTED_APPROVAL_BOX_RETIRED=true;/);
+  assert.match(ui,/approvalBadge:p\.awaitingShare\?T\('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'\):''/);
+  assert.doesNotMatch(ui,/خطة بانتظار اعتماد الإدارة/);
+  assert.match(T.main,/<sc-if value="\{\{ p\.approvalBadge \}\}" hint-placeholder-val="\{\{ false \}\}"><span class="v2-approval-badge v2-share-badge" role="status">\{\{p\.approvalBadge\}\}<\/span><\/sc-if>/);
   assert.match(css,/\.admin-costed-approval-list a\{[^}]*min-height:44px/);
   assert.match(css,/html\[data-theme="dark"\] \.admin-costed-approval\{/);
 });

@@ -43,9 +43,14 @@ h=must(h,'إلغاء</button>','{{t.cancel}}</button>')
 h=must(h,'مكتمل</span>','{{t.done}}</span>')
 # QA2: شارة «خطة بانتظار اعتماد الإدارة وموافقة المريض» تحت بيانات المريض في الصف
 h=must(h,'<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>','<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>\n<sc-if value="{{ p.approvalBadge }}" hint-placeholder-val="{{ false }}"><span class="v2-approval-badge" role="status">⏳ {{p.approvalBadge}}</span></sc-if>')
+# قرار المالك 2026-12-12: الشارة الوحيدة «📤 بانتظار الإرسال للمريض» (الرمز ضمن النص) بدل «⏳ بانتظار اعتماد الإدارة»
+h=must(h,'<span class="v2-approval-badge" role="status">⏳ {{p.approvalBadge}}</span>','<span class="v2-approval-badge v2-share-badge" role="status">{{p.approvalBadge}}</span>')
 # QA6: شرائح أيام الأسبوع ≥44px عرضًا على 375/390 (المسافات تضيق على الجوال في ui-v2.css)
 h=must(h,'<div style="display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 20px; border: 1px solid #e3ebe7; background: #ffffff; box-shadow: 0 10px 26px rgba(23,61,48,.12)">\n<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #55695f"><span>{{t.week}}</span>','<div class="v2g-weekcard" style="display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 20px; border: 1px solid #e3ebe7; background: #ffffff; box-shadow: 0 10px 26px rgba(23,61,48,.12)">\n<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #55695f"><span>{{t.week}}</span>')
 h=must(h,'<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">\n<sc-for list="{{ week }}"','<div class="v2g-week" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">\n<sc-for list="{{ week }}"')
+# طلب المالك 2026-12-12: أيقونة «سريعة» في صف المريض صارت «تقدم الخطة العلاجية»: حلقة بنسبة الإنجاز (تُعرف بعد أول فتح للوحة) ونص «3/8»
+old='<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span style="font-size: 11px; font-weight: 700; line-height: 1.2">{{t.quick}}</span>'
+h=must(h,old,'<svg class="v2-pp-ring" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-dasharray="{{p.quick_dash}}" transform="rotate(-90 12 12)"/><path d="M8.5 12.5l2.2 2.2 4.8-5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" opacity="{{p.quick_tick}}"/></svg><span style="font-size: 11px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums">{{p.quick_text}}</span>')
 out['main']=h
 # ---- الاستقبال ----
 css,h=parts('Reception');styles.append(css)
@@ -135,6 +140,11 @@ h=must(h,'<div style="display: grid; grid-template-columns: 260px minmax(0, 1fr)
 h=must(h,'<button type="button" class="tb" onClick="{{ toggleMenu }}" aria-expanded="{{ menuOpen }}"','<button type="button" class="tb" id="qpAllBtn" aria-haspopup="true" aria-controls="qpAllMenu" onClick="{{ toggleMenu }}" aria-expanded="{{ menuOpen }}"')
 h=must(h,'<div style="position: absolute; top: 54px; inset-inline-end: 0; z-index: 5; width: 320px;','<div id="qpAllMenu" class="qp-menu" style="position: absolute; top: 54px; inset-inline-end: 0; z-index: 5; width: 320px;')
 h=must(h,'<button type="button" class="tb" onClick="{{ q.no }}" style="min-height: 44px; padding: 0 16px;','<button type="button" class="tb qp-no" onClick="{{ q.no }}" style="min-height: 44px; min-width: 44px; padding: 0 16px;')
+# طلب المالك 2026-12-12: شاشة الخطط السريعة لإدخال الخطة فقط — تبويبا «مساعدة الطبيب/الطبيب» مكرران («مكتمل وأمر الدفع» من زر «مكتمل» في الداشبورد فقط).
+# شاشة «مكتمل» نفسها تبني قالبها (done) من المسودة الأصلية مستقلًا، فلا تتأثر.
+modes='<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1.5px solid #173d30; border-radius: 14px; overflow: hidden">\n<button type="button" class="tb" onClick="{{ modePlan }}" style="min-height: 48px; border: 0; background: {{mpBg}}; color: {{mpFg}}; font-size: 15px; font-weight: 700">{{tModePlan}}</button>\n<button type="button" class="tb" onClick="{{ modeDone }}" style="min-height: 48px; border: 0; background: {{mdBg}}; color: {{mdFg}}; font-size: 15px; font-weight: 700">{{tModeDone}}</button>\n</div>\n'
+h=must(h,modes,'')
+assert 'modeDone' not in h and 'modePlan' not in h
 out['quickplan']=h
 s_full=(SRC/'QuickPlan.dc.html').read_text(encoding='utf8')
 logic=s_full[s_full.find('<script',s_full.find('</helmet>')):];logic=logic[logic.find('>')+1:logic.rfind('</script>')]
@@ -172,6 +182,8 @@ logic=logic[:a]+"""const moreGroups = []; more.forEach((m) => { const g = moreGr
     """+logic[b:]
 assert 'moreGroups' in logic
 assert "L(' بند'" not in logic and 'Composite filling' not in logic
+# مسمى «مساعدة الطبيب» بدل «الممرضة» في تبويب المسودة (كما في الملف المنشور)
+old="tModePlan: L('الممرضة: إدخال الخطة', 'Nurse: enter plan')";assert logic.count(old)==1;logic=logic.replace(old,"tModePlan: L('مساعدة الطبيب: إدخال الخطة', 'Dental assistant: enter plan')")
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)
@@ -236,6 +248,20 @@ jaw='<div dir="ltr" style="display: grid; grid-template-columns: 1.3fr 1.3fr 1.3
 assert h.count(jaw)==2
 h=must(h,jaw,jaw.replace('<div dir="ltr" style=','<div dir="ltr" class="v2-done-jaw" style='),0)
 assert 'dir="rtl" style="position: absolute' not in h and 'إغلاق' not in h
+# ---- «تقدم الخطة العلاجية» (طلب المالك 2026-12-12): رسم الأسنان نفسه من «مكتمل» للعرض فقط ----
+# جزء الفكّين من قالب done كما هو (الأشكال، الجذور، العصب، الوتد، التيجان، ألوان الإجراءات)، وبطاقة السن تعرض الإجراءات وحالتها بدل أزرار «اليوم».
+end='{{tLower}}</span>\n</div>'
+a=h.find('{{tUpper}}');a=h.rfind('<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px;',0,a);b=h.find(end,a)+len(end);assert a>0 and b>a
+g0=h.find('<svg aria-hidden="true" width="0" height="0"');g=h[g0:h.find('</svg>',g0)+6];assert 'goldG' in g
+pg=h[a:b]
+pg=must(pg,'<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid #e3ebe7;','<div class="pp-chart-card" style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid #e3ebe7;')
+pg=must(pg,'<button type="button" class="tb" onClick="{{ mc.act }}" style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{mc.bd}}; background: {{mc.bg}}; color: {{mc.fg}}; font-size: 13px; font-weight: 700">{{mc.label}}</button>','<span class="pp-pop-chip" style="display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{mc.bd}}; background: {{mc.bg}}; color: {{mc.fg}}; font-size: 13px; font-weight: 700">{{mc.label}}</span>',0)
+pg=must(pg,'<div class="askp" style="display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 2px solid #e2574c; background: #ffffff; box-shadow: 0 14px 30px rgba(23,61,48,.28); white-space: nowrap">','<div class="pp-pop" style="display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 2px solid {{mo.tone}}; background: #ffffff; box-shadow: 0 14px 30px rgba(23,61,48,.28)">',0)
+pg=must(pg,'<span style="font-size: 13px; font-weight: 700; color: #8f2418">{{mo.text}}</span>','<span style="font-size: 13px; font-weight: 700; color: {{mo.fg}}">{{mo.text}}</span>',0)
+pg=must(pg,'<div style="display: flex; gap: 6px">\n<sc-for list="{{ mo.chips }}"','<div style="display: flex; flex-wrap: wrap; gap: 6px">\n<sc-for list="{{ mo.chips }}"',0)
+pg=pg.replace('class="v2-done-jaw"','class="v2-done-jaw pp-jaw"')
+assert 'mc.act' not in pg and 'white-space: nowrap' not in pg
+out['progress']='<div dir="{{dir}}" class="pp-chart">'+g+pg+'</div>'
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)

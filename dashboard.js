@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261212-ui-v2-lab';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2-progress';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5454,7 +5454,8 @@ function v2PatientSnapshot(p){
     aftercare:aftercareNeeded?(aftercarePending?'pending':'sent'):'',
     urgentRequested:Number(p.earliestAppointmentRequestedAt||0)>0,reviewRequested:Number(p.reviewRequestedAt||0)>0,
     pendingSync:completionAwaitingSync(p.id),
-    costedPending:patientCostedPlanPending(p)
+    // قرار المالك 2026-12-12: لا «بانتظار اعتماد الإدارة» في الصف؛ بدلها حالة واحدة «📤 بانتظار الإرسال للمريض»
+    awaitingShare:patientPlanAwaitingShare(p)
   };
 }
 /* قرار المالك 2026-12-12 (تبسيط المسار): الممرضة ترسل (إرسالها = اعتماد الطبيب) ← الإدارة تعتمد وتشارك ← «مكتمل».
@@ -5519,6 +5520,14 @@ function requestRegistryForNewCostedKeys(){
   void refreshTreatmentPlanRegistry(true);
   return true;
 }
+/* «📤 بانتظار الإرسال للمريض»: للمريض خطة مسعّرة (من سجل الخطط المحمّل نفسه — بلا طلبات جديدة) لم تُطبع PDF ولم تُشارك
+   (واتساب/رابط التوقيع) ولم يوقّعها المريض. الموقّعة تُعد مُرسلة. الربط بمفاتيح السجل القائمة (رقم ملف/هوية)، لا بالاسم. */
+function patientPlanAwaitingShare(patient){
+  const record=treatmentPlanRecord(patient);
+  if(!record||!record.planNo||['cancelled','rejected'].includes(String(record.status||'')))return false;
+  if(String(record.status||'')==='approved_signed')return false;
+  return !(Number(record.lastPrintedAt||0)>0||Number(record.sharedWithPatientAt||0)>0||Number(record.patientAcceptedAt||0)>0||Number(patient?.treatmentPlanPrintedAt||0)>0);
+}
 function costedApprovalBadgeText(){return lang==='en'?'Plan awaiting administration approval':'خطة بانتظار اعتماد الإدارة'}
 // صف المريض: سجل خطته (بالمفاتيح القائمة للسجل) أو خطة سريعة له برقم ملف مطابق تمامًا وغير صفري — لا ربط بالاسم أو الجوال
 function patientCostedPlanPending(patient){
@@ -5529,10 +5538,13 @@ function patientCostedPlanPending(patient){
   return pendingCostedPlans().some(plan=>normalizedPlanFile(toLatinDigits(plan.patientMrn))===file);
 }
 const costedApprovalSeenKey=()=>`bestcare_costed_approval_seen_${ACTIVE_CLINIC_ID}`;
+const COSTED_APPROVAL_BOX_RETIRED=true;
 function renderCostedApprovalBox(){
   const inbox=$('adminQuickPlanInbox');if(!inbox)return;
   let box=$('adminCostedApprovalBox');
   if(!box){box=document.createElement('section');box.id='adminCostedApprovalBox';box.className='card admin-costed-approval admin-only';box.setAttribute('aria-live','polite');inbox.insertAdjacentElement('beforebegin',box)}
+  // قرار المالك 2026-12-12: «بانتظار اعتماد الإدارة» أُلغي نهائيًا (الإرسال = معتمدة للتسعير) — الصندوق لا يظهر
+  if(COSTED_APPROVAL_BOX_RETIRED){box.hidden=true;box.innerHTML='';return}
   const plans=pendingCostedPlans(),en=lang==='en',pendingKey=plans.map(plan=>plan.planNo).join('|');
   if(pendingKey!==renderCostedApprovalBox.key){renderCostedApprovalBox.key=pendingKey;window.dispatchEvent(new Event('bestcare:render'))}
   box.hidden=!plans.length;
@@ -5586,6 +5598,26 @@ window.BestCareBridge=Object.freeze({
   rememberTask(key){try{if(['rec','adm','nurse','view'].includes(key))localStorage.setItem('bestcare_last_task',key)}catch{}},
   openPlan(id){openTreatmentPlan(id)},
   openQuickPlan(id){openQuickPlanForPatient(id)},
+  /* «تقدم الخطة العلاجية» (طلب المالك 2026-12-12): أحدث خطة سريعة لهذا الملف (?mrn= بمطابقة تامة) + زيارات المريض برقم الملف.
+     طلبان متوازيان عند فتح اللوحة فقط (لا استطلاع). لا ربط بالاسم أو الجوال: رقم ملف تام غير صفري فقط. */
+  async planProgressContext(id){
+    const patient=patientById(id);if(!patient)return {error:true};
+    const identity=patientWithDirectoryIdentity(patient),raw=String(identity.file||patient.file||'').trim();
+    const base={name:String(identity.name||patient.name||''),file:isZeroFileNumber(raw)?'':raw};
+    if(!raw||isZeroFileNumber(raw))return {...base,noFile:true};
+    const fileKey=normalizedPlanFile(toLatinDigits(raw));
+    const [plans,profile]=await Promise.allSettled([
+      request(`/api/quick-treatment-plans?${new URLSearchParams({clinic:ACTIVE_CLINIC_ID,mrn:fileKey}).toString()}`,{},12000).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error('quick');return Array.isArray(data.plans)?data.plans:[]}),
+      request(`${PATIENT_PROFILE_API}?${new URLSearchParams({type:'file',value:raw,clinic:ACTIVE_CLINIC_ID}).toString()}`,{},25000).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error('history');return Array.isArray(data.appointments)?data.appointments:[]})
+    ]);
+    if(plans.status==='rejected')return {...base,error:true};
+    const plan=plans.value.filter(item=>!item.deletedAt&&item.status!=='rejected'&&normalizedPlanFile(toLatinDigits(item.patientMrn))===fileKey).sort((a,b)=>Number(b.updatedAt||b.createdAt||0)-Number(a.updatedAt||a.createdAt||0))[0]||null;
+    return {...base,plan,appointments:profile.status==='fulfilled'?profile.value:[],historyError:profile.status==='rejected'};
+  },
+  openQuickPlanReview(id,plan){
+    const params=new URLSearchParams({clinic:ACTIVE_CLINIC_ID,lang});if(plan?.id)params.set('id',String(plan.id));
+    location.href=`./quick-plan-review.html?${params.toString()}`;
+  },
   openPrescription(id){openPrescription(id)},
   openLab(id){openLabCaseEditor(id)},
   quickAddPatient(){openQuickAddPatient()},
@@ -6980,7 +7012,7 @@ function translateTreatmentAndLabModals(){
   setText('#labSentNowCheck + span',lang==='en'?'Delivered to the laboratory now — elapsed-time tracking starts automatically':'تم تسليم الحالة للمعمل الآن — يبدأ عداد المدة تلقائيًا');
   $('labUnitsMinus')?.setAttribute('aria-label',lang==='en'?'Decrease units':'إنقاص عدد الوحدات');
   $('labUnitsPlus')?.setAttribute('aria-label',lang==='en'?'Increase units':'زيادة عدد الوحدات');
-  setTexts('#labCaseModal .lab-case-actions button',[lang==='en'?'Laboratory case list':'قائمة حالات المعمل',lang==='en'?'Cancel':'إلغاء',lang==='en'?'Save laboratory case':'حفظ حالة المعمل']);
+  setTexts('#labCaseModal .lab-case-actions button',[lang==='en'?'Laboratory case list':'قائمة حالات المعمل',lang==='en'?'Cancel':'إلغاء',lang==='en'?'✓ Save and send to the lab':'✓ حفظ وإرسال للمعمل']);
 
   document.querySelector('.completion-choice-grid')?.setAttribute('aria-label',lang==='en'?'Actions after completing treatment':'إجراءات ما بعد اكتمال العلاج');
   setText('#paymentOrderingNote',lang==='en'?'★ Favorites first, followed by this doctor’s most-used procedures.':'★ المفضلة أولًا، ثم الإجراءات الأكثر استخدامًا لهذا الطبيب.');

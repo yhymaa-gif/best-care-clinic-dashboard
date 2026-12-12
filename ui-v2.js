@@ -67,6 +67,19 @@ app.insertBefore(root,app.firstChild);
 
 const en=()=>B.snapshot().lang==='en';
 const T=(ar,e)=>en()?e:ar;
+/* طلب المالك 2026-12-12: «تقدم الخطة العلاجية» بدل أيقونة الخطة السريعة. البيانات تُجلب عند فتح اللوحة فقط (لا استطلاع)،
+   وآخر نتيجة تُحفظ في الذاكرة لرسم الحلقة «3/8» في الصف حتى إعادة تحميل الصفحة. لا خطة ← زر «إضافة خطة سريعة» كما كان. */
+const progressCache=new Map();
+function quickProgressText(id,long=false){const v=progressCache.get(id);if(v&&v.total)return long?T(`أُنجز ${v.done} من ${v.total} — اضغط للتفاصيل`,`${v.done} of ${v.total} done — tap for details`):`${v.done}/${v.total}`;if(progressCache.has(id)&&!v)return long?T('لا خطة بعد — إضافة خطة سريعة','No plan yet — add a quick plan'):T('＋ خطة','＋ Plan');return long?T('عرض المنجز والمتبقي','Show done and remaining'):T('التقدم','Progress')}
+function quickProgressRing(id){const v=progressCache.get(id),C=2*Math.PI*9,frac=v&&v.total?v.done/v.total:0;return{quick_dash:`${(C*frac).toFixed(1)} ${C.toFixed(1)}`,quick_tick:v&&v.total&&v.done>=v.total?'1':'0',quick_text:quickProgressText(id)}}
+function openPlanProgress(id){
+  const lang=en()?'en':'ar';
+  const fallback=()=>B.openQuickPlan(id);
+  if(!B.planProgressContext){fallback();return}
+  import('./plan-progress-view.js?v=20261212-progress').then(m=>m.openProgressPanel({lang,load:()=>B.planProgressContext(id),
+    onProgress:value=>{progressCache.set(id,value);refresh()},
+    actions:{addPlan:fallback,review:plan=>B.openQuickPlanReview&&B.openQuickPlanReview(id,plan),record:B.snapshot().view==='clinic'?()=>B.openPayment(id):null}})).catch(fallback);
+}
 const pad=v=>String(v).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parseIso=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?new Date(+m[1],+m[2]-1,+m[3]):new Date()};
@@ -144,7 +157,7 @@ function mainValues(){
   const longest=inClinic.reduce((a,p)=>Math.max(a,elapsed(p)),0);
   const measured=done.map(elapsed).filter(Boolean),avg=measured.length?measured.reduce((a,b)=>a+b,0)/measured.length:0;
   const look=[['#f4f7f5','#e0e8e3','#5d7268'],['#176344','#176344','#ffffff'],['#fff4df','#f0c48c','#7a4b06'],['#fde9e6','#e2867a','#b3261e']];
-  const names={plan:T('الخطة العلاجية','Treatment plan'),quick:T('الخطة السريعة','Quick plan'),rx:T('الوصفة','Prescription'),lab:T('المعمل','Laboratory'),endo:T('تعليمات العصب','Root-canal instructions'),urgent:T('طلب موعد عاجل','Urgent appointment')};
+  const names={plan:T('الخطة العلاجية','Treatment plan'),quick:T('تقدم الخطة العلاجية','Treatment plan progress'),rx:T('الوصفة','Prescription'),lab:T('المعمل','Laboratory'),endo:T('تعليمات العصب','Root-canal instructions'),urgent:T('طلب موعد عاجل','Urgent appointment')};
   /* رأس اليوم والأسبوع وحلقة أيام الحضور: كما في المسودة */
   const selected=parseIso(snapshot.date),isToday=snapshot.date===iso(now);
   const y=now.getFullYear(),mo=now.getMonth(),today=now.getDate(),last=new Date(y,mo+1,0).getDate();
@@ -178,23 +191,24 @@ function mainValues(){
     const approved=['approved','approved_signed','patient_accepted','completed'].some(v=>p.planStatus===v||p.planStatus.startsWith('approved'));
     const st={
       plan:!p.planStatus?(p.planAlert?3:0):approved?1:p.planAlert?3:2,
-      quick:0,rx:0,
+      quick:progressCache.has(p.id)&&progressCache.get(p.id)&&progressCache.get(p.id).total&&progressCache.get(p.id).done>=progressCache.get(p.id).total?1:0,rx:0,
       lab:p.labNeeded?3:p.labActive?2:p.labCount?1:0,
       endo:p.aftercare==='pending'?3:p.aftercare==='sent'?1:0,
       urgent:p.urgentRequested?2:0
     };
-    const labels={plan:[T('لا توجد خطة','No plan'),p.planLabel,p.planLabel,p.planLabel||T('أنشئ واعتمد الخطة','Create and approve the plan')],quick:[T('فتح الخطة السريعة','Open quick plan')],rx:[T('فتح الوصفات','Open prescriptions')],lab:[T('لا يوجد طلب','No request'),p.labStatus,p.labStatus,T('يلزم إضافة حالة معمل','Lab case required')],endo:[T('غير مطلوبة','Not required'),T('تمت المشاركة','Shared'),'',T('شاركها مع المريض الآن','Share with the patient now')],urgent:[T('لم يُطلب','Not requested'),'',T('أُرسل الطلب للإدارة','Sent to administration')]};
-    const actions={plan:()=>B.openPlan(p.id),quick:()=>B.openQuickPlan(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id);else B.notify(T('تعليمات العصب','Root canal instructions'),T('غير مطلوبة لهذا المريض الآن.','Not required for this patient now.'))},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
+    const labels={plan:[T('لا توجد خطة','No plan'),p.planLabel,p.planLabel,p.planLabel||T('أنشئ واعتمد الخطة','Create and approve the plan')],quick:[quickProgressText(p.id,true),T('اكتملت الخطة','Plan complete')],rx:[T('فتح الوصفات','Open prescriptions')],lab:[T('لا يوجد طلب','No request'),p.labStatus,p.labStatus,T('يلزم إضافة حالة معمل','Lab case required')],endo:[T('غير مطلوبة','Not required'),T('تمت المشاركة','Shared'),'',T('شاركها مع المريض الآن','Share with the patient now')],urgent:[T('لم يُطلب','Not requested'),'',T('أُرسل الطلب للإدارة','Sent to administration')]};
+    const actions={plan:()=>B.openPlan(p.id),quick:()=>openPlanProgress(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id);else B.notify(T('تعليمات العصب','Root canal instructions'),T('غير مطلوبة لهذا المريض الآن.','Not required for this patient now.'))},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
     const svc={};
     Object.keys(names).forEach(k=>{const v=st[k],l=look[v];
       svc[k+'_bg']=l[0];svc[k+'_bd']=l[1];svc[k+'_fg']=l[2];svc[k+'_cls']=v===3?'ib ur':'ib';
       svc[k+'_done']=v===1;svc[k+'_dot']=v>=2;svc[k+'_dotc']=v===3?'#b3261e':'#d98a00';svc[k+'_dotcls']=v===3?'pd':'';
       svc[k+'_aria']=names[k]+': '+(labels[k][v]||labels[k][0]);svc[k+'_next']=actions[k]});
+    Object.assign(svc,quickProgressRing(p.id));
     const planSummary=p.planStatus?`${T('الخطة','Plan')}: ${p.planLabel}`:'';
     const paySent=p.paymentRequired;
     const payLabel=p.pendingSync?T('⏳ بانتظار المزامنة','⏳ Pending sync'):p.paymentStage==='completed'?T('تم تنفيذ الدفع','Payment completed'):p.paymentStage==='received'?T('استلمت الإدارة أمر الدفع','Payment order received'):p.paymentStage==='requested'?T('أُرسل أمر الدفع للإدارة','Payment order sent'):p.paymentNotRequired?T('لا توجد دفعة مطلوبة','No payment required'):live||isDone?T('لم يُحدد الدفع بعد','Payment not set yet'):T('لا يوجد أمر دفع','No payment order');
     const payDone=p.paymentStage==='completed'||p.paymentNotRequired,payWarn=!payDone&&(live||isDone);
-    return {...svc,n:i+1,name:p.name,approvalBadge:p.costedPending?T('خطة بانتظار اعتماد الإدارة','Plan awaiting administration approval'):'',meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
+    return {...svc,n:i+1,name:p.name,approvalBadge:p.awaitingShare?T('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'):'',meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
       planText:names.plan+': '+(p.planLabel||T('لا توجد خطة','No plan')),planOn:true,labText:p.labNeeded?T('يلزم إضافة حالة معمل','Lab case required'):p.labStatus?`${T('المعمل','Lab')}: ${p.labStatus}`:T('لا يوجد طلب معمل','No lab request'),
       st:isCancelled?'cancel':isDone?'done':p.status==='active'?'active':live?'live':p.status==='late'?'late':'waiting',
       live,isDone,isCancelled,hasAction:live||waitingRow,canCancel:waitingRow,actClass:waitingRow?'ib pulse-g':'ib',
