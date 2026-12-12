@@ -40,7 +40,9 @@ export function normalizeToothNumber(value, system = 'universal') {
 export const JAW_SCOPES = ['UPPER', 'LOWER', 'FULL'];
 export const JAW_SCOPE_PROCEDURE_IDS = new Set([
   'examination', 'cbct-scan', 'cleaning-standard', 'cleaning-gbt', 'periodontal-treatment',
-  'smile-analysis', 'smile-design', 'whitening-trays', 'removable-denture', 'night-guard', 'ortho-referral'
+  'smile-analysis', 'smile-design', 'whitening-trays', 'removable-denture', 'night-guard', 'ortho-referral',
+  // «حل مشكلة إجراء سابق» قد لا يخص سنًا بعينه
+  'fix-previous-procedure'
 ]);
 const JAW_SCOPE_WORDS = {
   upper: 'UPPER', 'upper jaw': 'UPPER', 'upper arch': 'UPPER', 'علوي': 'UPPER', 'الفك العلوي': 'UPPER', 'فوق': 'UPPER',

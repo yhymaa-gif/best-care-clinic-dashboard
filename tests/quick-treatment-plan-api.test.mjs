@@ -114,7 +114,7 @@ test('legacy catalog records receive known English labels without changing proce
 });
 
 test('dashboard and quick-plan defaults share one complete bilingual procedure catalog', () => {
-  assert.equal(SHARED_DEFAULT_CATALOG_ITEMS.length, 30);
+  assert.equal(SHARED_DEFAULT_CATALOG_ITEMS.length, 36);
   assert.deepEqual(DEFAULT_CATALOG_ITEMS.map(item => item.id), SHARED_DEFAULT_CATALOG_ITEMS.map(item => item.id));
   assert.equal(SHARED_DEFAULT_CATALOG_ITEMS.every(item => item.id && item.name && item.nameEn), true);
 });
