@@ -280,3 +280,11 @@ test('المعمل: الطبيب يحدد تذكير المتابعة، ويُح
   assert.doesNotMatch(fu,/setInterval/);
   assert.match(html,/lab-followups\.js/);assert.match(sw,/'\.\/lab-followups\.js'/);
 });
+
+test('الخطة السريعة: زر مشاركة صورة مسودة الخطة بالواتساب بجانب الإدخال النصي',async()=>{
+  const [src,js]=await Promise.all([read('ui-v2-templates.js'),read('ui-v2-quickplan.js')]);
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  assert.match(T.quickplan,/<span id="qpShareSlot" data-keep="1"/);
+  assert.match(js,/const \{sharePlanImage\}=await import\('\.\/quick-plan-share-image\.js'\)/);
+  assert.match(js,/label:`\$\{r\.proc\} × \$\{r\.count\}/);assert.match(js,/draft:true\}/);
+});

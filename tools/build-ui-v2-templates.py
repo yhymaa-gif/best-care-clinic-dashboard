@@ -114,6 +114,8 @@ box='min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 12px; bor
 lab='display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #55695f; min-width: 0'
 h=h[:i]+f'<label style="{lab}">{{{{f.mrnLabel}}}}<input data-qp="mrn" type="text" inputmode="numeric" autocomplete="off" dir="ltr" style="{box}; text-align: start"><span style="font-size: 11px; font-weight: 600; color: {{{{f.mrnFg}}}}">{{{{f.mrnState}}}}</span></label><label style="{lab}">{{{{f.docLabel}}}}<select data-qp="clinic" style="{box}"></select></label><label style="{lab}">{{{{f.numLabel}}}}<span style="{box}; display: flex; align-items: center">FDI (11–48)</span></label>'+h[j:]
 h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
+# زر مشاركة صورة مسودة الخطة بالواتساب بجانب «إدخال نصي سريع»
+h=must(h,'font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>','font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button><span id="qpShareSlot" data-keep="1" style="display: contents"></span>')
 out['quickplan']=h
 s_full=(SRC/'QuickPlan.dc.html').read_text(encoding='utf8')
 logic=s_full[s_full.find('<script',s_full.find('</helmet>')):];logic=logic[logic.find('>')+1:logic.rfind('</script>')]
