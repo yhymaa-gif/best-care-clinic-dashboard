@@ -332,7 +332,7 @@ function openUsersModal(){openModal('usersModal');$('usersError').textContent=''
 function mountUserJobTitleField(){
   if($('newJobTitle'))return;const role=$('newRole');if(!role)return;
   const label=document.createElement('label');label.id='newJobTitleLabel';
-  label.innerHTML=`${lang==='en'?'Job':'الوظيفة'}<select id="newJobTitle"><option value="doctor">${lang==='en'?'Doctor':'طبيب'}</option><option value="nurse">${lang==='en'?'Nurse (can approve quick plans)':'ممرضة (تعتمد الخطط السريعة)'}</option><option value="reception">${lang==='en'?'Reception':'استقبال'}</option></select>`;
+  label.innerHTML=`${lang==='en'?'Job':'الوظيفة'}<select id="newJobTitle"><option value="doctor">${lang==='en'?'Doctor':'طبيب'}</option><option value="nurse">${lang==='en'?'Dental assistant (can approve quick plans)':'مساعدة الطبيب (تعتمد الخطط السريعة)'}</option><option value="reception">${lang==='en'?'Reception':'استقبال'}</option></select>`;
   role.closest('label')?.insertAdjacentElement('afterend',label);
   const sync=()=>{label.hidden=role.value==='admin'};role.addEventListener('change',sync);sync();
 }
@@ -347,7 +347,7 @@ async function loadUsersList(){
     const {response,data}=await authRequest('?action=users-list');
     if(!response.ok)throw new Error(data.error||'');
     const users=Array.isArray(data.users)?data.users:[];
-    const jobLabel=job=>(lang==='en'?{doctor:'Doctor',nurse:'Nurse',reception:'Reception'}:{doctor:'طبيب',nurse:'ممرضة',reception:'استقبال'})[job]||'';
+    const jobLabel=job=>(lang==='en'?{doctor:'Doctor',nurse:'Dental assistant',reception:'Reception'}:{doctor:'طبيب',nurse:'مساعدة الطبيب',reception:'استقبال'})[job]||'';
     const roleLabel=user=>user.role==='admin'?(lang==='en'?'Administration':'الإدارة'):`${jobLabel(user.jobTitle)?`${jobLabel(user.jobTitle)} · `:''}${lang==='en'?'Clinic':'العيادة'} ${escapeHtml(String(user.clinicId||'').replace('clinic-',''))}`;
     box.innerHTML=`<h4>${lang==='en'?'Current users':'المستخدمون الحاليون'} <b>${users.filter(user=>!user.disabled).length}</b></h4><p class="users-list-note">${lang==='en'?'Users sign in with a one-time code to their phone or email, so there is no personal password to reset. Suspending ends every open session of that account immediately; its records stay.':'يدخل المستخدمون برمز تحقق يصل للجوال أو البريد، فلا توجد كلمة مرور شخصية لإعادة تعيينها. الإيقاف ينهي كل جلسات الحساب فورًا، وتبقى سجلاته محفوظة.'}</p><ul class="users-list">${users.map(user=>`<li class="${user.disabled?'is-disabled':''}"><div><strong>${escapeHtml(user.displayName)}</strong><small><bdi dir="ltr">@${escapeHtml(user.username)}</bdi> · ${roleLabel(user)}${user.contact?` · <bdi dir="ltr">${escapeHtml(user.contact)}</bdi>`:''}</small></div><span class="users-status">${user.disabled?(lang==='en'?'Suspended':'موقوف'):(lang==='en'?'Active':'نشط')}</span>${user.bootstrap||user.username===authUser?.username?`<span class="users-locked">${lang==='en'?'Main account':'الحساب الرئيسي'}</span>`:`<button type="button" data-user-status="${escapeHtml(user.username)}" data-disable="${user.disabled?'0':'1'}" class="${user.disabled?'':'danger'}">${user.disabled?(lang==='en'?'▶ Reactivate':'▶ إعادة تفعيل'):(lang==='en'?'⏸ Suspend':'⏸ إيقاف')}</button>`}</li>`).join('')}</ul>`;
   }catch(error){box.innerHTML=`<h4>${lang==='en'?'Current users':'المستخدمون الحاليون'}</h4><p class="users-list-note auth-error">${escapeHtml(error.message||(lang==='en'?'Could not load users.':'تعذر تحميل المستخدمين.'))}</p>`}
@@ -492,7 +492,7 @@ async function openClinicRolePicker(){
 // Extra tasks on the "choose your task" screen: the nurse's quick plan and the lab.
 function mountExtraRoleOptions(){
   const options=document.querySelector('#roleModal .role-options');if(!options)return;
-  const items=[[`index.html?view=admin&desk=reception&clinic=${encodeURIComponent(ACTIVE_CLINIC_ID)}`,'🛎️',lang==='en'?'Reception':'الاستقبال',lang==='en'?'Check patients in, follow the queue and receive payment orders.':'تسجيل وصول المرضى ومتابعة الدور واستلام أوامر الدفع.'],['quick-plan.html','📝',lang==='en'?'Nurse — quick treatment plan':'الممرضة — الخطة العلاجية السريعة',lang==='en'?'Pick teeth and procedures; the plan goes to coordination.':'اختيار الأسنان والإجراءات، وتُرسل الخطة للتنسيق.']];
+  const items=[[`index.html?view=admin&desk=reception&clinic=${encodeURIComponent(ACTIVE_CLINIC_ID)}`,'🛎️',lang==='en'?'Reception':'الاستقبال',lang==='en'?'Check patients in, follow the queue and receive payment orders.':'تسجيل وصول المرضى ومتابعة الدور واستلام أوامر الدفع.'],['quick-plan.html','📝',lang==='en'?'Quick plans':'شاشة الخطط السريعة',lang==='en'?'Pick teeth and procedures; the plan goes to coordination.':'اختيار الأسنان والإجراءات، وتُرسل الخطة للتنسيق.']];
   options.querySelectorAll('[data-role-link]').forEach(node=>node.remove());
   setText('#rolePrivacyNote',lang==='en'?'Each task opens its own screen; all of them share the same live, synchronized data.':'كل مهمة تفتح واجهتها المستقلة، وكلها تعمل على البيانات نفسها بمزامنة مباشرة.');
   items.forEach(([href,icon,title,help])=>{const link=document.createElement('a');link.className='role-option extra-role-option';link.dataset.roleLink=href;link.href=`./${href}`;link.innerHTML=`<span class="role-icon">${icon}</span><span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(help)}</small></span>`;options.appendChild(link)});
@@ -4231,7 +4231,7 @@ function renderLabFollowUp(){
     box.addEventListener('click',event=>{const chip=event.target.closest('[data-followup]');if(!chip)return;labFollowUpDays=Number(chip.dataset.followup);renderLabFollowUp();if(labFollowUpDays===-1)$('labFollowUpDate')?.focus()})}
   const en=lang==='en',opts=[[0,en?'No reminder':'بدون'],[3,en?'3 days':'3 أيام'],[7,en?'1 week':'أسبوع'],[14,en?'2 weeks':'أسبوعين'],[-1,en?'Pick a date':'تاريخ محدد']];
   const keep=$('labFollowUpDate')?.value||'';
-  box.innerHTML=`<span class="lab-followup-label">⏰ ${en?'Follow-up reminder for the nurse':'تذكير متابعة للممرضة'}</span><div class="lab-work-chips">${opts.map(([d,l])=>`<button type="button" class="lab-work-chip${labFollowUpDays===d?' on':''}" data-followup="${d}" aria-pressed="${labFollowUpDays===d}">${l}</button>`).join('')}${labFollowUpDays===-1?`<input id="labFollowUpDate" type="date" min="${today()}" value="${escapeHtml(keep)}" aria-label="${en?'Follow-up date':'تاريخ المتابعة'}">`:''}</div>`;
+  box.innerHTML=`<span class="lab-followup-label">⏰ ${en?'Follow-up reminder for the dental assistant':'تذكير متابعة لمساعدة الطبيب'}</span><div class="lab-work-chips">${opts.map(([d,l])=>`<button type="button" class="lab-work-chip${labFollowUpDays===d?' on':''}" data-followup="${d}" aria-pressed="${labFollowUpDays===d}">${l}</button>`).join('')}${labFollowUpDays===-1?`<input id="labFollowUpDate" type="date" min="${today()}" value="${escapeHtml(keep)}" aria-label="${en?'Follow-up date':'تاريخ المتابعة'}">`:''}</div>`;
 }
 function renderLabWorkChips(){
   ensureLabWorkOptions();renderLabFollowUp();
@@ -5508,6 +5508,9 @@ window.BestCareBridge=Object.freeze({
   // تفضيل العرض (كمبيوتر/جوال) فقط، لا بيانات مرضى
   viewMode(){try{const v=localStorage.getItem('bestcare_view_mode');return v==='desktop'||v==='mobile'?v:''}catch{return''}},
   setViewMode(mode){try{if(mode==='desktop'||mode==='mobile')localStorage.setItem('bestcare_view_mode',mode)}catch{}},
+  // آخر مهمة مختارة في «اختر مهمتك» على هذا الجهاز (طلب المالك 2026-12-12) — مفتاح تفضيل فقط، لا بيانات مرضى
+  lastTask(){try{const value=localStorage.getItem('bestcare_last_task')||'';return ['rec','adm','nurse','view'].includes(value)?value:''}catch{return''}},
+  rememberTask(key){try{if(['rec','adm','nurse','view'].includes(key))localStorage.setItem('bestcare_last_task',key)}catch{}},
   openPlan(id){openTreatmentPlan(id)},
   openQuickPlan(id){openQuickPlanForPatient(id)},
   openPrescription(id){openPrescription(id)},

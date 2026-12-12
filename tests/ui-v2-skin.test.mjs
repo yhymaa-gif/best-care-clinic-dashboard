@@ -87,7 +87,9 @@ test('صفحة الممرضة قراءة فقط وتربط الخطة برقم �
   assert.match(page,/<main id="nurseRoot" class="v2-root"/);
   assert.doesNotMatch(page,/<script>[^<]/);
   assert.doesNotMatch(script,/method:\s*'(POST|PUT|PATCH|DELETE)'/);
-  assert.doesNotMatch(script,/setInterval|localStorage|paymentItems|unitPrice|amountCents/);
+  assert.doesNotMatch(script,/setInterval|paymentItems|unitPrice|amountCents/);
+  // طلب المالك 2026-12-12: لغة الجهاز بالمفتاح القائم bestcare_lang فقط (لا تخزين آخر)
+  assert.deepEqual([...script.matchAll(/localStorage\.(getItem|setItem)\('([^']+)'/g)].map(m=>m[2]),['bestcare_lang','bestcare_lang']);
   assert.match(script,/latest\.get\(normalizeFile\(p\.file\)\)/);
   assert.match(script,/const noFile = zeroFile\(p\.file\), plan = noFile \? null :/);
   for(const file of ['nurse.html','nurse.css','nurse.js','lab-v2.js'])assert.ok(worker.includes(`'./${file}'`),file);

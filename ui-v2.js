@@ -304,7 +304,7 @@ if(switcher){
   if(admin)new MutationObserver(()=>{if(DESK&&admin.classList.contains('active'))admin.classList.remove('active')}).observe(admin,{attributes:true,attributeFilter:['class']});
   /* التنقل بين المهام للإدارة: التمريض، شاشة العيادة، نبض العيادات (صفحة مستقلة) */
   const extra=[
-    {id:'v2NurseLink',ar:'💉 التمريض',en:'💉 Nursing',href:c=>`./nurse.html?clinic=${c}${en()?'&lang=en':''}`},
+    {id:'v2NurseLink',ar:'📝 شاشة الخطط السريعة',en:'📝 Quick plans',href:c=>`./nurse.html?clinic=${c}${en()?'&lang=en':''}`},
     {id:'v2DisplayLink',ar:'📺 شاشة العيادة',en:'📺 Clinic screen',href:c=>`./waiting-display.html?clinic=${c}`,target:'bestcareWaitingDisplay'},
     {id:'v2PulseLink',ar:'📈 نبض العيادات',en:'📈 Clinics pulse',href:c=>`./index.html?view=admin&pulse=1&clinic=${c}`}
   ].map(item=>{const a=doc.createElement('a');a.id=item.id;a.className='v2-task-link';a.hidden=true;if(item.target)a.target=item.target;switcher.insertBefore(a,tools);return{...item,a}});
@@ -337,15 +337,19 @@ if(roleOptions&&TPL.entry){
   const host=doc.createElement('div');host.id='v2Entry';host.className='v2-root';
   roleOptions.before(host);body.classList.add('v2-entry');
   const go=href=>{location.href=href};
+  /* طلب المالك 2026-12-12: الجهاز يتذكر آخر مهمة مختارة (مفتاح محلي، بلا بيانات مرضى)، واللغة بمفتاحها القائم bestcare_lang */
+  const lastTask=()=>B.lastTask?B.lastTask():'';
+  const rememberTask=key=>{if(B.rememberTask)B.rememberTask(key)};
   const entryValues=()=>{
     const s=B.snapshot(),e=s.lang==='en',clinic=encodeURIComponent(s.clinicId);
-    const cur=DESK?'rec':'adm';
+    const remembered=lastTask();
+    const cur=remembered&&(remembered!=='rec'||s.role==='admin'||s.jobTitle==='reception')?remembered:DESK?'rec':'adm';
     const L=e?{title:'Best Care Clinics',hint:'Choose your task',foot:'You only see the tasks your account is allowed to open',langBtn:'العربية',
       rec:['Reception','Confirm arrival, mark late, confirm payment orders and payment'],adm:['Coordination & Doctor','Main screen: scheduling, plans, procedures and follow-up'],
-      nurse:['Nurse','Patient list, choose the doctor, enter quick plans'],view:['Clinic Screen','Queue display: now, next and after, with live timing']}
+      nurse:['Quick plans','Dental assistant: patient list, choose the doctor, enter quick plans'],view:['Clinic Screen','Queue display: now, next and after, with live timing']}
       :{title:'عيادات أفضل عناية',hint:'اختر مهمتك',foot:'تظهر لك فقط المهام المسموحة لحسابك',langBtn:'English',
       rec:['الاستقبال','تأكيد الوصول، تسجيل التأخر، تأكيد أوامر الدفع ودفع المريض'],adm:['التنسيق والطبيب','الشاشة الرئيسية: الجدولة والخطط والإجراءات والمتابعة'],
-      nurse:['الممرضة','قائمة المرضى، اختيار الطبيب، إدخال الخطط السريعة'],view:['شاشة العيادة','عرض الدور: الآن والتالي ومن بعده، بتوقيت حي']};
+      nurse:['شاشة الخطط السريعة','مساعدة الطبيب: قائمة المرضى، اختيار الطبيب، إدخال الخطط السريعة'],view:['شاشة العيادة','عرض الدور: الآن والتالي ومن بعده، بتوقيت حي']};
     const picks={
       rec:()=>go(`./index.html?view=admin&desk=reception&clinic=${clinic}`),
       adm:()=>{const button=roleOptions.querySelector(`[data-role-view="${s.role==='admin'?'admin':'clinic'}"]`);if(button)button.click();else go(`./index.html?view=${s.role==='admin'?'admin':'clinic'}&clinic=${clinic}`)},
@@ -353,9 +357,11 @@ if(roleOptions&&TPL.entry){
       // تبويب مستقل لأن بياناتها تأتي من اللوحة المفتوحة؛ وإن حُجب التبويب تُفتح في الصفحة نفسها
       view:()=>{const w=window.open(`./waiting-display.html?clinic=${clinic}`,'bestcareWaitingDisplay');if(!w)go(`./waiting-display.html?clinic=${clinic}`)}
     };
-    const role=(key,tn)=>({title:L[key][0],desc:L[key][1],tone:tn,on:cur===key,isRec:key==='rec',isAdm:key==='adm',isNurse:key==='nurse',isView:key==='view',bd:cur===key?tn:'#e3ebe7',bg:cur===key?'#f4faf7':'#ffffff',pick:picks[key]});
+    const role=(key,tn)=>({title:L[key][0],desc:L[key][1],tone:tn,on:cur===key,isRec:key==='rec',isAdm:key==='adm',isNurse:key==='nurse',isView:key==='view',bd:cur===key?tn:'#e3ebe7',bg:cur===key?'#f4faf7':'#ffffff',pick:()=>{rememberTask(key);picks[key]()}});
     const roles=[role('adm','#176344'),role('nurse','#6b4fb3'),role('view','#2e7dd1')];
     if(s.role==='admin'||s.jobTitle==='reception')roles.unshift(role('rec','#b26a00'));
+    // آخر مهمة مختارة على هذا الجهاز تظهر أولًا ومميزة (يمكن اختيار غيرها)
+    const lastIndex=roles.findIndex(item=>item.on);if(remembered&&lastIndex>0)roles.unshift(roles.splice(lastIndex,1)[0]);
     return {dir:e?'ltr':'rtl',title:L.title,hint:L.hint,foot:L.foot,langBtn:L.langBtn,toggleLang:()=>doc.getElementById('langBtn')?.click(),roles};
   };
   const entryView=ENGINE.mount(host,TPL.entry,entryValues);
@@ -370,14 +376,14 @@ const usersModal=doc.getElementById('usersModal'),usersCard=usersModal?.querySel
 if(usersCard&&TPL.users){
   const host=doc.createElement('div');host.id='v2Users';host.className='v2-root';usersCard.insertBefore(host,usersCard.firstChild);body.classList.add('v2-users');
   const us={list:[],flt:'all',adding:false,nr:'doc',error:'',loading:false,notes:new Map()};
-  const R=()=>({adm:[T('إدارة','Administration'),'#173d30'],doc:[T('طبيب وتنسيق','Doctor & coordination'),'#176344'],rec:[T('استقبال','Reception'),'#b26a00'],nur:[T('ممرضة','Nurse'),'#6b4fb3']});
+  const R=()=>({adm:[T('إدارة','Administration'),'#173d30'],doc:[T('طبيب وتنسيق','Doctor & coordination'),'#176344'],rec:[T('استقبال','Reception'),'#b26a00'],nur:[T('مساعدة الطبيب','Dental assistant'),'#6b4fb3']});
   const roleKey=user=>user.role==='admin'?'adm':user.jobTitle==='nurse'?'nur':user.jobTitle==='reception'?'rec':'doc';
   let usersView=null;
   const load=async()=>{us.loading=true;us.error='';usersView.update();try{us.list=await B.listUsers()}catch(error){us.error=T('تعذر تحميل المستخدمين','Could not load users')}us.loading=false;usersView.update()};
   const applyRole=key=>{us.nr=key;const role=doc.getElementById('newRole'),job=doc.getElementById('newJobTitle');if(role){role.value=key==='adm'?'admin':'clinic';role.dispatchEvent(new Event('change',{bubbles:true}))}if(job&&key!=='adm')job.value=key==='nur'?'nurse':key==='rec'?'reception':'doctor';usersView.update()};
   const usersValues=()=>{
     const r=R(),users=us.list,match=(user,k)=>k==='all'||(k==='off'?user.disabled:roleKey(user)===k&&!user.disabled);
-    const FL=[['all',T('الكل','All'),'#173d30'],['adm',T('إدارة','Administration'),r.adm[1]],['doc',T('أطباء','Doctors'),r.doc[1]],['rec',T('استقبال','Reception'),r.rec[1]],['nur',T('تمريض','Nursing'),r.nur[1]],['off',T('موقوفون','Suspended'),'#b3261e']];
+    const FL=[['all',T('الكل','All'),'#173d30'],['adm',T('إدارة','Administration'),r.adm[1]],['doc',T('أطباء','Doctors'),r.doc[1]],['rec',T('استقبال','Reception'),r.rec[1]],['nur',T('مساعدة الطبيب','Dental assistant'),r.nur[1]],['off',T('موقوفون','Suspended'),'#b3261e']];
     const filters=FL.map(([k,label,tn])=>({label,tone:tn,n:users.filter(user=>match(user,k)).length,on:us.flt===k,bg:us.flt===k?tn:'#ffffff',fg:us.flt===k?'#ffffff':tn,pick:()=>{us.flt=k;usersView.update()}}));
     const rows=users.filter(user=>match(user,us.flt)).map(user=>{const on=!user.disabled,k=roleKey(user),locked=Boolean(user.bootstrap||user.self);
       return {name:user.displayName,meta:`@${user.username}${user.clinicId?` · ${T('عيادة','Clinic')} ${String(user.clinicId).replace('clinic-','')}`:''}${user.contact?` · ${user.contact}`:''}`,role:r[k][0],tone:on?r[k][1]:'#9fb3a9',bd:on?'#e3ebe7':'#e0b4ae',bg:on?'#ffffff':'#fbf3f2',nameFg:on?'#173d30':'#7d8f86',

@@ -81,7 +81,7 @@ test('nurse quick-plan page is focused, mobile-first, and visibly marked as draf
 
 test('doctor review supports structured correction and approved outputs',async()=>{
   const [html,script]=await Promise.all([read('quick-plan-review.html'),read('quick-plan-review.js')]);
-  for(const marker of ['ORIGINAL NURSE ENTRY','STRUCTURED PLAN','CLINICAL NOTE','APPROVE TREATMENT PLAN','PRINT / PDF'])assert.match(html,new RegExp(marker));
+  for(const marker of ['ORIGINAL DENTAL ASSISTANT ENTRY','STRUCTURED PLAN','CLINICAL NOTE','APPROVE TREATMENT PLAN','PRINT / PDF'])assert.match(html,new RegExp(marker));
   for(const action of ['data-review-tooth','data-review-procedure','data-move-up','data-move-down','data-review-delete'])assert.match(script,new RegExp(action));
   assert.match(script,/expectedRevision:active\.revision/);
   assert.match(script,/outputOverrides\(\)/);
