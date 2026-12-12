@@ -192,3 +192,28 @@ test('R5: a cancelled costed plan frees the day; another patient is unaffected',
   assert.equal((await editorSave(first.costPlan, loaded.plan)).status, 200);
   assert.equal((await submit({ mrn: PATIENTS[1], key: 'cancel-third' })).status, 201);
 });
+
+// ---------------------------------------------------------------- R6
+test('R6: editing the Quick Plan keeps the stored price of existing items; only new items take the current catalog price', async () => {
+  await seed();
+  const plan = (await submit({ items: [item('16', 'root-canal')] })).data.plan;
+  const priceOf = (code, planNo = plan.costPlan.planNo) => allItems(versionRecord(planNo).plan).find(entry => entry.code === code);
+  assert.equal(priceOf('root-canal').unitPriceAfter, 400);
+  await getStore({ name: 'clinic-treatment-catalog' }).setJSON('catalog/clinic-1', {
+    items: PRICED.map(entry => entry.id === 'root-canal' ? { ...entry, beforePrice: 950, afterPrice: 900 } : entry.id === 'cosmetic-filling' ? { ...entry, beforePrice: 800, afterPrice: 777 } : entry)
+  });
+  const edited = await update('doctor', plan, [item('16', 'root-canal'), item('36', 'root-canal'), item('15', 'cosmetic-filling')]);
+  assert.equal(edited.status, 200, JSON.stringify(edited.data));
+  const rootCanal = priceOf('root-canal');
+  assert.equal(rootCanal.qty, 2);
+  assert.equal(rootCanal.unitPriceAfter, 400, 'existing item is not re-priced');
+  assert.equal(rootCanal.unitPriceBefore, 500);
+  assert.equal(priceOf('cosmetic-filling').unitPriceAfter, 777, 'a new item takes the current catalog price');
+  assert.equal(priceOf('cosmetic-filling').unitPriceBefore, 800);
+  // A further edit still synchronizes (the stored hash matches the preserved prices).
+  const again = await update('doctor', edited.data.plan, [item('16', 'root-canal'), item('15', 'cosmetic-filling')]);
+  assert.equal(again.status, 200, JSON.stringify(again.data));
+  assert.equal(priceOf('root-canal').unitPriceAfter, 400);
+  assert.equal(priceOf('root-canal').qty, 1);
+  assert.equal(priceOf('cosmetic-filling').unitPriceAfter, 777);
+});

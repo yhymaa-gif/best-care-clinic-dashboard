@@ -152,6 +152,21 @@ export const SYNC_MESSAGES = Object.freeze({
   writeConflict: 'Concurrent costed treatment-plan update conflict / تعارض متزامن أثناء تحديث الخطة المسعّرة؛ أعد المحاولة.'
 });
 
+// QA3 R6: editing the Quick Plan never re-prices what the costed plan already holds. An item that
+// already exists (same procedure, same confirmed/possible state) keeps its stored prices; only new
+// items take the current catalog price.
+const PRICE_FIELDS = ['unitPriceBefore', 'unitPriceAfter', 'beforePriceSource', 'afterPriceSource', 'priceSource'];
+const priceKey = item => `${item?.code || ''}|${item?.pendingConfirmation === true ? 'pending' : 'confirmed'}`;
+export function preserveStoredPrices(nextPlan, storedPlan) {
+  const stored = new Map();
+  for (const phase of storedPlan?.phases || []) for (const item of phase?.items || []) if (!stored.has(priceKey(item))) stored.set(priceKey(item), item);
+  for (const phase of nextPlan?.phases || []) for (const item of phase?.items || []) {
+    const previous = stored.get(priceKey(item));
+    if (previous) for (const field of PRICE_FIELDS) if (previous[field] !== undefined) item[field] = previous[field];
+  }
+  return nextPlan;
+}
+
 export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
   const draft = buildQuickPlanCostDraft(input), targetStore = dependencies.planBlobStore || planStore();
   const key = versionedPlanKey(draft.clinicId, draft.date, draft.patientId, draft.plan.meta.planNo);
@@ -160,6 +175,7 @@ export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
   if (!current?.plan || !snapshot?.etag) throw new Error(SYNC_MESSAGES.unavailable);
   if (current.plan.meta?.sourceQuickPlanId !== draft.plan.meta.sourceQuickPlanId) throw new Error(SYNC_MESSAGES.identity);
   if (current.plan.meta?.status !== 'draft') throw new Error(SYNC_MESSAGES.workflow);
+  preserveStoredPrices(draft.plan, current.plan);
   const requestedRevision = Math.max(1, Number(input.quickPlan?.revision || 1));
   const currentSourceRevision = Math.max(1, Number(current.plan.meta?.sourceQuickPlanRevision || 1));
   if (requestedRevision < currentSourceRevision) throw new Error(SYNC_MESSAGES.newer);
