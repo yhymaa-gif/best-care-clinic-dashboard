@@ -4,7 +4,7 @@ import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './l
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
 import { lazyStore } from './lib/lazy-store.mjs';
 import { writePlanPointer } from './lib/plan-pointer.mjs';
-import { consentBlockedByAdminApproval, adminApprovalRequiredBody } from './lib/admin-approval-gate.mjs';
+import { consentBlockedByAdminApproval, adminApprovalRequiredBody, sourceQuickPlanDeleted, sourceDeletedBody } from './lib/admin-approval-gate.mjs';
 
 const headers = apiHeaders('GET,PUT,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -259,6 +259,11 @@ async function saveTreatmentPlan({ body, auth, clinicId, date, patientId, key })
   if (['approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus
     && consentBlockedByAdminApproval({ ...storedMeta, adminApprovalStatus: plan.meta.adminApprovalStatus })) {
     return reply(adminApprovalRequiredBody({ adminApprovalStatus: plan.meta.adminApprovalStatus }), 409);
+  }
+  // QA4 Q2: a costed plan whose source Quick Plan was deleted is never signed/approved (one read, transition only).
+  if (['approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus
+    && await sourceQuickPlanDeleted(clinicId, { ...storedMeta, sourceType: storedMeta.sourceType || plan.meta.sourceType, sourceQuickPlanId: storedMeta.sourceQuickPlanId || plan.meta.sourceQuickPlanId })) {
+    return reply(sourceDeletedBody({ quickPlanStatus: 'deleted' }), 409);
   }
   if (['approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus) {
     const hasDigitalSignatureEvidence = Boolean(plan.signatures?.patientSignature)
