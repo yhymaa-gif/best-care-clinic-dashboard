@@ -305,12 +305,12 @@ if(switcher){
   /* التنقل بين المهام للإدارة: التمريض، شاشة العيادة، نبض العيادات (صفحة مستقلة) */
   const extra=[
     {id:'v2NurseLink',ar:'📝 شاشة الخطط السريعة',en:'📝 Quick plans',href:c=>`./nurse.html?clinic=${c}${en()?'&lang=en':''}`},
-    {id:'v2DisplayLink',ar:'📺 شاشة العيادة',en:'📺 Clinic screen',href:c=>`./waiting-display.html?clinic=${c}`,target:'bestcareWaitingDisplay'},
+    {id:'v2DisplayLink',ar:'📺 شاشة العيادة',en:'📺 Clinic screen',href:c=>`./waiting-display.html?clinic=${c}`,target:'bestcareWaitingDisplay',noteAr:'يجب أن تبقى لوحة العيادة مفتوحة على الجهاز نفسه',noteEn:'Keep the clinic dashboard open on the same device'},
     {id:'v2PulseLink',ar:'📈 نبض العيادات',en:'📈 Clinics pulse',href:c=>`./index.html?view=admin&pulse=1&clinic=${c}`}
   ].map(item=>{const a=doc.createElement('a');a.id=item.id;a.className='v2-task-link';a.hidden=true;if(item.target)a.target=item.target;switcher.insertBefore(a,tools);return{...item,a}});
   const tasks=()=>{
     const s=B.snapshot(),isAdmin=s.role==='admin',clinic=encodeURIComponent(s.clinicId||query.get('clinic')||'clinic-1');
-    extra.forEach(item=>{item.a.hidden=!isAdmin;item.a.textContent=T(item.ar,item.en);item.a.href=item.href(clinic);item.a.classList.toggle('active',item.id==='v2PulseLink'&&PULSE)});
+    extra.forEach(item=>{item.a.hidden=!isAdmin;item.a.textContent=T(item.ar,item.en);if(item.noteAr)item.a.title=T(item.noteAr,item.noteEn);item.a.href=item.href(clinic);item.a.classList.toggle('active',item.id==='v2PulseLink'&&PULSE)});
     if(PULSE&&admin)admin.classList.remove('active');
   };
   /* عرض الكمبيوتر / عرض الجوال: تفضيل عرض محفوظ على الجهاز (ليس بيانات مرضى) */
@@ -346,10 +346,10 @@ if(roleOptions&&TPL.entry){
     const cur=remembered&&(remembered!=='rec'||s.role==='admin'||s.jobTitle==='reception')?remembered:DESK?'rec':'adm';
     const L=e?{title:'Best Care Clinics',hint:'Choose your task',foot:'You only see the tasks your account is allowed to open',langBtn:'العربية',
       rec:['Reception','Confirm arrival, mark late, confirm payment orders and payment'],adm:['Coordination & Doctor','Main screen: scheduling, plans, procedures and follow-up'],
-      nurse:['Quick plans','Dental assistant: patient list, choose the doctor, enter quick plans'],view:['Clinic Screen','Queue display: now, next and after, with live timing']}
+      nurse:['Quick plans','Dental assistant: patient list, choose the doctor, enter quick plans'],view:['Clinic Screen','Queue display: now, next and after, with live timing — keep the clinic dashboard open on the same device']}
       :{title:'عيادات أفضل عناية',hint:'اختر مهمتك',foot:'تظهر لك فقط المهام المسموحة لحسابك',langBtn:'English',
       rec:['الاستقبال','تأكيد الوصول، تسجيل التأخر، تأكيد أوامر الدفع ودفع المريض'],adm:['التنسيق والطبيب','الشاشة الرئيسية: الجدولة والخطط والإجراءات والمتابعة'],
-      nurse:['شاشة الخطط السريعة','مساعدة الطبيب: قائمة المرضى، اختيار الطبيب، إدخال الخطط السريعة'],view:['شاشة العيادة','عرض الدور: الآن والتالي ومن بعده، بتوقيت حي']};
+      nurse:['شاشة الخطط السريعة','مساعدة الطبيب: قائمة المرضى، اختيار الطبيب، إدخال الخطط السريعة'],view:['شاشة العيادة','عرض الدور: الآن والتالي ومن بعده، بتوقيت حي — يجب أن تبقى لوحة العيادة مفتوحة على الجهاز نفسه']};
     const picks={
       rec:()=>go(`./index.html?view=admin&desk=reception&clinic=${clinic}`),
       adm:()=>{const button=roleOptions.querySelector(`[data-role-view="${s.role==='admin'?'admin':'clinic'}"]`);if(button)button.click();else go(`./index.html?view=${s.role==='admin'?'admin':'clinic'}&clinic=${clinic}`)},

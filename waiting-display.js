@@ -127,7 +127,7 @@
       ...clockState(),
       ...prayerState(),
       ...(() => { const live = arrivalAlert && nowMs < arrivalAlert.until; if (!live) arrivalAlert = null; const names = live ? arrivalAlert.names.join(en ? ', ' : '، ') : ''; return { arrivalNow: Boolean(live), arrivalAlert: live ? T(`🔔 وصل المريض: ${names}`, `🔔 Patient arrived: ${names}`) : '' }; })(),
-      lostLink: Boolean(stale), lostText: stale ? T(`⚠ انقطع الاتصال بلوحة العيادة منذ ${Math.floor((nowMs - lastAt) / 60000)} د — البيانات المعروضة قديمة. افتح لوحة العيادة على هذا الجهاز`, `⚠ Lost contact with the clinic dashboard ${Math.floor((nowMs - lastAt) / 60000)} min ago — data shown is outdated. Open the dashboard on this device`) : '',
+      lostLink: Boolean(stale), lostText: stale ? T(`⚠ انقطع الربط بلوحة العيادة منذ ${Math.floor((nowMs - lastAt) / 60000)} د — البيانات المعروضة قديمة. افتح لوحة العيادة على هذا الجهاز`, `⚠ Lost contact with the clinic dashboard ${Math.floor((nowMs - lastAt) / 60000)} min ago — data shown is outdated. Open the dashboard on this device`) : '',
       footNote: (VERSION ? `v${VERSION} · ` : '') + (fs ? T('وضع العرض: الاسم الأول فقط، بلا أرقام ملفات أو جوالات', 'Display mode: first names only, no file numbers or phones') : T('يُعرض الاسم الأول فقط حفاظًا على الخصوصية', 'First names only, for privacy'))
     };
   }

@@ -115,12 +115,19 @@ const AUX_OFF_HOURS_MS=15*60*1000;
 const AUX_OFF_HOURS_HIDDEN_MS=30*60*1000;
 const RIYADH_OFFSET_MS=3*60*60*1000;
 function syncDisplayVisible(){return !document.hidden||Boolean(window.documentPictureInPicture?.window&&!window.documentPictureInPicture.window.closed)}
+/* طلب المالك 2026-12-12 (ربط الاستقبال ← شاشة العيادة): شاشة العيادة على الجهاز نفسه تُخفي اللوحة (ملء الشاشة) وترسل
+   hello كل 30 ث. ما دامت hello حديثة (≤ 90 ث) تُعامل اللوحة كظاهرة لسحب المرضى فقط (إيقاع 60 ث، لا أكثر من اللوحة الظاهرة)؛
+   غيابها يعيد 15 د. التغذيات المساعدة (الخطط/التنبيهات/المعمل) على إيقاعها كما هي. */
+const WAITING_DISPLAY_LINK_MS=90*1000;
+let waitingDisplayHelloAt=0;
+function waitingDisplayLinked(now=Date.now()){return now-Number(waitingDisplayHelloAt||0)<=WAITING_DISPLAY_LINK_MS}
+function patientSyncVisible(now=Date.now()){return syncDisplayVisible()||waitingDisplayLinked(now)}
 function syncCadence(now=Date.now()){
   const riyadh=new Date(now+RIYADH_OFFSET_MS);
   const day=riyadh.getUTCDay(),hour=riyadh.getUTCHours();
   const friday=day===5;
   const workHours=hour>=7;
-  const hidden=!syncDisplayVisible();
+  const hidden=!patientSyncVisible(now);
   return {
     friday,
     workHours,
@@ -5334,8 +5341,16 @@ function waitingDisplaySnapshot(){
     .map(({p,status})=>{const arrivedAt=visitTimerStart(p),completedAt=Number(p.completedAt||0);return {first:firstName(p.name),time:String(p.start||''),status,startedAt:status==='active'?Number(p.actualStartedAt||p.arrivedAt||0):0,arrivedAt:['done','cancel','left'].includes(status)?0:arrivedAt,visitMinutes:status==='done'&&arrivedAt&&completedAt>=arrivedAt?Math.max(1,Math.round((completedAt-arrivedAt)/60000)):0}});
   return{type:'snapshot',clinicId:ACTIVE_CLINIC_ID,clinicName:[currentClinic?.doctorName,currentClinic?.name].filter(Boolean).join(' · '),lang,date:selectedDate,items};
 }
+// hello من شاشة العيادة لهذه العيادة: تُسجَّل، وإن كانت اللوحة مخفية وكان الربط منقطعًا يُعاد جدولة السحب إلى 60 ث فورًا
+function waitingDisplayHello(data){
+  if(data?.clinicId&&String(data.clinicId)!==String(ACTIVE_CLINIC_ID))return;
+  const wasLinked=waitingDisplayLinked();
+  waitingDisplayHelloAt=Date.now();
+  if(!wasLinked&&document.hidden&&sync.autoStarted&&!sync.cycleRunning&&syncCadence().workHours)scheduleAutomaticSync(syncCadence().delay);
+  publishWaitingDisplay();
+}
 function publishWaitingDisplay(){
-  if(!waitingDisplayChannel){try{waitingDisplayChannel=new BroadcastChannel('bestcare-waiting-display');waitingDisplayChannel.addEventListener('message',event=>{if(event.data?.type==='hello')publishWaitingDisplay()})}catch{return}}
+  if(!waitingDisplayChannel){try{waitingDisplayChannel=new BroadcastChannel('bestcare-waiting-display');waitingDisplayChannel.addEventListener('message',event=>{if(event.data?.type==='hello')waitingDisplayHello(event.data)})}catch{return}}
   if(document.body.classList.contains('auth-locked'))return;
   try{waitingDisplayChannel.postMessage(waitingDisplaySnapshot())}catch(error){console.warn('Waiting display update failed',error)}
 }
@@ -5343,6 +5358,7 @@ function openWaitingDisplay(){
   setSettingsMenuOpen(false);
   const opened=window.open(`./waiting-display.html?clinic=${encodeURIComponent(ACTIVE_CLINIC_ID)}`,'bestcareWaitingDisplay');
   if(!opened)toast(lang==='en'?'Allow pop-ups':'اسمح بالنوافذ المنبثقة',lang==='en'?'The browser blocked the waiting-room window.':'منع المتصفح فتح نافذة شاشة الانتظار.');
+  else toast(lang==='en'?'Clinic screen opened':'فُتحت شاشة العيادة',waitingDisplayKeepOpenText());
   setTimeout(publishWaitingDisplay,800);
 }
 function mountWaitingDisplayButton(){
@@ -5350,7 +5366,8 @@ function mountWaitingDisplayButton(){
   const button=document.createElement('button');button.id='waitingDisplayBtn';button.type='button';
   button.addEventListener('click',openWaitingDisplay);anchor.insertAdjacentElement('afterend',button);labelWaitingDisplayButton();
 }
-function labelWaitingDisplayButton(){const button=$('waitingDisplayBtn');if(button)button.textContent=lang==='en'?'📺 Waiting-room screen':'📺 شاشة الانتظار للمرضى'}
+function labelWaitingDisplayButton(){const button=$('waitingDisplayBtn');if(!button)return;button.textContent=lang==='en'?'📺 Waiting-room screen':'📺 شاشة الانتظار للمرضى';button.title=waitingDisplayKeepOpenText()}
+function waitingDisplayKeepOpenText(){return lang==='en'?'The clinic dashboard must stay open on the same device so the screen receives updates.':'يجب أن تبقى لوحة العيادة مفتوحة على الجهاز نفسه حتى تصل التحديثات للشاشة.'}
 function render(){
   renderFloatingLabButton();
   renderTable();
