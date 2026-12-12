@@ -123,6 +123,15 @@ h=must(h,'FDI (11–48)</span></label>\n</div>','FDI (11–48)</span></label>\n<
 h=must(h,'<button type="button" class="tb" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #d5dfda;','<button type="button" class="tb" id="qpTextToggle" aria-expanded="{{textOpen}}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #d5dfda;')
 h=must(h,'<button type="button" class="tb" onClick="{{ send }}" style="','<button type="button" class="tb" id="qpSend" aria-busy="{{sendBusy}}" onClick="{{ send }}" style="')
 h=must(h,'{{sendLabel}}</button>','{{sendLabel}}</button><div id="qpSendSlot" data-keep="1" style="flex: 1 1 100%; order: 9; min-width: 0"></div>')
+# QA3 (2026-12-12): فئات ثابتة لتصميم الجوال في quick-plan-runtime.css — صف البند بعمود واحد تحت 600px، والفك في صفين (ربع لكل صف)،
+# وقائمة «كل الإجراءات» تحت زرها وتُغلق بـEsc والنقر خارجها، وزر «لا» بعرض 44px على الأقل
+h=must(h,'<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid #e3ebe7; border-radius: 16px; box-shadow: 0 8px 22px rgba(23,61,48,.10)">','<div class="qp-jaws" style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid #e3ebe7; border-radius: 16px; box-shadow: 0 8px 22px rgba(23,61,48,.10)">')
+assert h.count('<div dir="ltr" style="display: grid; grid-template-columns: 1.3fr 1.3fr 1.3fr 1fr 1fr 1fr .9fr .9fr .9fr .9fr 1fr 1fr 1fr 1.3fr 1.3fr 1.3fr; gap: 2px">')==2
+h=h.replace('<div dir="ltr" style="display: grid; grid-template-columns: 1.3fr 1.3fr 1.3fr 1fr 1fr 1fr .9fr .9fr .9fr .9fr 1fr 1fr 1fr 1.3fr 1.3fr 1.3fr; gap: 2px">','<div dir="ltr" class="qp-jaw" style="display: grid; grid-template-columns: 1.3fr 1.3fr 1.3fr 1fr 1fr 1fr .9fr .9fr .9fr .9fr 1fr 1fr 1fr 1.3fr 1.3fr 1.3fr; gap: 2px">')
+h=must(h,'<div style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;','<div class="qp-line-row" style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;')
+h=must(h,'<button type="button" class="tb" onClick="{{ toggleMenu }}" aria-expanded="{{ menuOpen }}"','<button type="button" class="tb" id="qpAllBtn" aria-haspopup="true" aria-controls="qpAllMenu" onClick="{{ toggleMenu }}" aria-expanded="{{ menuOpen }}"')
+h=must(h,'<div style="position: absolute; top: 54px; inset-inline-end: 0; z-index: 5; width: 320px;','<div id="qpAllMenu" class="qp-menu" style="position: absolute; top: 54px; inset-inline-end: 0; z-index: 5; width: 320px;')
+h=must(h,'<button type="button" class="tb" onClick="{{ q.no }}" style="min-height: 44px; padding: 0 16px;','<button type="button" class="tb qp-no" onClick="{{ q.no }}" style="min-height: 44px; min-width: 44px; padding: 0 16px;')
 out['quickplan']=h
 s_full=(SRC/'QuickPlan.dc.html').read_text(encoding='utf8')
 logic=s_full[s_full.find('<script',s_full.find('</helmet>')):];logic=logic[logic.find('>')+1:logic.rfind('</script>')]
@@ -132,6 +141,15 @@ old="st = s.st || { '1:36': 'done', '4:48': 'done' }";assert old in logic;logic=
 # حذف الزراعة يحذف دعامتها وتاجها وبنودها المحتملة (تطعيم/رفع جيب) فقط، ويُبقي الخلع المرتبط بها (يُفك ربطه)
 old="lines: lines.map((x) => ((x.id === l.id || x.link === l.id) && x.teeth.includes(t) ? { ...x, teeth: x.teeth.filter((n) => n !== t), gone: x.teeth.length <= 1 } : x)).filter((x) => !x.gone) });";assert old in logic
 logic=logic.replace(old,"lines: lines.map((x) => (x.link === l.id && x.ref === 'ext' ? (x.teeth.includes(t) ? { ...x, link: undefined } : x) : (x.id === l.id || x.link === l.id) && x.teeth.includes(t) ? { ...x, teeth: x.teeth.filter((n) => n !== t), gone: x.teeth.length <= 1 } : x)).filter((x) => !x.gone) });")
+# QA3 (2026-12-12): أعداد الاستخدام في المسودة وهمية (158، 140…). تُستبدل ببيانات الاستخدام الفعلية من ملف العيادة (s.usage يملؤها
+# ui-v2-quickplan.js من catalogProfile.usage)، وبدونها لا يظهر أي عدد ويصبح العنوان «إجراءات شائعة».
+m=re.search(r"const catalog = (\[\['حشوة تجميلية', 158, 1\].*?\]\]);",logic);assert m
+logic=logic.replace(m.group(0),"const catalog0 = "+re.sub(r"', \d+, ","', 0, ",m.group(1))+";\n    const USE = s.usage && typeof s.usage === 'object' ? s.usage : {}, hasUse = catalog0.some((c) => c[1] >= 0 && Number(USE[c[0]]) > 0);\n    const catalog = hasUse ? catalog0.map((c, i) => [c[0], c[1] < 0 ? -1 : Math.max(0, Math.round(Number(USE[c[0]]) || 0)), c[2], i]).sort((a, b) => Number(a[1] < 0) - Number(b[1] < 0) || b[1] - a[1] || a[3] - b[3]) : catalog0.map((c) => [c[0], c[1] < 0 ? -1 : 0, c[2]]);")
+old="uses: uses < 0 ? L('حالة خاصة', 'Special case') : uses + L(' مرة', '×')";assert old in logic
+logic=logic.replace(old,"uses: uses < 0 ? L('حالة خاصة', 'Special case') : uses > 0 ? L(uses === 1 ? 'مرة واحدة' : uses === 2 ? 'مرتان' : uses + (uses <= 10 ? ' مرات' : ' مرة'), uses + '×') : ''")
+old="tFreq: L('الأكثر تكرارًا في خططك الفعلية · والباقي من القائمة', 'Most used in your real plans · the rest in the list')";assert old in logic
+logic=logic.replace(old,"tFreq: hasUse ? L('الأكثر استخدامًا فعليًا · والباقي من «كل الإجراءات»', 'Most used (actual counts) · the rest in “All procedures”') : L('إجراءات شائعة', 'Common procedures')")
+assert '158' not in logic and ', 140, ' not in logic and "uses > 0 ? L(uses === 1" in logic
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)
