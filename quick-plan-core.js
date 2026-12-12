@@ -294,11 +294,15 @@ export function generatePatientFileSummary(items, numberingSystem = 'fdi', patie
   if (discussionConfirmed) sentences.push('This treatment plan was discussed with the patient, and the proposed procedures were explained.');
   return sentences.join(' ');
 }
-export function generateWhatsAppText(items, numberingSystem = 'universal') {
+// Share text. Draft (default): DRAFT prefix kept for review copies. Approved: no draft
+// prefix, readable procedure names instead of raw codes, jaw scopes as words (QA2 #16).
+export const shareToothText = (value, language = 'en') => isJawScope(value) ? toothLabel(value, language) : `#${value}`;
+export function generateWhatsAppText(items, numberingSystem = 'universal', { approved = false } = {}) {
   const ordered = orderTreatmentItems(items);
   const sections = TREATMENT_PHASES.map(phase => {
     const phaseItems = ordered.filter(item => treatmentPhase(item?.category) === phase.id);
-    return phaseItems.length ? `${phase.en}\n${phaseItems.map(item => `${isJawScope(item.toothNumber) ? toothLabel(item.toothNumber) : `#${item.toothNumber}`} – ${item.procedureCode || item.officialName || item.procedureId}`).join('\n')}` : '';
+    return phaseItems.length ? `${phase.en}\n${phaseItems.map(item => `${shareToothText(item.toothNumber)} – ${procedureDisplayLabel(item, 'en')}`).join('\n')}` : '';
   }).filter(Boolean).join('\n\n');
-  return `${DRAFT_NOTICE}\n\nTreatment Plan\nTooth numbering: ${numberingLabel(numberingSystem)}\n${sections}`;
+  const body = `Treatment Plan\nTooth numbering: ${numberingLabel(numberingSystem)}\n${sections}`;
+  return approved ? body : `${DRAFT_NOTICE}\n\n${body}`;
 }

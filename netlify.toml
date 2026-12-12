@@ -270,6 +270,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/treatment-plan-admin-approval"
+  to = "/.netlify/functions/treatment-plan-admin-approval"
+  status = 200
+
+[[redirects]]
   from = "/api/treatment-plan-registry"
   to = "/.netlify/functions/treatment-plan-registry"
   status = 200

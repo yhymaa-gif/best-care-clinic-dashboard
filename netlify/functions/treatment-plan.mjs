@@ -30,6 +30,8 @@ const cleanTooth = (value, numberingSystem) => {
   }
   return /^[1-4][1-8]$/.test(raw) ? raw : '';
 };
+const cleanScopes = value => [...new Set((Array.isArray(value) ? value : []).map(entry => String(entry || '').toUpperCase()).filter(entry => ['UPPER', 'LOWER', 'FULL'].includes(entry)))];
+const cleanHash = value => /^[a-f0-9]{64}$/.test(String(value || '')) ? String(value) : '';
 const cleanItem = (item, numberingSystem) => ({
   code: cleanText(item?.code, 50),
   service: cleanText(item?.service, 160),
@@ -45,7 +47,9 @@ const cleanItem = (item, numberingSystem) => ({
   type: item?.type === 'included' ? 'included' : 'billable',
   includedWith: cleanText(item?.includedWith, 50),
   includedLabel: cleanText(item?.includedLabel, 120),
-  ...(item?.pendingConfirmation === true ? { pendingConfirmation: true } : {})
+  ...(item?.pendingConfirmation === true ? { pendingConfirmation: true } : {}),
+  // نطاق الفك من الخطة السريعة (علوي/سفلي/كامل) — للعرض فقط، ويدخل بصمة المزامنة (QA2 #19)
+  ...(cleanScopes(item?.scopes).length ? { scopes: cleanScopes(item.scopes) } : {})
 });
 const cleanPhase = (phase, index, numberingSystem) => ({
   index,
@@ -56,11 +60,18 @@ const cleanPhase = (phase, index, numberingSystem) => ({
   estimatedDuration: cleanText(phase?.estimatedDuration, 80),
   items: (Array.isArray(phase?.items) ? phase.items : []).slice(0, 30).map(item => cleanItem(item, numberingSystem))
 });
+export const adminApprovalFields = meta => ({
+  adminApprovalStatus: meta?.adminApprovalStatus === 'approved' ? 'approved' : 'pending',
+  adminApprovalRequestedAt: cleanNumber(meta?.adminApprovalRequestedAt, 0, Number.MAX_SAFE_INTEGER) || 0,
+  adminApprovedAt: cleanNumber(meta?.adminApprovedAt, 0, Number.MAX_SAFE_INTEGER) || 0,
+  adminApprovedBy: cleanText(meta?.adminApprovedBy, 120),
+  adminApprovedByUserId: cleanText(meta?.adminApprovedByUserId, 100)
+});
 const cleanSignature = value => {
   const signature = String(value || '');
   return signature.startsWith('data:image/png;base64,') ? signature.slice(0, 350_000) : '';
 };
-const cleanPlan = plan => {
+export const cleanPlan = plan => {
   const numberingSystem = plan?.meta?.toothNumberingSystem === 'universal' ? 'universal' : 'fdi';
   return ({
   meta: {
@@ -98,6 +109,12 @@ const cleanPlan = plan => {
     sourceType: ['payment_order', 'quick_plan'].includes(plan?.meta?.sourceType) ? plan.meta.sourceType : '',
     sourcePaymentRequestedAt: cleanNumber(plan?.meta?.sourcePaymentRequestedAt, 0, Number.MAX_SAFE_INTEGER),
     sourceQuickPlanId: cleanText(plan?.meta?.sourceQuickPlanId, 64),
+    // Sync bookkeeping must survive editor saves, otherwise the bridge loses track (QA2 #22).
+    ...(plan?.meta?.sourceType === 'quick_plan' ? {
+      sourceQuickPlanRevision: Math.max(0, Math.min(1_000_000, Math.round(Number(plan?.meta?.sourceQuickPlanRevision || 0)))),
+      sourceQuickPlanSyncHash: cleanHash(plan?.meta?.sourceQuickPlanSyncHash),
+      sourceQuickPlanPreviousPlanHash: cleanHash(plan?.meta?.sourceQuickPlanPreviousPlanHash)
+    } : {}),
     toothNumberingSystem: numberingSystem
   },
   clinic: {
@@ -251,6 +268,21 @@ export default async request => {
       ? await store.get(versionedPlanKey(clinicId, date, patientId, plan.meta.planNo), { type: 'json', consistency: 'strong' })
       : null;
     const existingForPlan = existingVersioned || (existing?.plan?.meta?.planNo === plan.meta.planNo ? existing : null);
+    const storedMeta = existingForPlan?.plan?.meta || {};
+    // A costed-plan editor opened before a newer Quick Plan synchronization must not overwrite it (QA2 race).
+    if (storedMeta.sourceType === 'quick_plan' && Number(storedMeta.sourceQuickPlanRevision || 0) > Number(plan.meta.sourceQuickPlanRevision || 0)) {
+      return reply({ error: 'This costed plan was updated from its Quick Plan after you opened it; reload before saving / حُدّثت هذه الخطة من الخطة السريعة بعد فتحها؛ أعد تحميل الصفحة قبل الحفظ حتى لا تضيع التحديثات.', code: 'QUICK_PLAN_UPDATED', sourceQuickPlanRevision: Number(storedMeta.sourceQuickPlanRevision || 0) }, 409);
+    }
+    // Administration approval is server-owned: copied from storage, never accepted from the client.
+    // A content change by a non-admin re-opens it (S9 in docs/CHECKPOINT-qa2-sync.md).
+    if (storedMeta.adminApprovalStatus) {
+      const approval = adminApprovalFields(storedMeta);
+      const contentChanged = JSON.stringify(plan.phases) !== JSON.stringify(cleanPlan(existingForPlan.plan).phases);
+      if (approval.adminApprovalStatus === 'approved' && contentChanged && auth.user?.role !== 'admin') {
+        Object.assign(approval, { adminApprovalStatus: 'pending', adminApprovedAt: 0, adminApprovedBy: '', adminApprovedByUserId: '', adminApprovalRequestedAt: Date.now() });
+      }
+      Object.assign(plan.meta, approval);
+    }
     const previousStatus = String(existingForPlan?.plan?.meta?.status || '');
     const existingSignature = String(existingForPlan?.plan?.signatures?.patientSignature || '');
     const existingConsentEvidence = cleanText(existingForPlan?.plan?.meta?.consentEvidenceId, 80);

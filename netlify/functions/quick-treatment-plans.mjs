@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { getPatientDirectory } from './lib/patient-directory.mjs';
 import { normalizePatientFile } from './lib/patient-identity.mjs';
-import { ensureQuickPlanCostDraft, synchronizeQuickPlanCostDraft } from './lib/quick-plan-cost-bridge.mjs';
+import { ensureQuickPlanCostDraft, synchronizeQuickPlanCostDraft, riyadhDate } from './lib/quick-plan-cost-bridge.mjs';
 import { normalizeToothOrScope, countQuickEntries, generateTreatmentPlanText, generateClinicalNote, generatePatientFileSummary, generateWhatsAppText, DRAFT_NOTICE } from '../../quick-plan-core.js';
 import { DEFAULT_CATALOG_ITEMS, normalizeCatalogItems } from './treatment-catalog.mjs';
 
@@ -15,6 +15,17 @@ const validClinic = value => /^clinic-([1-9]|1[0-5])$/.test(value || '');
 const clean = (value, max = 120) => String(value ?? '').trim().slice(0, max);
 const sha = value => createHash('sha256').update(String(value)).digest('hex');
 const planKey = (clinicId, id) => `clinics/${clinicId}/plans/${id}`;
+// One pending submission per patient/clinic/day (QA2 #24). Kept outside the plans/ prefix so lists and pulse ignore it.
+const patientDayKey = (clinicId, patientMrn, date) => `clinics/${clinicId}/patient-day/${sha(patientMrn)}/${date}`;
+const MESSAGES = Object.freeze({
+  revisionConflict: ['Revision conflict', 'تعارض في النسخة: عدّل شخص آخر هذه الخطة بعد فتحها. أعد التحميل أو طبّق تعديلاتك على الأحدث.'],
+  concurrent: ['Concurrent update conflict', 'تعارض متزامن: حُفظت نسخة أخرى في اللحظة نفسها. أعد التحميل أو طبّق تعديلاتك على الأحدث.'],
+  deletedKey: ['Submission was deleted; idempotency key cannot be reused', 'حُذف هذا الإرسال؛ لا يمكن إعادة استخدام مفتاح الإرسال نفسه. ابدأ خطة جديدة.'],
+  differentKey: ['Idempotency key already used for a different submission', 'مفتاح الإرسال مستخدم لإرسال مختلف. حدّث الصفحة وأعد الإرسال.'],
+  concurrentSubmit: ['Concurrent submission conflict', 'تعارض في إرسالين متزامنين. حدّث الصفحة وتحقق من قائمة المراجعة.'],
+  duplicateDay: ['A pending Quick Plan already exists for this patient today; open it in Quick Plan Review instead of creating a second costed plan', 'توجد خطة سريعة بانتظار المراجعة لهذا المريض اليوم؛ افتحها من «مراجعة الخطط السريعة» وعدّلها بدل إنشاء خطة مسعّرة ثانية.']
+});
+const bilingual = ([en, ar]) => `${en} / ${ar}`;
 const fields = ['chiefComplaint', 'diagnosis', 'clinicalFindings', 'radiographicFindings', 'clinicalNotes', 'specialConsiderations'];
 const actorName = user => clean(user?.displayName || user?.username, 100);
 const actorId = user => clean(user?.username, 100);
@@ -103,6 +114,9 @@ const cleanOutputOverrides = value => Object.fromEntries(Object.entries(outputLi
   .filter(([key]) => Object.hasOwn(value || {}, key))
   .map(([key, max]) => [key, clean(value[key], max).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')]));
 const withDraftNotice = value => value.startsWith(DRAFT_NOTICE) ? value : `${DRAFT_NOTICE}\n\n${value}`;
+const withoutDraftNotice = value => String(value || '').startsWith(DRAFT_NOTICE) ? String(value).slice(DRAFT_NOTICE.length).replace(/^\s+/, '') : String(value || '');
+// After approval the share text carries no draft prefix and uses readable procedure names (QA2 #16).
+const isApprovedPlan = plan => ['approved', 'completed'].includes(plan?.status);
 const sourceDataChanged = (existing, nextItems, nextClinicianData) => JSON.stringify({
   items: (existing?.items || []).map(item => [item.toothNumber, item.procedureId]),
   clinicianData: existing?.clinicianData || {}
@@ -113,7 +127,9 @@ const sourceDataChanged = (existing, nextItems, nextClinicianData) => JSON.strin
 const generated = plan => ({
   treatmentPlanText: withDraftNotice(plan.outputOverrides?.treatmentPlanText || generateTreatmentPlanText(plan.items, plan.numberingSystem)),
   clinicalNote: withDraftNotice(plan.outputOverrides?.clinicalNote || generateClinicalNote(plan.items, plan.clinicianData, plan.numberingSystem, { name: plan.patientName, age: plan.patientAge, mrn: plan.patientMrn })),
-  whatsappText: withDraftNotice(plan.outputOverrides?.whatsappText || generateWhatsAppText(plan.items, plan.numberingSystem)),
+  whatsappText: isApprovedPlan(plan)
+    ? withoutDraftNotice(plan.outputOverrides?.whatsappText || generateWhatsAppText(plan.items, plan.numberingSystem, { approved: true }))
+    : withDraftNotice(plan.outputOverrides?.whatsappText || generateWhatsAppText(plan.items, plan.numberingSystem)),
   patientFileSummaryAr: generatePatientFileSummary(plan.items, plan.numberingSystem, {
     name: plan.patientName, age: plan.patientAge, mrn: plan.patientMrn,
     examinationConfirmed: plan.documentationConfirmations?.examination === true,
@@ -125,6 +141,27 @@ const generated = plan => ({
     discussionConfirmed: plan.documentationConfirmations?.discussion === true
   }, 'en')
 });
+
+async function claimPatientDay({ blobStore, clinicId, patientMrn, id, now, allowDuplicate = false }) {
+  const key = patientDayKey(clinicId, patientMrn, riyadhDate(now));
+  const mine = { planId: id, claimedAt: now };
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const write = await blobStore.setJSON(key, mine, { onlyIfNew: true });
+    if (write.modified) return { ok: true };
+    const snapshot = await blobStore.getWithMetadata(key, { type: 'json', consistency: 'strong' });
+    const holder = snapshot?.data;
+    if (!holder) continue;
+    if (holder.planId === id) return { ok: true };
+    const other = await blobStore.get(planKey(clinicId, holder.planId), { type: 'json', consistency: 'strong' });
+    // A claim whose plan was never written (crashed request) expires after one minute.
+    const inFlight = !other && now - Number(holder.claimedAt || 0) < 60_000;
+    const blocking = inFlight || Boolean(other && !other.deletedAt && other.status === 'pending_review');
+    if (blocking && !allowDuplicate) return { ok: false, existingPlanId: holder.planId, plan: other };
+    const takeOver = await blobStore.setJSON(key, mine, { onlyIfMatch: snapshot.etag });
+    if (takeOver.modified) return { ok: true };
+  }
+  return { ok: false, existingPlanId: '' };
+}
 
 async function listPlans(clinicId, blobStore = store()) {
   const keys = [];
@@ -220,17 +257,22 @@ export default async request => {
     const key = planKey(clinicId, id);
     const current = await blobStore.get(key, { type: 'json', consistency: 'strong' });
     if (current) {
-      if (current.deletedAt) return reply({ error: 'Submission was deleted; idempotency key cannot be reused' }, 409);
-      if (current.submissionFingerprint !== fingerprint) return reply({ error: 'Idempotency key already used for a different submission' }, 409);
+      if (current.deletedAt) return reply({ error: bilingual(MESSAGES.deletedKey), errorAr: MESSAGES.deletedKey[1], code: 'IDEMPOTENCY_DELETED' }, 409);
+      if (current.submissionFingerprint !== fingerprint) return reply({ error: bilingual(MESSAGES.differentKey), errorAr: MESSAGES.differentKey[1], code: 'IDEMPOTENCY_MISMATCH' }, 409);
       try {
         const linked = await linkCostedTreatmentPlan({ blobStore, key, quickPlan: current, catalog, patientRecord: patientRef.patient, user });
-        if (!linked) return reply({ error: 'Submission was deleted; idempotency key cannot be reused' }, 409);
+        if (!linked) return reply({ error: bilingual(MESSAGES.deletedKey), errorAr: MESSAGES.deletedKey[1], code: 'IDEMPOTENCY_DELETED' }, 409);
         return reply({ ok: true, plan: linked, costPlan: linked.costPlan, duplicate: true });
       } catch (error) {
         return reply({ error: 'Quick plan saved; costed treatment plan linkage is pending. Retry submission.', retryable: true, planId: current.id, detail: clean(error?.message, 200) }, 503);
       }
     }
     const now = Date.now();
+    const claim = await claimPatientDay({ blobStore, clinicId, patientMrn, id, now, allowDuplicate: body.allowSameDayDuplicate === true });
+    if (!claim.ok) {
+      const reviewUrl = `/quick-plan-review.html?${new URLSearchParams({ clinic: clinicId, id: claim.existingPlanId || '' })}`;
+      return reply({ error: `${bilingual(MESSAGES.duplicateDay)} — ${reviewUrl}`, errorAr: MESSAGES.duplicateDay[1], code: 'DUPLICATE_SAME_DAY', existingPlanId: claim.existingPlanId || '', reviewUrl, costPlan: claim.plan?.costPlan || null }, 409);
+    }
     const plan = {
       id, clinicId, patientMrn, patientId: patientRef.canonical,
       patientName: clean(patientRef.patient.authoritativeFullName || patientRef.patient.fullName || body.patientName, 120),
@@ -258,18 +300,18 @@ export default async request => {
     if (write.modified) {
       try {
         const linked = await linkCostedTreatmentPlan({ blobStore, key, quickPlan: plan, catalog, patientRecord: patientRef.patient, user });
-        if (!linked) return reply({ error: 'Submission was deleted; idempotency key cannot be reused' }, 409);
+        if (!linked) return reply({ error: bilingual(MESSAGES.deletedKey), errorAr: MESSAGES.deletedKey[1], code: 'IDEMPOTENCY_DELETED' }, 409);
         return reply({ ok: true, plan: linked, costPlan: linked.costPlan }, 201);
       } catch (error) {
         return reply({ error: 'Quick plan saved; costed treatment plan linkage is pending. Retry submission.', retryable: true, planId: plan.id, detail: clean(error?.message, 200) }, 503);
       }
     }
     const winner = await blobStore.get(key, { type: 'json', consistency: 'strong' });
-    if (winner?.deletedAt) return reply({ error: 'Submission was deleted; idempotency key cannot be reused' }, 409);
-    if (winner?.submissionFingerprint !== fingerprint) return reply({ error: 'Concurrent submission conflict' }, 409);
+    if (winner?.deletedAt) return reply({ error: bilingual(MESSAGES.deletedKey), errorAr: MESSAGES.deletedKey[1], code: 'IDEMPOTENCY_DELETED' }, 409);
+    if (winner?.submissionFingerprint !== fingerprint) return reply({ error: bilingual(MESSAGES.concurrentSubmit), errorAr: MESSAGES.concurrentSubmit[1], code: 'IDEMPOTENCY_CONFLICT' }, 409);
     try {
       const linked = await linkCostedTreatmentPlan({ blobStore, key, quickPlan: winner, catalog, patientRecord: patientRef.patient, user });
-      if (!linked) return reply({ error: 'Submission was deleted; idempotency key cannot be reused' }, 409);
+      if (!linked) return reply({ error: bilingual(MESSAGES.deletedKey), errorAr: MESSAGES.deletedKey[1], code: 'IDEMPOTENCY_DELETED' }, 409);
       return reply({ ok: true, plan: linked, costPlan: linked.costPlan, duplicate: true });
     } catch (error) {
       return reply({ error: 'Quick plan saved; costed treatment plan linkage is pending. Retry submission.', retryable: true, planId: winner.id, detail: clean(error?.message, 200) }, 503);
@@ -286,7 +328,7 @@ export default async request => {
   if (!['update', 'approve', 'complete', 'delete'].includes(action)) return reply({ error: 'Invalid action' }, 400);
   if (action === 'delete') return deletePlan({ blobStore, key, snapshot, user, clinicId, expectedRevision: body.expectedRevision });
   if (!snapshot.etag) return reply({ error: 'Revision token unavailable' }, 503);
-  if (Number(body.expectedRevision) !== existing.revision) return reply({ error: 'Revision conflict', revision: existing.revision }, 409);
+  if (Number(body.expectedRevision) !== existing.revision) return reply({ error: MESSAGES.revisionConflict[0], errorAr: MESSAGES.revisionConflict[1], code: 'REVISION_CONFLICT', revision: existing.revision, latestRevision: existing.revision }, 409);
   if (action === 'approve' && !await verifyTreatingDentist(user, clinicId)) return reply({ error: 'Verified treating dentist or clinic nurse account required for approval' }, 403);
   if (action === 'complete' && user.role !== 'admin') return reply({ error: 'Admin access required to complete' }, 403);
   if (action === 'update' && existing.status !== 'pending_review') return reply({ error: 'Approved plans cannot be silently edited' }, 409);
@@ -304,6 +346,16 @@ export default async request => {
     if (validated.error) return reply({ error: validated.error }, 400);
     const before = existing.items.map(item => ({ toothNumber: item.toothNumber, procedureId: item.procedureId }));
     const after = validated.items.map(item => ({ toothNumber: item.toothNumber, procedureId: item.procedureId }));
+    // optionalItems (possible items) are accepted on update (QA2 #23). Omitted → unchanged (legacy callers).
+    let nextOptional = Array.isArray(existing.optionalItems) ? existing.optionalItems : [];
+    if (Object.hasOwn(body, 'optionalItems')) {
+      if (!Array.isArray(body.optionalItems) || body.optionalItems.length > 20) return reply({ error: 'Invalid optional items / البنود المحتملة غير صالحة' }, 400);
+      const optional = body.optionalItems.length ? validateItems(body.optionalItems, catalog, existing.numberingSystem) : { items: [] };
+      if (optional.error) return reply({ error: optional.error }, 400);
+      nextOptional = optional.items;
+    }
+    const optionalKey = list => JSON.stringify((list || []).map(item => [item.toothNumber, item.procedureId]));
+    const optionalChanged = optionalKey(existing.optionalItems) !== optionalKey(nextOptional);
     const nextClinicianData = body.clinicianData ? clinicianData(body.clinicianData) : (existing.clinicianData || {});
     const sourcesChanged = sourceDataChanged(existing, validated.items, nextClinicianData);
     const requestedConfirmations = body.documentationConfirmations && typeof body.documentationConfirmations === 'object' ? body.documentationConfirmations : {};
@@ -318,7 +370,11 @@ export default async request => {
     if (JSON.stringify(nextConfirmations) !== JSON.stringify(existing.documentationConfirmations || {})) {
       plan.audit.push({ action: 'documentation_confirmations_updated', at: now, by: actorName(user), userId: actorId(user), confirmations: nextConfirmations });
     }
-    linkedContentChanged = sourcesChanged || JSON.stringify(nextConfirmations) !== JSON.stringify(existing.documentationConfirmations || {});
+    linkedContentChanged = sourcesChanged || optionalChanged || JSON.stringify(nextConfirmations) !== JSON.stringify(existing.documentationConfirmations || {});
+    if (optionalChanged) {
+      plan.audit.push({ action: 'optional_items_updated', at: now, by: actorName(user), userId: actorId(user), before: (existing.optionalItems || []).map(item => ({ toothNumber: item.toothNumber, procedureId: item.procedureId })), after: nextOptional.map(item => ({ toothNumber: item.toothNumber, procedureId: item.procedureId })) });
+      if (nextOptional.length) plan.optionalItems = nextOptional; else delete plan.optionalItems;
+    }
     if (JSON.stringify(before) !== JSON.stringify(after)) plan.audit.push({ action: 'items_corrected', at: now, by: actorName(user), userId: actorId(user), before, after });
     plan.items = validated.items;
     plan.clinicianData = nextClinicianData;
@@ -339,7 +395,7 @@ export default async request => {
   plan.audit.push({ action, at: now, by: actorName(user), userId: actorId(user), revision: plan.revision });
   Object.assign(plan, generated(plan));
   const write = await blobStore.setJSON(key, plan, { onlyIfMatch: snapshot.etag });
-  if (!write.modified) return reply({ error: 'Concurrent update conflict' }, 409);
+  if (!write.modified) return reply({ error: MESSAGES.concurrent[0], errorAr: MESSAGES.concurrent[1], code: 'REVISION_CONFLICT' }, 409);
   if (action === 'update' && linkedContentChanged) {
     try {
       const patientRef = await resolvePatient(existing.patientMrn, clinicId);
@@ -349,10 +405,10 @@ export default async request => {
     } catch (error) {
       const latest = await blobStore.getWithMetadata(key, { type: 'json', consistency: 'strong' }).catch(() => null);
       if (latest?.etag && latest.data?.revision === plan.revision) await blobStore.setJSON(key, existing, { onlyIfMatch: latest.etag }).catch(() => null);
-      return reply({ error: clean(error?.message || 'Linked costed plan synchronization failed', 240), costPlanConflict: true }, 409);
+      return reply({ error: clean(error?.message || 'Linked costed plan synchronization failed / تعذرت مزامنة الخطة المسعّرة المرتبطة', 400), costPlanConflict: true, code: 'COST_PLAN_CONFLICT' }, 409);
     }
   }
   return reply({ ok: true, plan });
 };
 
-export const __test = { validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, isVerifiedClinicNurse, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };
+export const __test = { claimPatientDay, patientDayKey, MESSAGES, validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, isVerifiedClinicNurse, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };

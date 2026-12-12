@@ -154,7 +154,7 @@ test('an editor save keeps the sync hash; a separate content edit then reports a
   assert.equal((await editorSave(plan.costPlan, loaded.plan)).status, 200);
   const stored = versionRecord(plan.costPlan.planNo);
   assert.match(stored.plan.meta.sourceQuickPlanSyncHash || '', /^[a-f0-9]{64}$/, 'cleanPlan keeps the sync hash');
-  assert.equal(stored.plan.meta.sourceQuickPlanRevision, plan.revision);
+  assert.equal(stored.plan.meta.sourceQuickPlanRevision, 1, 'the synced source revision is kept (link audit bumps only the Quick Plan)');
   const ok = await update('doctor', plan, [item('16', 'root-canal'), item('15', 'cosmetic-filling')]);
   assert.equal(ok.status, 200, 'a non-content editor save does not block synchronization');
   const reloaded = await editorLoad(plan.costPlan);
@@ -274,4 +274,34 @@ test('admin approval: pending on creation, admin-only, clinic-scoped, revision-c
   const reopened = await update('doctor', plan, [item('16', 'root-canal'), item('27', 'root-canal')]);
   assert.equal(reopened.status, 200, JSON.stringify(reopened.data));
   assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.adminApprovalStatus, 'pending');
+});
+
+test('confirm_consent reuses the existing admin_verified consent model and clears the pending list', async () => {
+  await seed();
+  const plan = (await submit({ mrn: '900002' })).data.plan;
+  const scope = { clinicId: 'clinic-1', patientId: plan.costPlan.patientId, date: plan.costPlan.date, planNo: plan.costPlan.planNo };
+  const post = (who, body) => call(adminApproval, who, 'POST', '/api/treatment-plan-admin-approval', { ...scope, ...body });
+  let record = versionRecord(scope.planNo);
+  const notReady = await post('admin', { action: 'confirm_consent', expectedRevision: record.revision, signerName: 'مريض تجريبي ثان', note: 'تأكيد حضوري' });
+  assert.equal(notReady.status, 409);
+  assert.equal(notReady.data.code, 'NOT_READY_FOR_CONSENT');
+  // Prepare for signature the way the editor does (status submitted), then confirm.
+  const loaded = await editorLoad(plan.costPlan);
+  loaded.plan.meta.status = 'submitted'; loaded.plan.meta.administrationPreparedAt = Date.now(); loaded.plan.meta.administrationPreparedBy = 'الإدارة';
+  assert.equal((await editorSave(plan.costPlan, loaded.plan)).status, 200);
+  record = versionRecord(scope.planNo);
+  assert.equal((await post('admin', { action: 'confirm_consent', expectedRevision: record.revision, signerName: 'مر', note: 'تأكيد' })).status, 400);
+  const approved = await post('admin', { action: 'approve', expectedRevision: record.revision });
+  assert.equal(approved.status, 200);
+  const confirmed = await post('admin', { action: 'confirm_consent', expectedRevision: approved.data.revision, signerName: 'مريض تجريبي ثان', note: 'وافق المريض حضوريًا بعد الشرح' });
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data));
+  const meta = versionRecord(scope.planNo).plan.meta;
+  assert.equal(meta.status, 'approved_signed');
+  assert.equal(meta.consentMethod, 'admin_verified');
+  assert.ok(meta.consentEvidenceId && meta.consentVerifiedAt > 0 && meta.patientAcceptedAt > 0);
+  // The generic PUT accepts this exact shape as administration-verified consent (existing contract).
+  const reload = await editorLoad(plan.costPlan);
+  assert.equal((await editorSave(plan.costPlan, reload.plan)).status, 200, 'the signed plan stays saveable unchanged');
+  const list = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
+  assert.equal(list.data.pending.length, 0);
 });
