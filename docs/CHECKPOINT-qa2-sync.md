@@ -115,3 +115,13 @@
 | R6 | لا إعادة تسعير | المزامنة تحتفظ بسعر البند الموجود (`code` + كونه محتملًا) من الخطة المسعّرة المخزنة؛ البند الجديد فقط بسعر الكتالوج الحالي. |
 | R7 | حد البنود | `MAX_QUICK_PLAN_ITEMS = 60` مُصدَّر؛ تجاوزه ← `400 {code:'TOO_MANY_ITEMS', limit:60}` ثنائي اللغة (POST وupdate). الخطة الفارغة ← `NO_ITEMS` مع بقاء النص القديم. |
 | R8 | البند المحتمل اليتيم | الخادم يحذف «تطعيم عظمي» `bone-graft` و«رفع الجيب» `sinus-lift` المحتملين لسن لا يحمل `implant-surgery` أساسيًا (POST وupdate، حتى لو لم يُرسل `optionalItems`). |
+
+## نتيجة الجولة 3 (بعد التنفيذ)
+- **الدليل:** `npm run check` ← 514/514 (الخط المرجعي 501 + 13 اختبارًا جديدًا في `tests/qa3-server*.test.mjs`).
+  اختبار السباق الحتمي و50 تكرارًا متزامنًا فشلا على 5f92765 (`pending` بدل `approved`) ونجحا بعد الإصلاح؛ وكذلك اختبارات R1 وR5 وR6 فشلت قبل إصلاحها.
+- **منفّذ:** R1–R8 كما في الجدول أعلاه. اختبارات qa2 عُدّلت لتعكس الترتيب الجديد (اعتماد الطبيب قبل الإدارة؛ إعادة فتح الاعتماد عبر المحرر لأن الخطة السريعة المعتمدة لا تُعدّل).
+- **لم يُنفّذ / خارج النطاق:** توقيع المريض عبر الرابط (`updatePlanCopies` في `treatment-plan-consent.mjs`) ما زال يكتب بلا `onlyIfMatch`؛
+  سباقه مع PUT لم يُعالج ولم يُختبر. نصوص الواجهة (`quick-plan-review.js`, `dashboard.js`, `treatment-plan.js`) لم تُلمس.
+- **الخطوة الآمنة التالية:** مهندس الواجهة يستهلك `awaitingDoctor` و`QUICK_PLAN_NOT_APPROVED`/`ADMIN_APPROVAL_REQUIRED`/`SOURCE_DELETED`/`TOO_MANY_ITEMS`،
+  ويستبعد في `dashboard.js` سجلات `sourceDeleted` و`sourceQuickPlanStatus==='pending_review'` من «بانتظار الاعتماد».
+- **الرجوع:** `git revert` لكل commit على حدة؛ الحقول الجديدة في الفهرس (`sourceQuickPlanStatus`, `sourceDeleted`, `sourceDeletedAt`) إضافية وتتجاهلها الشيفرة القديمة.
