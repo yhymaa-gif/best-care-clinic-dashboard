@@ -232,8 +232,9 @@ test('10) خطة بانتظار المراجعة لنفس رقم الملف تم
   assert.equal(h.get().id, 'c'.repeat(64));
   assert.equal(h.get().href, `./quick-plan-review.html?clinic=clinic-1&id=${'c'.repeat(64)}`);
   const layer = await read('ui-v2-quickplan.js');
-  assert.match(layer, /توجد خطة بانتظار المراجعة لهذا الملف — فتح وتعديل/);
-  assert.match(layer, /A plan for this file is pending review — open and edit/);
+  // قرار المالك 2026-12-12: اللافتة تذكر الإدارة فقط (إرسال الممرضة = اعتماد الطبيب)
+  assert.match(layer, /أُرسلت — بانتظار اعتماد الإدارة · فتح وتعديل/);
+  assert.match(layer, /Sent — awaiting administration approval · open and edit/);
   const T = await templates();
   assert.match(T.quickplan, /<div id="qpPendingSlot" data-keep="1"/);
 });
@@ -278,9 +279,10 @@ test('14) لا بحث مكرر لنفس رقم الملف ولا إزاحة لل
   assert.match(css, /\[data-qp="mrn"\]\+span\{display:block;min-height:1\.6em;white-space:normal/);
 });
 
-test('15 و16) زر الإرسال «إرسال للطبيب للمراجعة» واللغة الافتراضية لجهاز جديد عربية', async () => {
+test('15 و16) زر الإرسال «إرسال للإدارة للاعتماد» (قرار المالك 2026-12-12) واللغة الافتراضية لجهاز جديد عربية', async () => {
   const layer = await read('ui-v2-quickplan.js');
-  assert.match(layer, /L\('إرسال للطبيب للمراجعة','Send for dentist review'\)/);
+  assert.match(layer, /L\('إرسال للإدارة للاعتماد','Send to administration for approval'\)/);
+  assert.doesNotMatch(layer, /إرسال للطبيب للمراجعة/);
   assert.doesNotMatch(layer, /اعتماد وإرسال للتنسيق/);
   const script = await read('quick-plan.js');
   assert.match(script, /localStorage\.getItem\('bestcare_lang'\)==='en'\?'en':'ar'/);

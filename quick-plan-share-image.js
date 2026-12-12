@@ -61,7 +61,7 @@ function layoutBody(ctx, { patientName, date, doctor, groups, draft }, draw) {
   const footer = wrap(ctx, 'الخطة مقترحة وقد تتغير بحسب الفحص والأشعة. للاستفسار تواصل مع العيادة.', INNER);
   footer.forEach((line, index) => text(line, right, y + 40 + index * 36, { size: 26, color: BRAND.muted }));
   y += 40 + (footer.length - 1) * 36;
-  if (draft) { text('مسودة — بانتظار اعتماد الطبيب', right, y + 50, { weight: 700, size: 28, color: BRAND.coral }); y += 50; }
+  if (draft) { text('مسودة — بانتظار اعتماد الإدارة', right, y + 50, { weight: 700, size: 28, color: BRAND.coral }); y += 50; }
   return y + BOTTOM;
 }
 

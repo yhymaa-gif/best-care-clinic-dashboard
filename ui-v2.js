@@ -194,7 +194,7 @@ function mainValues(){
     const paySent=p.paymentRequired;
     const payLabel=p.pendingSync?T('⏳ بانتظار المزامنة','⏳ Pending sync'):p.paymentStage==='completed'?T('تم تنفيذ الدفع','Payment completed'):p.paymentStage==='received'?T('استلمت الإدارة أمر الدفع','Payment order received'):p.paymentStage==='requested'?T('أُرسل أمر الدفع للإدارة','Payment order sent'):p.paymentNotRequired?T('لا توجد دفعة مطلوبة','No payment required'):live||isDone?T('لم يُحدد الدفع بعد','Payment not set yet'):T('لا يوجد أمر دفع','No payment order');
     const payDone=p.paymentStage==='completed'||p.paymentNotRequired,payWarn=!payDone&&(live||isDone);
-    return {...svc,n:i+1,name:p.name,approvalBadge:p.costedPending?T('خطة بانتظار اعتماد الإدارة وموافقة المريض','Plan awaiting administration approval and patient consent'):'',meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
+    return {...svc,n:i+1,name:p.name,approvalBadge:p.costedPending?T('خطة بانتظار اعتماد الإدارة','Plan awaiting administration approval'):'',meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
       planText:names.plan+': '+(p.planLabel||T('لا توجد خطة','No plan')),planOn:true,labText:p.labNeeded?T('يلزم إضافة حالة معمل','Lab case required'):p.labStatus?`${T('المعمل','Lab')}: ${p.labStatus}`:T('لا يوجد طلب معمل','No lab request'),
       st:isCancelled?'cancel':isDone?'done':p.status==='active'?'active':live?'live':p.status==='late'?'late':'waiting',
       live,isDone,isCancelled,hasAction:live||waitingRow,canCancel:waitingRow,actClass:waitingRow?'ib pulse-g':'ib',

@@ -136,7 +136,9 @@ test('#19 #20 costed plan shows teeth/jaw scope read-only, mobile paper fits, ba
   assert.match(planHtml, /@media screen and \(max-width:820px\)\{\n      \.paper-wrap\{min-width:0;max-width:100%\}\n      \.paper\{width:100%!important/);
   assert.match(planHtml, /\.floating-plan-action\{width:56px!important/);
   assert.match(planHtml, /id="adminApprovalBanner"/);
-  assert.match(planJs, /بانتظار اعتماد الإدارة وتأكيد موافقة المريض','Awaiting administration approval and patient consent confirmation'/);
+  // قرار المالك 2026-12-12: شريط بسيط — بانتظار اعتماد الإدارة + زر واحد «اعتماد ومشاركة مع المريض»
+  assert.match(planJs, /tr\('بانتظار اعتماد الإدارة','Awaiting administration approval'\)/);
+  assert.match(planJs, /tr\('اعتماد ومشاركة مع المريض','Approve and share with patient'\)/);
   assert.match(planJs, /const admin=workflowRole\(\)==='admin'&&currentUser\?\.role==='admin'/);
   assert.match(planJs, /fetch\(ADMIN_APPROVAL_API,\{method:'POST'/);
 });

@@ -209,6 +209,10 @@ body.ui-v2 .v2-approval-badge,.costed-approval-badge{display:inline-flex;align-i
 .admin-costed-approval-list li>div{display:flex;flex-direction:column;gap:3px;min-width:0}
 .admin-costed-approval-list small{color:#55695f;font-size:12px}
 .admin-costed-approval-list a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:#176344;color:#fff;font-weight:700;text-decoration:none}
+.admin-costed-approval-list li>.admin-costed-approval-actions{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}
+.admin-costed-approval-actions button{min-height:44px;padding:0 18px;border:1.5px solid #176344;border-radius:12px;background:#e8f5ee;color:#176344;font:inherit;font-weight:800;cursor:pointer}
+.admin-costed-approval-actions button:disabled{opacity:.65;cursor:progress}
+html[data-theme="dark"] .admin-costed-approval-actions button{background:#14271f;color:#bfe9d1;border-color:#3f7d5d}
 html[data-theme="dark"] .admin-costed-approval{background:#2a2414;border-color:#b07a10;color:#f3ead6}
 html[data-theme="dark"] .admin-costed-approval p,html[data-theme="dark"] .admin-costed-approval-list small{color:#cbbf9f}
 html[data-theme="dark"] .admin-costed-approval-list li{background:#1d1a10;border-color:#6b5420}

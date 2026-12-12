@@ -6,8 +6,8 @@ import { readFile } from 'node:fs/promises';
 
 const read = name => readFile(new URL(`../${name}`, import.meta.url), 'utf8');
 const between = (text, start, end) => { const a = text.indexOf(start), b = text.indexOf(end, a + 1); assert.ok(a >= 0 && b > a, `slice ${start}`); return text.slice(a, b); };
-const [planJs, planHtml, quickJs, layer, logicJs, runtimeCss, buildPy] = await Promise.all([
-  read('treatment-plan.js'), read('treatment-plan.html'), read('quick-plan.js'), read('ui-v2-quickplan.js'),
+const [ruleJs, planJs, planHtml, quickJs, layer, logicJs, runtimeCss, buildPy] = await Promise.all([
+  read('costed-approval-rule.js'), read('treatment-plan.js'), read('treatment-plan.html'), read('quick-plan.js'), read('ui-v2-quickplan.js'),
   read('ui-v2-quickplan-logic.js'), read('quick-plan-runtime.css'), read('tools/build-ui-v2-templates.py')
 ]);
 
@@ -15,7 +15,7 @@ const gateCode = between(planJs, '    let planSourceInfo=', '    async function 
 function gateHarness({ uiLang = 'ar', role = 'admin', meta = {} } = {}) {
   const box = { hidden: true, innerHTML: '', classes: new Set(), classList: { toggle(name, on) { on ? box.classes.add(name) : box.classes.delete(name); } } };
   const ctx = vm.createContext({
-    String, Boolean, Number,
+    String, Boolean, Number, Object, RegExp,
     state: { meta: { planNo: 'TP-QA4-1', sourceType: 'quick_plan', status: 'submitted', ...meta } },
     uiLang, tr: (ar, en) => (uiLang === 'en' ? en : ar),
     $: id => (id === 'adminApprovalBanner' ? box : null),
@@ -23,13 +23,17 @@ function gateHarness({ uiLang = 'ar', role = 'admin', meta = {} } = {}) {
     workflowRole: () => role, currentUser: { role },
     patientConsentConfirmed: m => m.status === 'approved_signed' && Number(m.patientAcceptedAt || 0) > 0
   });
+  vm.runInContext(ruleJs, ctx);
   vm.runInContext(`${gateCode};this.api={planGate,rememberPlanSource,applyServerRejection,renderAdminApproval,get info(){return planSourceInfo}}`, ctx);
   return { api: ctx.api, ctx, box };
 }
 
 test('QA4-1: قفل التوقيع — خطة من خطة سريعة لا تُوقّع قبل اعتماد الإدارة أو بعد حذف المصدر، والخطط القديمة كما هي', () => {
   const legacy = gateHarness({ meta: { sourceType: '', adminApprovalStatus: undefined } }).api.planGate();
-  assert.equal(legacy.signBlocked, false, 'a plan without adminApprovalStatus keeps the old behaviour');
+  assert.equal(legacy.signBlocked, false, 'a plan not generated from a quick plan keeps the old behaviour');
+  // قرار المالك 2026-12-12: خطة قديمة من خطة سريعة بلا الحقل = بانتظار اعتماد الإدارة (نفس قاعدة الخادم)
+  const legacyQuick = gateHarness({ meta: { adminApprovalStatus: undefined } }).api.planGate();
+  assert.equal(legacyQuick.tracked, true); assert.equal(legacyQuick.signBlocked, true); assert.equal(legacyQuick.adminDone, false);
   const pending = gateHarness({ meta: { adminApprovalStatus: 'pending' } }).api.planGate();
   assert.equal(pending.signBlocked, true);
   assert.match(pending.reason, /بعد اعتماد الإدارة/);
@@ -45,7 +49,8 @@ test('QA4-1: قفل التوقيع — خطة من خطة سريعة لا تُو
   other.api.rememberPlanSource({ sourceDeleted: true, plan: { meta: { planNo: 'TP-OTHER' } } });
   assert.equal(other.api.planGate().signBlocked, false);
   // الحالة من meta أيضًا (sourceQuickPlanStatus) ومن رموز الرفض
-  assert.equal(gateHarness({ meta: { adminApprovalStatus: 'pending', sourceQuickPlanStatus: 'pending_review' } }).api.planGate().awaitingDoctor, true);
+  // لا خطوة للطبيب: pending_review لا يغيّر شيئًا
+  assert.equal(gateHarness({ meta: { adminApprovalStatus: 'pending', sourceQuickPlanStatus: 'pending_review' } }).api.planGate().awaitingDoctor, false);
   const r = gateHarness({ meta: { adminApprovalStatus: 'approved' } });
   assert.equal(r.api.applyServerRejection({ code: 'ADMIN_APPROVAL_REQUIRED', adminApprovalStatus: 'pending' }), true);
   assert.equal(r.ctx.state.meta.adminApprovalStatus, 'pending');
@@ -94,29 +99,34 @@ test('QA4-1: رفض الخادم في الحفظ يُعرض برسالته بل�
   assert.equal(offline.ok, false); assert.equal(offline.status, 'محفوظ على هذا الجهاز فقط');
 });
 
-test('QA4-2: شريط الاعتماد — انتظار الطبيب يعطّل اعتماد الإدارة، والموافقة معطّلة حتى الاعتماد، والعنوان يتغير ثم يختفي', () => {
+test('QA4-2 (مبسّط 2026-12-12): شريط الاعتماد — «بانتظار اعتماد الإدارة» + زر واحد، ثم «✓ معتمدة» + المشاركة والتوقيع الاختياري', () => {
   let h = gateHarness({ meta: { adminApprovalStatus: 'pending', sourceQuickPlanStatus: 'pending_review' } });
   h.api.renderAdminApproval();
   assert.equal(h.box.hidden, false);
-  assert.match(h.box.innerHTML, /<strong>بانتظار اعتماد الطبيب للخطة السريعة<\/strong>/);
-  assert.match(h.box.innerHTML, /id="adminApproveBtn" disabled aria-disabled="true" aria-describedby="adminApprovalReason" title="[^"]*اعتماد الطبيب/);
-  assert.match(h.box.innerHTML, /id="adminConsentBtn" disabled/);
-  assert.match(h.box.innerHTML, /id="adminApprovalReason" class="approval-reason">[^<]*اعتماد الطبيب/);
-  h = gateHarness({ uiLang: 'en', meta: { adminApprovalStatus: 'pending', sourceQuickPlanStatus: 'approved' } });
+  assert.match(h.box.innerHTML, /<strong>بانتظار اعتماد الإدارة<\/strong>/);
+  assert.match(h.box.innerHTML, /<button type="button" id="adminApproveBtn">اعتماد ومشاركة مع المريض<\/button>/, 'enabled with no dentist step');
+  assert.doesNotMatch(h.box.innerHTML, /adminConsentBtn|الطبيب|approval-chip/);
+  h = gateHarness({ uiLang: 'en', meta: { adminApprovalStatus: 'pending' } });
   h.api.renderAdminApproval();
-  assert.match(h.box.innerHTML, /<button type="button" id="adminApproveBtn" >/, 'approve enabled once the dentist approved');
-  assert.match(h.box.innerHTML, /id="adminConsentBtn" disabled[^>]*title="Available after administration approval"/);
+  assert.match(h.box.innerHTML, /<strong>Awaiting administration approval<\/strong>/); assert.match(h.box.innerHTML, />Approve and share with patient</);
+  assert.doesNotMatch(h.box.innerHTML, /[؀-ۿ]/);
+  // غير الإدارة: العنوان فقط بلا أزرار
+  h = gateHarness({ role: 'clinic', meta: { adminApprovalStatus: 'pending' } });
+  h.api.renderAdminApproval(); assert.doesNotMatch(h.box.innerHTML, /<button/);
   h = gateHarness({ meta: { adminApprovalStatus: 'approved', adminApprovedBy: 'إدارة تجريبية' } });
   h.api.renderAdminApproval();
-  assert.match(h.box.innerHTML, /<strong>اعتمدتها الإدارة — بانتظار موافقة المريض<\/strong>/);
-  assert.match(h.box.innerHTML, /<button type="button" id="adminConsentBtn" >/); assert.doesNotMatch(h.box.innerHTML, /adminApproveBtn/);
+  assert.match(h.box.innerHTML, /<strong>✓ معتمدة من الإدارة — إدارة تجريبية<\/strong>/);
+  assert.match(h.box.innerHTML, /id="adminShareWhatsappBtn"/); assert.match(h.box.innerHTML, /id="adminSharePdfBtn"/);
+  assert.match(h.box.innerHTML, /id="adminConsentBtn" class="secondary">تأكيد موافقة حضورية \(اختياري\)/);
+  assert.doesNotMatch(h.box.innerHTML, /adminApproveBtn/);
   assert.ok(h.box.classes.has('is-admin-approved'));
   h = gateHarness({ meta: { adminApprovalStatus: 'approved', status: 'approved_signed', patientAcceptedAt: 5 } });
-  h.api.renderAdminApproval(); assert.equal(h.box.hidden, true, 'hidden after consent');
+  h.api.renderAdminApproval(); assert.equal(h.box.hidden, false, 'stays visible with sharing after consent');
+  assert.doesNotMatch(h.box.innerHTML, /adminConsentBtn/); assert.match(h.box.innerHTML, /موافقة المريض مؤكدة/);
   h = gateHarness({ meta: { adminApprovalStatus: 'pending', sourceDeleted: true } });
   h.api.renderAdminApproval();
   assert.match(h.box.innerHTML, /<strong>حُذفت الخطة السريعة المصدر<\/strong>/); assert.ok(h.box.classes.has('is-deleted'));
-  assert.match(h.box.innerHTML, /id="adminApproveBtn" disabled/); assert.match(h.box.innerHTML, /id="adminConsentBtn" disabled/);
+  assert.doesNotMatch(h.box.innerHTML, /adminApproveBtn|adminConsentBtn/);
   const action = between(planJs, 'async function adminApprovalAction(action){', 'function phaseIsEmpty(');
   assert.ok(action.indexOf('gate.deleted||') > 0 && action.indexOf('gate.deleted||') < action.indexOf('fetch(ADMIN_APPROVAL_API'), 'buttons are also guarded in code');
 });

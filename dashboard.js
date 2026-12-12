@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261212-ui-v2-arrival';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-simple-approval';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5350,23 +5350,14 @@ function v2PatientSnapshot(p){
     costedPending:patientCostedPlanPending(p)
   };
 }
-/* QA2 (قرار المالك): الخطة المسعّرة المولّدة تلقائيًا من خطة سريعة تنتظر اعتماد الإدارة وتأكيد موافقة المريض.
-   «بانتظار» تُحسب في دالة واحدة costedPlanPendingApproval: تستخدم حقول qa2-b (adminApprovalStatus / patientConsentConfirmedAt)
-   متى وصلت في السجل، وإلا تُشتق من البيانات المحمّلة أصلًا: سجل الخطة مصدره quick_plan ولم يصل «معتمدة وموقّعة».
+/* قرار المالك 2026-12-12 (تبسيط المسار): الممرضة ترسل (إرسالها = اعتماد الطبيب) ← الإدارة تعتمد وتشارك ← «مكتمل».
+   «بانتظار» = من خطة سريعة ولم تعتمدها الإدارة، غير ملغاة/مرفوضة، ومصدرها غير محذوف. الشرط نفسه في الخادم:
+   costed-approval-rule.js (BestCareCostedApproval). موافقة المريض اختيارية ولا تُبقي الخطة في الصندوق.
    القائمة والإشعار يتحدثان مع تحديث وارد الخطط السريعة القائم (لا استطلاع جديد). */
 function costedPlanPendingApproval(record){
   if(!record||typeof record!=='object')return false;
-  // QA3 (عقد الخادم qa3-srv): الخطة السريعة المصدر محذوفة أو ما زالت بانتظار الطبيب — لا تُعرض كبانتظار اعتماد الإدارة
-  if(record.sourceDeleted===true||['pending_review','deleted'].includes(String(record.sourceQuickPlanStatus||'')))return false;
-  const status=String(record.status||'');
-  if(['rejected','cancelled'].includes(status))return false;
-  // نفس قاعدة الخادم (treatment-plan-admin-approval.mjs): معتمدة من الإدارة + موافقة موثقة = لا انتظار
-  if(record.adminApprovalStatus!==undefined){
-    if(!['pending','approved'].includes(String(record.adminApprovalStatus)))return false;
-    const consented=status==='approved_signed'&&['patient_link','in_clinic','admin_verified'].includes(String(record.consentMethod||''))&&Boolean(record.consentEvidenceId)&&Number(record.patientAcceptedAt||0)>0;
-    return !(String(record.adminApprovalStatus)==='approved'&&(consented||Number(record.patientConsentConfirmedAt||0)>0));
-  }
-  return String(record.sourceType||'')==='quick_plan'&&status!=='approved_signed';
+  const rule=globalThis.BestCareCostedApproval;
+  return Boolean(rule&&rule.awaitingAdministration(record));
 }
 function costedPlanRecordFor(costPlan){
   const canonical=String(costPlan?.registryCanonical||'');
@@ -5380,7 +5371,7 @@ function costedPlanRecordKnown(costPlan){
   return Boolean(canonical&&(treatmentPlanCenter.records?.[canonical]||treatmentPlanRegistry.records?.[canonical]));
 }
 /* QA5: الصندوق والإشعار لا يعتمدان على نسخة الوارد وحدها:
-   - خطة سريعة ما زالت pending_review (بانتظار الطبيب) أو محذوفة تُستبعد مباشرة من الوارد، قبل وصول سجلها.
+   - خطة سريعة محذوفة تُستبعد مباشرة من الوارد، قبل وصول سجلها (pending_review لم تعد تُستبعد: لا خطوة للطبيب).
    - رقم ملف صفري/فارغ: الخادم لا يقبل طلب السجل إلا بمفاتيح file|phone|national (لا بالمرجع)، والربط بالجوال ممنوع،
      فلا يتحدث سجلها أبدًا — تبقى في وارد الخطط السريعة وتُستبعد من صندوق الاعتماد.
    - لا تُعرض خطة قبل أن يجيب الخادم عن مفتاح ملفها (لا وميض «بانتظار» عند الفتح)، ولا يصدر إشعار قبل وصول سجلها. */
@@ -5388,12 +5379,12 @@ function pendingCostedPlans(){
   if(!adminQuickPlanActive())return[];
   const requested=new Set(treatmentPlanRegistry.requestedKeys||[]);
   return costedInboxPlans().filter(plan=>{
-    if(String(plan.status||'')==='pending_review'||plan.sourceDeleted===true||plan.costPlan?.sourceDeleted===true)return false;
+    if(plan.sourceDeleted===true||plan.costPlan?.sourceDeleted===true)return false;
     const key=costedPlanFileKey(plan);if(!key)return false;
     if(!costedPlanRecordKnown(plan.costPlan)&&!requested.has(key))return false;
     return costedPlanPendingApproval(costedPlanRecordFor(plan.costPlan));
   }).map(plan=>({
-    id:String(plan.id),planNo:String(plan.costPlan.planNo),patientName:String(plan.patientName||''),patientMrn:String(plan.patientMrn||''),at:Number(plan.updatedAt||plan.createdAt||0),recordKnown:costedPlanRecordKnown(plan.costPlan),
+    id:String(plan.id),planNo:String(plan.costPlan.planNo),patientId:String(plan.costPlan.patientId||''),date:String(plan.costPlan.date||''),clinicId:String(plan.costPlan.clinicId||ACTIVE_CLINIC_ID),canonical:String(plan.costPlan.registryCanonical||''),patientName:String(plan.patientName||''),patientMrn:String(plan.patientMrn||''),at:Number(plan.updatedAt||plan.createdAt||0),recordKnown:costedPlanRecordKnown(plan.costPlan),
     url:`./treatment-plan.html?${new URLSearchParams({patientId:String(plan.costPlan.patientId||''),date:String(plan.costPlan.date||''),planNo:String(plan.costPlan.planNo),clinic:String(plan.costPlan.clinicId||ACTIVE_CLINIC_ID),view:'admin',lang}).toString()}`
   }));
 }
@@ -5421,7 +5412,7 @@ function requestRegistryForNewCostedKeys(){
   void refreshTreatmentPlanRegistry(true);
   return true;
 }
-function costedApprovalBadgeText(){return lang==='en'?'Plan awaiting administration approval and patient consent':'خطة بانتظار اعتماد الإدارة وموافقة المريض'}
+function costedApprovalBadgeText(){return lang==='en'?'Plan awaiting administration approval':'خطة بانتظار اعتماد الإدارة'}
 // صف المريض: سجل خطته (بالمفاتيح القائمة للسجل) أو خطة سريعة له برقم ملف مطابق تمامًا وغير صفري — لا ربط بالاسم أو الجوال
 function patientCostedPlanPending(patient){
   if(costedPlanPendingApproval(treatmentPlanRecord(patient)))return true;
@@ -5438,15 +5429,38 @@ function renderCostedApprovalBox(){
   const plans=pendingCostedPlans(),en=lang==='en',pendingKey=plans.map(plan=>plan.planNo).join('|');
   if(pendingKey!==renderCostedApprovalBox.key){renderCostedApprovalBox.key=pendingKey;window.dispatchEvent(new Event('bestcare:render'))}
   box.hidden=!plans.length;
-  box.innerHTML=plans.length?`<div class="admin-costed-approval-head"><h2>${escapeHtml(en?'Costed plans awaiting your approval':'خطط مسعّرة بانتظار اعتماد الإدارة')} <b>${plans.length}</b></h2><p>${escapeHtml(en?'Created automatically from quick plans. Review prices, approve, and confirm the patient’s consent before treatment.':'أُنشئت تلقائيًا من الخطط السريعة. راجع الأسعار واعتمدها وأكّد موافقة المريض قبل العلاج.')}</p></div><ul class="admin-costed-approval-list">${plans.map(plan=>`<li><div><strong>${escapeHtml(plan.patientName||'—')}</strong><small>${escapeHtml(en?'MRN':'ملف')} <bdi>${escapeHtml(plan.patientMrn||'—')}</bdi> · <bdi>${escapeHtml(plan.planNo)}</bdi></small><span class="costed-approval-badge">⏳ ${escapeHtml(costedApprovalBadgeText())}</span></div><a href="${escapeHtml(plan.url)}">${escapeHtml(en?'Open plan':'فتح الخطة')}</a></li>`).join('')}</ul>`:'';
+  box.innerHTML=plans.length?`<div class="admin-costed-approval-head"><h2>${escapeHtml(en?'Costed plans awaiting your approval':'خطط مسعّرة بانتظار اعتماد الإدارة')} <b>${plans.length}</b></h2><p>${escapeHtml(en?'Sent by the clinic from quick plans. Approve, then share with the patient (signature optional).':'أرسلتها العيادة من الخطط السريعة. اعتمدها ثم شاركها مع المريض (التوقيع اختياري).')}</p></div><ul class="admin-costed-approval-list">${plans.map(plan=>`<li><div><strong>${escapeHtml(plan.patientName||'—')}</strong><small>${escapeHtml(en?'MRN':'ملف')} <bdi>${escapeHtml(plan.patientMrn||'—')}</bdi> · <bdi>${escapeHtml(plan.planNo)}</bdi></small><span class="costed-approval-badge">⏳ ${escapeHtml(costedApprovalBadgeText())}</span></div><div class="admin-costed-approval-actions"><button type="button" data-costed-approve="${escapeHtml(plan.planNo)}" ${costedApprovalBusy.has(plan.planNo)?'disabled aria-busy="true"':''}>${escapeHtml(costedApprovalBusy.has(plan.planNo)?(en?'Approving…':'جارٍ الاعتماد…'):(en?'Approve':'اعتماد'))}</button><a href="${escapeHtml(plan.url)}">${escapeHtml(en?'Open plan':'فتح الخطة')}</a></div></li>`).join('')}</ul>`:'';
+  if(!box.dataset.approveBound){box.dataset.approveBound='1';box.addEventListener('click',event=>{const button=event.target.closest('[data-costed-approve]');if(button)approveCostedPlanFromBox(button.dataset.costedApprove)})}
   // إشعار داخل اللوحة عند ظهور خطة جديدة بانتظار الاعتماد (بعد اكتمال تحميل الوارد فقط)
   if(!adminQuickPlans.loaded||adminQuickPlans.loading)return;
   let seen=[];try{seen=JSON.parse(localStorage.getItem(costedApprovalSeenKey())||'[]')}catch{}
   const fresh=plans.filter(plan=>plan.recordKnown&&!seen.includes(plan.planNo));
   if(fresh.length){
-    toast(en?'New costed plan awaiting approval':'خطة مسعّرة جديدة بانتظار الاعتماد',en?`${fresh.map(plan=>plan.patientName||plan.patientMrn||plan.planNo).join(', ')} — approve it and confirm the patient’s consent.`:`${fresh.map(plan=>plan.patientName||plan.patientMrn||plan.planNo).join('، ')} — اعتمدها وأكّد موافقة المريض.`);
+    toast(en?'New costed plan awaiting approval':'خطة مسعّرة جديدة بانتظار الاعتماد',en?`${fresh.map(plan=>plan.patientName||plan.patientMrn||plan.planNo).join(', ')} — approve it and share it with the patient.`:`${fresh.map(plan=>plan.patientName||plan.patientMrn||plan.planNo).join('، ')} — اعتمدها وشاركها مع المريض.`);
     try{localStorage.setItem(costedApprovalSeenKey(),JSON.stringify([...new Set([...seen,...fresh.map(plan=>plan.planNo)])].slice(-300)))}catch{}
   }
+}
+/* اعتماد مباشر من الصندوق: عند الضغط فقط — قراءة مراجعة الخطة ثم طلب POST واحد (لا استطلاع). الخادم صاحب القرار والصلاحية (الإدارة فقط). */
+const costedApprovalBusy=new Set();
+async function approveCostedPlanFromBox(planNo){
+  const plan=pendingCostedPlans().find(item=>item.planNo===String(planNo||''));if(!plan||costedApprovalBusy.has(plan.planNo)||authUser?.role!=='admin')return;
+  const en=lang==='en';
+  if(!confirm(en?`Approve the costed plan for ${plan.patientName||plan.patientMrn||plan.planNo}? Then open it to share with the patient.`:`اعتماد الخطة المسعّرة للمريض ${plan.patientName||plan.patientMrn||plan.planNo}؟ ثم افتحها لمشاركتها مع المريض.`))return;
+  costedApprovalBusy.add(plan.planNo);renderCostedApprovalBox();
+  try{
+    const scope={clinic:plan.clinicId,patientId:plan.patientId,date:plan.date,planNo:plan.planNo};
+    const loaded=await request(`${PLAN_API}?${new URLSearchParams(scope).toString()}`,{},15000),current=await loaded.json().catch(()=>({}));
+    if(!loaded.ok||!current?.plan)throw new Error(en?'Could not load the plan. Open it and retry.':'تعذر تحميل الخطة. افتحها وأعد المحاولة.');
+    const response=await request('/api/treatment-plan-admin-approval',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'approve',clinicId:plan.clinicId,patientId:plan.patientId,date:plan.date,planNo:plan.planNo,expectedRevision:Number(current.revision||0)})},15000);
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||!data.ok)throw new Error(en?String(data.error||'Approval failed').split(' / ')[0]:String(data.errorAr||String(data.error||'').split(' / ').pop()||'تعذر الاعتماد'));
+    // الصندوق يتحدث فورًا من نتيجة الخادم، ثم يُعاد طلب السجل مرة واحدة
+    const now=Date.now();[treatmentPlanRegistry.records,treatmentPlanCenter.records].forEach(records=>{const record=plan.canonical&&records?.[plan.canonical];if(record)records[plan.canonical]={...record,adminApprovalStatus:'approved',adminApprovedAt:now,updatedAt:now}});
+    const inbox=adminQuickPlans.plans.find(item=>String(item.id)===plan.id);if(inbox&&data.quickPlanStatus)inbox.status=data.quickPlanStatus;
+    toast(en?'Plan approved ✓':'اعتُمدت الخطة ✓',en?`${plan.patientName||plan.planNo} — open the plan to share it with the patient.`:`${plan.patientName||plan.planNo} — افتح الخطة لمشاركتها مع المريض.`);
+    void refreshTreatmentPlanRegistry(true);
+  }catch(error){toast(en?'Approval failed':'تعذر الاعتماد',String(error?.message||error))}
+  finally{costedApprovalBusy.delete(plan.planNo);renderCostedApprovalBox();renderAdminQuickPlanInbox()}
 }
 function canHandlePayments(){return authUser?.role==='admin'||authUser?.jobTitle==='reception'}
 window.BestCareBridge=Object.freeze({
@@ -5733,7 +5747,7 @@ function mountAdminQuickPlanInbox(){
   panel.innerHTML='<div class="admin-quick-plan-head"><div><span id="adminQuickPlanKicker"></span><h2 id="adminQuickPlanInboxTitle"></h2><p id="adminQuickPlanScope"></p></div><button id="adminQuickPlanRefresh" type="button"></button></div><div class="admin-quick-plan-summary"><span><b id="adminQuickPlanPendingCount">0</b><small id="adminQuickPlanPendingLabel"></small></span><span><b id="adminQuickPlanReviewedCount">0</b><small id="adminQuickPlanReviewedLabel"></small></span></div><p id="adminQuickPlanMessage" class="admin-quick-plan-message" role="status"></p><div id="adminQuickPlanLists" class="admin-quick-plan-lists"></div>';
 }
 function adminQuickPlanActive(){const urlClinic=new URLSearchParams(location.search).get('clinic')||'clinic-1';return authReady&&authUser?.role==='admin'&&VIEW_MODE==='admin'&&!document.body.classList.contains('auth-locked')&&urlClinic===ACTIVE_CLINIC_ID}
-function adminQuickPlanCopy(){return lang==='en'?{kicker:'Administration inbox · separate plans',title:'Quick plans sent to administration',scope:`${currentClinic?.name||ACTIVE_CLINIC_ID} · All dates. Awaiting review is separate from approved and completed.`,refresh:'↻ Refresh',pending:'Awaiting review',reviewed:'Approved or completed',loading:'Loading quick plans…',empty:'No quick plans have been sent for this clinic.',pendingEmpty:'No plans awaiting review.',reviewedEmpty:'No approved or completed plans.',error:'Could not load quick plans. Refresh to retry.',open:'Open and review',note:'Copy clinical note',copied:'Clinical note copied',copyFailed:'Could not copy the clinical note',file:'MRN',approved:'Approved',completed:'Completed',unknown:'Other status'}:{kicker:'وارد الإدارة · خطط مستقلة',title:'الخطط السريعة المرسلة للإدارة',scope:`${currentClinic?.name||ACTIVE_CLINIC_ID} · كل التواريخ. المرسلة بانتظار المراجعة منفصلة عن المعتمدة والمكتملة.`,refresh:'↻ تحديث',pending:'بانتظار المراجعة',reviewed:'معتمدة أو مكتملة',loading:'جارٍ تحميل الخطط السريعة…',empty:'لا توجد خطط سريعة مرسلة لهذه العيادة.',pendingEmpty:'لا توجد خطط بانتظار المراجعة.',reviewedEmpty:'لا توجد خطط معتمدة أو مكتملة.',error:'تعذر تحميل الخطط السريعة. اضغط تحديث لإعادة المحاولة.',open:'فتح ومراجعة',note:'نسخ الملاحظة السريرية',copied:'تم نسخ الملاحظة السريرية',copyFailed:'تعذر نسخ الملاحظة السريرية',file:'ملف',approved:'معتمدة',completed:'مكتملة',unknown:'حالة أخرى'}}
+function adminQuickPlanCopy(){return lang==='en'?{kicker:'Administration inbox · separate plans',title:'Quick plans sent to administration',scope:`${currentClinic?.name||ACTIVE_CLINIC_ID} · All dates. Awaiting administration approval is separate from approved and completed.`,refresh:'↻ Refresh',pending:'Awaiting administration approval',reviewed:'Approved or completed',loading:'Loading quick plans…',empty:'No quick plans have been sent for this clinic.',pendingEmpty:'No plans awaiting administration approval.',reviewedEmpty:'No approved or completed plans.',error:'Could not load quick plans. Refresh to retry.',open:'Open and review',note:'Copy clinical note',copied:'Clinical note copied',copyFailed:'Could not copy the clinical note',file:'MRN',approved:'Approved',completed:'Completed',unknown:'Other status'}:{kicker:'وارد الإدارة · خطط مستقلة',title:'الخطط السريعة المرسلة للإدارة',scope:`${currentClinic?.name||ACTIVE_CLINIC_ID} · كل التواريخ. المرسلة بانتظار اعتماد الإدارة منفصلة عن المعتمدة والمكتملة.`,refresh:'↻ تحديث',pending:'بانتظار اعتماد الإدارة',reviewed:'معتمدة أو مكتملة',loading:'جارٍ تحميل الخطط السريعة…',empty:'لا توجد خطط سريعة مرسلة لهذه العيادة.',pendingEmpty:'لا توجد خطط بانتظار اعتماد الإدارة.',reviewedEmpty:'لا توجد خطط معتمدة أو مكتملة.',error:'تعذر تحميل الخطط السريعة. اضغط تحديث لإعادة المحاولة.',open:'فتح ومراجعة',note:'نسخ الملاحظة السريرية',copied:'تم نسخ الملاحظة السريرية',copyFailed:'تعذر نسخ الملاحظة السريرية',file:'ملف',approved:'معتمدة',completed:'مكتملة',unknown:'حالة أخرى'}}
 function adminQuickPlanRow(plan,copy){
   const params=new URLSearchParams({clinic:ACTIVE_CLINIC_ID,id:String(plan.id),lang});
   const note=String((lang==='en'?plan.patientFileSummaryEn:plan.patientFileSummaryAr)||plan.outputOverrides?.clinicalNote||plan.clinicalNote||'').trim();

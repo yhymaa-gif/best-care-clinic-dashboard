@@ -183,13 +183,14 @@ test('QA3-13: زر اسم المريض بمنطقة نقر 44px', () => {
   assert.match(uiCss, /\.v2-pt-name\{display:inline-flex;align-items:center;min-height:44px;margin-block:-10px/);
 });
 
-test('QA3 (عقد qa3-srv): لا «بانتظار» لخطة مصدرها محذوف أو ينتظر الطبيب، ورسائل الرموز الجديدة بلغة الواجهة', () => {
+test('QA3 (عقد qa3-srv، مبسّط 2026-12-12): لا «بانتظار» لخطة مصدرها محذوف؛ pending_review قابلة للاعتماد، ورسائل الرموز بلغة الواجهة', async () => {
   const code = between(dash, 'function costedPlanPendingApproval(record){', 'function costedPlanRecordFor(');
-  const ctx = vm.createContext({ String, Number }); vm.runInContext(code, ctx);
+  const ctx = vm.createContext({ String, Number, Boolean, Object, RegExp }); vm.runInContext(await readFile(new URL('../costed-approval-rule.js', import.meta.url), 'utf8'), ctx); vm.runInContext(code, ctx);
   const base = { sourceType: 'quick_plan', status: 'draft' };
   assert.equal(ctx.costedPlanPendingApproval(base), true);
   assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceDeleted: true }), false);
-  assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceQuickPlanStatus: 'pending_review' }), false);
+  // قرار المالك 2026-12-12: إرسال الممرضة = اعتماد الطبيب، فلا تُستبعد pending_review
+  assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceQuickPlanStatus: 'pending_review' }), true);
   assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceQuickPlanStatus: 'deleted' }), false);
   assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceQuickPlanStatus: 'approved' }), true);
   assert.match(reviewJs, /DUPLICATE_SAME_DAY:'A quick plan was already sent for this patient today\.'/);

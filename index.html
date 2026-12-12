@@ -502,30 +502,31 @@
   <div class="modal-actions"><button id="iosInstallCloseBtn" type="button" data-close="iosInstallModal">تم، فهمت الخطوات</button></div>
 </div></div>
 <div id="presenceModal" class="modal"><div class="modal-card presence-card" role="dialog" aria-modal="true" aria-labelledby="presenceModalTitle">
-  <div class="presence-head"><span class="presence-head-icon" aria-hidden="true">◉</span><div><h3 id="presenceModalTitle">الأجهزة المتصلة الآن</h3><p id="presenceModalHelp">يُحدّث العدد تلقائيًا دون التأثير على مزامنة المرضى.</p></div></div>
-  <div class="presence-body">
-    <div class="presence-summary">
-      <div class="presence-metric"><strong id="presenceTotal">0</strong><small id="presenceTotalLabel">إجمالي الأجهزة</small></div>
-      <div class="presence-metric"><strong id="presenceAdmin">0</strong><small id="presenceAdminLabel">صفحة الإدارة</small></div>
-      <div class="presence-metric"><strong id="presenceClinics">0</strong><small id="presenceClinicsLabel">صفحات العيادات</small></div>
-    </div>
-    <div class="presence-devices"><span id="presenceDesktop" class="presence-chip">🖥️ كمبيوتر: 0</span><span id="presenceMobile" class="presence-chip">📱 جوال: 0</span><span id="presenceTablet" class="presence-chip">▣ جهاز لوحي: 0</span></div>
-    <div id="presenceClinicList" class="presence-clinics"></div>
-    <p id="presenceUpdated" class="presence-updated">بانتظار أول تحديث…</p>
-  </div>
-  <div class="modal-actions"><button id="presenceRefreshBtn" type="button">تحديث الآن</button><button id="presenceCloseBtn" type="button" data-close="presenceModal">إغلاق</button></div>
+<div class="presence-head"><span class="presence-head-icon" aria-hidden="true">◉</span><div><h3 id="presenceModalTitle">الأجهزة المتصلة الآن</h3><p id="presenceModalHelp">يُحدّث العدد تلقائيًا دون التأثير على مزامنة المرضى.</p></div></div>
+<div class="presence-body">
+<div class="presence-summary">
+<div class="presence-metric"><strong id="presenceTotal">0</strong><small id="presenceTotalLabel">إجمالي الأجهزة</small></div>
+<div class="presence-metric"><strong id="presenceAdmin">0</strong><small id="presenceAdminLabel">صفحة الإدارة</small></div>
+<div class="presence-metric"><strong id="presenceClinics">0</strong><small id="presenceClinicsLabel">صفحات العيادات</small></div>
+</div>
+<div class="presence-devices"><span id="presenceDesktop" class="presence-chip">🖥️ كمبيوتر: 0</span><span id="presenceMobile" class="presence-chip">📱 جوال: 0</span><span id="presenceTablet" class="presence-chip">▣ جهاز لوحي: 0</span></div>
+<div id="presenceClinicList" class="presence-clinics"></div>
+<p id="presenceUpdated" class="presence-updated">بانتظار أول تحديث…</p>
+</div>
+<div class="modal-actions"><button id="presenceRefreshBtn" type="button">تحديث الآن</button><button id="presenceCloseBtn" type="button" data-close="presenceModal">إغلاق</button></div>
 </div></div>
 <div id="patientScheduleModal" class="modal"><div class="modal-card patient-schedule-card" role="dialog" aria-modal="true" aria-labelledby="patientScheduleTitle">
-  <div class="patient-schedule-head"><span aria-hidden="true">📅</span><div><h3 id="patientScheduleTitle">إضافة المريض لقائمة المواعيد</h3><p id="patientScheduleHelp">سيتم استخدام بيانات ملف المريض نفسه دون إنشاء نسخة مكررة.</p></div><button type="button" data-close="patientScheduleModal" aria-label="إغلاق">×</button></div>
-  <div class="patient-schedule-patient"><strong id="patientScheduleName">—</strong><small id="patientScheduleIdentity">—</small></div>
-  <label class="patient-schedule-date"><span id="patientScheduleDateLabel">تاريخ الإضافة</span><input id="patientScheduleDate" type="date" required></label>
-  <p id="patientScheduleNotice" class="patient-schedule-notice">ستفتح بيانات الموعد مكتملة بالاسم والملف والجوال؛ راجع الوقت والإجراء ثم احفظ.</p>
-  <div class="modal-actions"><button id="patientScheduleCancel" type="button" data-close="patientScheduleModal">إلغاء</button><button id="patientScheduleConfirm" class="primary" type="button">متابعة وإكمال الموعد</button></div>
+<div class="patient-schedule-head"><span aria-hidden="true">📅</span><div><h3 id="patientScheduleTitle">إضافة المريض لقائمة المواعيد</h3><p id="patientScheduleHelp">سيتم استخدام بيانات ملف المريض نفسه دون إنشاء نسخة مكررة.</p></div><button type="button" data-close="patientScheduleModal" aria-label="إغلاق">×</button></div>
+<div class="patient-schedule-patient"><strong id="patientScheduleName">—</strong><small id="patientScheduleIdentity">—</small></div>
+<label class="patient-schedule-date"><span id="patientScheduleDateLabel">تاريخ الإضافة</span><input id="patientScheduleDate" type="date" required></label>
+<p id="patientScheduleNotice" class="patient-schedule-notice">ستفتح بيانات الموعد مكتملة بالاسم والملف والجوال؛ راجع الوقت والإجراء ثم احفظ.</p>
+<div class="modal-actions"><button id="patientScheduleCancel" type="button" data-close="patientScheduleModal">إلغاء</button><button id="patientScheduleConfirm" class="primary" type="button">متابعة وإكمال الموعد</button></div>
 </div></div>
 <button id="themeToggleBtn" class="theme-toggle" type="button" aria-label="تفعيل الوضع الداكن" title="تبديل المظهر"><span id="themeToggleIcon" aria-hidden="true">☾</span></button>
 <div id="toastWrap" class="toast-wrap"></div>
 <script src="./admin-patient-queue.js?v=20261006-admin-queue-patient-id"></script>
-<script src="./patient-summary.js?v=20261003-implant-plan-stages"></script>
-<script src="./dashboard.js?v=20261212-qa6"></script>
+<script src="./patient-summary.js?v=20261212sa"></script>
+<script src="./costed-approval-rule.js?v=20261212sa"></script>
+<script src="./dashboard.js?v=20261212sa"></script>
 <script src="./admin-counter.js?v=20261211q"></script>
 </body></html>

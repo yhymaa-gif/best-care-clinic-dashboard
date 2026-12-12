@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 
 const read = name => readFile(new URL(`../${name}`, import.meta.url), 'utf8');
 const between = (text, start, end) => { const a = text.indexOf(start), b = text.indexOf(end, a + 1); assert.ok(a >= 0 && b > a, `slice ${start}`); return text.slice(a, b); };
-const [dash, ui, uiCss] = await Promise.all([read('dashboard.js'), read('ui-v2.js'), read('ui-v2.css')]);
+const [dash, ui, uiCss, ruleJs] = await Promise.all([read('dashboard.js'), read('ui-v2.js'), read('ui-v2.css'), read('costed-approval-rule.js')]);
 
 const helpers = between(dash, 'function toLatinDigits(value){', '\n') + '\n'
   + between(dash, 'function normalizedPlanFile(value){', 'function planRegistryIdentityKeys(')
@@ -21,7 +21,7 @@ function sandbox({ registry, plans, patients = [] }) {
   const server = { registry, aliases: {}, requests: [] };
   const aliasOf = () => { const out = {}; Object.values(server.registry).forEach(r => { out[`file:${r.fileNo}`] = r.canonical }); return { ...out, ...server.aliases }; };
   const ctx = vm.createContext({
-    String, Number, Boolean, Object, JSON, Set, Array, Date, Promise, Error, console, URLSearchParams, lang: 'ar',
+    String, Number, Boolean, Object, JSON, Set, Array, Date, Promise, Error, RegExp, console, URLSearchParams, lang: 'ar',
     authReady: true, patients, ACTIVE_CLINIC_ID: 'clinic-t', PLAN_REGISTRY_API: '/api/treatment-plan-registry',
     treatmentPlanRegistry: { records: {}, aliases: {}, revision: 0, updatedAt: 0, lastFetchedAt: 0 },
     treatmentPlanCenter: { records: {} },
@@ -38,6 +38,7 @@ function sandbox({ registry, plans, patients = [] }) {
       return { ok: true, json: async () => ({ records, aliases: answered, approvedAliases: {}, revision: server.requests.length, updatedAt: 1 }) };
     }
   });
+  vm.runInContext(ruleJs, ctx);
   vm.runInContext(helpers, ctx);
   return { ctx, server };
 }
@@ -78,7 +79,7 @@ test('QA5-1b: دمج لا استبدال — إذا أشار مفتاح المل
   assert.equal(ctx.treatmentPlanRegistry.records.c2, undefined);
 });
 
-test('QA5-2: عند الفتح لا تظهر خطط pending_review أو مصدرها محذوف، وطلب سجل واحد عند ظهور مفاتيح جديدة', async () => {
+test('QA5-2 (مبسّط 2026-12-12): عند الفتح لا تظهر خطة مصدرها محذوف، وpending_review تظهر (لا خطوة للطبيب)، وطلب سجل واحد عند ظهور مفاتيح جديدة', async () => {
   const { ctx, server } = sandbox({
     registry: { c1: R('c1', 'TP-1', '900001'), c3: R('c3', 'TP-3', '700003', { sourceDeleted: true }), c4: R('c4', 'TP-4', '700004', { sourceQuickPlanStatus: 'pending_review' }) },
     plans: [QP('q1', '900001', 'c1', 'TP-1'), QP('q3', '700003', 'c3', 'TP-3'), QP('q4', '700004', 'c4', 'TP-4', { status: 'pending_review' })],
@@ -88,17 +89,17 @@ test('QA5-2: عند الفتح لا تظهر خطط pending_review أو مصدر
   ctx.adminQuickPlans.plans = [];
   await ctx.refreshTreatmentPlanRegistry(true);
   ctx.adminQuickPlans.plans = [QP('q1', '900001', 'c1', 'TP-1'), QP('q3', '700003', 'c3', 'TP-3'), QP('q4', '700004', 'c4', 'TP-4', { status: 'pending_review' })];
-  // وصل الوارد: q4 مستبعدة مباشرة، وq3 لا تظهر قبل أن يجيب الخادم عن مفتاحها
+  // وصل الوارد: q3 وq4 لا تظهران قبل أن يجيب الخادم عن مفتاحيهما
   assert.deepEqual(shown(ctx), ['TP-1']);
   const before = server.requests.length;
   assert.equal(ctx.requestRegistryForNewCostedKeys(), true, 'one request for the new keys');
   assert.equal(ctx.requestRegistryForNewCostedKeys(), false, 'not repeated for the same missing keys (no polling)');
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(server.requests.length, before + 1);
-  assert.deepEqual(shown(ctx), ['TP-1'], 'sourceDeleted excluded once its record arrives');
+  assert.deepEqual(shown(ctx), ['TP-1', 'TP-4'], 'sourceDeleted excluded once its record arrives; pending_review is approvable');
   assert.equal(ctx.requestRegistryForNewCostedKeys(), false, 'no request when nothing is missing');
   // الإشعار فقط لخطة وصل سجلها
-  assert.deepEqual(ctx.pendingCostedPlans().map(plan => plan.recordKnown), [true]);
+  assert.deepEqual(ctx.pendingCostedPlans().map(plan => plan.recordKnown), [true, true]);
   const box = between(dash, 'function renderCostedApprovalBox(){', 'function canHandlePayments(');
   assert.match(box, /const fresh=plans\.filter\(plan=>plan\.recordKnown&&!seen\.includes\(plan\.planNo\)\);/);
   // الاستدعاء فقط بعد نجاح تحميل الوارد، وبلا مؤقتات (ليس استطلاعًا)

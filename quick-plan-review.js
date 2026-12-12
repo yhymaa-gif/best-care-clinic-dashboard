@@ -25,7 +25,7 @@ const quickPlanChannel='BroadcastChannel'in window?new BroadcastChannel('bestcar
 const clinicLabel=id=>{const item=clinics.find(clinic=>clinic.id===id);return item?`${item.name}${item.roomNumber?` · ${L('غرفة','Room')} ${item.roomNumber}`:''}${item.doctorName?` · ${item.doctorName}`:''}`:id};
 const procedureLabel=item=>procedureDisplayLabel(item,language);
 const doctorPrefix=(name,lang)=>{const value=String(name||'').trim();if(!value)return'';return /^(د\.|dr\.?\s)/i.test(value)||/^dr\.?$/i.test(value)?value:`${lang==='ar'?'د.':'Dr.'} ${value}`};
-const statusLabel=status=>({pending_review:L('بانتظار المراجعة','PENDING REVIEW'),approved:L('معتمدة','APPROVED'),completed:L('مكتملة','COMPLETED')}[status]||String(status||'').replaceAll('_',' ').toUpperCase());
+const statusLabel=status=>({pending_review:L('أُرسلت — بانتظار اعتماد الإدارة','SENT — AWAITING ADMINISTRATION'),approved:L('معتمدة','APPROVED'),completed:L('مكتملة','COMPLETED')}[status]||String(status||'').replaceAll('_',' ').toUpperCase());
 
 // ===== Friendly bilingual errors (next to the action bar) =====
 async function readJson(response){try{return await response.json()}catch{return{}}}

@@ -267,6 +267,8 @@
     .admin-approval-banner .approval-reason{font-size:12px;font-weight:800;opacity:1;line-height:1.6}
     .approval-actions button{min-height:44px}.approval-actions button:disabled,#patientAcceptedBtn.is-gated:disabled{cursor:not-allowed;opacity:.6;animation:none}
     .approval-actions button{min-height:44px;padding:0 16px;border:1px solid #8a5a12;border-radius:12px;background:#8a5a12;color:#fff;font-weight:950;cursor:pointer}
+    .approval-actions button.secondary{background:#fff;color:#8a5a12}.admin-approval-banner.is-admin-approved .approval-actions button{border-color:#157347;background:#157347}.admin-approval-banner.is-admin-approved .approval-actions button.secondary{background:#fff;color:#14503a}
+    @media(max-width:520px){.approval-actions button{flex:1 1 100%}}
     .approval-actions button:disabled{opacity:.5;cursor:not-allowed}
     /* QA3: الوضع الداكن — بطاقات الإحصاء وشارة الحفظ والزر الأساسي بتباين ≥4.5 (theme.css يفتّح متغيرات النص فقط) */
     html[data-theme="dark"] .metric,html[data-theme="dark"] .status-pill{background:#17241f;border-color:#34483f;color:#dceae3}
@@ -285,6 +287,7 @@
     html[data-theme="dark"] .approval-chip.done{background:#14271f;color:#a8e3c4}
     html[data-theme="dark"] .admin-approval-banner.is-admin-approved{background:#14271f;color:#bfe9d1;border-color:#3f7d5d}
     html[data-theme="dark"] .admin-approval-banner.is-deleted{background:#2a181c;color:#f1b3ab;border-color:#8a3a33}
+    html[data-theme="dark"] .approval-actions button.secondary{background:#1d1a12;color:#f3d9a4;border-color:#a8792a}html[data-theme="dark"] .admin-approval-banner.is-admin-approved .approval-actions button.secondary{background:#14271f;color:#bfe9d1;border-color:#3f7d5d}
     /* QA6: تباين ≥4.5 — عناوين التشخيص، علامة التوقيع، زر اختصار الطبيب وبطاقة اعتماده (فاتح وداكن) */
     .fixed-diagnosis h3{color:var(--teal-dark)}
     .signature-mark{background:linear-gradient(145deg,var(--teal-dark),#185e56)}.clinic-approval .signature-mark{background:linear-gradient(145deg,#1f6fa8,#0a5592)}
@@ -626,6 +629,7 @@
   </div>
 
 <script src="./treatment-plan-i18n.js?v=20261006-patient-id-print"></script>
-<script src="./treatment-plan.js?v=20261212-qa4"></script>
+<script src="./costed-approval-rule.js?v=20261212-simple-approval"></script>
+<script src="./treatment-plan.js?v=20261212-simple-approval"></script>
 </body>
 </html>
