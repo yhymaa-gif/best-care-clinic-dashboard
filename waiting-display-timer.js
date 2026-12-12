@@ -8,18 +8,7 @@
   const en = () => document.documentElement.lang === 'en';
   const T = (ar, e) => en() ? e : ar;
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  let audio = null;
-  const beep = () => { // يعمل فقط إن سمح المتصفح بالصوت؛ الوميض يكفي إن لم يسمح
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      if (audio.state !== 'running') return;
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.frequency.value = 880; g.gain.setValueAtTime(0.0001, audio.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.3, audio.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.3);
-      o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.35);
-    } catch {}
-  };
-  document.addEventListener('pointerdown', () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {} }, { once: true });
+  // صامتة بطلب المالك: الوميض وحده يكفي للتنبيه عند تجدد المؤقت.
 
   const title = el('div', 'wd-timer-title');
   const row = el('div', 'wd-timer-row');
@@ -36,7 +25,7 @@
     for (const d of dials) {
       const elapsed = (now / 1000) % d.period, left = d.period - elapsed, whole = Math.ceil(left - 1e-6);
       const cycle = Math.floor(now / 1000 / d.period);
-      if (d.last !== -1 && cycle !== d.last) { d.wrap.classList.remove('is-flash'); void d.wrap.offsetWidth; d.wrap.classList.add('is-flash'); if (d.period === 15) beep(); }
+      if (d.last !== -1 && cycle !== d.last) { d.wrap.classList.remove('is-flash'); void d.wrap.offsetWidth; d.wrap.classList.add('is-flash'); }
       d.last = cycle;
       d.num.textContent = d.period > 60 ? `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}` : String(whole);
       d.unit.textContent = d.period > 60 ? T('دقيقة', 'min') : T('ثانية', 'sec');
