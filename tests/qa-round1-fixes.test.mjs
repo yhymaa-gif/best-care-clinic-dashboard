@@ -300,3 +300,10 @@ test('مكتمل: «النافذة الكاملة» لا تُضيّع ما حُ�
   assert.match(ui,/openText:\(\)=>\{if\(!current\)return;keepDone\(\);if\(todayItems\(\)\.length\)\{send\(\);return\}/);
   assert.match(ui,/if\(kept&&kept\.patientId===String\(patientId\)&&Date\.now\(\)-kept\.at<60\*60\*1000/);
 });
+
+test('مكتمل: لا تظهر تبويبات «الممرضة/الطبيب» في شاشة المنجز وأمر الدفع',async()=>{
+  const [src,css]=await Promise.all([read('ui-v2-templates.js'),read('ui-v2.css')]);
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  assert.match(T.done,/<div class="v2-done-modes"/);assert.doesNotMatch(T.quickplan,/v2-done-modes/);
+  assert.match(css,/#v2Done \.v2-done-modes\{display:none!important\}/);
+});
