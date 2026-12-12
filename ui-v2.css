@@ -287,3 +287,5 @@ html[data-theme="dark"] .completion-review-fromplan{background:#14271f;color:#bf
 html[data-theme="dark"] .completion-review-edited{background:#2a2414;color:#f6d79a}
 html[data-theme="dark"] .completion-review-price-error{color:#f4a59a}
 .completion-review-price-error[hidden],.completion-review-edited[hidden]{display:none!important}
+/* طلب المالك 2026-12-12: نموذج المعمل كان يُقص أسفله (overflow:hidden) — يتمرر داخل حدود الشاشة */
+#labCaseModal .modal-card.lab-case-modal-card{overflow-y:auto!important;max-height:min(92vh,calc(100dvh - 24px))!important;overscroll-behavior:contain}

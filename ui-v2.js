@@ -469,7 +469,7 @@ if(DoneLogic&&TPL.done){
     busy=true;notice=L('جارٍ تجهيز التأكيد…','Preparing the confirmation…');view.update();
     if(mode==='record'){busy=false;close();await B.recordDone(patientId,items.filter(item=>item.code));return}
     const labItems=items.filter(item=>B.requiresLab&&B.requiresLab(item));
-    const lab=labItems.length?{work:labUi.work,name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow,followUpDays:labUi.followUpDays}:null;
+    const lab=LAB_IN_DONE&&labItems.length?{work:labUi.work,name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow,followUpDays:labUi.followUpDays}:null;
     busy=false;close();
     // ما ليس له رمز في قائمة العيادة يُرسل باسمه فيُنقل إلى «إجراء آخر» في النافذة بدل إسقاطه (ويظهر في المراجعة)
     const result=await B.prefillCompletion(patientId,items.filter(item=>item.code),lab,{complete:true});
@@ -522,6 +522,7 @@ if(DoneLogic&&TPL.done){
   }
   const view=ENGINE.mount(bodyNode,TPL.done,values);
   /* طلب المعمل السريع: يظهر تلقائيًا عند تحديد تاج أو أي إجراء معملي، ويعبّئ نموذج المعمل بعد تأكيد الدفع */
+const LAB_IN_DONE=false;
   const labUi={name:'',custom:'',work:'',material:'',shade:'',sentNow:false,followUpDays:0};
   const FOLLOW=[[0,'بدون','None'],[3,'3 أيام','3 days'],[7,'أسبوع','1 week'],[14,'أسبوعين','2 weeks']];
   const MATERIALS=['زركون','E-max','PFM','مؤقت'];
@@ -530,6 +531,8 @@ if(DoneLogic&&TPL.done){
   const chip=(attr,value,label,on)=>`<button type="button" class="v2-chip${on?' on':''}" ${attr}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
   function renderLab(){
     const slot=bodyNode.querySelector('#v2DoneLab');if(!slot)return;
+    // طلب المالك 2026-12-12: لا لوحة معمل داخل شاشة أمر الدفع — المعمل خيار اختياري في مراجعة الإكمال
+    if(!LAB_IN_DONE){slot.innerHTML='';slot.hidden=true;return}
     const items=current?todayItems().filter(item=>B.requiresLab&&B.requiresLab(item)):[];
     if(!items.length){slot.innerHTML='';slot.hidden=true;return}
     slot.hidden=false;

@@ -27,3 +27,13 @@ test('clinic screen: an arrived patient moves to the «now» card when no one is
   assert.match(js, /next: card\(upcoming\[shift\]\), after: card\(upcoming\[shift \+ 1\]\)/);
   assert.match(js, /T\('تفضّل بالدخول الآن', 'Please come in now'\)/);
 });
+
+test('payment order: lab form is optional (not auto-ticked), no inline lab panel in Done, lab modal scrolls instead of clipping', async () => {
+  const [dash, ui, css] = await Promise.all([read('dashboard.js'), read('ui-v2.js'), read('ui-v2.css')]);
+  assert.match(dash, /else if\(wasHidden\)input\.checked=false;/);
+  assert.doesNotMatch(dash, /\$\('labOrderCheck'\)\.checked=true;\$\('labOrderCheck'\)\.dispatchEvent/);
+  assert.match(dash, /فتح نموذج المعمل بعد الحفظ \(اختياري\)/);
+  assert.match(ui, /const LAB_IN_DONE=false;/);
+  assert.match(ui, /const lab=LAB_IN_DONE&&labItems\.length\?/);
+  assert.match(css, /#labCaseModal \.modal-card\.lab-case-modal-card\{overflow-y:auto!important;max-height:min\(92vh,calc\(100dvh - 24px\)\)!important/);
+});

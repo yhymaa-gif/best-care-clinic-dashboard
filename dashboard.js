@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261212-donefix';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2-lab';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -4586,7 +4586,8 @@ function syncCompletionLabOrderChoice(patient=patientById(pendingCompletionId)){
   const wasHidden=choice.hidden;
   choice.hidden=!shouldShow;
   if(!shouldShow)input.checked=false;
-  else if(wasHidden)input.checked=true;
+  // طلب المالك 2026-12-12: نموذج المعمل لا يُفتح تلقائيًا مع أمر الدفع — خيار ظاهر غير محدد افتراضيًا
+  else if(wasHidden)input.checked=false;
 }
 function syncRootCanalAftercareRequirement(){
   const panel=$('rootCanalAftercareRequirement');if(!panel)return;
@@ -5724,7 +5725,6 @@ window.BestCareBridge=Object.freeze({
     }
     renderPaymentRowTeeth();renderPaymentToothBar();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement();
     const selection=collectPaymentItems().items||[];
-    if(selection.some(paymentItemRequiresLab)&&!patientLabCases(patient).length&&$('labOrderCheck')){$('labOrderCheck').checked=true;$('labOrderCheck').dispatchEvent(new Event('change',{bubbles:true}))}
     // زر واحد في شاشة المنجز: بعد التعبئة تُفتح مراجعة الإكمال مباشرة، والحفظ الآمن القائم (لا نجاح قبل قبول الخادم)
     if(options?.complete)await confirmPatientCompletion();
     return {ok:true,missing:[],mappedToOther:missing};
@@ -7228,8 +7228,8 @@ function applyLang(){
   syncPaymentNoteText();
   setText('#prescriptionChoiceTitle',lang==='en'?'Prepare a prescription':'إعداد وصفة علاجية');
   setText('#prescriptionChoiceHelp',lang==='en'?'Choose the category, complete the clinician-authored fields, then send it to administration.':'اختر نوع العلاج، ثم يعتمد الطبيب الوصفة لتصل إلى مركز الوصفات بالإدارة.');
-  setText('#labOrderChoiceTitle',lang==='en'?'Complete laboratory order':'استكمال أمر المعمل');
-  setText('#labOrderChoiceHelp',lang==='en'?'Shown because the payment order includes a prosthetic item; complete the laboratory details after saving the visit.':'ظهر لأن أمر الدفع يحتوي على تركيبة؛ أكمل بيانات المعمل بعد حفظ الزيارة.');
+  setText('#labOrderChoiceTitle',lang==='en'?'🧪 Open the laboratory form after saving (optional)':'🧪 فتح نموذج المعمل بعد الحفظ (اختياري)');
+  setText('#labOrderChoiceHelp',lang==='en'?'Tick to complete the prosthetic work with the laboratory; otherwise use the lab button on the patient row later.':'حدّده لإكمال التركيبة مع المعمل الآن، أو افتح المعمل لاحقًا من صف المريض.');
   setText('#completionLabTitle',lang==='en'?'Laboratory case linked to this patient':'حالة المعمل المرتبطة بالمريض');
   setText('#completionLabHelp',lang==='en'?'Update the delivery stage when completing the visit; administration and the laboratory will see it immediately.':'حدّث مرحلة التسليم عند إكمال الزيارة لتظهر مباشرة لدى الإدارة والمعمل.');
   $('completionFlowNote').innerHTML=lang==='en'?'<strong>Workflow:</strong> The doctor completes and approves the draft, then administration receives it to finish the process.':'<strong>المسار:</strong> يُكمل الطبيب المسودة ويعتمدها، ثم تستلمها الإدارة لاستكمال الإجراءات.';
