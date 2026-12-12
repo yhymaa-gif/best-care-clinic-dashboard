@@ -241,3 +241,10 @@ body:has(.modal.open) :is(.yahya-assistant-root,#yahyaAssistantBtn,.floating-lab
 @media(max-width:680px){
   body .yahya-assistant-fab.v2-fab-dodge,body .theme-toggle.v2-fab-dodge{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:none!important}
 }
+/* QA6: شرائح أيام الأسبوع ≥44px عرضًا على 375/390 — المسافة والحشو أضيق على الجوال فقط */
+@media(max-width:430px){body.ui-v2 .v2-root .v2g-weekcard{padding-inline:8px!important}body.ui-v2 .v2-root .v2g-week{gap:2px!important}body.ui-v2 .v2-root .v2g-week>button.ib{min-width:44px}}
+/* QA6: عنوان الاستقبال يبقى داكنًا على الخلفية الفاتحة في الوضع الداكن، وزر «مريض جديد» بتباين ≥4.5 */
+html[data-theme="dark"] body.ui-v2 .v2-root .v2g-deskhead h1{color:#173d30}
+body.ui-v2.desk-reception .v2-quickadd-btn{background:linear-gradient(135deg,#176344,#157a4b)}
+body.ui-v2.desk-reception .v2-quickadd-btn :is(span,small){color:#fff}
+body.ui-v2.desk-reception .v2-quickadd-btn small{opacity:1}

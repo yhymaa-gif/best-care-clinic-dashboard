@@ -23,7 +23,7 @@ const SCOPE_TEXT={UPPER:'علوي / Upper',LOWER:'سفلي / Lower',FULL:'الف
 const logic=new Logic();
 logic.state={lang:doc.documentElement.lang==='en'?'en':'ar',mode:'plan',lines:[],sel:[]};
 const en=()=>logic.state.lang==='en',L=(ar,e)=>en()?e:ar,tr=name=>en()?EN[name]||name:name;
-let notice='',info='',infoSticky=false,busy=false,submitSeen=false,textOpen=false,lastMirror=null,lastShownError='',planState=bridge?bridge.state():{};
+let notice='',info='',fileInfo='',infoSticky=false,busy=false,submitSeen=false,textOpen=false,lastMirror=null,lastShownError='',planState=bridge?bridge.state():{};
 function planLines(){return (logic.state.lines||[]).filter(line=>!line.opt)}
 function optionalLines(){return (logic.state.lines||[]).filter(line=>line.opt)}
 function lineScopes(line){
@@ -69,7 +69,7 @@ function send(){
   /* QA3: حد بنود الخطة في الخادم (60) يُتحقق منه قبل الإرسال برسالة واضحة بدل رفض 400 عام */
   const max=Number(bridge&&bridge.maxItems)||60,count=chartRows().length;
   if(count>max){notice=()=>L(`الخطة فيها ${count} بندًا والحد الأقصى ${max} — قسّمها إلى خطتين أو احذف بعض البنود قبل الإرسال`,`The plan has ${count} items; the maximum is ${max} — split it into two plans or remove some items before sending`);show();return}
-  if(planState.duplicateBlocked){notice=L('الإرسال مقفل لهذا الملف: توجد له خطة اليوم — افتحها من «فتح وتعديل» وعدّلها، أو غيّر رقم الملف','Sending is locked for this file: it already has a plan today — open it via “Open and edit” and edit it, or change the file number');show();return}
+  if(planState.duplicateBlocked){notice=pendingApproved()?L('الإرسال مقفل لهذا الملف: اعتُمدت له خطة اليوم — افتحها من «فتح للعرض»، أو غيّر رقم الملف','Sending is locked for this file: today’s plan was already approved — open it via “Open to view”, or change the file number'):L('الإرسال مقفل لهذا الملف: توجد له خطة اليوم — افتحها من «فتح وتعديل» وعدّلها، أو غيّر رقم الملف','Sending is locked for this file: it already has a plan today — open it via “Open and edit” and edit it, or change the file number');show();return}
   /* QA4: حد البنود المحتملة في الخادم (20، TOO_MANY_OPTIONAL_ITEMS) يُفحص قبل الإرسال برسالة ثنائية اللغة */
   const maxOptional=Number(bridge&&bridge.maxOptionalItems)||20,optionalCount=window.BestCareQuickPlanOptional().length;
   if(optionalCount>maxOptional){notice=()=>L(`البنود المحتملة ${optionalCount} والحد الأقصى ${maxOptional} — احذف بعضها قبل الإرسال`,`There are ${optionalCount} possible items; the maximum is ${maxOptional} — remove some before sending`);show();return}
@@ -90,6 +90,8 @@ function send(){
   },0);
 }
 const textOf=value=>typeof value==='function'?value():value||'';
+/* QA6: خطة اليوم المعروضة في اللافتة معتمدة (أو مكتملة): تُفتح للعرض لا للتعديل */
+const pendingApproved=()=>['approved','completed'].includes(String(planState.pendingPlan?.status||''));
 function currentError(){return textOf(notice)||(planState.error||'')}
 function values(){
   const vals=logic.renderVals(),state=$('patientLookupState'),stateText=(state.textContent||'').trim();
@@ -106,14 +108,14 @@ function values(){
 /* مواضع ثابتة في القالب (data-keep) لا يمسها تحديث المحرك: شريط الخطأ ونص الخطة بجانب زر الإرسال، وتنبيه الخطة المعلّقة تحت الحقول */
 const slots=(()=>{
   const make=(tag,cls,attrs={})=>{const node=doc.createElement(tag);node.className=cls;Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,v));node.hidden=true;return node};
-  const alert=make('div','qp-send-alert',{role:'alert'}),note=make('div','qp-send-note',{role:'status'}),reason=make('div','qp-send-reason',{role:'status',id:'qpSendReason'}),mirror=make('div','qp-mirror',{role:'region'}),pending=make('a','qp-pending');
+  const alert=make('div','qp-send-alert',{role:'alert'}),fileNote=make('div','qp-file-note',{role:'status',id:'qpFileNote'}),note=make('div','qp-send-note',{role:'status'}),reason=make('div','qp-send-reason',{role:'status',id:'qpSendReason'}),mirror=make('div','qp-mirror',{role:'region'}),pending=make('a','qp-pending');
   const mirrorTitle=doc.createElement('strong'),mirrorBody=doc.createElement('div');mirrorBody.className='qp-mirror-text';mirror.append(mirrorTitle,mirrorBody);
-  return {alert,note,reason,mirror,mirrorTitle,mirrorBody,pending};
+  return {alert,note,reason,mirror,mirrorTitle,mirrorBody,pending,fileNote};
 })();
 function placeSlots(){
   const sendSlot=root.querySelector('#qpSendSlot'),pendingSlot=root.querySelector('#qpPendingSlot');
   if(sendSlot&&slots.alert.parentElement!==sendSlot)sendSlot.append(slots.reason,slots.alert,slots.note,slots.mirror);
-  if(pendingSlot&&slots.pending.parentElement!==pendingSlot)pendingSlot.append(slots.pending);
+  if(pendingSlot&&(slots.pending.parentElement!==pendingSlot||slots.fileNote.parentElement!==pendingSlot))pendingSlot.append(slots.fileNote,slots.pending);
 }
 let menuWasOpen=false;
 function postRender(){
@@ -125,7 +127,7 @@ function postRender(){
   /* QA4: خطة اليوم موجودة لهذا الملف (لافتة «فتح وتعديل» ظاهرة): الإرسال معطّل مع سطر السبب حتى يتغير الملف أو تبدأ خطة جديدة */
   const locked=logic.state.mode!=='done'&&Boolean(planState.duplicateBlocked&&planState.pendingPlan);
   if(sendButton){sendButton.disabled=busy;sendButton.setAttribute('aria-busy',busy?'true':'false');if(locked)sendButton.disabled=true;sendButton.classList.toggle('qp-locked',locked);if(locked)sendButton.setAttribute('aria-describedby','qpSendReason');else sendButton.removeAttribute('aria-describedby')}
-  slots.reason.hidden=!locked;slots.reason.textContent=locked?L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم — افتحها من «فتح وتعديل» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has a plan today — open it via “Open and edit” above, or change the file number'):'';
+  slots.reason.hidden=!locked;slots.reason.textContent=!locked?'':pendingApproved()?L('🔒 الإرسال مقفل: اعتُمدت خطة اليوم لهذا الملف — افتحها من «فتح للعرض» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: today’s plan for this file was approved — open it via “Open to view” above, or change the file number'):L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم — افتحها من «فتح وتعديل» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has a plan today — open it via “Open and edit” above, or change the file number');
   root.classList.toggle('qp-busy',busy);
   root.querySelectorAll('[data-qp="mrn"],[data-qp="clinic"]').forEach(node=>{node.disabled=busy});
   const error=logic.state.mode==='done'?textOf(notice):currentError(),infoText=textOf(info);
@@ -139,7 +141,11 @@ function postRender(){
   slots.mirrorBody.textContent=mirrorText()||L('لا بنود بعد','No items yet');
   const pending=logic.state.mode!=='done'&&planState.pendingPlan;
   slots.pending.hidden=!pending;
-  if(pending){slots.pending.href=`${pending.href}&lang=${en()?'en':'ar'}`;slots.pending.textContent=L('⚠ توجد خطة بانتظار المراجعة لهذا الملف — فتح وتعديل','⚠ A plan for this file is pending review — open and edit')}
+  slots.pending.classList.toggle('is-approved',Boolean(pending)&&pendingApproved());
+  if(pending){slots.pending.href=`${pending.href}&lang=${en()?'en':'ar'}`;slots.pending.textContent=pendingApproved()?L('✓ اعتُمدت خطة اليوم لهذا المريض — فتح للعرض','✓ Today’s plan for this patient was approved — open to view'):L('⚠ توجد خطة بانتظار المراجعة لهذا الملف — فتح وتعديل','⚠ A plan for this file is pending review — open and edit')}
+  /* QA6: إشعارات تبديل الملف (حفظ مسودة الملف السابق/استعادة مسودة) تظهر قرب حقل رقم الملف لا أسفل الصفحة */
+  const fileText=logic.state.mode==='done'?'':textOf(fileInfo);
+  slots.fileNote.hidden=!fileText;slots.fileNote.textContent=fileText?`ℹ ${fileText}`:'';
 }
 const engineView=ENGINE.mount(root,TPL.quickplan,values);
 const view={update(){engineView.update();postRender()}};
@@ -173,8 +179,8 @@ let movedPlan=false,switching=false;
 function restoreDraft(key){
   const draft=readDraft(key);
   if(draft&&draft.idempotencyKey&&!usedKeys().includes(draft.idempotencyKey)&&bridge)bridge.setIdempotencyKey(draft.idempotencyKey);else freshKey();
-  info=movedPlan?(draft?()=>L('حُفظت خطة الملف السابق مسودةً باسمه، واستُعيدت مسودة غير مرسلة لهذا الملف','The previous file’s plan was saved as its own draft, and an unsent draft for this file was restored'):()=>L('حُفظت خطة الملف السابق مسودةً باسمه — المخطط الآن فارغ لهذا الملف','The previous file’s plan was saved as its own draft — the chart is now empty for this file')):draft?()=>L('استُعيدت مسودة غير مرسلة لهذا الملف','Restored an unsent draft for this file'):'';
-  infoSticky=Boolean(info);
+  fileInfo=movedPlan?(draft?()=>L('حُفظت خطة الملف السابق مسودةً باسمه، واستُعيدت مسودة غير مرسلة لهذا الملف','The previous file’s plan was saved as its own draft, and an unsent draft for this file was restored'):()=>L('حُفظت خطة الملف السابق مسودةً باسمه — المخطط الآن فارغ لهذا الملف','The previous file’s plan was saved as its own draft — the chart is now empty for this file')):draft?()=>L('استُعيدت مسودة غير مرسلة لهذا الملف','Restored an unsent draft for this file'):'';
+  info='';infoSticky=false;
   if(draft)logic.setState({lines:draft.items,sel:[],more:[],ask:[],menuOpen:false});
 }
 /* المخطط ينتقل لملف آخر: لا تُنقل البنود أبدًا؛ تُحفظ مسودة باسم الملف السابق ويُفرَّغ المخطط، ثم تُستعاد مسودة الملف الجديد إن وُجدت */
@@ -184,7 +190,7 @@ function switchOwner(nextKey){
   if(hadLines&&!previousKey){
     const replaced=readDraft(nextKey);
     draftKey=nextKey;freshKey();saveDraft();
-    if(replaced){infoSticky=true;info=()=>L('حلّت الخطة المعروضة محل مسودة سابقة غير مرسلة لهذا الملف','The plan on screen replaced an earlier unsent draft for this file')}
+    if(replaced)fileInfo=()=>L('حلّت الخطة المعروضة محل مسودة سابقة غير مرسلة لهذا الملف','The plan on screen replaced an earlier unsent draft for this file');
     return;
   }
   if(hadLines&&previousKey===nextKey)return;
@@ -210,7 +216,7 @@ doc.addEventListener('bestcare:quickplan-state',event=>{
   if(planState.submitting)submitSeen=true;
   if(busy&&submitSeen&&!planState.submitting)busy=false;
   applyUsage(planState.usage);
-  if(planState.sent&&!previous.sent){clearDraft(draftKey||planState.patientKey);if(bridge)markKeyUsed(bridge.getIdempotencyKey());draftKey='';info='';infoSticky=false}
+  if(planState.sent&&!previous.sent){clearDraft(draftKey||planState.patientKey);if(bridge)markKeyUsed(bridge.getIdempotencyKey());draftKey='';info='';fileInfo='';infoSticky=false}
   /* أثناء التبديل نفسه قد يصل حدث متداخل (تفريغ المخطط يعيد التحليل)؛ لا تبديل ثانٍ داخله */
   if(switching){view.update();return}
   if(planState.patientFound&&planState.patientKey!==draftKey&&!planState.sent)switchOwner(planState.patientKey);
@@ -291,7 +297,7 @@ doc.addEventListener('pointerdown',event=>{if(!logic.state.menuOpen)return;const
 const refresh=()=>{view.update();syncControls()};
 ['patientLookupState','formError','clinicId','successCard','quickPlanForm'].forEach(id=>{const node=$(id);if(node)new MutationObserver(()=>{
   if(id==='successCard'&&!node.hidden)doc.body.classList.add('qp-v2-sent');
-  if(id==='quickPlanForm'&&!node.hidden&&doc.body.classList.contains('qp-v2-sent')){doc.body.classList.remove('qp-v2-sent');lastMirror=null;notice='';info='';infoSticky=false;textOpen=false;logic.setState({lines:[],sel:[],sent:false})}
+  if(id==='quickPlanForm'&&!node.hidden&&doc.body.classList.contains('qp-v2-sent')){doc.body.classList.remove('qp-v2-sent');lastMirror=null;notice='';info='';fileInfo='';infoSticky=false;textOpen=false;logic.setState({lines:[],sel:[],sent:false})}
   refresh();
 }).observe(node,{childList:true,subtree:true,characterData:true,attributes:true})});
 new MutationObserver(()=>{const next=doc.documentElement.lang==='en'?'en':'ar';if(logic.state.lang!==next)logic.setState({lang:next})}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});

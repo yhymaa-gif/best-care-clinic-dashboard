@@ -24,7 +24,7 @@ async function draftHarness() {
   let counter = 0;
   const bridge = { key: 'key-initial-0', getIdempotencyKey() { return this.key; }, setIdempotencyKey(v) { this.key = v; }, newIdempotencyKey() { this.key = `key-fresh-${++counter}`; return this.key; } };
   const logic = { state: { lang: 'ar', lines: [] }, setState(patch) { this.state = { ...this.state, ...patch }; } };
-  const api = new Function('window', 'bridge', 'logic', `const CODES=${codes};let info='',infoSticky=false,planState={};const L=(ar,en)=>ar;${body};return{switchOwner,saveDraft,readDraft,markKeyUsed,usedKeys,get draftKey(){return draftKey},set draftKey(v){draftKey=v},get info(){return typeof info==='function'?info():info}};`)({ sessionStorage: storage }, bridge, logic);
+  const api = new Function('window', 'bridge', 'logic', `const CODES=${codes};let info='',fileInfo='',infoSticky=false,planState={};const L=(ar,en)=>ar;${body};return{switchOwner,saveDraft,readDraft,markKeyUsed,usedKeys,get draftKey(){return draftKey},set draftKey(v){draftKey=v},get info(){return typeof fileInfo==='function'?fileInfo():fileInfo},get sendInfo(){return typeof info==='function'?info():info}};`)({ sessionStorage: storage }, bridge, logic);
   return { api, bridge, logic, storage };
 }
 const filling = (id, teeth) => ({ id, proc: 'حشوة تجميلية', teeth, ph: 1 });

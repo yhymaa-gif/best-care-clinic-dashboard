@@ -41,6 +41,20 @@
     if (!audio || audio.state !== 'running') return;
     [660, 880, 990].forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.45; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.42); });
   };
+  // تنبيه وصول المريض: عند ضغط الاستقبال «وصل» يظهر شريط بارز 30 ثانية مع نغمة واحدة هادئة (إن سمح المتصفح بالصوت).
+  // المرضى الواصلون قبل فتح الشاشة لا يُنبَّه لهم. محلي بالكامل: لا خادم ولا تخزين.
+  const ARRIVAL_SHOW_MS = 30000;
+  let arrivalSeen = null, arrivalAlert = null;
+  const arrivalKey = item => `${item.first}|${item.time}|${item.arrivedAt}`;
+  function noteArrivals(items) {
+    const keys = items.filter(item => item.arrivedAt > 0).map(arrivalKey);
+    if (!arrivalSeen) { arrivalSeen = new Set(keys); return; }
+    const fresh = items.filter(item => item.arrivedAt > 0 && !arrivalSeen.has(arrivalKey(item)) && ['arrived', 'early_arrival', 'asks_delay'].includes(item.status));
+    keys.forEach(key => arrivalSeen.add(key));
+    if (!fresh.length) return;
+    arrivalAlert = { names: fresh.map(item => item.first).filter(Boolean), until: Date.now() + ARRIVAL_SHOW_MS };
+    chime();
+  }
   // رقم النسخة يظهر صغيرًا أسفل الشاشة لمعرفة هل الجهاز على آخر تحديث
   const VERSION = (/[?&]v=([^&]+)/.exec(document.querySelector('script[src*="waiting-display.js"]')?.getAttribute('src') || '') || [])[1] || '';
   function values() {
@@ -112,6 +126,7 @@
       kpis: [{ label: T('في الانتظار', 'Waiting'), n: arrived.length, tone: '#1f9d63' }, { label: T('متأخر', 'Late'), n: items.filter(item => item.status === 'late').length, tone: '#d0583f' }, { label: T('مكتمل اليوم', 'Completed today'), n: done.length, tone: '#2e7dd1' }],
       ...clockState(),
       ...prayerState(),
+      ...(() => { const live = arrivalAlert && nowMs < arrivalAlert.until; if (!live) arrivalAlert = null; const names = live ? arrivalAlert.names.join(en ? ', ' : '، ') : ''; return { arrivalNow: Boolean(live), arrivalAlert: live ? T(`🔔 وصل المريض: ${names}`, `🔔 Patient arrived: ${names}`) : '' }; })(),
       lostLink: Boolean(stale), lostText: stale ? T(`⚠ انقطع الاتصال بلوحة العيادة منذ ${Math.floor((nowMs - lastAt) / 60000)} د — البيانات المعروضة قديمة. افتح لوحة العيادة على هذا الجهاز`, `⚠ Lost contact with the clinic dashboard ${Math.floor((nowMs - lastAt) / 60000)} min ago — data shown is outdated. Open the dashboard on this device`) : '',
       footNote: (VERSION ? `v${VERSION} · ` : '') + (fs ? T('وضع العرض: الاسم الأول فقط، بلا أرقام ملفات أو جوالات', 'Display mode: first names only, no file numbers or phones') : T('يُعرض الاسم الأول فقط حفاظًا على الخصوصية', 'First names only, for privacy'))
     };
@@ -170,6 +185,7 @@
     const data = event.data;
     if (data?.type !== 'snapshot' || !Array.isArray(data.items) || (clinic && data.clinicId !== clinic)) return;
     snapshot = { lang: data.lang === 'en' ? 'en' : 'ar', date: String(data.date || '').slice(0, 10), clinicName: String(data.clinicName || '').slice(0, 80), items: data.items.slice(0, 60).map(item => ({ first: String(item.first || '').slice(0, 30), time: String(item.time || '').slice(0, 5), status: String(item.status || ''), startedAt: Number(item.startedAt || 0), arrivedAt: Number(item.arrivedAt || 0), visitMinutes: Number(item.visitMinutes || 0) })) };
+    noteArrivals(snapshot.items);
     lastAt = Date.now(); view.update();
   });
   channel?.postMessage({ type: 'hello', clinicId: clinic });

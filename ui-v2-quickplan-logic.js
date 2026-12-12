@@ -65,10 +65,12 @@ class Component extends DCLogic {
     const ADD = ['إزالة تاج', 'إزالة وتد', 'تركيب وتد'];
     const WG = [1.3, 1.3, 1.3, 1, 1, 1, 0.9, 0.9, 0.9, 0.9, 1, 1, 1, 1.3, 1.3, 1.3], UO = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28], LO2 = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
     const leftOf = (n) => { const i = (n < 30 ? UO : LO2).indexOf(n), before = WG.slice(0, i).reduce((x, y) => x + y, 0); return Math.min(74, Math.max(26, ((before + WG[i] / 2) / 17.4) * 100)).toFixed(1) + '%'; };
-    const mores = more.map((m) => ({ up: m.tooth < 30, left: leftOf(m.tooth), text: tw + m.tooth + L(' · يحتاج أيضًا؟', ' · also needs?'), done: () => set({ more: more.filter((x) => x !== m) }),
-      chips: ADD.map((a) => { const ex = lines.find((l) => l.proc === a && l.link === m.lineId && l.teeth.includes(m.tooth));
-        return { label: (ex ? '✓ ' : '+ ') + tr(a), bg: ex ? '#176344' : '#ffffff', fg: ex ? '#ffffff' : '#173d30', bd: ex ? '#176344' : '#9fb3a9',
-          act: () => set({ lines: ex ? lines.filter((l) => l !== ex) : [...lines, { id: nid(), proc: a, teeth: [m.tooth], ph: 1, link: m.lineId }] }) }; }) }));
+    const moreGroups = []; more.forEach((m) => { const g = moreGroups.find((x) => x.lineId === m.lineId); if (g) g.items.push(m); else moreGroups.push({ lineId: m.lineId, items: [m] }); });
+    const mores = moreGroups.map((g) => { const teeth = g.items.map((m) => m.tooth), mid = teeth[Math.floor((teeth.length - 1) / 2)];
+      return { up: teeth[0] < 30, left: leftOf(mid), text: (teeth.length > 1 ? L('الأسنان ', 'Teeth ') + teeth.join(L('، ', ', ')) : tw + teeth[0]) + L(' · يحتاج أيضًا؟', ' · also needs?'), done: () => set({ more: more.filter((x) => !g.items.includes(x)) }),
+        chips: ADD.map((a) => { const has = (t) => lines.some((l) => l.proc === a && l.link === g.lineId && l.teeth.includes(t)), all = teeth.every(has);
+          return { label: (all ? '✓ ' : '+ ') + tr(a) + (teeth.length > 1 ? ' ×' + teeth.length : ''), bg: all ? '#176344' : '#ffffff', fg: all ? '#ffffff' : '#173d30', bd: all ? '#176344' : '#9fb3a9',
+            act: () => set({ lines: all ? lines.map((l) => (l.proc === a && l.link === g.lineId ? { ...l, teeth: l.teeth.filter((t) => !teeth.includes(t)) } : l)).filter((l) => l.teeth.length) : [...lines, { id: nid(), proc: a, teeth: teeth.filter((t) => !has(t)), ph: 1, link: g.lineId }] }) }; }) }; });
     const asks = ask.map((a) => ({ text: L('خُلع السن ' + a.tooth + ' — يحتاج زراعة مكانه؟', 'Tooth ' + a.tooth + ' extracted — implant needed?'),
       yes: () => { const id = nid(); set({ ask: ask.filter((x) => x.extId !== a.extId), lines: [...lines.map((l) => (l.id === a.extId ? { ...l, link: id } : l)), ...chain(id, [a.tooth])] }); },
       no: () => set({ ask: ask.filter((x) => x.extId !== a.extId) }) }));
