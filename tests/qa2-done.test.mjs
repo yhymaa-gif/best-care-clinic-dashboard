@@ -181,6 +181,18 @@ test('QA2 ميزة: الخطة المسعّرة من خطة سريعة تنتظ�
   assert.equal(pending({status:'draft',adminApprovalStatus:'approved',patientConsentConfirmedAt:1}),false);
   assert.equal(pending({status:'draft',adminApprovalStatus:'approved',patientConsentConfirmedAt:0}),true);
   assert.equal(pending({status:'draft',adminApprovalStatus:'pending'}),true);
+  // سجلات الفهرس الحقيقية (بلا patientConsentConfirmedAt): نفس قاعدة الخادم
+  const signed={sourceType:'quick_plan',status:'approved_signed',consentMethod:'admin_verified',consentEvidenceId:'ev-1',patientAcceptedAt:5};
+  assert.equal(pending({...signed,adminApprovalStatus:'approved'}),false);
+  assert.equal(pending({...signed,adminApprovalStatus:'pending'}),true,'consent alone is not enough');
+  assert.equal(pending({...signed,consentEvidenceId:'',adminApprovalStatus:'approved'}),true,'approval without evidenced consent');
+  assert.equal(pending({sourceType:'quick_plan',status:'submitted',adminApprovalStatus:'approved'}),true);
+  const server=await import('../netlify/functions/treatment-plan-admin-approval.mjs');
+  if(typeof server.patientConsentConfirmedAt==='function'){
+    for(const r of [{...signed,adminApprovalStatus:'approved'},{...signed,adminApprovalStatus:'pending'},{sourceType:'quick_plan',status:'submitted',adminApprovalStatus:'approved'}]){
+      assert.equal(pending(r),r.adminApprovalStatus!=='approved'||!server.patientConsentConfirmedAt(r),'client and server agree');
+    }
+  }
   // صندوق الإدارة والإشعار يركبان تحديث الوارد القائم — لا استطلاع ولا طلبات جديدة
   const block=between(dash,'/* QA2 (قرار المالك)','function canHandlePayments(){');
   assert.doesNotMatch(block,/setInterval|request\(|fetch\(/);

@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261212-ui-v2o';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2-qa2';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5289,7 +5289,12 @@ function costedPlanPendingApproval(record){
   if(!record||typeof record!=='object')return false;
   const status=String(record.status||'');
   if(['rejected','cancelled'].includes(status))return false;
-  if(record.adminApprovalStatus!==undefined||record.patientConsentConfirmedAt!==undefined)return String(record.adminApprovalStatus||'pending')!=='approved'||!Number(record.patientConsentConfirmedAt||0);
+  // نفس قاعدة الخادم (treatment-plan-admin-approval.mjs): معتمدة من الإدارة + موافقة موثقة = لا انتظار
+  if(record.adminApprovalStatus!==undefined){
+    if(!['pending','approved'].includes(String(record.adminApprovalStatus)))return false;
+    const consented=status==='approved_signed'&&['patient_link','in_clinic','admin_verified'].includes(String(record.consentMethod||''))&&Boolean(record.consentEvidenceId)&&Number(record.patientAcceptedAt||0)>0;
+    return !(String(record.adminApprovalStatus)==='approved'&&(consented||Number(record.patientConsentConfirmedAt||0)>0));
+  }
   return String(record.sourceType||'')==='quick_plan'&&status!=='approved_signed';
 }
 function costedPlanRecordFor(costPlan){
