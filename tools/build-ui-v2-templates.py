@@ -150,6 +150,15 @@ logic=logic.replace(old,"uses: uses < 0 ? L('حالة خاصة', 'Special case')
 old="tFreq: L('الأكثر تكرارًا في خططك الفعلية · والباقي من القائمة', 'Most used in your real plans · the rest in the list')";assert old in logic
 logic=logic.replace(old,"tFreq: hasUse ? L('الأكثر استخدامًا فعليًا · والباقي من «كل الإجراءات»', 'Most used (actual counts) · the rest in “All procedures”') : L('إجراءات شائعة', 'Common procedures')")
 assert '158' not in logic and ', 140, ' not in logic and "uses > 0 ? L(uses === 1" in logic
+# QA4 (2026-12-12): الاسم الإنجليزي للحشوة كما في الكتالوج («Cosmetic filling»)، وبلا سطر عربي تحت أزرار الإحالة في الواجهة الإنجليزية،
+# وعدد البنود بصيغة عربية صحيحة (بند واحد، بندان، 3–10 بنود، 11+ بندًا) والإنجليزية item/items
+old="'حشوة تجميلية': 'Composite filling'";assert logic.count(old)==1;logic=logic.replace(old,"'حشوة تجميلية': 'Cosmetic filling'")
+old="return { ar: en ? d[1] : d[0], en: en ? d[0] : d[1], tone: d[2]";assert logic.count(old)==1;logic=logic.replace(old,"return { ar: en ? d[1] : d[0], en: en ? '' : d[1], tone: d[2]")
+old="const L = (ar, e) => (en ? e : ar),";assert logic.count(old)==1
+logic=logic.replace(old,"const L = (ar, e) => (en ? e : ar), itemsText = (n) => (en ? n + (n === 1 ? ' item' : ' items') : n === 0 ? 'لا بنود' : n === 1 ? 'بند واحد' : n === 2 ? 'بندان' : n <= 10 ? n + ' بنود' : n + ' بندًا'),")
+old="ls.filter((l) => !l.opt).length + L(' بند', ' items')";assert logic.count(old)==1;logic=logic.replace(old,"itemsText(ls.filter((l) => !l.opt).length)")
+old="lines.filter((l) => !l.opt).length + L(' بند', ' items')";assert logic.count(old)==1;logic=logic.replace(old,"itemsText(lines.filter((l) => !l.opt).length)")
+assert "L(' بند'" not in logic and 'Composite filling' not in logic
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)
