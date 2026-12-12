@@ -226,7 +226,7 @@ test('10) خطة بانتظار المراجعة لنفس رقم الملف تم
     { id: 'b'.repeat(64), patientMrn: '90001', status: 'approved', createdAt: 6 },
     { id: 'c'.repeat(64), patientMrn: '90001', status: 'pending_review', createdAt: 4 }
   ];
-  const h = new Function('normalizeMrn', 'request', `let previewMode=false,pendingPlan=null,pendingPlanKey='',patientLookupKey='clinic-1|90001';const currentPatientKey=()=>'clinic-1|90001',emitQuickPlanState=()=>{};${script.slice(start, end)}return{run:()=>checkPendingPlan('clinic-1','90001','clinic-1|90001'),get:()=>pendingPlan};`)(normalizeMrn, async () => { calls++; return { ok: true, json: async () => ({ plans }) }; });
+  const h = new Function('normalizeMrn', 'request', `let previewMode=false,pendingPlan=null,pendingPlanKey='',duplicateBlockKey='',patientLookupKey='clinic-1|90001';const currentPatientKey=()=>'clinic-1|90001',emitQuickPlanState=()=>{},updateReady=()=>{};${script.slice(start, end)}return{run:()=>checkPendingPlan('clinic-1','90001','clinic-1|90001'),get:()=>pendingPlan};`)(normalizeMrn, async () => { calls++; return { ok: true, json: async () => ({ plans }) }; });
   await h.run(); await h.run();
   assert.equal(calls, 1);
   assert.equal(h.get().id, 'c'.repeat(64));

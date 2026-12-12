@@ -196,7 +196,8 @@ test('QA4-7: بعد DUPLICATE_SAME_DAY مع لافتة خطة اليوم يُق�
   assert.ok(send.indexOf('planState.duplicateBlocked') > 0 && send.indexOf('planState.duplicateBlocked') < send.indexOf('requestSubmit'));
   assert.match(layer, /const locked=logic\.state\.mode!=='done'&&Boolean\(planState\.duplicateBlocked&&planState\.pendingPlan\);/);
   assert.match(layer, /if\(locked\)sendButton\.disabled=true;/);
-  assert.match(layer, /slots\.reason\.textContent=locked\?L\('🔒 الإرسال مقفل[^']*','🔒 Sending is locked[^']*'\):'';/);
+  // QA6: سطر السبب حسب حالة خطة اليوم (معتمدة: «فتح للعرض»)
+  assert.match(layer, /slots\.reason\.textContent=!locked\?'':pendingApproved\(\)\?L\('🔒 الإرسال مقفل[^']*','🔒 Sending is locked[^']*'\):L\('🔒 الإرسال مقفل[^']*','🔒 Sending is locked[^']*'\);/);
 });
 
 test('QA4-8: IDEMPOTENCY_MISMATCH بعد ضياع الرد — لافتة «فتح وتعديل» إن عُرفت خطة اليوم، وإلا «قد تكون أُرسلت — افتح قائمة المراجعة»، بلا طلب جديد', () => {
