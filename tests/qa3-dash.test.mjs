@@ -187,12 +187,12 @@ test('QA3 (عقد qa3-srv، مبسّط 2026-12-12): لا «بانتظار» لخ
   const code = between(dash, 'function costedPlanPendingApproval(record){', 'function costedPlanRecordFor(');
   const ctx = vm.createContext({ String, Number, Boolean, Object, RegExp }); vm.runInContext(await readFile(new URL('../costed-approval-rule.js', import.meta.url), 'utf8'), ctx); vm.runInContext(code, ctx);
   const base = { sourceType: 'quick_plan', status: 'draft' };
-  assert.equal(ctx.costedPlanPendingApproval(base), true);
+  // التعديل النهائي للمالك 2026-12-12: إرسال مساعدة الطبيب = اعتماد للتسعير؛ لا «بانتظار» في أي حالة
+  assert.equal(ctx.costedPlanPendingApproval(base), false);
   assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceDeleted: true }), false);
-  // قرار المالك 2026-12-12: إرسال الممرضة = اعتماد الطبيب، فلا تُستبعد pending_review
-  assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceQuickPlanStatus: 'pending_review' }), true);
+  assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceQuickPlanStatus: 'pending_review' }), false);
   assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceQuickPlanStatus: 'deleted' }), false);
-  assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceQuickPlanStatus: 'approved' }), true);
+  assert.equal(ctx.costedPlanPendingApproval({ ...base, sourceQuickPlanStatus: 'approved' }), false);
   assert.match(reviewJs, /DUPLICATE_SAME_DAY:'A quick plan was already sent for this patient today\.'/);
   for (const code of ['ADMIN_APPROVAL_REQUIRED', 'QUICK_PLAN_NOT_APPROVED', 'SOURCE_DELETED', 'CONCURRENT_UPDATE', 'TOO_MANY_ITEMS', 'NO_ITEMS', 'INVALID_ITEM']) {
     assert.match(reviewJs, new RegExp(`${code}:'`)); assert.match(planJs, new RegExp(`${code}:'`));

@@ -233,8 +233,8 @@ test('10) خطة بانتظار المراجعة لنفس رقم الملف تم
   assert.equal(h.get().href, `./quick-plan-review.html?clinic=clinic-1&id=${'c'.repeat(64)}`);
   const layer = await read('ui-v2-quickplan.js');
   // قرار المالك 2026-12-12: اللافتة تذكر الإدارة فقط (إرسال الممرضة = اعتماد الطبيب)
-  assert.match(layer, /أُرسلت للتنسيق — بانتظار اعتماد الإدارة · فتح وتعديل/);
-  assert.match(layer, /Sent to coordination — awaiting administration approval · open and edit/);
+  assert.match(layer, /✓ أُرسلت واعتُمدت للتسعير — خطة اليوم لهذا المريض · فتح وتعديل/);
+  assert.match(layer, /Sent and approved for pricing — today’s plan for this patient · open and edit/);
   const T = await templates();
   assert.match(T.quickplan, /<div id="qpPendingSlot" data-keep="1"/);
 });

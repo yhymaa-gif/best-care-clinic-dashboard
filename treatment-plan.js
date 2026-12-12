@@ -674,13 +674,12 @@
       box.classList.toggle('is-deleted',gate.deleted);box.classList.toggle('is-admin-approved',adminDone&&!gate.deleted);
       if(!gate.tracked||meta.status==='cancelled'){box.hidden=true;box.innerHTML='';return}
       const admin=workflowRole()==='admin'&&currentUser?.role==='admin';
-      const title=gate.deleted?tr('حُذفت الخطة السريعة المصدر','The source quick plan was deleted'):adminDone?tr(`✓ معتمدة من الإدارة${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`,`✓ Approved by administration${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`):tr('بانتظار اعتماد الإدارة','Awaiting administration approval');
-      const hint=gate.deleted?gate.reason:adminDone?(consentDone?tr('موافقة المريض مؤكدة.','Patient consent confirmed.'):tr('شارك الخطة مع المريض. توقيعه اختياري.','Share the plan with the patient. Their signature is optional.')):admin?tr('راجع الأسعار ثم اعتمدها وشاركها مع المريض.','Review the prices, then approve and share with the patient.'):tr('تعتمدها الإدارة ثم تشاركها مع المريض.','Administration approves it and shares it with the patient.');
+      // التعديل النهائي للمالك 2026-12-12: إرسال مساعدة الطبيب = معتمدة للتسعير؛ لا زر اعتماد ولا «تأكيد موافقة حضورية» في المسار الأساسي — مشاركة فقط
+      const title=gate.deleted?tr('حُذفت الخطة السريعة المصدر','The source quick plan was deleted'):adminDone?tr('✓ معتمدة للتسعير — أرسلتها مساعدة الطبيب','✓ Approved for pricing — sent by the dental assistant'):tr('خطة من خطة سريعة','Plan from a quick plan');
+      const hint=gate.deleted?gate.reason:consentDone?tr('موافقة المريض مؤكدة.','Patient consent confirmed.'):tr('شارك الخطة مع المريض. توقيعه اختياري.','Share the plan with the patient. Their signature is optional.');
       let actions='';
-      if(admin&&!gate.deleted){
-        actions=adminDone
-          ?`<div class="approval-actions"><button type="button" id="adminShareWhatsappBtn">${tr('مشاركة PDF عبر واتساب','Share PDF via WhatsApp')}</button><button type="button" id="adminSharePdfBtn" class="secondary">${tr('طباعة / حفظ PDF','Print / save PDF')}</button>${consentDone?'':`<button type="button" id="adminConsentBtn" class="secondary">${tr('تأكيد موافقة حضورية (اختياري)','Confirm in-person consent (optional)')}</button>`}</div>`
-          :`<div class="approval-actions"><button type="button" id="adminApproveBtn">${tr('اعتماد ومشاركة مع المريض','Approve and share with patient')}</button></div>`;
+      if(admin&&!gate.deleted&&adminDone){
+        actions=`<div class="approval-actions"><button type="button" id="adminShareWhatsappBtn">${tr('مشاركة مع المريض (واتساب PDF)','Share with patient (WhatsApp PDF)')}</button><button type="button" id="adminSharePdfBtn" class="secondary">${tr('طباعة / حفظ PDF','Print / save PDF')}</button></div>`;
       }
       box.innerHTML=`<strong>${escapeHtml(title)}</strong><small id="adminApprovalReason" class="approval-reason">${escapeHtml(hint)}</small>${actions}`;
       box.hidden=false;

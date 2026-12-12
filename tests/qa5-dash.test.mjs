@@ -50,7 +50,7 @@ test('QA5-1: لا تذبذب لخطة مريض خارج قائمة اليوم ب
     plans: [QP('q2', '700001', 'c2', 'TP-2')]
   });
   await ctx.refreshTreatmentPlanRegistry(true);
-  assert.deepEqual(shown(ctx), ['TP-2'], 'pending before approval');
+  assert.deepEqual(shown(ctx), [], 'owner final 2026-12-12: the submission approves — never shown as pending');
   server.registry.c2 = R('c2', 'TP-2', '700001', { adminApprovalStatus: 'approved', patientConsentConfirmedAt: 5, updatedAt: 9 });
   const timeline = [];
   for (let i = 0; i < 3; i++) {
@@ -90,16 +90,16 @@ test('QA5-2 (مبسّط 2026-12-12): عند الفتح لا تظهر خطة مص
   await ctx.refreshTreatmentPlanRegistry(true);
   ctx.adminQuickPlans.plans = [QP('q1', '900001', 'c1', 'TP-1'), QP('q3', '700003', 'c3', 'TP-3'), QP('q4', '700004', 'c4', 'TP-4', { status: 'pending_review' })];
   // وصل الوارد: q3 وq4 لا تظهران قبل أن يجيب الخادم عن مفتاحيهما
-  assert.deepEqual(shown(ctx), ['TP-1']);
+  assert.deepEqual(shown(ctx), [], 'owner final 2026-12-12: no pending box');
   const before = server.requests.length;
   assert.equal(ctx.requestRegistryForNewCostedKeys(), true, 'one request for the new keys');
   assert.equal(ctx.requestRegistryForNewCostedKeys(), false, 'not repeated for the same missing keys (no polling)');
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(server.requests.length, before + 1);
-  assert.deepEqual(shown(ctx), ['TP-1', 'TP-4'], 'sourceDeleted excluded once its record arrives; pending_review is approvable');
+  assert.deepEqual(shown(ctx), [], 'nothing is pending once the records arrive either');
   assert.equal(ctx.requestRegistryForNewCostedKeys(), false, 'no request when nothing is missing');
   // الإشعار فقط لخطة وصل سجلها
-  assert.deepEqual(ctx.pendingCostedPlans().map(plan => plan.recordKnown), [true, true]);
+  assert.deepEqual(ctx.pendingCostedPlans(), []);
   const box = between(dash, 'function renderCostedApprovalBox(){', 'function canHandlePayments(');
   assert.match(box, /const fresh=plans\.filter\(plan=>plan\.recordKnown&&!seen\.includes\(plan\.planNo\)\);/);
   // الاستدعاء فقط بعد نجاح تحميل الوارد، وبلا مؤقتات (ليس استطلاعًا)

@@ -21,40 +21,35 @@ const adminVerifiedMeta = () => ({
 });
 const approveCosted = async costPlan => adminPost('admin', costPlan, { action: 'approve', expectedRevision: versionRecord(costPlan.planNo).revision });
 
-// ---------------------------------------------------------------- R1
-test('R1: confirm_consent before administration approval is rejected with a bilingual ADMIN_APPROVAL_REQUIRED', async () => {
+// ---------------------------------------------------------------- R1 (owner final 2026-12-12)
+// The dental assistant's submission approves the costed plan for pricing: no administration step before
+// patient consent, the signature link or the editor's approved_signed. Source deletion still blocks (Q2).
+test('R1 (final): confirm_consent needs no administration step; the signature preparation is still required', async () => {
   await seed();
   const plan = await submitAndApprove();
+  const notReady = await adminPost('admin', plan.costPlan, { action: 'confirm_consent', expectedRevision: versionRecord(plan.costPlan.planNo).revision, signerName: 'مريض تجريبي', note: 'وافق حضوريًا' });
+  assert.equal(notReady.status, 409);
+  assert.equal(notReady.data.code, 'NOT_READY_FOR_CONSENT');
+  assert.match(notReady.data.errorAr, arabic);
   await prepareForSignature(plan.costPlan);
-  const early = await adminPost('admin', plan.costPlan, { action: 'confirm_consent', expectedRevision: versionRecord(plan.costPlan.planNo).revision, signerName: 'مريض تجريبي', note: 'وافق حضوريًا' });
-  assert.equal(early.status, 409);
-  assert.equal(early.data.code, 'ADMIN_APPROVAL_REQUIRED');
-  assert.match(early.data.errorAr, arabic);
-  assert.match(early.data.error, /Administration approval/);
-  assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.status, 'submitted', 'nothing was written');
-  assert.equal((await approveCosted(plan.costPlan)).status, 200);
   const confirmed = await adminPost('admin', plan.costPlan, { action: 'confirm_consent', expectedRevision: versionRecord(plan.costPlan.planNo).revision, signerName: 'مريض تجريبي', note: 'وافق حضوريًا' });
   assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data));
+  assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.status, 'approved_signed');
 });
 
-test('R1: PUT to approved_signed on a quick-plan costed plan requires administration approval; legacy plans are unchanged', async () => {
+test('R1 (final): PUT to approved_signed works without an administration step; client approval fields stay server-owned; legacy plans unchanged', async () => {
   await seed();
   const plan = await submitAndApprove();
   await prepareForSignature(plan.costPlan);
   const loaded = await editorLoad(plan.costPlan);
   Object.assign(loaded.plan.meta, adminVerifiedMeta());
   loaded.plan.signatures.signerName = 'مريض تجريبي';
-  loaded.plan.meta.adminApprovalStatus = 'approved'; // forged by the client: ignored, the server owns it
-  const blocked = await editorSave(plan.costPlan, loaded.plan);
-  assert.equal(blocked.status, 409);
-  assert.equal(blocked.data.code, 'ADMIN_APPROVAL_REQUIRED');
-  assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.status, 'submitted');
-  assert.equal((await approveCosted(plan.costPlan)).status, 200);
-  const fresh = await editorLoad(plan.costPlan);
-  Object.assign(fresh.plan.meta, adminVerifiedMeta());
-  fresh.plan.signatures.signerName = 'مريض تجريبي';
-  assert.equal((await editorSave(plan.costPlan, fresh.plan)).status, 200);
-  // A plan without adminApprovalStatus (legacy / not from a Quick Plan) keeps the existing behaviour.
+  Object.assign(loaded.plan.meta, { adminApprovalStatus: 'approved', adminApprovedBy: 'forged' }); // ignored, the server owns it
+  const saved = await editorSave(plan.costPlan, loaded.plan);
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  const meta = versionRecord(plan.costPlan.planNo).plan.meta;
+  assert.equal(meta.status, 'approved_signed');
+  assert.match(meta.adminApprovedBy, /مساعدة الطبيب/);
   const legacyScope = { patientId: 'qa3-legacy', date: '2026-12-01', planNo: 'TP-QA3-LEGACY', clinicId: 'clinic-1' };
   const draft = { meta: { planNo: legacyScope.planNo, status: 'submitted', administrationPreparedAt: Date.now() }, patient: { fullName: 'مريض قديم تجريبي', fileNo: '900099' }, phases: [] };
   assert.equal((await editorSave(legacyScope, draft)).status, 200);
@@ -62,79 +57,64 @@ test('R1: PUT to approved_signed on a quick-plan costed plan requires administra
   assert.equal((await editorSave(legacyScope, signedLegacy)).status, 200, 'legacy plans need no administration approval');
 });
 
-test('R1: the patient signature link is not created, nor signed, before administration approval', async () => {
+test('R1 (final): the patient signature link is created and signed without an administration step, even for a legacy pending record', async () => {
   await seed();
   const plan = await submitAndApprove();
   await prepareForSignature(plan.costPlan);
   const scope = { clinicId: 'clinic-1', patientId: plan.costPlan.patientId, date: plan.costPlan.date, planNo: plan.costPlan.planNo };
-  const early = await call(consent, 'admin', 'POST', '/api/treatment-plan-consent', { action: 'create', ...scope });
-  assert.equal(early.status, 409);
-  assert.equal(early.data.code, 'ADMIN_APPROVAL_REQUIRED');
-  assert.equal((await approveCosted(plan.costPlan)).status, 200);
-  const created = await call(consent, 'admin', 'POST', '/api/treatment-plan-consent', { action: 'create', ...scope });
-  assert.equal(created.status, 200, JSON.stringify(created.data));
-  const token = new URL(created.data.url).searchParams.get('token');
-  // Re-opened approval (simulated directly in storage) blocks signing even with a valid link.
   const store = planStore();
   for (const [key, value] of store.values) {
     if (value?.plan?.meta?.planNo === scope.planNo) { value.plan.meta.adminApprovalStatus = 'pending'; store.values.set(key, value); }
   }
+  const created = await call(consent, 'admin', 'POST', '/api/treatment-plan-consent', { action: 'create', ...scope });
+  assert.equal(created.status, 200, JSON.stringify(created.data));
+  const token = new URL(created.data.url).searchParams.get('token');
   const sign = await call(consent, null, 'POST', '/api/treatment-plan-consent', { action: 'sign', token, consentVersion: 2 });
-  assert.equal(sign.status, 409);
-  assert.equal(sign.data.code, 'ADMIN_APPROVAL_REQUIRED');
+  assert.notEqual(sign.data.code, 'ADMIN_APPROVAL_REQUIRED');
 });
 
 // ---------------------------------------------------------------- R3
 const registryRecordFor = async planNo => Object.values((await registry()).records).find(entry => entry.planNo === planNo);
 
-// Owner decision 2026-12-12 replaces QA3 R3: the nurse's submission counts as the dentist's approval.
-test('Simplified flow: a costed plan is approvable at once (no dentist step); approval also approves the source Quick Plan', async () => {
+test('Final flow: the submission approves at once — never listed for administration; approve is an idempotent no-op', async () => {
   await seed();
   const plan = (await submit()).data.plan;
-  assert.equal((await registryRecordFor(plan.costPlan.planNo)).sourceQuickPlanStatus, 'pending_review', 'mirrored at creation');
+  const record = await registryRecordFor(plan.costPlan.planNo);
+  assert.equal(record.sourceQuickPlanStatus, 'pending_review', 'the Quick Plan itself stays editable (submitted)');
+  assert.equal(record.adminApprovalStatus, 'approved');
   const early = await adminList();
   assert.equal(early.status, 200);
-  assert.equal(early.data.pending.length, 1, 'offered for approval right after the nurse submits');
-  assert.equal(early.data.pending[0].canApprove, true);
+  assert.equal(early.data.pending.length, 0);
   assert.equal(early.data.counts.awaitingDoctor, 0);
-  assert.deepEqual(early.data.awaitingDoctor, []);
+  const before = versionRecord(plan.costPlan.planNo).revision;
   const approved = await approveCosted(plan.costPlan);
   assert.equal(approved.status, 200, JSON.stringify(approved.data));
-  assert.notEqual(approved.data.code, 'QUICK_PLAN_NOT_APPROVED');
-  assert.equal(approved.data.quickPlanStatus, 'approved');
-  assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.adminApprovalStatus, 'approved');
-  assert.equal((await registryRecordFor(plan.costPlan.planNo)).sourceQuickPlanStatus, 'approved', 'the Quick Plan state is mirrored');
-  assert.equal((await adminList()).data.pending.length, 0);
+  assert.equal(approved.data.alreadyApproved, true);
+  assert.equal(versionRecord(plan.costPlan.planNo).revision, before, 'nothing rewritten');
 });
 
-test('R3: the list reads a Quick Plan only when the mirror is missing or not final (legacy records self-heal)', async () => {
+test('R3 (final): the list needs no Quick Plan read at all — legacy records without a mirror are not pending either', async () => {
   await seed();
-  const plan = await submitAndApprove();
+  await submitAndApprove();
   const quickStore = getStore({ name: 'clinic-quick-treatment-plans' });
   const originalGet = quickStore.get;
   let reads = 0;
   quickStore.get = async (...args) => { reads += 1; return originalGet.apply(quickStore, args); };
   try {
-    assert.equal((await adminList()).data.pending.length, 1);
-    assert.equal(reads, 0, 'a mirrored approval needs no extra read');
+    assert.equal((await adminList()).data.pending.length, 0);
     const regStore = getStore({ name: 'clinic-treatment-plan-registry' });
     const current = await regStore.get('registry/global');
-    for (const record of Object.values(current.records)) delete record.sourceQuickPlanStatus; // legacy record
+    for (const record of Object.values(current.records)) { delete record.sourceQuickPlanStatus; record.adminApprovalStatus = 'pending'; }
     await regStore.setJSON('registry/global', current);
-    const legacy = await adminList();
-    assert.equal(legacy.data.pending.length, 1, 'legacy record with an approved Quick Plan stays approvable');
-    assert.equal(reads, 1);
-    for (const record of Object.values(current.records)) record.sourceQuickPlanStatus = 'pending_review'; // a lost mirror write
-    await regStore.setJSON('registry/global', current);
-    assert.equal((await adminList()).data.pending.length, 1, 'a stale mirror is corrected from the Quick Plan itself');
+    assert.equal((await adminList()).data.pending.length, 0, 'a legacy pending record counts as approved');
+    assert.equal(reads, 0);
   } finally { quickStore.get = originalGet; }
 });
 
 // ---------------------------------------------------------------- R4
-test('R4: deleting the Quick Plan removes its costed plan from the queue and marks sourceDeleted, without deleting or cancelling it', async () => {
+test('R4: deleting the Quick Plan marks its costed plan sourceDeleted without deleting or cancelling it; approve is refused', async () => {
   await seed();
   const plan = await submitAndApprove();
-  assert.equal((await adminList()).data.pending.length, 1);
   const deleted = await quickAction('admin', plan, 'delete');
   assert.equal(deleted.status, 200, JSON.stringify(deleted.data));
   const record = await registryRecordFor(plan.costPlan.planNo);
@@ -144,7 +124,6 @@ test('R4: deleting the Quick Plan removes its costed plan from the queue and mar
   assert.notEqual(record.status, 'cancelled');
   const list = await adminList();
   assert.equal(list.data.pending.length, 0);
-  assert.equal(list.data.awaitingDoctor.length, 0);
   const costed = versionRecord(plan.costPlan.planNo);
   assert.ok(costed, 'the costed plan itself still exists');
   assert.equal(costed.plan.meta.status, 'draft');

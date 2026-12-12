@@ -31,14 +31,11 @@ function gateHarness({ uiLang = 'ar', role = 'admin', meta = {} } = {}) {
 test('QA4-1: قفل التوقيع — خطة من خطة سريعة لا تُوقّع قبل اعتماد الإدارة أو بعد حذف المصدر، والخطط القديمة كما هي', () => {
   const legacy = gateHarness({ meta: { sourceType: '', adminApprovalStatus: undefined } }).api.planGate();
   assert.equal(legacy.signBlocked, false, 'a plan not generated from a quick plan keeps the old behaviour');
-  // قرار المالك 2026-12-12: خطة قديمة من خطة سريعة بلا الحقل = بانتظار اعتماد الإدارة (نفس قاعدة الخادم)
+  // التعديل النهائي للمالك 2026-12-12: خطة من خطة سريعة (ومنها القديمة بلا الحقل أو «pending») معتمدة بالإرسال — لا قفل للتوقيع
   const legacyQuick = gateHarness({ meta: { adminApprovalStatus: undefined } }).api.planGate();
-  assert.equal(legacyQuick.tracked, true); assert.equal(legacyQuick.signBlocked, true); assert.equal(legacyQuick.adminDone, false);
+  assert.equal(legacyQuick.tracked, true); assert.equal(legacyQuick.signBlocked, false); assert.equal(legacyQuick.adminDone, true);
   const pending = gateHarness({ meta: { adminApprovalStatus: 'pending' } }).api.planGate();
-  assert.equal(pending.signBlocked, true);
-  assert.match(pending.reason, /بعد اعتماد الإدارة/);
-  const pendingEn = gateHarness({ uiLang: 'en', meta: { adminApprovalStatus: 'pending' } }).api.planGate();
-  assert.match(pendingEn.reason, /after administration approval/); assert.doesNotMatch(pendingEn.reason, /[؀-ۿ]/);
+  assert.equal(pending.signBlocked, false); assert.equal(pending.reason, '');
   assert.equal(gateHarness({ meta: { adminApprovalStatus: 'approved' } }).api.planGate().signBlocked, false);
   // حذف المصدر يقفل حتى الخطة المعتمدة من الإدارة
   const h = gateHarness({ meta: { adminApprovalStatus: 'approved' } });
@@ -99,36 +96,29 @@ test('QA4-1: رفض الخادم في الحفظ يُعرض برسالته بل�
   assert.equal(offline.ok, false); assert.equal(offline.status, 'محفوظ على هذا الجهاز فقط');
 });
 
-test('QA4-2 (مبسّط 2026-12-12): شريط الاعتماد — «بانتظار اعتماد الإدارة» + زر واحد، ثم «✓ معتمدة» + المشاركة والتوقيع الاختياري', () => {
+test('QA4-2 (نهائي 2026-12-12): شريط الخطة — «✓ معتمدة للتسعير» + المشاركة فقط؛ لا زر اعتماد ولا تأكيد موافقة حضورية', () => {
   let h = gateHarness({ meta: { adminApprovalStatus: 'pending', sourceQuickPlanStatus: 'pending_review' } });
   h.api.renderAdminApproval();
   assert.equal(h.box.hidden, false);
-  assert.match(h.box.innerHTML, /<strong>بانتظار اعتماد الإدارة<\/strong>/);
-  assert.match(h.box.innerHTML, /<button type="button" id="adminApproveBtn">اعتماد ومشاركة مع المريض<\/button>/, 'enabled with no dentist step');
-  assert.doesNotMatch(h.box.innerHTML, /adminConsentBtn|الطبيب|approval-chip/);
-  h = gateHarness({ uiLang: 'en', meta: { adminApprovalStatus: 'pending' } });
-  h.api.renderAdminApproval();
-  assert.match(h.box.innerHTML, /<strong>Awaiting administration approval<\/strong>/); assert.match(h.box.innerHTML, />Approve and share with patient</);
-  assert.doesNotMatch(h.box.innerHTML, /[؀-ۿ]/);
-  // غير الإدارة: العنوان فقط بلا أزرار
-  h = gateHarness({ role: 'clinic', meta: { adminApprovalStatus: 'pending' } });
-  h.api.renderAdminApproval(); assert.doesNotMatch(h.box.innerHTML, /<button/);
-  h = gateHarness({ meta: { adminApprovalStatus: 'approved', adminApprovedBy: 'إدارة تجريبية' } });
-  h.api.renderAdminApproval();
-  assert.match(h.box.innerHTML, /<strong>✓ معتمدة من الإدارة — إدارة تجريبية<\/strong>/);
-  assert.match(h.box.innerHTML, /id="adminShareWhatsappBtn"/); assert.match(h.box.innerHTML, /id="adminSharePdfBtn"/);
-  assert.match(h.box.innerHTML, /id="adminConsentBtn" class="secondary">تأكيد موافقة حضورية \(اختياري\)/);
-  assert.doesNotMatch(h.box.innerHTML, /adminApproveBtn/);
+  assert.match(h.box.innerHTML, /<strong>✓ معتمدة للتسعير — أرسلتها مساعدة الطبيب<\/strong>/, 'a legacy pending plan is approved too');
+  assert.match(h.box.innerHTML, /id="adminShareWhatsappBtn">مشاركة مع المريض/); assert.match(h.box.innerHTML, /id="adminSharePdfBtn"/);
+  assert.doesNotMatch(h.box.innerHTML, /adminApproveBtn|adminConsentBtn|بانتظار/);
   assert.ok(h.box.classes.has('is-admin-approved'));
+  h = gateHarness({ uiLang: 'en', meta: { adminApprovalStatus: 'approved' } });
+  h.api.renderAdminApproval();
+  assert.match(h.box.innerHTML, /<strong>✓ Approved for pricing — sent by the dental assistant<\/strong>/); assert.match(h.box.innerHTML, />Share with patient/);
+  assert.doesNotMatch(h.box.innerHTML, /[؀-ۿ]/);
+  h = gateHarness({ role: 'clinic', meta: { adminApprovalStatus: 'approved' } });
+  h.api.renderAdminApproval(); assert.doesNotMatch(h.box.innerHTML, /<button/);
   h = gateHarness({ meta: { adminApprovalStatus: 'approved', status: 'approved_signed', patientAcceptedAt: 5 } });
-  h.api.renderAdminApproval(); assert.equal(h.box.hidden, false, 'stays visible with sharing after consent');
-  assert.doesNotMatch(h.box.innerHTML, /adminConsentBtn/); assert.match(h.box.innerHTML, /موافقة المريض مؤكدة/);
-  h = gateHarness({ meta: { adminApprovalStatus: 'pending', sourceDeleted: true } });
+  h.api.renderAdminApproval(); assert.equal(h.box.hidden, false);
+  assert.match(h.box.innerHTML, /موافقة المريض مؤكدة/);
+  h = gateHarness({ meta: { adminApprovalStatus: 'approved', sourceDeleted: true } });
   h.api.renderAdminApproval();
   assert.match(h.box.innerHTML, /<strong>حُذفت الخطة السريعة المصدر<\/strong>/); assert.ok(h.box.classes.has('is-deleted'));
-  assert.doesNotMatch(h.box.innerHTML, /adminApproveBtn|adminConsentBtn/);
+  assert.doesNotMatch(h.box.innerHTML, /<button/);
   const action = between(planJs, 'async function adminApprovalAction(action){', 'function phaseIsEmpty(');
-  assert.ok(action.indexOf('gate.deleted||') > 0 && action.indexOf('gate.deleted||') < action.indexOf('fetch(ADMIN_APPROVAL_API'), 'buttons are also guarded in code');
+  assert.ok(action.indexOf('gate.deleted||') > 0 && action.indexOf('gate.deleted||') < action.indexOf('fetch(ADMIN_APPROVAL_API'), 'legacy handlers stay guarded in code');
 });
 
 test('QA4-3: الرسائل المنبثقة فوق أزرار واتساب/PDF العائمة على الجوال (طبقة أعلى وموضع أعلى)', () => {
@@ -208,7 +198,7 @@ test('QA4-7: بعد DUPLICATE_SAME_DAY مع لافتة خطة اليوم يُق�
   assert.match(layer, /if\(locked\)sendButton\.disabled=true;/);
   // QA6: سطر السبب حسب حالة خطة اليوم (معتمدة: «فتح للعرض»)
   // قرار المالك 2026-12-12: السطر يذكر الحالة الجديدة («أُرسلت للتنسيق» / «اعتمدتها الإدارة»)
-  assert.match(layer, /slots\.reason\.textContent=!locked\?'':pendingAdminApproved\(\)\?L\('🔒 الإرسال مقفل[^']*اعتمدتها الإدارة[^']*','🔒 Sending is locked[^']*'\):pendingApproved\(\)\?L\('🔒 الإرسال مقفل[^']*أُرسلت للتنسيق[^']*','🔒 Sending is locked[^']*'\):L\('🔒 الإرسال مقفل[^']*أُرسلت للتنسيق[^']*فتح وتعديل[^']*','🔒 Sending is locked[^']*'\);/);
+  assert.match(layer, /slots\.reason\.textContent=!locked\?'':L\('🔒 الإرسال مقفل[^']*✓ أُرسلت واعتُمدت للتسعير[^']*','🔒 Sending is locked[^']*'\);/, 'owner final 2026-12-12: one simple reason');
 });
 
 test('QA4-8: IDEMPOTENCY_MISMATCH بعد ضياع الرد — لافتة «فتح وتعديل» إن عُرفت خطة اليوم، وإلا «قد تكون أُرسلت — افتح قائمة المراجعة»، بلا طلب جديد', () => {

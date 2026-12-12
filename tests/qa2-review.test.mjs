@@ -136,9 +136,9 @@ test('#19 #20 costed plan shows teeth/jaw scope read-only, mobile paper fits, ba
   assert.match(planHtml, /@media screen and \(max-width:820px\)\{\n      \.paper-wrap\{min-width:0;max-width:100%\}\n      \.paper\{width:100%!important/);
   assert.match(planHtml, /\.floating-plan-action\{width:56px!important/);
   assert.match(planHtml, /id="adminApprovalBanner"/);
-  // قرار المالك 2026-12-12: شريط بسيط — بانتظار اعتماد الإدارة + زر واحد «اعتماد ومشاركة مع المريض»
-  assert.match(planJs, /tr\('بانتظار اعتماد الإدارة','Awaiting administration approval'\)/);
-  assert.match(planJs, /tr\('اعتماد ومشاركة مع المريض','Approve and share with patient'\)/);
+  // التعديل النهائي للمالك 2026-12-12: لا زر اعتماد — «✓ معتمدة للتسعير» + مشاركة فقط
+  assert.match(planJs, /tr\('✓ معتمدة للتسعير — أرسلتها مساعدة الطبيب','✓ Approved for pricing — sent by the dental assistant'\)/, 'owner final 2026-12-12: approved by the submission');
+  assert.doesNotMatch(planJs, /id="adminApproveBtn">/, 'no approval button any more');
   assert.match(planJs, /const admin=workflowRole\(\)==='admin'&&currentUser\?\.role==='admin'/);
   assert.match(planJs, /fetch\(ADMIN_APPROVAL_API,\{method:'POST'/);
 });

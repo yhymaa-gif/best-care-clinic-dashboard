@@ -93,6 +93,8 @@ function groupedPlanItems(quickPlan, catalog) {
   return [...grouped.values()].map(({ scopes, ...item }) => scopes.length ? { ...item, scopes } : item);
 }
 
+// من اعتمد الخطة المسعّرة المولّدة: إرسال مساعدة الطبيب نفسه (يظهر في الخطة والسجل)
+export const NURSE_SUBMISSION_APPROVER = 'إرسال مساعدة الطبيب / Dental assistant submission';
 export function buildQuickPlanCostDraft({ quickPlan, catalog, patientRecord = {}, actor = '' }) {
   const now = Number(quickPlan.createdAt || Date.now());
   const date = riyadhDate(now);
@@ -122,8 +124,8 @@ export function buildQuickPlanCostDraft({ quickPlan, catalog, patientRecord = {}
       rejectedAt: 0, rejectedBy: '', rejectionReason: '', cancelledAt: 0, cancelledBy: '', cancellationReason: '',
       sourceType: 'quick_plan', sourceQuickPlanId: clean(quickPlan.id, 64), sourceQuickPlanRevision: Number(quickPlan.revision || 1),
       toothNumberingSystem: quickPlan.numberingSystem === 'universal' ? 'universal' : 'fdi',
-      // الخطة المسعّرة المولّدة تلقائيًا تنتظر اعتماد الإدارة (قرار المالك، QA2)؛ موافقة المريض تبقى في مسار التوقيع القائم
-      adminApprovalStatus: 'pending', adminApprovalRequestedAt: now, adminApprovedAt: 0, adminApprovedBy: '', adminApprovedByUserId: ''
+      // تعديل المالك النهائي 2026-12-12: إرسال مساعدة الطبيب يرفق الخطة معتمدة للتسعير مباشرة (لا انتظار للإدارة)؛ موافقة المريض اختيارية بمسار التوقيع القائم
+      adminApprovalStatus: 'approved', adminApprovalRequestedAt: now, adminApprovedAt: now, adminApprovedBy: NURSE_SUBMISSION_APPROVER, adminApprovedByUserId: '', adminApprovedVia: 'nurse_submission'
     },
     clinic: { nameAr: 'عيادات أفضل عناية الاستشارية للأسنان', nameEn: 'Best Care Dental Clinics', city: 'أبها', address: '', phone: '' },
     patient,
@@ -220,8 +222,9 @@ export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
       sourceQuickPlanRevision: requestedRevision,
       sourceQuickPlanPreviousPlanHash: fullPlanHash(current.plan),
       lastPrintedAt: 0,
-      // Administration approval covers specific content; a later content change re-opens it.
-      ...(wasAdminApproved && contentChanged ? { adminApprovalStatus: 'pending', adminApprovedAt: 0, adminApprovedBy: '', adminApprovedByUserId: '', adminApprovalRequestedAt: Date.now() } : {})
+      // Owner decision (final, 2026-12-12): the dental assistant's submission is the pricing approval, so a
+      // content change synchronized from the Quick Plan keeps the plan approved (no administration queue).
+      ...(!wasAdminApproved ? { adminApprovalStatus: 'approved', adminApprovedAt: Date.now(), adminApprovedBy: NURSE_SUBMISSION_APPROVER, adminApprovedVia: 'nurse_submission' } : {})
     }
   };
   nextPlan.meta.sourceQuickPlanSyncHash = phaseSyncHash(nextPlan);
@@ -229,8 +232,8 @@ export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
   const write = await targetStore.setJSON(key, nextRecord, { onlyIfMatch: snapshot.etag });
   if (!write.modified) throw new Error(SYNC_MESSAGES.writeConflict);
   await synchronizeLinkedPointers(targetStore, draft, current, nextRecord);
-  if (wasAdminApproved && contentChanged) {
-    await updateRegistryAdminApproval({ clinicId: draft.clinicId, planNo: nextPlan.meta.planNo, patientId: draft.patientId, date: draft.date }, { adminApprovalStatus: 'pending', adminApprovedAt: 0, adminApprovedBy: '' }, dependencies.registryBlobStore).catch(() => null);
+  if (!wasAdminApproved) {
+    await updateRegistryAdminApproval({ clinicId: draft.clinicId, planNo: nextPlan.meta.planNo, patientId: draft.patientId, date: draft.date }, { adminApprovalStatus: 'approved', adminApprovedAt: nextPlan.meta.adminApprovedAt, adminApprovedBy: NURSE_SUBMISSION_APPROVER }, dependencies.registryBlobStore).catch(() => null);
   }
   return {
     planNo: nextPlan.meta.planNo, patientId: draft.patientId, date: draft.date, clinicId: draft.clinicId,

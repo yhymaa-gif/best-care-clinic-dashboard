@@ -236,54 +236,48 @@ test('category "all" (other procedures) gets its own phase instead of initial', 
   assert.equal(other.title, 'إجراءات أخرى');
 });
 
-test('admin approval: pending on creation, admin-only, clinic-scoped, revision-checked, race-safe, and not forgeable through PUT', async () => {
+test('admin approval (owner final 2026-12-12): approved on creation by the dental assistant submission, never queued; endpoint stays admin-only, clinic-scoped, revision-checked and not forgeable through PUT', async () => {
   await seed();
-  assert.ok(adminApproval, 'admin approval endpoint exists');
+  assert.ok(adminApproval, 'admin approval endpoint exists (kept for legacy plans)');
   const submitted = (await submit()).data.plan;
-  assert.equal(versionRecord(submitted.costPlan.planNo).plan.meta.adminApprovalStatus, 'pending');
-  // Owner decision 2026-12-12 (replaces QA3 R3): the nurse's submission counts as the dentist's approval —
-  // the costed plan is approvable at once; awaitingDoctor stays empty (compatibility field).
+  const created = versionRecord(submitted.costPlan.planNo).plan.meta;
+  assert.equal(created.adminApprovalStatus, 'approved', 'the submission approves the costed plan for pricing');
+  assert.equal(created.adminApprovedVia, 'nurse_submission');
+  assert.match(created.adminApprovedBy, /مساعدة الطبيب/);
+  assert.ok(created.adminApprovedAt > 0);
   const early = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
-  assert.equal(early.data.pending.length, 1);
+  assert.equal(early.data.pending.length, 0, 'no administration queue');
   assert.equal(early.data.counts.awaitingDoctor, 0);
   assert.deepEqual(early.data.awaitingDoctor, []);
-  // An optional dentist approval of the Quick Plan still works and changes nothing in the queue.
   const plan = (await qp('doctor', 'PATCH', { clinicId: 'clinic-1', id: submitted.id, expectedRevision: submitted.revision, action: 'approve' })).data.plan;
   const cost = versionRecord(plan.costPlan.planNo);
-  const list = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
-  assert.equal(list.status, 200);
-  assert.equal(list.data.pending.length, 1);
-  assert.equal(list.data.pending[0].planNo, plan.costPlan.planNo);
   assert.equal((await call(adminApproval, 'doctor', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1')).status, 403);
   const body = { action: 'approve', clinicId: 'clinic-1', patientId: plan.costPlan.patientId, date: plan.costPlan.date, planNo: plan.costPlan.planNo, expectedRevision: cost.revision };
   assert.equal((await call(adminApproval, 'doctor', 'POST', '/api/treatment-plan-admin-approval', body)).status, 403);
+  assert.equal((await call(adminApproval, 'other', 'POST', '/api/treatment-plan-admin-approval', body)).status, 403);
   assert.equal((await call(adminApproval, 'admin', 'POST', '/api/treatment-plan-admin-approval', { ...body, expectedRevision: cost.revision - 1 })).status, 409);
-  // A non-admin editor cannot forge the approval through the generic PUT.
+  // A non-admin editor cannot rewrite the server-owned approval fields through the generic PUT.
   const loaded = await editorLoad(plan.costPlan, 'doctor');
-  loaded.plan.meta.adminApprovalStatus = 'approved';
+  Object.assign(loaded.plan.meta, { adminApprovalStatus: 'approved', adminApprovedBy: 'forged', adminApprovedAt: 1 });
   assert.equal((await editorSave(plan.costPlan, loaded.plan, 'doctor')).status, 200);
-  assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.adminApprovalStatus, 'pending');
+  assert.match(versionRecord(plan.costPlan.planNo).plan.meta.adminApprovedBy, /مساعدة الطبيب/);
   const fresh = versionRecord(plan.costPlan.planNo);
   const [one, two] = await Promise.all([
     call(adminApproval, 'admin', 'POST', '/api/treatment-plan-admin-approval', { ...body, expectedRevision: fresh.revision }),
     call(adminApproval, 'admin', 'POST', '/api/treatment-plan-admin-approval', { ...body, expectedRevision: fresh.revision })
   ]);
-  assert.deepEqual([one.status, two.status].sort(), [200, 409]);
-  const approved = versionRecord(plan.costPlan.planNo);
-  assert.equal(approved.plan.meta.adminApprovalStatus, 'approved');
-  assert.equal(approved.plan.meta.adminApprovedBy, USERS.admin.displayName);
+  assert.deepEqual([one.status, two.status], [200, 200]);
+  assert.equal(one.data.alreadyApproved, true, 'approving an already approved plan writes nothing');
+  assert.equal(versionRecord(plan.costPlan.planNo).revision, fresh.revision);
   const registry = await getStore({ name: 'clinic-treatment-plan-registry' }).get('registry/global');
   const record = Object.values(registry.records).find(entry => entry.planNo === plan.costPlan.planNo);
   assert.equal(record.adminApprovalStatus, 'approved');
-  const after = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
-  // Owner decision 2026-12-12: administration approval alone takes the plan out of the queue (consent is optional).
-  assert.equal(after.data.pending.length, 0, 'approved plans leave the queue without patient consent');
-  // A later content change by a non-admin editor re-opens the administration approval.
-  // (QA3: an approved Quick Plan can no longer be edited, so the re-open path is the costed-plan editor.)
+  // A later content change by a non-admin editor still re-opens the stored field, but the shared rule keeps
+  // a Quick-Plan costed plan approved for pricing and out of any queue.
   const reopenEditor = await editorLoad(plan.costPlan, 'doctor');
   allItems(reopenEditor.plan)[0].qty = 2;
   assert.equal((await editorSave(plan.costPlan, reopenEditor.plan, 'doctor')).status, 200);
-  assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.adminApprovalStatus, 'pending');
+  assert.equal((await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1')).data.pending.length, 0);
 });
 
 test('confirm_consent reuses the existing admin_verified consent model and clears the pending list', async () => {
@@ -295,8 +289,8 @@ test('confirm_consent reuses the existing admin_verified consent model and clear
   let record = versionRecord(scope.planNo);
   const notReady = await post('admin', { action: 'confirm_consent', expectedRevision: record.revision, signerName: 'مريض تجريبي ثان', note: 'تأكيد حضوري' });
   assert.equal(notReady.status, 409);
-  // QA3 R1: administration approval comes before any patient-consent confirmation.
-  assert.equal(notReady.data.code, 'ADMIN_APPROVAL_REQUIRED');
+  // Owner final 2026-12-12: no administration step before consent; the existing signature preparation still applies.
+  assert.equal(notReady.data.code, 'NOT_READY_FOR_CONSENT');
   // Prepare for signature the way the editor does (status submitted), then confirm.
   const loaded = await editorLoad(plan.costPlan);
   loaded.plan.meta.status = 'submitted'; loaded.plan.meta.administrationPreparedAt = Date.now(); loaded.plan.meta.administrationPreparedBy = 'الإدارة';

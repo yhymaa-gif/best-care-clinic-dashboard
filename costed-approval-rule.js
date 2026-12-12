@@ -2,7 +2,7 @@
    One rule shared by the server (imported by netlify/functions/lib/admin-approval-gate.mjs) and the browser
    (treatment-plan.js, dashboard.js load this file as a classic script). No imports/exports: it attaches
    window/globalThis.BestCareCostedApproval so both sides evaluate exactly the same conditions.
-   المسار: الممرضة ترسل (إرسالها = اعتماد الطبيب) ← الإدارة تعتمد وتشارك ← «مكتمل». لا انتظار للطبيب، وموافقة المريض اختيارية بعد الاعتماد. */
+   المسار (التعديل النهائي): مساعدة الطبيب ترسل ← تُعتمد للتسعير فورًا ← تظهر في «مكتمل» وأوامر الدفع. المشاركة مع المريض وتوقيعه اختياريان. */
 (function (root) {
   'use strict';
   const QUICK_PLAN_ID = /^[a-f0-9]{64}$/;
@@ -14,8 +14,11 @@
   };
   // معتمدة من الإدارة: الحقل صريح. خطة قديمة بلا الحقل ووصلت أصلًا «معتمدة/موقّعة» بالمسار القديم تُعد معتمدة؛
   // أي خطة أخرى من خطة سريعة بلا الحقل تُعامل كـ pending.
+  // تعديل المالك النهائي 2026-12-12: إرسال مساعدة الطبيب للخطة السريعة = اعتمادها للتسعير. كل خطة مسعّرة مصدرها خطة سريعة
+  // (ومنها القديمة المعلّقة «pending») تُعد معتمدة؛ لا صندوق انتظار ولا زر اعتماد. غير ذلك: الحقل الصريح أو الحالة القديمة.
   const adminApproved = value => {
     const meta = source(value);
+    if (fromQuickPlan(value)) return true;
     if (meta.adminApprovalStatus) return meta.adminApprovalStatus === 'approved';
     return ['approved', 'approved_signed'].includes(String(meta.status || ''));
   };

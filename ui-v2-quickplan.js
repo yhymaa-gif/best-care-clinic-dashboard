@@ -129,7 +129,8 @@ function postRender(){
   /* QA4: خطة اليوم موجودة لهذا الملف (لافتة «فتح وتعديل» ظاهرة): الإرسال معطّل مع سطر السبب حتى يتغير الملف أو تبدأ خطة جديدة */
   const locked=logic.state.mode!=='done'&&Boolean(planState.duplicateBlocked&&planState.pendingPlan);
   if(sendButton){sendButton.disabled=busy;sendButton.setAttribute('aria-busy',busy?'true':'false');if(locked)sendButton.disabled=true;sendButton.classList.toggle('qp-locked',locked);if(locked)sendButton.setAttribute('aria-describedby','qpSendReason');else sendButton.removeAttribute('aria-describedby')}
-  slots.reason.hidden=!locked;slots.reason.textContent=!locked?'':pendingAdminApproved()?L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم (اعتمدتها الإدارة) — افتحها من «فتح للعرض» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has today’s plan (approved by administration) — open it via “Open to view” above, or change the file number'):pendingApproved()?L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم (أُرسلت للتنسيق) — افتحها من «فتح للعرض» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has today’s plan (sent to coordination) — open it via “Open to view” above, or change the file number'):L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم (أُرسلت للتنسيق) — افتحها من «فتح وتعديل» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has today’s plan (sent to coordination) — open it via “Open and edit” above, or change the file number');
+  // التعديل النهائي للمالك 2026-12-12: الإرسال = معتمدة للتسعير — نص واحد بسيط بلا «بانتظار»
+  slots.reason.hidden=!locked;slots.reason.textContent=!locked?'':L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم (✓ أُرسلت واعتُمدت للتسعير) — افتحها من اللافتة أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has today’s plan (✓ sent and approved for pricing) — open it from the banner above, or change the file number');
   root.classList.toggle('qp-busy',busy);
   root.querySelectorAll('[data-qp="mrn"],[data-qp="clinic"]').forEach(node=>{node.disabled=busy});
   const error=logic.state.mode==='done'?textOf(notice):currentError(),infoText=textOf(info);
@@ -143,8 +144,8 @@ function postRender(){
   slots.mirrorBody.textContent=mirrorText()||L('لا بنود بعد','No items yet');
   const pending=logic.state.mode!=='done'&&planState.pendingPlan;
   slots.pending.hidden=!pending;
-  slots.pending.classList.toggle('is-approved',Boolean(pending)&&pendingAdminApproved());
-  if(pending){slots.pending.href=`${pending.href}&lang=${en()?'en':'ar'}`;slots.pending.textContent=pendingAdminApproved()?L('✓ اعتمدتها الإدارة — خطة اليوم لهذا المريض · فتح للعرض','✓ Approved by administration — today’s plan for this patient · open to view'):pendingApproved()?L('⏳ أُرسلت للتنسيق — بانتظار اعتماد الإدارة · فتح للعرض','⏳ Sent to coordination — awaiting administration approval · open to view'):L('⏳ أُرسلت للتنسيق — بانتظار اعتماد الإدارة · فتح وتعديل','⏳ Sent to coordination — awaiting administration approval · open and edit')}
+  slots.pending.classList.toggle('is-approved',Boolean(pending));
+  if(pending){slots.pending.href=`${pending.href}&lang=${en()?'en':'ar'}`;slots.pending.textContent=pendingApproved()?L('✓ أُرسلت واعتُمدت للتسعير — خطة اليوم لهذا المريض · فتح للعرض','✓ Sent and approved for pricing — today’s plan for this patient · open to view'):L('✓ أُرسلت واعتُمدت للتسعير — خطة اليوم لهذا المريض · فتح وتعديل','✓ Sent and approved for pricing — today’s plan for this patient · open and edit')}
   /* QA6: إشعارات تبديل الملف (حفظ مسودة الملف السابق/استعادة مسودة) تظهر قرب حقل رقم الملف لا أسفل الصفحة */
   const fileText=logic.state.mode==='done'?'':textOf(fileInfo);
   slots.fileNote.hidden=!fileText;slots.fileNote.textContent=fileText?`ℹ ${fileText}`:'';

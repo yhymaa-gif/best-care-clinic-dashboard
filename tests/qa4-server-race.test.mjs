@@ -33,7 +33,7 @@ test('Q1: approve injected between the registry PUT read and its write keeps the
   assert.equal(versionRecord(cost.planNo).plan.meta.adminApprovalStatus, 'approved');
   const record = await registryRecord(cost.planNo);
   assert.equal(record.adminApprovalStatus, 'approved', 'the registry PUT must not erase the approval');
-  assert.equal(record.adminApprovedBy, USERS.admin.displayName);
+  assert.match(record.adminApprovedBy, /مساعدة الطبيب/, 'owner final 2026-12-12: approved by the submission');
   assert.equal(put.data.record.adminApprovalStatus, 'approved', 'the PUT reply reflects the stored approval');
 });
 
