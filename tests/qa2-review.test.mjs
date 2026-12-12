@@ -114,7 +114,7 @@ test('#14 #15 review page is bilingual (Arabic default, RTL, ?lang=), 44px targe
 test('#17 #18 plans center: back link targeted by id, review link kept; no «د. د.»', () => {
   assert.match(centerHtml, /<a id="backToAdmin" class="btn" href="\.\/\?view=admin">/);
   assert.match(centerHtml, /<a class="btn" href="\.\/quick-plan-review\.html">مراجعة الخطط السريعة<\/a>/);
-  assert.match(centerJs, /\$\('backToAdmin'\)\.href=/);
+  assert.match(centerJs, /link\.href=backTarget\(\)/);
   assert.doesNotMatch(centerJs, /document\.querySelector\('\.topbar a\.btn'\)\.href/);
   const source = centerJs.match(/const doctorName=name=>\{[^\n]*\};/)[0];
   for (const language of ['ar', 'en']) {
