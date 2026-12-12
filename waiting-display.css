@@ -61,3 +61,43 @@ button{font-family:inherit;cursor:pointer}
 .wd-half-btn[aria-pressed="true"]{background:#173d30;color:#fff}
 body.wd-half{overflow:hidden}
 body.wd-half .v2-root>div{zoom:var(--wd-zoom,1)!important;width:1280px;max-width:none;min-height:0!important;margin:0 auto;box-sizing:border-box}
+/* ===== الوضع الداكن لشاشة العرض: خلفية سوداء، بطاقات داكنة بحدود مضيئة تتوهج حسب حالتها ===== */
+.wd-theme-btn{position:fixed;bottom:12px;right:14px;z-index:5;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:0;background:rgba(23,61,48,.08);color:#173d30;font:700 14px "Best Care Arabic",sans-serif;cursor:pointer;opacity:.55}
+.wd-theme-btn:hover,.wd-theme-btn:focus-visible,.wd-theme-btn[aria-pressed="true"]{opacity:1}
+body.wd-dark{background:#050806;color-scheme:dark}
+body.wd-dark .v2-root [style*="linear-gradient(180deg, #ffffff 0%"]{background:radial-gradient(1400px 700px at 85% -10%,#0f2a1f 0%,#070b09 55%,#030504 100%)!important;color:#e6f5ee!important}
+body.wd-dark .v2-root [style*="color: #173d30"]{color:#e6f5ee!important}
+body.wd-dark .v2-root [style*="color: #5b7a6d"]{color:#9fb8ad!important}
+body.wd-dark .v2-root [style*="color: #2d6b52"]{color:#8fd9b5!important}
+body.wd-dark .v2-root [style*="color: #8a5a00"]{color:#ffc94d!important}
+body.wd-dark .v2-root [style*="color: #1d4f91"]{color:#8cc4ff!important}
+body.wd-dark .v2-root [style*="color: #1f7a4f"]{color:#5ef0a8!important}
+body.wd-dark .v2-root [style*="background: #ffffff"]{background:#111915!important}
+body.wd-dark .v2-root [style*="border: 1px solid #d5e4dc"]{border-color:#2a3a33!important}
+/* البطاقات الثلاث: الآن (أخضر)، التالي (كهرماني)، من بعده (أزرق) — توهج متنفس */
+body.wd-dark .v2-root [style*="background: #e3f6ec"]{background:linear-gradient(160deg,#0f3a27,#0a1f16)!important;border-color:#2ee68c!important;animation:wdGlowG 3s ease-in-out infinite}
+body.wd-dark .v2-root [style*="background: #fff4dc"]{background:linear-gradient(160deg,#3a2a06,#1c1404)!important;border-color:#ffc23d!important;animation:wdGlowA 3s ease-in-out infinite}
+body.wd-dark .v2-root [style*="background: #e8f1fb"]{background:linear-gradient(160deg,#0d2440,#08121f)!important;border-color:#4aa3ff!important;animation:wdGlowB 3s ease-in-out infinite}
+@keyframes wdGlowG{0%,100%{box-shadow:0 0 14px rgba(46,230,140,.25)}50%{box-shadow:0 0 34px rgba(46,230,140,.55)}}
+@keyframes wdGlowA{0%,100%{box-shadow:0 0 14px rgba(255,194,61,.2)}50%{box-shadow:0 0 30px rgba(255,194,61,.5)}}
+@keyframes wdGlowB{0%,100%{box-shadow:0 0 14px rgba(74,163,255,.2)}50%{box-shadow:0 0 30px rgba(74,163,255,.5)}}
+/* الساعة والشارات تتوهج بلون حالتها */
+body.wd-dark .v2-root .wd-clock{box-shadow:0 0 30px color-mix(in srgb,currentColor 35%,transparent)}
+body.wd-dark .v2-root .wd-prayer{box-shadow:0 0 22px color-mix(in srgb,currentColor 30%,transparent)}
+body.wd-dark .v2-root .wd-prayer-alert{background:linear-gradient(90deg,#0f6b45,#16a067,#0f6b45)!important;background-size:200% 100%!important;animation:wdPrayerIn .5s ease,wdSweep 2.4s linear infinite!important;box-shadow:0 0 40px rgba(46,230,140,.55)!important}
+@keyframes wdSweep{from{background-position:0 0}to{background-position:200% 0}}
+body.wd-dark .v2-root .wd-lost{box-shadow:0 0 36px rgba(255,77,61,.6)}
+/* مؤقتات الإجراءات */
+body.wd-dark .wd-timer{background:#0d1411!important;border-color:#22302a!important;color:#e6f5ee;box-shadow:0 0 30px rgba(0,0,0,.6)}
+body.wd-dark .wd-timer-title{color:#8fd9b5}
+body.wd-dark .wd-timer-num,body.wd-dark .wd-timer-name{color:#e6f5ee}
+body.wd-dark .wd-timer-unit{color:#9fb8ad}
+body.wd-dark .wd-timer-face{background:radial-gradient(closest-side,#0d1411 80%,transparent 81% 100%),conic-gradient(#2ee68c calc(var(--p) * 360deg),#1e2a25 0)!important;filter:drop-shadow(0 0 10px rgba(46,230,140,.35))}
+body.wd-dark .wd-timer-dial.is-last .wd-timer-face{background:radial-gradient(closest-side,#0d1411 80%,transparent 81% 100%),conic-gradient(#ffc23d calc(var(--p) * 360deg),#2a2410 0)!important;filter:drop-shadow(0 0 10px rgba(255,194,61,.4))}
+body.wd-dark .wd-timer-dial.is-last .wd-timer-num{color:#ffc23d}
+/* أزرار أسفل الشاشة */
+body.wd-dark .wd-back,body.wd-dark .wd-half-btn,body.wd-dark .wd-theme-btn{background:rgba(230,245,238,.1);color:#e6f5ee}
+body.wd-dark .wd-half-btn[aria-pressed="true"],body.wd-dark .wd-theme-btn[aria-pressed="true"]{background:#2ee68c;color:#04110a}
+@media (prefers-reduced-motion:reduce){body.wd-dark .v2-root *{animation:none!important}}
+@media (max-width:480px){.v2-root .v2g-four{grid-template-columns:minmax(0,1fr)!important}.v2-root .v2g-four>*{min-width:0}}
+@media (max-width:600px){.wd-half-btn{display:none!important}.wd-back{left:14px;transform:none}.wd-theme-btn,.wd-back{font-size:13px;padding:0 12px}}

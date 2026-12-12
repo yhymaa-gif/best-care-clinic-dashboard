@@ -222,3 +222,11 @@ test('شاشة العيادة: زر «نصف الشاشة» للتفعيل وا�
   assert.match(js,/Math\.min\(innerWidth \/ 1280,/);assert.match(js,/get\('layout'\) === 'half'/);
   assert.match(css,/body\.wd-half \.v2-root>div\{zoom:var\(--wd-zoom,1\)!important;width:1280px/);
 });
+
+test('شاشة العيادة: خلفية داكنة بزر تفعيل وإلغاء وألوان حالات متوهجة',async()=>{
+  const [html,js,css]=await Promise.all([read('waiting-display.html'),read('waiting-display.js'),read('waiting-display.css')]);
+  assert.match(html,/id="wdThemeBtn"[^>]*aria-pressed="false"/);
+  assert.match(js,/const themed = \(\) => dark \? darkify\(values\(\)\) : values\(\);/);
+  assert.match(js,/themeBtn\?\.addEventListener\('click', \(\) => \{ dark = !dark;/);
+  assert.match(css,/body\.wd-dark \.v2-root \[style\*="background: #e3f6ec"\]/);assert.match(css,/@keyframes wdGlowG/);
+});

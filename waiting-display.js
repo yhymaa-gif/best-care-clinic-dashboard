@@ -116,7 +116,33 @@
       footNote: (VERSION ? `v${VERSION} · ` : '') + (fs ? T('وضع العرض: الاسم الأول فقط، بلا أرقام ملفات أو جوالات', 'Display mode: first names only, no file numbers or phones') : T('يُعرض الاسم الأول فقط حفاظًا على الخصوصية', 'First names only, for privacy'))
     };
   }
-  const view = ENGINE.mount(root, TPL.display, values);
+  // الوضع الداكن لشاشة العرض: خلفية سوداء وألوان حالات مضيئة متوهجة (إعداد عرض محفوظ على الجهاز)
+  const THEME_KEY = 'bestcare_display_theme', themeBtn = document.getElementById('wdThemeBtn');
+  let dark = false; try { dark = localStorage.getItem(THEME_KEY) === 'dark'; } catch { dark = false; }
+  const qsTheme = new URLSearchParams(location.search).get('theme'); if (qsTheme === 'dark') dark = true; else if (qsTheme === 'light') dark = false;
+  const DARK = {
+    bg: { '#e3f6ec': '#0b2a1c', '#fff4dc': '#2a1e05', '#fff6e3': '#2a1e05', '#ffffff': '#111915', '#e9f7ef': '#0b2418', '#eef5fd': '#0b1828', '#fdeeea': '#2d0e0a', '#f4f7f6': '#151b18' },
+    fg: { '#173d30': '#e6f5ee', '#176344': '#5ef0a8', '#2d6b52': '#8fd9b5', '#8a5a00': '#ffc94d', '#b3261e': '#ff7a6b', '#1f8a5c': '#5ef0a8' },
+    line: { '#c4e8d3': '#1d5a3c', '#cfe0f5': '#1d3f66', '#cfe5d9': '#2a4a3b', '#d5e4dc': '#2a3a33', '#dde6e2': '#2a3330', '#f4cfc6': '#6a2a20', '#f3dca8': '#6a5014' },
+    ring: { '#1f9d63': '#2ee68c', '#2e7dd1': '#4aa3ff', '#d0583f': '#ff6a4d', '#e0a020': '#ffc23d', '#6f8a7e': '#9fb8ad', '#c0392b': '#ff4d3d', '#f2b33d': '#ffc94d' }
+  };
+  const kind = key => /bg$/i.test(key) ? 'bg' : /fg$/i.test(key) ? 'fg' : /^line$/i.test(key) ? 'line' : /(ring|tone)$/i.test(key) ? 'ring' : '';
+  const darkify = (value, key = '') => {
+    if (Array.isArray(value)) return value.map(v => darkify(v, key));
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, typeof v === 'function' ? v : darkify(v, k)]));
+    if (typeof value !== 'string' || !value.startsWith('#')) return value;
+    const map = DARK[kind(key)]; return (map && map[value.toLowerCase()]) || value;
+  };
+  const themed = () => dark ? darkify(values()) : values();
+  const view = ENGINE.mount(root, TPL.display, themed);
+  const applyTheme = () => {
+    document.body.classList.toggle('wd-dark', dark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#050806' : '#ffffff');
+    if (themeBtn) { const en = snapshot?.lang === 'en'; themeBtn.setAttribute('aria-pressed', String(dark)); themeBtn.textContent = dark ? (en ? '☀ Light background' : '☀ خلفية فاتحة') : (en ? '🌙 Dark background' : '🌙 خلفية داكنة'); }
+    view.update();
+  };
+  themeBtn?.addEventListener('click', () => { dark = !dark; try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch { /* للجلسة فقط */ } applyTheme(); });
+  applyTheme();
   // نصف الشاشة: التخطيط يُبنى على عرض مرجعي 1280 ثم يُصغَّر ليتسع كاملًا في النافذة الحالية (إعداد عرض محفوظ على الجهاز)
   const LAYOUT_KEY = 'bestcare_display_layout', halfBtn = document.getElementById('wdHalfBtn');
   let half = false; try { half = localStorage.getItem(LAYOUT_KEY) === 'half'; } catch { half = false; }
