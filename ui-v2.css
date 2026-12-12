@@ -135,3 +135,4 @@ body.ui-v2.v2-mobile-view .app{max-width:430px!important;margin-inline:auto!impo
   body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:2px!important;font-size:9.5px!important;border-radius:10px!important}
   body.ui-v2.v2-mobile-view .v2-root div:has(>.v2-pt){gap:6px!important}
   body.ui-v2.v2-mobile-view .v2-root .v2g-row{grid-template-columns:16px minmax(0,1fr) auto auto!important;gap:4px 6px!important}
+body.ui-v2 .v2-version{text-align:center;font-size:11px;color:#8aa197;padding:8px 0 calc(8px + env(safe-area-inset-bottom));direction:ltr;font-variant-numeric:tabular-nums}

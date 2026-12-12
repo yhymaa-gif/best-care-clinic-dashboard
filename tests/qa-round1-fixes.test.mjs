@@ -196,3 +196,21 @@ test('الإدارة: «صفحة الطبيب» تفتح شاشة طبيب ال�
   const js=await read('dashboard.js');
   assert.match(js,/if\(authUser\?\.role==='admin'\)\{event\.preventDefault\(\);location\.href=viewUrl\('clinic'\);return\}/);
 });
+
+test('جولة التحسين: رمز الدخول بالبريد فقط، شريط الانقطاع، تعديل أوقات الصلاة، شارة صلاة متحركة، ورقم النسخة',async()=>{
+  const [dash,ui,wd,src,css,pt]=await Promise.all([read('dashboard.js'),read('ui-v2.js'),read('waiting-display.js'),read('ui-v2-templates.js'),read('waiting-display.css'),read('prayer-times.js')]);
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  assert.match(dash,/body=\{username:String\(username\|\|''\)\.trim\(\),method:'email',email:value\}/);
+  assert.match(ui,/tab\('otp',L\('رمز تحقق بالبريد','Email code'\)\)/);assert.doesNotMatch(ui,/رمز تحقق للجوال/);
+  assert.match(T.display,/<sc-if value="\{\{ lostLink \}\}"/);assert.match(wd,/lostLink: Boolean\(stale\)/);
+  assert.match(wd,/if \(\+\+beat % 30 === 0\) channel\?\.postMessage\(\{ type: 'hello'/);
+  assert.match(T.display,/<button type="button" class="wd-prayer \{\{prayerCls\}\}" onClick="\{\{ adjustPrayer \}\}"/);
+  assert.match(wd,/P\.status\(d, 45, prayerAdjust\)/);assert.match(wd,/prayerCls: st\.current \? 'is-now'/);
+  assert.match(css,/@keyframes wdPrayerNow/);assert.match(css,/prefers-reduced-motion/);
+  assert.match(ui,/el\.id='v2Version'/);
+  globalThis.window={};await import('../prayer-times.js?adj');const P=globalThis.window.BestCarePrayer;
+  const base=P.times(new Date(2026,11,12)).asr;
+  assert.equal(P.status(new Date(base.getTime()+10000),45,{asr:2}).current,null);
+  assert.equal(P.status(new Date(base.getTime()+120000+10000),45,{asr:2}).current.key,'asr');
+  assert.match(pt,/Math\.max\(-30, Math\.min\(30/);
+});

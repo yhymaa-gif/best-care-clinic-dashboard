@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261211-ui-v2f';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2g';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5184,8 +5184,9 @@ window.BestCareBridge=Object.freeze({
   },
   /* الدخول برمز التحقق (جوال أو بريد) بالمسار القائم request-otp / verify-otp */
   async requestLoginCode(username,contact){
-    const value=String(contact||'').trim(),email=value.includes('@'),body={username:String(username||'').trim(),method:email?'email':'phone',[email?'email':'phone']:value};
-    if(!body.username||!value)return {ok:false,error:lang==='en'?'Enter the username and the phone or email.':'أدخل اسم المستخدم ورقم الجوال أو البريد.'};
+    // رمز التحقق يُرسل بالبريد الإلكتروني فقط (بلا رسائل SMS)
+    const value=String(contact||'').trim(),body={username:String(username||'').trim(),method:'email',email:value};
+    if(!body.username||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return {ok:false,error:lang==='en'?'Enter the username and the email registered on your account.':'أدخل اسم المستخدم والبريد الإلكتروني المسجّل في حسابك.'};
     try{const {data}=await authRequest('?action=request-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!data.ok)return {ok:false,error:localizeAuthError(data.error||'')};authChallenge=String(data.challengeId||'');return {ok:true,sent:Boolean(authChallenge)}}catch(error){return {ok:false,error:localizeAuthError(error.message||'')}}
   },
   async verifyLoginCode(code){

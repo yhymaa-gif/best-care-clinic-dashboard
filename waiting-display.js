@@ -21,6 +21,28 @@
   const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const toggleFs = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
+  // تعديل أوقات الصلاة بالدقائق على هذا الجهاز فقط (إعداد عرض، ليس بيانات مرضى)
+  const PRAYER_KEY = 'bestcare_prayer_adjust', PRAYER_ORDER = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  let prayerAdjust = {};
+  try { prayerAdjust = JSON.parse(localStorage.getItem(PRAYER_KEY) || '{}') || {}; } catch { prayerAdjust = {}; }
+  const adjustPrayer = () => {
+    const en = snapshot?.lang === 'en', current = PRAYER_ORDER.map(k => Number(prayerAdjust[k]) || 0).join(',');
+    const answer = window.prompt(en ? 'Adjust prayer times in minutes (Fajr,Dhuhr,Asr,Maghrib,Isha), e.g. 0,1,0,-1,0' : 'تعديل أوقات الصلاة بالدقائق (الفجر،الظهر،العصر،المغرب،العشاء) مثال: 0,1,0,-1,0', current);
+    if (answer === null) return;
+    const parts = answer.replace(/،/g, ',').split(',').map(v => Math.max(-30, Math.min(30, Math.round(Number(v.trim()) || 0))));
+    prayerAdjust = Object.fromEntries(PRAYER_ORDER.map((k, i) => [k, parts[i] || 0]));
+    try { localStorage.setItem(PRAYER_KEY, JSON.stringify(prayerAdjust)); } catch { /* يبقى التعديل لهذه الجلسة */ }
+    view.update();
+  };
+  // نغمة تنبيه هادئة عند دخول وقت الصلاة: تعمل بعد أول لمسة على الشاشة (سياسة المتصفح تمنع الصوت التلقائي)
+  let audio = null, chimedFor = '';
+  document.addEventListener('pointerdown', () => { try { audio = audio || new AudioContext(); audio.resume?.(); } catch { audio = null; } }, { passive: true });
+  const chime = () => {
+    if (!audio || audio.state !== 'running') return;
+    [660, 880, 990].forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.45; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.42); });
+  };
+  // رقم النسخة يظهر صغيرًا أسفل الشاشة لمعرفة هل الجهاز على آخر تحديث
+  const VERSION = (/[?&]v=([^&]+)/.exec(document.querySelector('script[src*="waiting-display.js"]')?.getAttribute('src') || '') || [])[1] || '';
   function values() {
     const en = snapshot?.lang === 'en', T = (ar, e) => en ? e : ar, d = new Date(), nowMs = Date.now(), fs = Boolean(document.fullscreenElement);
     document.documentElement.lang = en ? 'en' : 'ar'; document.documentElement.dir = en ? 'ltr' : 'rtl';
@@ -63,13 +85,14 @@
     // الصلاة القادمة وعدّادها، وتنبيه بارز لمدة 45 ثانية عند حلول وقتها (أوقات أبها محسوبة محليًا — prayer-times.js)
     const prayerState = () => {
       const P = window.BestCarePrayer; if (!P) return { prayerText: '', prayerNow: false, prayerAlert: '', prayerCls: '', prayerBg: '#ffffff', prayerFg: '#173d30', prayerRing: '#d5e4dc' };
-      const st = P.status(d, 45), soon = st.seconds <= 600;
+      const st = P.status(d, 45, prayerAdjust), soon = st.seconds <= 600;
+      const tag = st.current ? `${st.current.key}-${st.current.at.getTime()}` : ''; if (tag && tag !== chimedFor) { chimedFor = tag; chime(); }
       const hh = Math.floor(st.seconds / 3600), left = `${hh ? hh + ':' : ''}${pad(Math.floor(st.seconds % 3600 / 60))}:${pad(st.seconds % 60)}`;
       const at = st.next ? `${pad(st.next.at.getHours())}:${pad(st.next.at.getMinutes())}` : '';
       return {
-        prayerText: st.next ? T(`${st.label(st.next)} ${at} · بعد ${left}`, `${st.label(st.next, true)} ${at} · in ${left}`) : '',
+        prayerText: st.current ? T(`حان وقت صلاة ${st.label(st.current)}`, `Time for ${st.label(st.current, true)} prayer`) : st.next ? T(`${st.label(st.next)} ${at} · بعد ${left}`, `${st.label(st.next, true)} ${at} · in ${left}`) : '',
         prayerNow: Boolean(st.current), prayerAlert: st.current ? T(`🕌 حان الآن وقت صلاة ${st.label(st.current)}`, `🕌 It is now time for ${st.label(st.current, true)} prayer`) : '',
-        prayerCls: soon ? 'is-soon' : '', prayerBg: soon ? '#fff4dc' : '#ffffff', prayerFg: soon ? '#8a5a00' : '#173d30', prayerRing: soon ? '#e0a020' : '#cfe5d9'
+        adjustPrayer, prayerTip: T('اضغط لتعديل الأوقات بالدقائق لمطابقة التقويم الرسمي', 'Tap to adjust times in minutes to match the official calendar'), prayerCls: st.current ? 'is-now' : soon ? 'is-soon' : '', prayerBg: st.current ? '#176344' : soon ? '#fff4dc' : '#ffffff', prayerFg: st.current ? '#ffffff' : soon ? '#8a5a00' : '#173d30', prayerRing: st.current ? '#3fcf8e' : soon ? '#e0a020' : '#cfe5d9'
       };
     };
     const queue = [...upcoming.slice(2), ...done.slice(-4).reverse()].slice(0, 12).map(row);
@@ -89,7 +112,8 @@
       kpis: [{ label: T('في الانتظار', 'Waiting'), n: arrived.length, tone: '#1f9d63' }, { label: T('متأخر', 'Late'), n: items.filter(item => item.status === 'late').length, tone: '#d0583f' }, { label: T('مكتمل اليوم', 'Completed today'), n: done.length, tone: '#2e7dd1' }],
       ...clockState(),
       ...prayerState(),
-      footNote: fs ? T('وضع العرض: الاسم الأول فقط، بلا أرقام ملفات أو جوالات', 'Display mode: first names only, no file numbers or phones') : T('يُعرض الاسم الأول فقط حفاظًا على الخصوصية', 'First names only, for privacy')
+      lostLink: Boolean(stale), lostText: stale ? T(`⚠ انقطع الاتصال بلوحة العيادة منذ ${Math.floor((nowMs - lastAt) / 60000)} د — البيانات المعروضة قديمة. افتح لوحة العيادة على هذا الجهاز`, `⚠ Lost contact with the clinic dashboard ${Math.floor((nowMs - lastAt) / 60000)} min ago — data shown is outdated. Open the dashboard on this device`) : '',
+      footNote: (VERSION ? `v${VERSION} · ` : '') + (fs ? T('وضع العرض: الاسم الأول فقط، بلا أرقام ملفات أو جوالات', 'Display mode: first names only, no file numbers or phones') : T('يُعرض الاسم الأول فقط حفاظًا على الخصوصية', 'First names only, for privacy'))
     };
   }
   const view = ENGINE.mount(root, TPL.display, values);
@@ -103,5 +127,7 @@
   });
   channel?.postMessage({ type: 'hello', clinicId: clinic });
   document.addEventListener('fullscreenchange', () => view.update());
-  setInterval(() => view.update(), 1000);
+  // نبضة محلية كل 30 ثانية (داخل المتصفح فقط، بلا أي اتصال بالخادم) لتتأكد الشاشة أن لوحة العيادة ما زالت مفتوحة
+  let beat = 0;
+  setInterval(() => { view.update(); if (++beat % 30 === 0) channel?.postMessage({ type: 'hello', clinicId: clinic }); }, 1000);
 })();

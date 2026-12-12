@@ -15,14 +15,14 @@ doc.head.append(style);
   if(!gate||!user||!pass||!go||!TPL.login)return;
   const host=doc.createElement('div');host.id='v2Login';host.className='v2-root';gate.insertBefore(host,gate.firstChild);body.classList.add('v2-login');
   let mode='pw',otpStage='contact',otpNote='',otpBusy=false;
-  const contact=doc.createElement('input');contact.id='v2LoginContact';contact.type='text';contact.autocomplete='tel';contact.dir='ltr';contact.maxLength=80;
+  const contact=doc.createElement('input');contact.id='v2LoginContact';contact.type='email';contact.autocomplete='email';contact.inputMode='email';contact.dir='ltr';contact.maxLength=80;
   const code=doc.createElement('input');code.id='v2LoginCode';code.type='text';code.inputMode='numeric';code.autocomplete='one-time-code';code.dir='ltr';code.maxLength=4;
   const AR_ERRORS={'Invalid or expired code':'الرمز غير صحيح أو منتهي.','SMS provider is not configured':'خدمة الرسائل النصية غير مهيأة في الخادم — استخدم البريد أو كلمة المرور.','Email provider is not configured':'خدمة البريد غير مهيأة في الخادم — استخدم الجوال أو كلمة المرور.','Account unavailable':'الحساب غير متاح أو موقوف.'};
   const arError=text=>doc.documentElement.lang==='en'?text:(AR_ERRORS[text]||text);
   const otpSubmit=async()=>{
     if(otpBusy)return;otpBusy=true;loginView.update();
     const e=doc.documentElement.lang==='en';
-    if(otpStage==='contact'){const r=await B.requestLoginCode(user.value,contact.value);otpBusy=false;if(r.ok){otpStage='code';otpNote=e?'If the details match an account, a 4-digit code was sent.':'إن طابقت البيانات حسابًا فقد أُرسل رمز من 4 أرقام.';code.value=''}else otpNote='⚠ '+arError(r.error)}
+    if(otpStage==='contact'){const r=await B.requestLoginCode(user.value,contact.value);otpBusy=false;if(r.ok){otpStage='code';otpNote=e?'If the details match an account, a 4-digit code was emailed (check spam). Not received? Tap «Email code» to request again.':'إن طابقت البيانات حسابًا فقد أُرسل رمز من 4 أرقام إلى بريدك (راجع الرسائل غير المرغوبة). لم يصل؟ اضغط «رمز تحقق بالبريد» لطلبه مجددًا.';code.value=''}else otpNote='⚠ '+arError(r.error)}
     else{const r=await B.verifyLoginCode(code.value);otpBusy=false;if(!r.ok)otpNote='⚠ '+arError(r.error)}
     loginView.update();place();if(otpStage==='code')code.focus();
   };
@@ -33,8 +33,8 @@ doc.head.append(style);
     return {dir:e?'ltr':'rtl',langBtn:e?'العربية':'English',toggleLang:()=>doc.getElementById('langBtn')?.click(),
       brand:L('عيادات أفضل عناية الاستشارية للأسنان','Best Care Dental Clinics'),tagline:L('لوحة تشغيل العيادات — الدور، الخطط، والمتابعة في مكان واحد.','Clinic operations — queue, plans and follow-up in one place.'),
       today:`${DAYS[d.getDay()][k]} ${d.getDate()} ${MONTHS[d.getMonth()][k]} ${d.getFullYear()} · ${L('أبها','Abha')}`,secure:L('اتصال آمن · الجلسة تنتهي تلقائيًا عند عدم الاستخدام','Secure connection · the session ends when idle'),
-      welcome:L('تسجيل الدخول','Sign in'),modes:[tab('pw',L('كلمة المرور','Password')),tab('otp',L('رمز تحقق للجوال','Phone code'))],
-      userLabel:L('اسم المستخدم','Username'),passLabel:otp?(otpStage==='code'?L('رمز التحقق','Verification code'):L('الجوال أو البريد المسجّل','Registered phone or email')):L('كلمة المرور','Password'),
+      welcome:L('تسجيل الدخول','Sign in'),modes:[tab('pw',L('كلمة المرور','Password')),tab('otp',L('رمز تحقق بالبريد','Email code'))],
+      userLabel:L('اسم المستخدم','Username'),passLabel:otp?(otpStage==='code'?L('رمز التحقق','Verification code'):L('البريد الإلكتروني المسجّل','Registered email')):L('كلمة المرور','Password'),
       cta:otpBusy?L('جارٍ…','Working…'):otp?(otpStage==='code'?L('تحقق ودخول','Verify and sign in'):L('إرسال الرمز','Send code')):L('دخول','Sign in'),
       error:otp?otpNote:(error?.textContent||''),
       submit:()=>{if(mode==='otp'){otpSubmit();return}go.click()},
@@ -475,3 +475,7 @@ if(DoneLogic&&TPL.done){
   };
 }
 })();
+
+/* رقم النسخة أسفل الصفحة: يكشف الأجهزة العالقة على نسخة قديمة (يكفي مقارنته بين جهازين) */
+(()=>{try{const v=(/[?&]v=([^&]+)/.exec(document.querySelector('script[src*="dashboard.js"]')?.getAttribute('src')||'')||[])[1];if(!v||document.getElementById('v2Version'))return;
+const el=document.createElement('div');el.id='v2Version';el.className='v2-version';el.textContent='v'+v;el.setAttribute('aria-hidden','true');document.body.appendChild(el)}catch{}})();
