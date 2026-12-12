@@ -709,9 +709,11 @@
         const response=await fetch(ADMIN_APPROVAL_API,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),data=await response.json().catch(()=>({}));
         if(!response.ok){if(applyServerRejection(data))render();throw new Error(serverErrorText(data,'تعذر تنفيذ الإجراء','Action failed'))}
         state=normalizeState(data.plan);hydrateFields();render();
-        toast(action==='approve'?tr('اعتمدت الإدارة الخطة ✓','Approved by administration ✓'):tr('تم تأكيد موافقة المريض ✓','Patient consent confirmed ✓'),action==='approve'?tr('جارٍ تجهيز خيارات المشاركة مع المريض…','Preparing the sharing options for the patient…'):'');
-        // بعد الاعتماد مباشرة: خيارات المشاركة القائمة (PDF واتساب ورابط التوقيع الاختياري)
-        if(action==='approve')void sendWhatsAppPlan('pdf');
+        // بعد الاعتماد مباشرة: خيارات المشاركة القائمة (PDF واتساب ورابط التوقيع الاختياري)؛ إن نقصت بيانات المشاركة تُذكر بوضوح
+        const shareMissing=action==='approve'?approvalMissing():[];
+        toast(action==='approve'?tr('اعتمدت الإدارة الخطة ✓','Approved by administration ✓'):tr('تم تأكيد موافقة المريض ✓','Patient consent confirmed ✓'),action==='approve'?(shareMissing.length?tr(`قبل المشاركة مع المريض أكمل: ${shareMissing.join('، ')}`,`Before sharing with the patient, complete: ${shareMissing.join(', ')}`):tr('جارٍ تجهيز خيارات المشاركة مع المريض…','Preparing the sharing options for the patient…')):'');
+        if(action==='approve'&&shareMissing.length)renderProgress();
+        if(action==='approve'&&!shareMissing.length)void sendWhatsAppPlan('pdf');
       }catch(error){toast(tr('تعذر تنفيذ الإجراء','Action failed'),error.message)}
       finally{const again=$(action==='approve'?'adminApproveBtn':'adminConsentBtn');if(again){again.disabled=false;again.removeAttribute('aria-busy')}}
     }
