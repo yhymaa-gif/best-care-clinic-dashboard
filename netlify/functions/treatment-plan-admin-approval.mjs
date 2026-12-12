@@ -214,6 +214,9 @@ export default async request => {
   const plan = structuredClone(record.plan);
   let registryFields, evidence = null;
   if (action === 'approve') {
+    // A deleted source is never approved (checked first: Quick-Plan plans are approved on creation since the owner's final decision).
+    const sourceState = await readQuickPlanState(scope.clinicId, meta.sourceQuickPlanId);
+    if (sourceState === 'deleted') return fail(409, 'SOURCE_DELETED', 'The source Quick Plan was deleted; this costed plan cannot be approved', 'حُذفت الخطة السريعة المصدر؛ لا يمكن اعتماد هذه الخطة المسعّرة', { quickPlanStatus: sourceState });
     if (meta.adminApprovalStatus === 'approved') {
       // QA4 Q1c: repair a registry record that lost the approval (best effort; reply unchanged).
       await repairRegistryApproval(scope).catch(() => null);
@@ -223,8 +226,6 @@ export default async request => {
     }
     // Owner decision 2026-12-12: no dentist step (the nurse's submission counts as the dentist's approval).
     // A deleted source is never approved.
-    const quickPlanStatus = await readQuickPlanState(scope.clinicId, meta.sourceQuickPlanId);
-    if (quickPlanStatus === 'deleted') return fail(409, 'SOURCE_DELETED', 'The source Quick Plan was deleted; this costed plan cannot be approved', 'حُذفت الخطة السريعة المصدر؛ لا يمكن اعتماد هذه الخطة المسعّرة', { quickPlanStatus });
     Object.assign(plan.meta, { adminApprovalStatus: 'approved', adminApprovedAt: now, adminApprovedBy: actor, adminApprovedByUserId: actorId,
       adminApprovalRequestedAt: Number(meta.adminApprovalRequestedAt || 0) || Number(record.updatedAt || 0) || now });
     // A legacy plan without sourceType still carries its Quick Plan id; mark it so every guard recognises it.

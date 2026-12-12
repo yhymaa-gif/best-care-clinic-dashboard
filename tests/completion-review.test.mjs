@@ -9,7 +9,7 @@ const read = file => readFile(new URL(file, root), 'utf8');
 test('approving a completion shows a review screen before saving', async () => {
   const [script, css] = await Promise.all([read('dashboard.js'), read('dashboard.css')]);
   const body = script.slice(script.indexOf('async function confirmPatientCompletion('));
-  const review = body.indexOf('if(!await reviewCompletionChoices(');
+  const review = body.indexOf('const reviewed=await reviewCompletionChoices(');
   const save = body.indexOf('mutate(()=>{');
   assert.ok(review > 0 && review < save, 'review runs before any change is saved');
   assert.match(body, /p=patientById\(pendingCompletionId\);if\(!p\)return;/, 're-reads the patient after the review');
@@ -26,7 +26,7 @@ test('approving a completion shows a review screen before saving', async () => {
 test('review rows list exactly what was chosen', async () => {
   const script = await read('dashboard.js');
   const code = script.slice(script.indexOf('function completionReviewRows('), script.indexOf('function reviewCompletionChoices('));
-  const context = vm.createContext({ lang: 'ar' });
+  const context = vm.createContext({ lang: 'ar', VIEW_MODE: 'admin', authUser: null });
   vm.runInContext(code, context);
   const rows = context.completionReviewRows({
     paymentRequired: true, noPaymentRequired: false,
@@ -36,7 +36,7 @@ test('review rows list exactly what was chosen', async () => {
   assert.equal(rows[0].title, 'أمر دفع للإدارة (2 إجراء)');
   assert.deepEqual([...rows[0].items], ['إجراء أ ×2', 'إجراء ب — مجاني']);
   assert.equal(rows[0].note, 'الخصم: خصم 10%');
-  assert.deepEqual(JSON.parse(JSON.stringify(rows[0].procedures)), [{ name: 'إجراء أ', quantity: 2, free: false }, { name: 'إجراء ب', quantity: 1, free: true }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(rows[0].procedures.map(({ name, quantity, free }) => ({ name, quantity, free })))), [{ name: 'إجراء أ', quantity: 2, free: false }, { name: 'إجراء ب', quantity: 1, free: true }]);
   assert.deepEqual([...rows.map(row => row.title).slice(1)], ['تُنشأ خطة علاجية من أمر الدفع', 'فتح وصفة طبية']);
   const none = context.completionReviewRows({ paymentRequired: false, noPaymentRequired: false, selection: { items: [] }, planNeeded: true });
   assert.equal(none[0].tone, 'warning');

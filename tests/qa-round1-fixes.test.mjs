@@ -85,8 +85,8 @@ test('اتجاه القوالب يتبع اللغة: لا dir="rtl" ثابت إ�
 
 test('عامل الخدمة يخزّن كل صفحة بمسارها: صفحة الممرضة وشاشة العيادة لا تحلّان محل الرئيسية',async()=>{
   const sw=await read('service-worker.js');
-  const start=sw.indexOf("    const page=url.pathname.split('/').pop()||'';"),end=sw.indexOf("    event.respondWith(",start);
-  const pick=new Function('url',`${sw.slice(start,end)};return shellPage`);
+  const start=sw.indexOf('function shellPageFor('),end=sw.indexOf("self.addEventListener('fetch'",start);
+  const pick=new Function('url',`${sw.slice(start,end)};return shellPageFor(url.pathname)`);
   const at=path=>pick(new URL(path,'https://x.test'));
   assert.equal(at('/nurse.html?clinic=clinic-1'),'./nurse.html');
   assert.equal(at('/waiting-display.html'),'./waiting-display.html');
@@ -299,7 +299,7 @@ test('اكتمال العلاج (قرار المالك 2026-12-12): لا زر «
 test('مكتمل: «النافذة الكاملة» لا تُضيّع ما حُدد في رسم الأسنان، ويعود كما هو عند الرجوع للمخطط',async()=>{
   const ui=await read('ui-v2.js');
   assert.match(ui,/openText:\(\)=>\{if\(!current\)return;keepDone\(\);if\(doc\.getElementById\('paymentModal'\)\?\.classList\.contains\('open'\)\)\{close\(\);return\}if\(todayItems\(\)\.length\)\{send\(\);return\}/);
-  assert.match(ui,/if\(kept&&kept\.patientId===String\(patientId\)&&Date\.now\(\)-kept\.at<60\*60\*1000/);
+  assert.match(ui,/kept&&kept\.patientId===patientId&&Date\.now\(\)-kept\.at<60\*60\*1000/);
 });
 
 test('مكتمل: لا تظهر تبويبات «الممرضة/الطبيب» في شاشة المنجز وأمر الدفع',async()=>{
@@ -311,15 +311,16 @@ test('مكتمل: لا تظهر تبويبات «الممرضة/الطبيب» �
 
 test('مكتمل: عند غياب الخطة المسعّرة تُعرض آخر خطة سريعة للمريض (برقم الملف) لتظهر الأسنان المخططة تلقائيًا',async()=>{
   const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  assert.match(dash,/if\(!result\.plan&&result\.file\)\{/);
-  assert.match(dash,/same\(item\.patientMrn\)&&same\(item\.patientMrn\)===same\(result\.file\)/);
+  // donefix: خطط هذا الملف فقط (?mrn=) بالتوازي مع الطلبات الأخرى، ثم الخطة المسعّرة المرتبطة إن لم يجدها السجل
+  assert.match(dash,/request\(`\/api\/quick-treatment-plans\?\$\{new URLSearchParams\(\{clinic:ACTIVE_CLINIC_ID,mrn:fileKey\}\)\.toString\(\)\}`,\{\},12000\)/);
+  assert.match(dash,/same\(item\.patientMrn\)===fileKey/);
   assert.match(dash,/result\.plan=\{status:String\(plan\.status\|\|''\),planNo:'',source:'quick'/);
   assert.match(ui,/ctx\.plan\.source==='quick'\?L\(/);
 });
 
 test('مكتمل: الخطة السريعة تُطابق برقم الملف مطابقة تامة (A90002 و090002 و0 لا تطابق 90002)',async()=>{
   const dash=await read('dashboard.js');
-  assert.match(dash,/const same=v=>normalizedPlanFile\(toLatinDigits\(v\)\);/);
+  assert.match(dash,/const same=v=>normalizedPlanFile\(toLatinDigits\(v\)\),fileKey=same\(result\.file\);/);
   const fn=new Function(`${dash.slice(dash.indexOf('function toLatinDigits'),dash.indexOf('\n',dash.indexOf('function toLatinDigits')))}\n${dash.slice(dash.indexOf('function normalizedPlanFile'),dash.indexOf('function isZeroFileNumber'))}\nreturn v=>normalizedPlanFile(toLatinDigits(v));`)();
   const match=(a,b)=>Boolean(fn(a))&&fn(a)===fn(b);
   assert.equal(match('90002','90002'),true);assert.equal(match('٩٠٠٠٢','90002'),true);

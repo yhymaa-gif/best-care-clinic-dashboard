@@ -1,0 +1,91 @@
+/* تقدم الخطة العلاجية — مكوّن مشترك (صفحة مراجعة الخطط السريعة + لوحة شاشة الطبيب). طلب المالك 2026-12-12 */
+.pp-summary{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid #f0c48c;border-radius:16px;background:#fff8ec;color:#5a3a06}
+.pp-summary.is-complete{border-color:#9fd1b8;background:#eafaf1;color:#125c3b}
+.pp-ring{flex:0 0 64px;width:64px;height:64px}
+.pp-ring-track{fill:none;stroke:#f1dcc0;stroke-width:7}
+.pp-ring-value{fill:none;stroke:#d98a00;stroke-width:7;stroke-linecap:round;transition:stroke-dasharray .4s ease}
+.is-complete .pp-ring-track{stroke:#cdebdc}.is-complete .pp-ring-value,.pp-summary .pp-ring-value.done{stroke:#1f9d63}
+.pp-summary:not(.is-complete) .pp-ring-value{stroke:#1f9d63}
+.pp-ring text{font:800 14px system-ui,sans-serif;fill:currentColor}
+.pp-summary-text{display:grid;gap:3px;min-width:0;flex:1}
+.pp-summary-text strong{font-size:20px;font-weight:900;line-height:1.2}
+.pp-summary-text span{font-size:13px;font-weight:700}
+.pp-bar{height:10px;border-radius:999px;background:#f1dcc0;overflow:hidden}
+.is-complete .pp-bar{background:#cdebdc}
+.pp-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#1f9d63,#3fcf8e)}
+.pp-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0;padding:0;list-style:none;font-size:12px;font-weight:700;color:#40544a}
+.pp-legend li{display:inline-flex;align-items:center;gap:6px}
+.pp-legend small{font-weight:600;color:#55695f}
+.pp-legend i{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:6px;font-style:normal;font-size:11px;color:#fff;box-sizing:border-box}
+.pp-legend .k-done{background:#1f9d63}.pp-legend .k-partial{background:linear-gradient(90deg,#1f9d63 50%,#d98a00 50%)}
+.pp-legend .k-remaining{background:#fff4df;border:2px solid #d98a00}.pp-legend .k-possible{background:#fff8ea;border:2px dashed #b26a00}
+.pp-legend .k-none{background:#f4f7f5;border:1px solid #c9d6cf}
+.pp-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.pp-phase{padding:10px 12px;border:1px solid #e3ebe7;border-radius:14px;background:#fff}
+.pp-phase h4{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:14px;color:#173d30}
+.pp-phase h4 small{padding:2px 10px;border-radius:999px;background:#eef4f1;color:#40544a;font-size:12px}
+.pp-phase ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.pp-phase li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:36px;padding:4px 8px;border-radius:10px;font-size:13px;font-weight:700;color:#173d30;overflow-wrap:anywhere}
+.pp-phase li small{font-weight:600;color:#55695f}
+.pp-phase li.is-done{background:#eafaf1}.pp-phase li.is-done .pp-mark{color:#1f9d63}
+.pp-phase li.is-remaining{background:#fff8ec}.pp-phase li.is-remaining .pp-mark{color:#d98a00}
+.pp-phase li.is-possible{background:#fffdf6;border:1px dashed #d9b46a}.pp-phase li.is-possible .pp-mark{color:#9a5b00}
+.pp-date{font-size:12px;color:#125c3b;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pp-left{font-size:12px;color:#7a4b06;white-space:nowrap}
+.pp-empty,.pp-note{margin:0;padding:10px 12px;border-radius:12px;background:#f4f7f5;color:#40544a;font-weight:700}
+.pp-error{background:#fdecea;color:#8f2418}
+/* الرسم: قالب «مكتمل» نفسه + حالات التقدم */
+.pp-chart{font-family:'Best Care Arabic','IBM Plex Sans Arabic',Tahoma,sans-serif;color:#173d30}
+.pp-chart .pp-chart-card{background:#fff}
+.pp-chart .pp-jaw>button.tb{position:relative;min-height:44px;cursor:pointer}
+.pp-chart .pp-jaw>button.tb.alldone{outline:2.5px solid #1f9d63;outline-offset:-1px;border-radius:10px;background:#eafaf1!important}
+.pp-chart .pp-jaw>button.tb.pp-partial{outline:2.5px solid #d98a00;outline-offset:-1px;border-radius:10px;background:linear-gradient(180deg,#eafaf1 0 50%,#fff4df 50% 100%)!important}
+.pp-chart .pp-jaw>button.tb.pp-remaining{outline:2.5px solid #d98a00;outline-offset:-1px;border-radius:10px;background:#fff4df!important}
+.pp-chart .pp-jaw>button.tb.pp-possible{outline:2px dashed #b26a00;outline-offset:-2px;border-radius:10px;background:#fffdf6!important}
+.pp-chart .pp-jaw>button.tb.pp-none{opacity:.55}
+.pp-chart .pp-jaw>button.tb.pp-none .cr{--cf:#f7f4ec}
+.pp-chart .pp-pop{max-width:min(330px,82vw)}
+.pp-chart .pp-pop-chip{white-space:normal;line-height:1.35;padding-block:4px!important}
+@media(max-width:640px){
+  .pp-chart .pp-chart-card{padding:10px!important}
+  .pp-chart .pp-jaw{grid-template-columns:repeat(8,minmax(0,1fr))!important;row-gap:6px!important;column-gap:2px!important}
+  .pp-chart .pp-jaw>button{min-width:0;min-height:72px!important}
+  .pp-summary{padding:10px}
+  .pp-summary-text strong{font-size:18px}
+}
+@media(prefers-reduced-motion:reduce){.pp-bar i,.pp-ring-value{transition:none}}
+/* لوحة شاشة الطبيب */
+.pp-dialog{width:min(860px,calc(100% - 16px));max-height:calc(100dvh - 16px);padding:0;border:0;border-radius:22px;background:#fff;color:#173d30;box-shadow:0 30px 80px rgba(0,0,0,.35);overflow:auto;overscroll-behavior:contain}
+.pp-dialog::backdrop{background:rgba(15,42,33,.55)}
+.pp-sheet{display:grid;gap:12px;padding:16px;font-family:'Best Care Arabic','IBM Plex Sans Arabic',Tahoma,sans-serif}
+.pp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pp-head h2{margin:0;font-size:20px;color:#173d30}
+.pp-eyebrow{margin:0;font-size:12px;font-weight:800;color:#1d6b59}
+.pp-who{margin:2px 0 0;font-size:13px;font-weight:700;color:#55695f}
+.pp-close{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:1px solid #d5dfda;background:#fff;color:#173d30;font-size:18px;font-weight:700;cursor:pointer}
+.pp-body{display:grid;gap:12px;min-width:0}
+.pp-loading{margin:0;padding:24px 8px;text-align:center;font-weight:700;color:#1d4f91}
+.pp-none-state p{margin:0;padding:18px 12px;border-radius:14px;background:#f4f7f5;text-align:center;font-weight:700;color:#40544a}
+.pp-actions{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:10px 0 2px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 30%)}
+.pp-actions:empty{display:none}
+.pp-btn{flex:1 1 180px;min-height:48px;padding:0 16px;border-radius:12px;border:1px solid #176344;background:#fff;color:#176344;font:800 15px inherit;font-family:inherit;cursor:pointer}
+.pp-btn.primary{background:#176344;color:#fff}
+@media(max-width:640px){.pp-dialog{width:100%;max-width:100%;max-height:100dvh;height:100dvh;border-radius:0;margin:0}.pp-sheet{padding:12px}.pp-lists{grid-template-columns:minmax(0,1fr)}}
+/* الوضع الداكن: إطار اللوحة داكن، والرسم والبطاقات فاتحة كما في «مكتمل» (ألوان الإجراءات تبقى مقروءة) */
+html[data-theme="dark"] .pp-dialog{background:#13201c;color:#e6efec}
+html[data-theme="dark"] .pp-head h2{color:#e6efec}
+html[data-theme="dark"] .pp-who{color:#a9bdb3}
+html[data-theme="dark"] .pp-eyebrow{color:#7be0ae}
+html[data-theme="dark"] .pp-close{background:#1a2b26;color:#e6efec;border-color:#34483f}
+html[data-theme="dark"] .pp-actions{background:linear-gradient(180deg,rgba(19,32,28,0),#13201c 30%)}
+html[data-theme="dark"] .pp-btn{background:#1a2b26;color:#bfe7da;border-color:#3f7d5d}
+html[data-theme="dark"] .pp-btn.primary{background:#1f9d63;color:#04140d;border-color:#1f9d63}
+html[data-theme="dark"] .pp-dialog .pp-legend{color:#d5e3dc}
+html[data-theme="dark"] .pp-dialog .pp-legend small{color:#a9bdb3}
+html[data-theme="dark"] .pp-dialog .pp-none-state p,html[data-theme="dark"] .pp-dialog .pp-note{background:#1a2b26;color:#d5e3dc}
+html[data-theme="dark"] .pp-dialog .pp-error{background:#3a1a18;color:#ffc9c2}
+html[data-theme="dark"] .pp-dialog .pp-loading{color:#9cc3f5}
+html[data-theme="dark"] .pp-summary,html[data-theme="dark"] .pp-summary :is(strong,span,text){color:#5a3a06!important}
+html[data-theme="dark"] .pp-summary.is-complete,html[data-theme="dark"] .pp-summary.is-complete :is(strong,span){color:#125c3b!important}
+html[data-theme="dark"] :is(.pp-phase,.pp-chart) :is(h4,strong,li){color:#173d30}
+html[data-theme="dark"] .pp-phase li small,html[data-theme="dark"] .pp-phase h4 small{color:#40544a!important}

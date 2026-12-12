@@ -229,9 +229,9 @@
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
     @page{size:A4 portrait;margin:5mm}
     @media print{
-      html,body{background:#fff!important}.no-print,.topbar,.editor-panel,.workspace-hero,.toast-wrap,.phase-actions,.add-item,.row-action{display:none!important}
+      html,body{background:#fff!important}.no-print,.topbar,.editor-panel,.workspace-hero,.toast-wrap,.phase-actions,.add-item,.row-action,.missing-banner{display:none!important}
       *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-      html,body{width:210mm!important;min-height:0!important;height:auto!important;margin:0!important}.workspace{display:block;width:200mm;height:282mm;margin:0 auto}.paper-wrap{width:200mm;height:282mm;overflow:hidden}.paper{width:var(--print-layout-width,var(--print-fallback-width,200mm));min-height:0;max-height:none;margin:0;padding:2.5mm 6mm 7mm;box-shadow:none;overflow:visible;zoom:var(--print-fit-scale,var(--print-fallback-scale,1))}
+      html,body{width:210mm!important;min-height:0!important;height:auto!important;margin:0!important}.workspace{display:block;width:200mm;height:auto;margin:0 auto}.paper-wrap{width:200mm;height:auto;overflow:visible}body.one-page-print .workspace{height:282mm}body.one-page-print .paper-wrap{height:282mm;overflow:hidden}.paper{width:var(--print-layout-width,var(--print-fallback-width,200mm));min-height:0;max-height:none;margin:0;padding:2.5mm 6mm 7mm;box-shadow:none;overflow:visible;zoom:var(--print-fit-scale,var(--print-fallback-scale,1))}
       .paper::before{position:absolute}.paper>*{break-inside:auto}.phase-block,.signature-row,.financial-summary,.tooth-map,table tr,.validity-box{break-inside:avoid;page-break-inside:avoid}.phase-content{display:block!important}
       thead{display:table-header-group}tfoot{display:table-footer-group}.consent-list li{orphans:3;widows:3;break-inside:avoid}h2,h3{break-after:avoid}
       .document-footer{position:absolute;inset-inline:6mm;bottom:2mm}.edit-field,.line-input{background:transparent!important;border-color:transparent!important}
@@ -629,7 +629,8 @@
   </div>
 
 <script src="./treatment-plan-i18n.js?v=20261006-patient-id-print"></script>
-<script src="./costed-approval-rule.js?v=20261212-simple-approval"></script>
-<script src="./treatment-plan.js?v=20261212-simple-approval"></script>
+<script src="./costed-approval-rule.js?v=20261212-donefix"></script>
+<script src="./treatment-plan.js?v=20261212-progress"></script>
+<script src="./back-link.js?v=20261212a"></script>
 </body>
 </html>

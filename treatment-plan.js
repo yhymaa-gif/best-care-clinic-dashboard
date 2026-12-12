@@ -168,6 +168,16 @@
       if(preparedShareCommunicationRecorded)return;
       preparedShareCommunicationRecorded=true;
       recordPlanWhatsappCommunication();
+      markSharedWithPatient();
+    }
+    /* قرار المالك 2026-12-12: أول طباعة PDF أو مشاركة (واتساب/رابط التوقيع) تُسجَّل مرة واحدة في الخطة (مسار الحفظ القائم نفسه
+       بالمراجعة revision/expectedRevision) وتُنسخ لسجل الخطط فيقرأها صف المريض بلا طلبات جديدة ← تختفي «📤 بانتظار الإرسال للمريض». */
+    let sharedMarkPromise=null;
+    function markSharedWithPatient(){
+      if(!state?.meta||Number(state.meta.sharedWithPatientAt||0)>0||sharedMarkPromise)return sharedMarkPromise||Promise.resolve(true);
+      state.meta.sharedWithPatientAt=Date.now();
+      sharedMarkPromise=(async()=>{try{const saved=await savePlan(true);if(!saved){state.meta.sharedWithPatientAt=0;return false}await syncPlanRegistry(state.meta.status);return true}catch{state.meta.sharedWithPatientAt=0;return false}finally{sharedMarkPromise=null}})();
+      return sharedMarkPromise;
     }
     async function refreshAfterRemoteConsent(){
       const remote=await loadRemote();
@@ -230,6 +240,7 @@
             if(response.ok&&data.url){
               const consentUrl=new URL(String(data.url),location.href);consentUrl.searchParams.set('planLang',uiLang);preparedConsentUrl=consentUrl.toString();preparedConsentId=String(data.consentId||'');
               startConsentPolling();
+              void markSharedWithPatient();
               return preparedConsentUrl;
             }
             lastError=consentLinkRequestError(response,data);
@@ -674,13 +685,12 @@
       box.classList.toggle('is-deleted',gate.deleted);box.classList.toggle('is-admin-approved',adminDone&&!gate.deleted);
       if(!gate.tracked||meta.status==='cancelled'){box.hidden=true;box.innerHTML='';return}
       const admin=workflowRole()==='admin'&&currentUser?.role==='admin';
-      const title=gate.deleted?tr('حُذفت الخطة السريعة المصدر','The source quick plan was deleted'):adminDone?tr(`✓ معتمدة من الإدارة${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`,`✓ Approved by administration${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`):tr('بانتظار اعتماد الإدارة','Awaiting administration approval');
-      const hint=gate.deleted?gate.reason:adminDone?(consentDone?tr('موافقة المريض مؤكدة.','Patient consent confirmed.'):tr('شارك الخطة مع المريض. توقيعه اختياري.','Share the plan with the patient. Their signature is optional.')):admin?tr('راجع الأسعار ثم اعتمدها وشاركها مع المريض.','Review the prices, then approve and share with the patient.'):tr('تعتمدها الإدارة ثم تشاركها مع المريض.','Administration approves it and shares it with the patient.');
+      // التعديل النهائي للمالك 2026-12-12: إرسال مساعدة الطبيب = معتمدة للتسعير؛ لا زر اعتماد ولا «تأكيد موافقة حضورية» في المسار الأساسي — مشاركة فقط
+      const title=gate.deleted?tr('حُذفت الخطة السريعة المصدر','The source quick plan was deleted'):adminDone?tr('✓ معتمدة للتسعير — أرسلتها مساعدة الطبيب','✓ Approved for pricing — sent by the dental assistant'):tr('خطة من خطة سريعة','Plan from a quick plan');
+      const hint=gate.deleted?gate.reason:consentDone?tr('موافقة المريض مؤكدة.','Patient consent confirmed.'):tr('شارك الخطة مع المريض. توقيعه اختياري.','Share the plan with the patient. Their signature is optional.');
       let actions='';
-      if(admin&&!gate.deleted){
-        actions=adminDone
-          ?`<div class="approval-actions"><button type="button" id="adminShareWhatsappBtn">${tr('مشاركة PDF عبر واتساب','Share PDF via WhatsApp')}</button><button type="button" id="adminSharePdfBtn" class="secondary">${tr('طباعة / حفظ PDF','Print / save PDF')}</button>${consentDone?'':`<button type="button" id="adminConsentBtn" class="secondary">${tr('تأكيد موافقة حضورية (اختياري)','Confirm in-person consent (optional)')}</button>`}</div>`
-          :`<div class="approval-actions"><button type="button" id="adminApproveBtn">${tr('اعتماد ومشاركة مع المريض','Approve and share with patient')}</button></div>`;
+      if(admin&&!gate.deleted&&adminDone){
+        actions=`<div class="approval-actions"><button type="button" id="adminShareWhatsappBtn">${tr('مشاركة مع المريض (واتساب PDF)','Share with patient (WhatsApp PDF)')}</button><button type="button" id="adminSharePdfBtn" class="secondary">${tr('طباعة / حفظ PDF','Print / save PDF')}</button></div>`;
       }
       box.innerHTML=`<strong>${escapeHtml(title)}</strong><small id="adminApprovalReason" class="approval-reason">${escapeHtml(hint)}</small>${actions}`;
       box.hidden=false;
@@ -968,6 +978,7 @@
             photoConsentRecorded:state.consent?.photoConsentRecorded===true||(Number(state.consent?.termsVersion||0)>=2&&Number(state.meta.patientAcceptedAt||0)>0),
             consentTermsVersion:Number(state.consent?.termsVersion||0),
             lastPrintedAt:state.meta.lastPrintedAt||0,
+            sharedWithPatientAt:state.meta.sharedWithPatientAt||0,
             cancelledAt:state.meta.cancelledAt||0,
             cancelledBy:state.meta.cancelledBy||'',
             cancellationReason:state.meta.cancellationReason||''
@@ -1488,8 +1499,19 @@
       document.documentElement.dataset.printRenderedHeight=String(Math.round(height));
       return best;
     }
+    /* بلاغ المالك 2026-12-12 «عند طبع الخطة لا تظهر في PDF»: الخطة المولّدة من الخطة السريعة «معتمدة للتسعير» (adminApprovalStatus=approved)
+       وحالتها draft، فكان زر الطباعة يرفض برسالة ولا يخرج PDF، وCtrl+P يقص الورقة عند 282مم. الآن: المعتمدة للتسعير تُطبع كالمعتمدة،
+       وغير المكتملة/غير المعتمدة تُطبع «مسودة للاطلاع» (علامة مائية، بلا إقرار وتوقيع) بدل الرفض، وCtrl+P يمر بالتهيئة نفسها. */
+    const printApproved=()=>['approved','approved_signed'].includes(state.meta.status)||String(state.meta.adminApprovalStatus||'')==='approved';
+    function printDraft(reason=''){
+      window.__draftPreviewWasOpen=document.body.classList.contains('preview-mode');
+      collectHeaderFields();document.body.classList.add('preview-mode','one-page-print','draft-pdf');renderDocMeta();renderPhases();
+      if(reason)toast(tr('طباعة مسودة للاطلاع','Printing a review draft'),reason);
+      (document.fonts?.ready||Promise.resolve()).then(()=>setTimeout(()=>window.print(),80));
+    }
     async function printPlan(){
-      if(!['approved','approved_signed'].includes(state.meta.status)){
+      if(!printApproved()&&['draft','submitted'].includes(state.meta.status)){printDraft(tr('النسخة النهائية تُطبع بعد الاعتماد؛ هذه مسودة للاطلاع.','The final copy prints after approval; this is a review draft.'));return}
+      if(!printApproved()){
         const guidance={
           draft:workflowRole()==='clinic'?'احفظ المسودة، أو افتحها من الإدارة لإكمالها ومشاركتها.':'اضغط زر واتساب لحفظ الخطة وتجهيز رابط توقيع المريض مباشرة.',
           submitted:workflowRole()==='admin'?'اضغط «مشاركة الخطة ثم رابط التوقيع» لإرسال نسخة المراجعة للمريض.':'الخطة لدى الإدارة بانتظار مشاركتها وتوقيع المريض.',
@@ -1501,8 +1523,9 @@
         $('workflowTrack').scrollIntoView({behavior:'smooth',block:'start'});
         return;
       }
-      if(!validateBeforePrint())return;
-      state.meta.lastPrintedAt=Date.now();
+      collectHeaderFields();const missingForPrint=missingFields();
+      if(missingForPrint.length){renderProgress();void markSharedWithPatient();printDraft(tr(`تبقى: ${missingForPrint.join('، ')} — طُبعت مسودة للاطلاع.`,`Remaining: ${missingForPrint.join(', ')} — printed as a review draft.`));return}
+      state.meta.lastPrintedAt=Date.now();if(!Number(state.meta.sharedWithPatientAt||0))state.meta.sharedWithPatientAt=state.meta.lastPrintedAt;
       $('printedAtText').textContent=formatDateTime(new Date(state.meta.lastPrintedAt));
       renderDocMeta();
       collectHeaderFields();document.body.classList.add('preview-mode','one-page-print');
@@ -1591,11 +1614,14 @@
       $('phasesContainer').addEventListener('input',event=>{if(event.target.dataset.phaseTitle!==undefined){state.phases[Number(event.target.dataset.phaseTitle)].title=event.target.value;markDirty()}});
       $('digitalSignToggle').addEventListener('change',()=>{$('signatureCanvasWrap').classList.toggle('active',$('digitalSignToggle').checked);$('paperSignatureLine').style.display=$('digitalSignToggle').checked?'none':'block'});
       $('importJsonBtn').addEventListener('click',()=>{try{state=normalizeState(JSON.parse($('jsonInput').value));hydrateFields();render();markDirty();toast('تم تحليل البيانات')}catch{toast('تعذر تحليل JSON','تأكد من صحة التنسيق.')}});
-      window.addEventListener('beforeprint',fitPlanToA4);
+      // Ctrl+P / طباعة المتصفح: نفس تهيئة زر الطباعة (صفحة A4 واحدة بالمقاس المناسب) بدل قص الورقة
+      window.addEventListener('beforeprint',()=>{if(!document.body.classList.contains('one-page-print')){window.__draftPreviewWasOpen=document.body.classList.contains('preview-mode');window.__browserPrint=true;collectHeaderFields();document.body.classList.add('preview-mode','one-page-print');if(!printApproved()||missingFields().length)document.body.classList.add('draft-pdf');renderDocMeta();renderPhases()}fitPlanToA4()});
       const printMedia=window.matchMedia?.('print');
       printMedia?.addEventListener?.('change',event=>{if(event.matches)fitPlanToA4()});
       window.addEventListener('afterprint',()=>{
         document.body.classList.remove('one-page-print','print-dense','print-ultra');
+        if(window.__browserPrint&&!document.body.classList.contains('draft-pdf')&&!window.__draftPreviewWasOpen)document.body.classList.remove('preview-mode');
+        window.__browserPrint=false;
         document.body.style.removeProperty('--print-fit-scale');
         document.body.style.removeProperty('--print-layout-width');
         if(document.body.classList.contains('draft-pdf')){
@@ -1625,7 +1651,7 @@
         applyPaymentSourceToNewPlan();
       }else if(remoteResult?.carriedForward&&!local){
         const previousPlanNo=state.meta.planNo||'';
-        state.meta={...state.meta,planNo:nextPlanNo(),issuedAt:new Date().toISOString(),status:'draft',revision:1,relation:'addendum',parentPlanNo:previousPlanNo,doctorApprovedAt:0,doctorApprovedBy:'',administrationPreparedAt:0,administrationPreparedBy:'',submittedAt:0,patientAcceptedAt:0,patientAcceptedBy:'',approvedAt:0,approvedBy:'',consentMethod:'',consentEvidenceId:'',consentVerifiedAt:0,consentVerifiedBy:'',consentVerificationNote:'',consentPlanRevision:0,consentVersion:0,lastPrintedAt:0,rejectedAt:0,rejectedBy:'',rejectionReason:'',cancelledAt:0,cancelledBy:'',cancellationReason:''};
+        state.meta={...state.meta,planNo:nextPlanNo(),issuedAt:new Date().toISOString(),status:'draft',revision:1,relation:'addendum',parentPlanNo:previousPlanNo,doctorApprovedAt:0,doctorApprovedBy:'',administrationPreparedAt:0,administrationPreparedBy:'',submittedAt:0,patientAcceptedAt:0,patientAcceptedBy:'',approvedAt:0,approvedBy:'',consentMethod:'',consentEvidenceId:'',consentVerifiedAt:0,consentVerifiedBy:'',consentVerificationNote:'',consentPlanRevision:0,consentVersion:0,lastPrintedAt:0,sharedWithPatientAt:0,rejectedAt:0,rejectedBy:'',rejectionReason:'',cancelledAt:0,cancelledBy:'',cancellationReason:''};
         state.consent={photoConsent:true,photoConsentRecorded:false,photoConsentDefaultVersion:2,photoConsentAcceptedAt:0,termsVersion:0};
         state.signatures={patientSignature:'',signerName:'',guardianRelation:'',doctorName:'',doctorSignedAt:'',witnessName:'',witnessSignedAt:''};
         if(source.file)state.patient.fileNo=source.file;

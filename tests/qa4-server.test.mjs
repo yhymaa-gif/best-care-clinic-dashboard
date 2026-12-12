@@ -54,7 +54,7 @@ test('Q1a: registry PUT ignores server-owned approval fields from the client and
   const plan = await submitAndApprove();
   const cost = plan.costPlan;
   const before = await registryRecord(cost.planNo);
-  assert.equal(before.adminApprovalStatus, 'pending');
+  assert.equal(before.adminApprovalStatus, 'approved', 'owner final 2026-12-12: approved by the submission');
   const forged = Object.fromEntries(SERVER_OWNED.map(field => [field, /At$/.test(field) ? 123 : field === 'sourceDeleted' ? true : field === 'adminApprovalStatus' ? 'approved' : 'forged']));
   const put = await call(registryFn, 'admin', 'PUT', '/api/treatment-plan-registry?clinic=clinic-1', {
     patient: { fileNo: PATIENTS[0], fullName: 'مريض تجريبي' }, status: 'draft', planNo: cost.planNo, sourceType: 'quick_plan',
@@ -79,7 +79,7 @@ test('Q1c: approve on an already approved plan rewrites the approval into a stal
   const meta = versionRecord(cost.planNo).plan.meta;
   assert.equal(record.adminApprovalStatus, 'approved');
   assert.equal(record.adminApprovedAt, meta.adminApprovedAt);
-  assert.equal(record.adminApprovedBy, USERS.admin.displayName);
+  assert.match(record.adminApprovedBy, /مساعدة الطبيب/);
 });
 
 test('Q1d: confirm_consent rewrites the approval fields into the registry so the plan leaves the queue', async () => {
@@ -94,11 +94,10 @@ test('Q1d: confirm_consent rewrites the approval fields into the registry so the
   assert.equal([...list.pending, ...list.awaitingDoctor].filter(entry => entry.planNo === cost.planNo).length, 0, 'not stuck in the queue');
 });
 
-test('Q1e: GET list heals a pending registry record from the plan copy (one read per pending record)', async () => {
+test('Q1e (final 2026-12-12): GET list queues nothing and reads no plan copy, even for a registry record left at pending', async () => {
   await seed();
   const plan = await submitAndApprove();
   const cost = plan.costPlan;
-  assert.equal((await approveCost(cost)).status, 200);
   await corruptRegistryToPending(cost.planNo);
   const plans = getStore({ name: 'clinic-treatment-plans' });
   const originalGet = plans.get;
@@ -106,19 +105,9 @@ test('Q1e: GET list heals a pending registry record from the plan copy (one read
   plans.get = async (key, ...rest) => { if (key.includes('/versions/')) versionReads += 1; return originalGet.call(plans, key, ...rest); };
   let list;
   try { list = (await adminList()).data; } finally { plans.get = originalGet; }
-  assert.ok(versionReads <= 2, `one check read, plus one re-read only while repairing (${versionReads})`);
-  // Owner decision 2026-12-12: an approved plan leaves the queue (consent is optional); the healed copy says approved.
-  assert.equal(list.pending.find(candidate => candidate.planNo === cost.planNo), undefined, 'the reply uses the plan copy: approved, not listed');
+  assert.equal(versionReads, 0, 'no heal read: a Quick-Plan costed plan is never pending');
+  assert.equal(list.pending.length, 0);
   assert.equal(list.counts.awaitingAdministration, 0);
-  assert.equal((await registryRecord(cost.planNo)).adminApprovalStatus, 'approved', 'the registry is corrected');
-  // Steady state: the healed (approved) record needs no plan read; a genuinely pending record needs exactly one.
-  const other = await submitAndApprove({ mrn: PATIENTS[1] });
-  versionReads = 0;
-  plans.get = async (key, ...rest) => { if (key.includes('/versions/')) versionReads += 1; return originalGet.call(plans, key, ...rest); };
-  let again;
-  try { again = (await adminList()).data; } finally { plans.get = originalGet; }
-  assert.equal(versionReads, 1, 'exactly one plan read per pending record, none for the healed one');
-  assert.equal(again.pending.find(entry => entry.planNo === other.costPlan.planNo)?.adminApprovalStatus, 'pending', 'a real pending record stays pending');
 });
 
 // ---------- Q2 ----------

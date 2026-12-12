@@ -234,6 +234,8 @@ function buildRegistryPut({ body, user, clinicId, status, keys, current }) {
     photoConsentRecorded: body?.photoConsentRecorded === true || previous.photoConsentRecorded === true,
     consentTermsVersion: Math.max(0, Number(body?.consentTermsVersion ?? previous.consentTermsVersion ?? 0)),
     lastPrintedAt: Math.max(0, Number(body?.lastPrintedAt ?? previous.lastPrintedAt ?? 0)),
+    // لا يعود للصفر بعد تسجيله (أول إرسال للمريض)
+    sharedWithPatientAt: Math.max(0, Number(previous.sharedWithPatientAt || 0), Number(body?.sharedWithPatientAt || 0)),
     createdAt: Number(previous.createdAt || now),
     updatedAt: now,
     updatedBy: cleanText(user.displayName || user.username, 120),

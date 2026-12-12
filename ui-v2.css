@@ -263,3 +263,36 @@ html[data-theme="dark"] .done-ask-panel{background:#14271f;color:#e3f3ea;border-
 html[data-theme="dark"] .done-ask-panel small{color:#bfe9d1}
 html[data-theme="dark"] .done-ask-actions button{background:#0f1f18;color:#bfe9d1;border-color:#3f7d5d}
 html[data-theme="dark"] .done-ask-actions button.primary{background:#2c8a5f;color:#fff}
+/* donefix: سطر حالة «مكتمل» — «من الخطة»، التحميل، والخطأ مع «إعادة المحاولة» (بلا تمرير أفقي، أهداف 44px، فاتح/داكن) */
+body.ui-v2 #v2Done .v2-done-status{max-width:820px;margin:0 auto 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-radius:16px;background:#eef7f2;border:1px solid #b9dccb;color:#173d30;font-weight:700;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+body.ui-v2 #v2Done .v2-done-status[hidden]{display:none}
+body.ui-v2 #v2Done .v2-done-fromplan small{font-weight:600;color:#55695f}
+body.ui-v2 #v2Done .v2-done-loading{color:#1d4f91}
+body.ui-v2 #v2Done .v2-done-error{color:#8f2418}
+body.ui-v2 #v2Done .v2-done-retry{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #176344;background:#176344;color:#ffffff;font-weight:700}
+@media(max-width:640px){body.ui-v2 #v2Done .v2-done-status{margin:0;border-radius:0}}
+html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-status{background:#17241f;border-color:#34483f;color:#e5efe9}
+html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-fromplan small{color:#a9bdb3}
+html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-loading{color:#9cc3f5}
+html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-error{color:#f4a59a}
+/* donefix: سعر قابل للتعديل في مراجعة أمر الدفع (طلب المالك 2026-12-12 — رفع الخط الأحمر 7 لهذا النطاق) */
+.completion-review-price{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
+.completion-review-price input{width:110px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #9fb8ad;font-size:16px;text-align:end}
+.completion-review-price input[aria-invalid="true"]{border-color:#b3261e;outline:2px solid #f2b8b5}
+.completion-review-fromplan{font-size:12px;font-weight:700;color:#125c3b;background:#e8f6ee;border-radius:8px;padding:2px 8px}
+.completion-review-edited{font-size:12px;font-weight:700;color:#7a4b06;background:#fff4df;border-radius:8px;padding:2px 8px}
+.completion-review-total{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-weight:800}
+.completion-review-price-error{color:#b3261e;font-weight:700}
+html[data-theme="dark"] .completion-review-fromplan{background:#14271f;color:#bfe9d1}
+html[data-theme="dark"] .completion-review-edited{background:#2a2414;color:#f6d79a}
+html[data-theme="dark"] .completion-review-price-error{color:#f4a59a}
+.completion-review-price-error[hidden],.completion-review-edited[hidden]{display:none!important}
+/* طلب المالك 2026-12-12: نموذج المعمل كان يُقص أسفله (overflow:hidden) — يتمرر داخل حدود الشاشة */
+#labCaseModal .modal-card.lab-case-modal-card{overflow-y:auto!important;max-height:min(92vh,calc(100dvh - 24px))!important;overscroll-behavior:contain}
+/* بلاغ المالك 2026-12-12 «شاشة المعمل لا يوجد بها زر تأكيد وإرسال»: الزر موجود لكنه أسفل البطاقة القابلة للتمرير (خارج الإطار على 390).
+   شريط الأزرار ثابت أسفل النافذة دائمًا (sticky) — 390 و1280 والوضع الحديث للإدارة */
+#labCaseModal .modal-card.lab-case-modal-card>.lab-case-actions{position:sticky;bottom:calc(-1 * var(--lab-card-pad,0px));z-index:5;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:inherit;background-color:#ffffff;border-top:1px solid #e3ebe7;box-shadow:0 -10px 18px -8px rgba(23,61,48,.18)}
+#labCaseModal .lab-case-actions button{min-height:44px;padding:0 14px}
+#labCaseModal .lab-case-actions #saveLabCaseBtn{flex:1 1 180px;font-weight:900}
+@media(max-width:520px){#labCaseModal .lab-case-actions button{flex:1 1 40%}#labCaseModal .lab-case-actions .lab-case-open-page{flex-basis:100%}}
+html[data-theme="dark"] #labCaseModal .modal-card.lab-case-modal-card>.lab-case-actions{background-color:var(--panel,#13201c);border-top-color:#34483f}

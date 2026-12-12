@@ -113,7 +113,7 @@ test('QA2-7: لا عربية ثابتة في الوضع الإنجليزي (نا
   assert.match(ui,/popDir:en\(\)\?'ltr':'rtl',closeAria:L\('إغلاق','Close'\)/);
   assert.match(ui,/items\.map\(item=>B\.procedureName\?B\.procedureName\(item\.name,item\.code\):item\.name\)/);
   const code=between(dash,'function completionReviewRows(','function reviewCompletionChoices(');
-  const ctx=vm.createContext({lang:'en',procedureDisplayName:(name,code)=>({'root-canal':'Root canal treatment'}[code]||name)});
+  const ctx=vm.createContext({lang:'en',VIEW_MODE:'clinic',authUser:null,procedureDisplayName:(name,code)=>({'root-canal':'Root canal treatment'}[code]||name)});
   vm.runInContext(code,ctx);
   const rows=ctx.completionReviewRows({paymentRequired:true,selection:{items:[{code:'root-canal',name:'علاج عصب',quantity:2}]}});
   assert.deepEqual([...rows[0].items],['Root canal treatment ×2']);
@@ -171,19 +171,21 @@ test('QA2 ميزة (مبسّطة 2026-12-12): الخطة المسعّرة من �
   const code=between(dash,'function costedPlanPendingApproval(record){','function costedPlanRecordFor(');
   const ctx=vm.createContext({String,Number,Boolean,Object,RegExp});vm.runInContext(rule,ctx);vm.runInContext(code,ctx);
   const pending=ctx.costedPlanPendingApproval;
-  assert.equal(pending({sourceType:'quick_plan',status:'draft'}),true,'legacy without the field = pending');
-  assert.equal(pending({sourceType:'quick_plan',status:'approved_signed'}),false,'legacy already signed by the old flow');
+  // التعديل النهائي للمالك 2026-12-12: إرسال مساعدة الطبيب = اعتماد للتسعير؛ لا خطة من خطة سريعة «بانتظار» (ومنها القديمة المعلّقة)
+  assert.equal(pending({sourceType:'quick_plan',status:'draft'}),false,'legacy without the field = approved by the submission');
+  assert.equal(pending({sourceType:'quick_plan',status:'approved_signed'}),false);
   assert.equal(pending({sourceType:'quick_plan',status:'cancelled'}),false);
   assert.equal(pending({sourceType:'payment_order',status:'draft'}),false,'only plans created from quick plans');
   assert.equal(pending(null),false);
-  // قرار المالك: اعتماد الإدارة وحده يُخرجها من الانتظار؛ موافقة المريض اختيارية
   assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'approved'}),false);
-  assert.equal(pending({sourceType:'quick_plan',status:'submitted',adminApprovalStatus:'approved'}),false);
-  assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending'}),true);
-  assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending',sourceQuickPlanStatus:'pending_review'}),true,'no dentist step: pending_review is approvable');
+  assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending'}),false,'a legacy pending plan counts as approved');
+  assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending',sourceQuickPlanStatus:'pending_review'}),false);
   assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending',sourceDeleted:true}),false);
   const signed={sourceType:'quick_plan',status:'approved_signed',consentMethod:'admin_verified',consentEvidenceId:'ev-1',patientAcceptedAt:5};
-  assert.equal(pending({...signed,adminApprovalStatus:'pending'}),true,'consent alone is not enough');
+  assert.equal(pending({...signed,adminApprovalStatus:'pending'}),false);
+  // خطة ليست من خطة سريعة لا تتغير قاعدتها
+  assert.equal(ctx.BestCareCostedApproval.adminApproved({sourceType:'payment_order',status:'draft',adminApprovalStatus:'pending'}),false);
+  assert.equal(ctx.BestCareCostedApproval.consentBlocked({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending'}),false,'consent is not blocked by a missing administration step');
   // الخادم يستخدم الملف نفسه: needsAdministration تطابق الواجهة على المصفوفة كلها
   const server=await import('../netlify/functions/treatment-plan-admin-approval.mjs');
   for(const r of [{sourceType:'quick_plan',status:'draft'},{...signed,adminApprovalStatus:'approved'},{...signed,adminApprovalStatus:'pending'},{sourceType:'quick_plan',status:'submitted',adminApprovalStatus:'approved'},{sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending',sourceQuickPlanStatus:'pending_review'},{sourceType:'quick_plan',status:'cancelled',adminApprovalStatus:'pending'},{sourceType:'payment_order',status:'draft'},{sourceType:'quick_plan',status:'draft',sourceDeleted:true}]){
@@ -204,9 +206,13 @@ test('QA2 ميزة (مبسّطة 2026-12-12): الخطة المسعّرة من �
   // ربط الصف برقم ملف مطابق تمامًا وغير صفري فقط
   assert.match(block,/if\(!file\|\|isZeroFileNumber\(file\)\)return false;/);
   assert.match(block,/normalizedPlanFile\(toLatinDigits\(plan\.patientMrn\)\)===file/);
-  assert.match(dash,/costedPending:patientCostedPlanPending\(p\)/);
-  assert.match(ui,/approvalBadge:p\.costedPending\?T\('خطة بانتظار اعتماد الإدارة','Plan awaiting administration approval'\):''/);
-  assert.match(T.main,/<sc-if value="\{\{ p\.approvalBadge \}\}" hint-placeholder-val="\{\{ false \}\}"><span class="v2-approval-badge" role="status">⏳ \{\{p\.approvalBadge\}\}<\/span><\/sc-if>/);
+  // قرار المالك 2026-12-12: «بانتظار اعتماد الإدارة» أُلغي من الصف والصندوق؛ الشارة الوحيدة «📤 بانتظار الإرسال للمريض»
+  assert.match(dash,/awaitingShare:patientPlanAwaitingShare\(p\)/);
+  assert.doesNotMatch(dash,/costedPending:/);
+  assert.match(dash,/const COSTED_APPROVAL_BOX_RETIRED=true;/);
+  assert.match(ui,/approvalBadge:p\.awaitingShare\?T\('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'\):''/);
+  assert.doesNotMatch(ui,/خطة بانتظار اعتماد الإدارة/);
+  assert.match(T.main,/<sc-if value="\{\{ p\.approvalBadge \}\}" hint-placeholder-val="\{\{ false \}\}"><span class="v2-approval-badge v2-share-badge" role="status">\{\{p\.approvalBadge\}\}<\/span><\/sc-if>/);
   assert.match(css,/\.admin-costed-approval-list a\{[^}]*min-height:44px/);
   assert.match(css,/html\[data-theme="dark"\] \.admin-costed-approval\{/);
 });

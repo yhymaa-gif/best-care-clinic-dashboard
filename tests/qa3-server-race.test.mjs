@@ -29,7 +29,7 @@ test('R2: approve injected between the editor PUT read and its write keeps the a
   assert.equal(saved.status, 200, JSON.stringify(saved.data));
   const final = versionRecord(cost.planNo);
   assert.equal(final.plan.meta.adminApprovalStatus, 'approved', 'the administration approval is not lost');
-  assert.equal(final.plan.meta.adminApprovedBy, USERS.admin.displayName);
+  assert.match(final.plan.meta.adminApprovedBy, /مساعدة الطبيب/, 'owner final 2026-12-12: approved by the submission; a later approve is a no-op');
   assert.equal(final.plan.patient.mobile, '0500000099', 'the editor change is kept');
   assert.equal(saved.data.revision, final.revision, 'the PUT reply reports the stored revision');
   const legacy = legacyRecordFor(cost.planNo);

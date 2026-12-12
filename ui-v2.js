@@ -67,6 +67,19 @@ app.insertBefore(root,app.firstChild);
 
 const en=()=>B.snapshot().lang==='en';
 const T=(ar,e)=>en()?e:ar;
+/* طلب المالك 2026-12-12: «تقدم الخطة العلاجية» بدل أيقونة الخطة السريعة. البيانات تُجلب عند فتح اللوحة فقط (لا استطلاع)،
+   وآخر نتيجة تُحفظ في الذاكرة لرسم الحلقة «3/8» في الصف حتى إعادة تحميل الصفحة. لا خطة ← زر «إضافة خطة سريعة» كما كان. */
+const progressCache=new Map();
+function quickProgressText(id,long=false){const v=progressCache.get(id);if(v&&v.total)return long?T(`أُنجز ${v.done} من ${v.total} — اضغط للتفاصيل`,`${v.done} of ${v.total} done — tap for details`):`${v.done}/${v.total}`;if(progressCache.has(id)&&!v)return long?T('لا خطة بعد — إضافة خطة سريعة','No plan yet — add a quick plan'):T('＋ خطة','＋ Plan');return long?T('عرض المنجز والمتبقي','Show done and remaining'):T('التقدم','Progress')}
+function quickProgressRing(id){const v=progressCache.get(id),C=2*Math.PI*9,frac=v&&v.total?v.done/v.total:0;return{quick_dash:`${(C*frac).toFixed(1)} ${C.toFixed(1)}`,quick_tick:v&&v.total&&v.done>=v.total?'1':'0',quick_text:quickProgressText(id)}}
+function openPlanProgress(id){
+  const lang=en()?'en':'ar';
+  const fallback=()=>B.openQuickPlan(id);
+  if(!B.planProgressContext){fallback();return}
+  import('./plan-progress-view.js?v=20261212-progress').then(m=>m.openProgressPanel({lang,load:()=>B.planProgressContext(id),
+    onProgress:value=>{progressCache.set(id,value);refresh()},
+    actions:{addPlan:fallback,review:plan=>B.openQuickPlanReview&&B.openQuickPlanReview(id,plan),record:B.snapshot().view==='clinic'?()=>B.openPayment(id):null}})).catch(fallback);
+}
 const pad=v=>String(v).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parseIso=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?new Date(+m[1],+m[2]-1,+m[3]):new Date()};
@@ -144,7 +157,7 @@ function mainValues(){
   const longest=inClinic.reduce((a,p)=>Math.max(a,elapsed(p)),0);
   const measured=done.map(elapsed).filter(Boolean),avg=measured.length?measured.reduce((a,b)=>a+b,0)/measured.length:0;
   const look=[['#f4f7f5','#e0e8e3','#5d7268'],['#176344','#176344','#ffffff'],['#fff4df','#f0c48c','#7a4b06'],['#fde9e6','#e2867a','#b3261e']];
-  const names={plan:T('الخطة العلاجية','Treatment plan'),quick:T('الخطة السريعة','Quick plan'),rx:T('الوصفة','Prescription'),lab:T('المعمل','Laboratory'),endo:T('تعليمات العصب','Root-canal instructions'),urgent:T('طلب موعد عاجل','Urgent appointment')};
+  const names={plan:T('الخطة العلاجية','Treatment plan'),quick:T('تقدم الخطة العلاجية','Treatment plan progress'),rx:T('الوصفة','Prescription'),lab:T('المعمل','Laboratory'),endo:T('تعليمات العصب','Root-canal instructions'),urgent:T('طلب موعد عاجل','Urgent appointment')};
   /* رأس اليوم والأسبوع وحلقة أيام الحضور: كما في المسودة */
   const selected=parseIso(snapshot.date),isToday=snapshot.date===iso(now);
   const y=now.getFullYear(),mo=now.getMonth(),today=now.getDate(),last=new Date(y,mo+1,0).getDate();
@@ -178,23 +191,24 @@ function mainValues(){
     const approved=['approved','approved_signed','patient_accepted','completed'].some(v=>p.planStatus===v||p.planStatus.startsWith('approved'));
     const st={
       plan:!p.planStatus?(p.planAlert?3:0):approved?1:p.planAlert?3:2,
-      quick:0,rx:0,
+      quick:progressCache.has(p.id)&&progressCache.get(p.id)&&progressCache.get(p.id).total&&progressCache.get(p.id).done>=progressCache.get(p.id).total?1:0,rx:0,
       lab:p.labNeeded?3:p.labActive?2:p.labCount?1:0,
       endo:p.aftercare==='pending'?3:p.aftercare==='sent'?1:0,
       urgent:p.urgentRequested?2:0
     };
-    const labels={plan:[T('لا توجد خطة','No plan'),p.planLabel,p.planLabel,p.planLabel||T('أنشئ واعتمد الخطة','Create and approve the plan')],quick:[T('فتح الخطة السريعة','Open quick plan')],rx:[T('فتح الوصفات','Open prescriptions')],lab:[T('لا يوجد طلب','No request'),p.labStatus,p.labStatus,T('يلزم إضافة حالة معمل','Lab case required')],endo:[T('غير مطلوبة','Not required'),T('تمت المشاركة','Shared'),'',T('شاركها مع المريض الآن','Share with the patient now')],urgent:[T('لم يُطلب','Not requested'),'',T('أُرسل الطلب للإدارة','Sent to administration')]};
-    const actions={plan:()=>B.openPlan(p.id),quick:()=>B.openQuickPlan(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id);else B.notify(T('تعليمات العصب','Root canal instructions'),T('غير مطلوبة لهذا المريض الآن.','Not required for this patient now.'))},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
+    const labels={plan:[T('لا توجد خطة','No plan'),p.planLabel,p.planLabel,p.planLabel||T('أنشئ واعتمد الخطة','Create and approve the plan')],quick:[quickProgressText(p.id,true),T('اكتملت الخطة','Plan complete')],rx:[T('فتح الوصفات','Open prescriptions')],lab:[T('لا يوجد طلب','No request'),p.labStatus,p.labStatus,T('يلزم إضافة حالة معمل','Lab case required')],endo:[T('غير مطلوبة','Not required'),T('تمت المشاركة','Shared'),'',T('شاركها مع المريض الآن','Share with the patient now')],urgent:[T('لم يُطلب','Not requested'),'',T('أُرسل الطلب للإدارة','Sent to administration')]};
+    const actions={plan:()=>B.openPlan(p.id),quick:()=>openPlanProgress(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id);else B.notify(T('تعليمات العصب','Root canal instructions'),T('غير مطلوبة لهذا المريض الآن.','Not required for this patient now.'))},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
     const svc={};
     Object.keys(names).forEach(k=>{const v=st[k],l=look[v];
       svc[k+'_bg']=l[0];svc[k+'_bd']=l[1];svc[k+'_fg']=l[2];svc[k+'_cls']=v===3?'ib ur':'ib';
       svc[k+'_done']=v===1;svc[k+'_dot']=v>=2;svc[k+'_dotc']=v===3?'#b3261e':'#d98a00';svc[k+'_dotcls']=v===3?'pd':'';
       svc[k+'_aria']=names[k]+': '+(labels[k][v]||labels[k][0]);svc[k+'_next']=actions[k]});
+    Object.assign(svc,quickProgressRing(p.id));
     const planSummary=p.planStatus?`${T('الخطة','Plan')}: ${p.planLabel}`:'';
     const paySent=p.paymentRequired;
     const payLabel=p.pendingSync?T('⏳ بانتظار المزامنة','⏳ Pending sync'):p.paymentStage==='completed'?T('تم تنفيذ الدفع','Payment completed'):p.paymentStage==='received'?T('استلمت الإدارة أمر الدفع','Payment order received'):p.paymentStage==='requested'?T('أُرسل أمر الدفع للإدارة','Payment order sent'):p.paymentNotRequired?T('لا توجد دفعة مطلوبة','No payment required'):live||isDone?T('لم يُحدد الدفع بعد','Payment not set yet'):T('لا يوجد أمر دفع','No payment order');
     const payDone=p.paymentStage==='completed'||p.paymentNotRequired,payWarn=!payDone&&(live||isDone);
-    return {...svc,n:i+1,name:p.name,approvalBadge:p.costedPending?T('خطة بانتظار اعتماد الإدارة','Plan awaiting administration approval'):'',meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
+    return {...svc,n:i+1,name:p.name,approvalBadge:p.awaitingShare?T('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'):'',meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
       planText:names.plan+': '+(p.planLabel||T('لا توجد خطة','No plan')),planOn:true,labText:p.labNeeded?T('يلزم إضافة حالة معمل','Lab case required'):p.labStatus?`${T('المعمل','Lab')}: ${p.labStatus}`:T('لا يوجد طلب معمل','No lab request'),
       st:isCancelled?'cancel':isDone?'done':p.status==='active'?'active':live?'live':p.status==='late'?'late':'waiting',
       live,isDone,isCancelled,hasAction:live||waitingRow,canCancel:waitingRow,actClass:waitingRow?'ib pulse-g':'ib',
@@ -239,7 +253,8 @@ function deskValues(){
     return {payOpen:stage===1,paidText:money(shown),payFull:()=>setPaid(sum),minus100:()=>setPaid(shown-100),minus50:()=>setPaid(shown-50),plus50:()=>setPaid(shown+50),plus100:()=>setPaid(shown+100),
       hasBal:stage>=1&&(paidAmt>0||touched)&&bal!==0,balText:bal>0?`${T('رصيد للمريض','Patient credit')}: +${money(bal)} — ${T('يُسجَّل في أمر الدفع','recorded on this payment order')}`:`${T('متبقٍ على المريض','Remaining on patient')}: ${money(-bal)} — ${T('يُسجَّل في أمر الدفع','recorded on this payment order')}`,balBg:bal>0?'#e8f6ee':'#fdecea',balFg:bal>0?'#125c3b':'#8f2418',
       name:[p.name,p.fileMissing?'':`${T('ملف','File')} ${p.file}`].filter(Boolean).join(' · '),
-      lines:p.paymentItems.map(item=>({n:item.quantity,name:item.name,amount:item.free?T('مجاني','Free'):item.unitPrice!==null?money(item.quantity*item.unitPrice):'—',fg:item.free?'#7a4b06':'#173d30'})),
+      // donefix: الاستقبال يرى «من الخطة» و«سعر معدّل» على البند (طلب المالك 2026-12-12)
+      lines:p.paymentItems.map(item=>({n:item.quantity,name:[item.name,item.teeth?.length?`(${item.teeth.join(T('، ',', '))})`:'',item.fromPlan?T('· من الخطة','· from the plan'):'',item.priceEdited?T('· سعر معدّل','· edited price'):''].filter(Boolean).join(' '),amount:item.free?T('مجاني','Free'):item.unitPrice!==null?money(item.quantity*item.unitPrice):'—',fg:item.free?'#7a4b06':'#173d30'})),
       note:[p.paymentNote?`${T('من الطبيب','From the dentist')}: ${p.paymentNote}`:'',p.paymentDiscount?`${T('الخصم','Discount')}: ${p.paymentDiscount}`:''].filter(Boolean).join(' · '),
       total:money(sum),age:stage===2?T('اكتمل','Done'):`${T('منذ','')} ${pad(Math.floor(t/60))}:${pad(t%60)}`.trim(),ageFg:stage===2?'#125c3b':late?'#b3261e':'#7a4b06',
       stripe:['#d98a00','#2e7dd1','#176344'][stage],cardBg:['#fff8ea','#eef5fd','#eaf7ef'][stage],cardCls:stage===0?'pulse-a':'row-in',stageLabel:[T('● جديد — بانتظار الاستلام','● New — awaiting receipt'),T('◐ مستلم — بانتظار الدفع','◐ Received — awaiting payment'),T('✓ مدفوع','✓ Paid')][stage],hasAction:stage<2,paid:stage===2,
@@ -420,7 +435,7 @@ if(DoneLogic&&TPL.done){
   let current=null,notice='',busy=false;
   const L=(a,b)=>en()?b:a;
   // الإغلاق بـ✕ يحفظ التحديد الحالي (لا يعود تحديد قديم)، والإرسال الناجح يمسحه (bestcare:completion-saved)
-  const close=()=>{keepDone();host.hidden=true;body.classList.remove('v2-done-open');current=null};
+  const close=()=>{keepDone();host.hidden=true;body.classList.remove('v2-done-open');current=null;loadSeq+=1};
   closeBtn.addEventListener('click',close);
   doc.addEventListener('keydown',event=>{if(event.key==='Escape'&&!host.hidden)close()});
   const toothNumbers=teeth=>teeth.map(Number).filter(n=>n>=11&&n<=48);
@@ -468,7 +483,7 @@ if(DoneLogic&&TPL.done){
     busy=true;notice=L('جارٍ تجهيز التأكيد…','Preparing the confirmation…');view.update();
     if(mode==='record'){busy=false;close();await B.recordDone(patientId,items.filter(item=>item.code));return}
     const labItems=items.filter(item=>B.requiresLab&&B.requiresLab(item));
-    const lab=labItems.length?{work:labUi.work,name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow,followUpDays:labUi.followUpDays}:null;
+    const lab=LAB_IN_DONE&&labItems.length?{work:labUi.work,name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow,followUpDays:labUi.followUpDays}:null;
     busy=false;close();
     // ما ليس له رمز في قائمة العيادة يُرسل باسمه فيُنقل إلى «إجراء آخر» في النافذة بدل إسقاطه (ويظهر في المراجعة)
     const result=await B.prefillCompletion(patientId,items.filter(item=>item.code),lab,{complete:true});
@@ -508,11 +523,11 @@ if(DoneLogic&&TPL.done){
   }
   function values(){
     const vals=localizeEn(polish(logic.renderVals())),ctx=current;
-    const state=ctx?(ctx.loading?L(' · جارٍ تحميل الخطة والزيارات السابقة…',' · loading plan and previous visits…'):ctx.errors?.length?L(' · تعذّر تحميل جزء من الخطة أو الزيارات السابقة — ما يظهر قد يكون ناقصًا',' · part of the plan or previous visits could not be loaded'):!ctx.plan?L(' · لا خطة محفوظة لهذا المريض — ما تختاره يصبح خطة مرتبطة بأمر الدفع',' · no saved plan — what you pick becomes a payment-linked plan'):ctx.plan.source==='quick'?L(' · الأسنان المميزة من الخطة السريعة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth come from the quick plan: tap the tooth, then the procedure to mark it done'):L(' · الأسنان المميزة لها خطة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth have planned work: tap the tooth, then the procedure to mark it done')):'';
+    const state=ctx?(ctx.loading&&!ctx.plan?L(' · جارٍ تحميل الخطة…',' · loading the plan…'):ctx.errors?.length?L(' · تعذّر تحميل جزء من الخطة أو الزيارات السابقة — ما يظهر قد يكون ناقصًا',' · part of the plan or previous visits could not be loaded'):!ctx.plan?L(' · لا خطة محفوظة لهذا المريض — ما تختاره يصبح خطة مرتبطة بأمر الدفع',' · no saved plan — what you pick becomes a payment-linked plan'):ctx.plan.source==='quick'?L(' · الأسنان المميزة من الخطة السريعة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth come from the quick plan: tap the tooth, then the procedure to mark it done'):L(' · الأسنان المميزة لها خطة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth have planned work: tap the tooth, then the procedure to mark it done')):'';
     return {...vals,
       idFields:[{label:L('المريض','Patient'),value:ctx&&ctx.name?`${ctx.name}${ctx.file?` · ${L('ملف','File')} ${ctx.file}`:''}`:'—'},{label:L('الطبيب','Dentist'),value:ctx?.doctor||'—'},{label:L('ترقيم الأسنان','Tooth numbering'),value:'FDI (11–48)'}],
       selText:notice?'⚠ '+notice:vals.selText,
-      tHint:vals.tHint+state+(ctx&&!ctx.loading&&progressOf().total?L(` · أُنجز ${progressOf().done} من ${progressOf().total}`,` · ${progressOf().done} of ${progressOf().total} done`):'')+(ctx?.mode==='record'&&ctx.choiceLabel?L(` · بلا أمر دفع: ${ctx.choiceLabel}`,` · no payment order: ${ctx.choiceLabel}`):'')+(ctx?.sentKeys?.size?L(' · ما أُرسل اليوم يظهر منجزًا «أُرسل اليوم» ولا يُرسل مرة ثانية',' · items already sent today show as “sent today” and are not sent again'):'')+(ctx?.pendingSync?L(' · ⏳ إكمال اليوم بانتظار المزامنة — لم يصل للإدارة بعد',' · ⏳ today’s completion is pending sync — not delivered yet'):''),
+      tHint:vals.tHint+state+(ctx&&ctx.plan&&progressOf().total?L(` · أُنجز ${progressOf().done} من ${progressOf().total}`,` · ${progressOf().done} of ${progressOf().total} done`):'')+(ctx?.mode==='record'&&ctx.choiceLabel?L(` · بلا أمر دفع: ${ctx.choiceLabel}`,` · no payment order: ${ctx.choiceLabel}`):'')+(ctx?.sentKeys?.size?L(' · ما أُرسل اليوم يظهر منجزًا «أُرسل اليوم» ولا يُرسل مرة ثانية',' · items already sent today show as “sent today” and are not sent again'):'')+(ctx?.pendingSync?L(' · ⏳ إكمال اليوم بانتظار المزامنة — لم يصل للإدارة بعد',' · ⏳ today’s completion is pending sync — not delivered yet'):''),
       popDir:en()?'ltr':'rtl',closeAria:L('إغلاق','Close'),
       modePlan:()=>{if(current){const id=current.patientId;close();B.openQuickPlan(id)}},modeDone:()=>{},
       toggleLang:()=>doc.getElementById('langBtn')?.click(),
@@ -521,6 +536,7 @@ if(DoneLogic&&TPL.done){
   }
   const view=ENGINE.mount(bodyNode,TPL.done,values);
   /* طلب المعمل السريع: يظهر تلقائيًا عند تحديد تاج أو أي إجراء معملي، ويعبّئ نموذج المعمل بعد تأكيد الدفع */
+const LAB_IN_DONE=false;
   const labUi={name:'',custom:'',work:'',material:'',shade:'',sentNow:false,followUpDays:0};
   const FOLLOW=[[0,'بدون','None'],[3,'3 أيام','3 days'],[7,'أسبوع','1 week'],[14,'أسبوعين','2 weeks']];
   const MATERIALS=['زركون','E-max','PFM','مؤقت'];
@@ -529,6 +545,8 @@ if(DoneLogic&&TPL.done){
   const chip=(attr,value,label,on)=>`<button type="button" class="v2-chip${on?' on':''}" ${attr}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
   function renderLab(){
     const slot=bodyNode.querySelector('#v2DoneLab');if(!slot)return;
+    // طلب المالك 2026-12-12: لا لوحة معمل داخل شاشة أمر الدفع — المعمل خيار اختياري في مراجعة الإكمال
+    if(!LAB_IN_DONE){slot.innerHTML='';slot.hidden=true;return}
     const items=current?todayItems().filter(item=>B.requiresLab&&B.requiresLab(item)):[];
     if(!items.length){slot.innerHTML='';slot.hidden=true;return}
     slot.hidden=false;
@@ -554,7 +572,7 @@ if(DoneLogic&&TPL.done){
     renderLab();if(labUi.name==='other')bodyNode.querySelector('[data-lab-custom]')?.focus();
   });
   bodyNode.addEventListener('input',event=>{if(event.target.matches('[data-lab-custom]'))labUi.custom=event.target.value;if(event.target.matches('[data-lab-shade]'))labUi.shade=event.target.value});
-  logic.onChange=()=>{notice='';view.update();renderLab()};
+  logic.onChange=()=>{notice='';if(current)current.touched=true;view.update();renderLab();renderStatus()};
   new MutationObserver(()=>{logic.state.lang=en()?'en':'ar';closeBtn.setAttribute('aria-label',L('إغلاق','Close'));view.update();renderLab()}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   closeBtn.setAttribute('aria-label',L('إغلاق','Close'));
   /* حفظ ما حُدد في رسم الأسنان عند الانتقال للنافذة الكاملة، ليعود كما هو عند الرجوع للمخطط لنفس المريض */
@@ -569,20 +587,48 @@ if(DoneLogic&&TPL.done){
     logic.state={lang:en()?'en':'ar',mode:'done',lines:[],sel:[],st:{},sent:false};
     Object.assign(labUi,{name:(B.labOptions?B.labOptions().last:'')||'',custom:'',work:'',material:'',shade:'',sentNow:false,followUpDays:0});
     if(labUi.name&&B.labOptions&&!B.labOptions().labs.includes(labUi.name)){labUi.custom=labUi.name;labUi.name='other'}
-    host.hidden=false;body.classList.add('v2-done-open');view.update();host.scrollTop=0;
-    // لا تبقى «جارٍ تحميل الخطة…» عالقة: أي خطأ يُعرض كتحميل ناقص
-    let ctx=null;try{ctx=await B.completionContext(patientId)}catch{ctx={...current,loading:false,errors:['plan']}}
-    if(!current||current.patientId!==String(patientId))return;
-    if(!ctx){close();return}
-    const built=linesFrom(ctx);
-    current={...ctx,name:ctx.name||current.name,file:ctx.file||current.file,doctor:ctx.doctor||current.doctor,loading:false,sentKeys:built.sentKeys,mode,choiceLabel};
-    logic.state={...logic.state,lines:built.lines,st:built.st};
-    // التحديد المحفوظ لا يُستعاد فوق ما أُرسل اليوم (لا تعبئة مكررة)، ويُتجاهل إن أُرسل شيء بعد حفظه
-    if(kept&&kept.patientId===String(patientId)&&Date.now()-kept.at<60*60*1000&&kept.lines?.length&&!built.sentKeys.size)logic.state={...logic.state,lines:kept.lines,st:{...built.st,...kept.st},fr:kept.fr};
-    view.update();
-    // لوحة المعمل تُبنى من الاختيار المستعاد أيضًا (لا تختفي عند الرجوع للمخطط)
-    renderLab();
+    host.hidden=false;body.classList.add('v2-done-open');view.update();renderStatus();host.scrollTop=0;
+    await loadContext(String(patientId),mode,choiceLabel);
   };
+  /* donefix: كل جزء (الخطة ثم الزيارات السابقة) يُرسم فور وصوله؛ تحديد الطبيب أثناء التحميل لا يُمسح (يُدمج فوق الحالة الجديدة).
+     بعد انتهاء الطلبات: إما المحتوى، أو «تعذّر تحميل…» مع زر «إعادة المحاولة» — لا «جارٍ تحميل» عالقة. */
+  let loadSeq=0;
+  async function loadContext(patientId,mode,choiceLabel){
+    const seq=++loadSeq;let restored=false;
+    const apply=ctx=>{
+      if(seq!==loadSeq||!current||current.patientId!==patientId||!ctx)return;
+      const built=linesFrom(ctx),touched=current.touched?{...(logic.state.st||{})}:null;
+      const keepFr=current.touched?logic.state.fr:undefined;
+      current={...ctx,name:ctx.name||current.name,file:ctx.file||current.file,doctor:ctx.doctor||current.doctor,sentKeys:built.sentKeys,mode,choiceLabel,touched:current.touched};
+      const linesSame=JSON.stringify((logic.state.lines||[]).map(line=>[line.code,line.teeth]))===JSON.stringify(built.lines.map(line=>[line.code,line.teeth]));
+      // ما حدده الطبيب «اليوم» يبقى إن لم تتغير بنود الخطة؛ «منجز» من الزيارات السابقة يُضاف فوقه
+      const st=touched&&linesSame?{...built.st,...Object.fromEntries(Object.entries(touched).filter(([,value])=>value==='today'))}:built.st;
+      logic.state={...logic.state,lines:touched&&!linesSame&&!built.lines.length?logic.state.lines:built.lines,st,...(keepFr?{fr:keepFr}:{})};
+      // التحديد المحفوظ لا يُستعاد فوق ما أُرسل اليوم (لا تعبئة مكررة)، ويُتجاهل إن أُرسل شيء بعد حفظه
+      if(!restored&&!ctx.loading&&kept&&kept.patientId===patientId&&Date.now()-kept.at<60*60*1000&&kept.lines?.length&&!built.sentKeys.size){restored=true;logic.state={...logic.state,lines:kept.lines,st:{...built.st,...kept.st},fr:kept.fr}}
+      view.update();renderStatus();
+      // لوحة المعمل تُبنى من الاختيار المستعاد أيضًا (لا تختفي عند الرجوع للمخطط)
+      renderLab();
+    };
+    let ctx=null;
+    try{ctx=await B.completionContext(patientId,apply)}catch{ctx={...current,loading:false,errors:['plan']}}
+    if(seq!==loadSeq||!current||current.patientId!==patientId)return;
+    if(!ctx){close();return}
+    apply({...ctx,loading:false});
+  }
+  /* سطر حالة فوق الشاشة (خارج القالب): التحميل، أو الخطأ مع «إعادة المحاولة»، أو مفتاح «من الخطة» بلغتين */
+  const statusBar=doc.createElement('div');statusBar.className='v2-done-status';statusBar.setAttribute('role','status');statusBar.setAttribute('aria-live','polite');
+  host.insertBefore(statusBar,bodyNode);
+  function renderStatus(){
+    const ctx=current;if(!ctx){statusBar.hidden=true;statusBar.innerHTML='';return}
+    const planTeeth=(logic.state.lines||[]).filter(line=>!line.opt&&line.teeth.length).map(line=>`${line.proc} ${line.teeth.join(L('، ',', '))}`);
+    let html='';
+    if(ctx.plan&&planTeeth.length)html+=`<span class="v2-done-fromplan">🦷 ${esc(L('من الخطة','From the plan'))}: ${esc(planTeeth.join(' · '))}${ctx.plan.signed?'':` <small>${esc(L('(بلا أسعار حتى توقيع المريض)','(no prices until the patient signs)'))}</small>`}</span>`;
+    if(ctx.loading)html+=`<span class="v2-done-loading">${esc(ctx.plan?L('جارٍ تحميل الزيارات السابقة…','Loading previous visits…'):L('جارٍ تحميل الخطة…','Loading the plan…'))}</span>`;
+    else if(ctx.errors?.length)html+=`<span class="v2-done-error">⚠ ${esc(ctx.errors.includes('plan')?L('تعذّر تحميل الخطة','Could not load the plan'):L('تعذّر تحميل الزيارات السابقة','Could not load previous visits'))}</span><button type="button" class="v2-done-retry" data-done-retry>${esc(L('↻ إعادة المحاولة','↻ Retry'))}</button>`;
+    statusBar.innerHTML=html;statusBar.hidden=!html;
+  }
+  statusBar.addEventListener('click',event=>{if(event.target.closest('[data-done-retry]')&&current){const {patientId,mode,choiceLabel}=current;current={...current,loading:true,errors:[]};view.update();renderStatus();loadContext(patientId,mode,choiceLabel)}});
 }
 })();
 
