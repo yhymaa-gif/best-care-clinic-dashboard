@@ -243,6 +243,36 @@ async function deletePlan({ blobStore, key, snapshot, user, clinicId, expectedRe
   return reply({ ok: true, plan });
 }
 
+// Owner decision 2026-12-12: the nurse's submission counts as the dentist's approval and administration
+// approval of the linked costed plan is the only gate. When administration approves, the source Quick
+// Plan (still `pending_review` = submitted, editable) becomes `approved` with the same write rules as
+// PATCH approve (etag + onlyIfMatch, revision +1, audit). Best effort: returns the plan state.
+export async function approveQuickPlanByAdministration({ clinicId, id, user }, blobStore = store()) {
+  if (!validClinic(clinicId) || !/^[a-f0-9]{64}$/.test(String(id || ''))) return { status: 'missing' };
+  const key = planKey(clinicId, id);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const snapshot = await blobStore.getWithMetadata(key, { type: 'json', consistency: 'strong' });
+    const existing = snapshot?.data;
+    if (!existing) return { status: 'missing' };
+    if (existing.deletedAt) return { status: 'deleted' };
+    if (existing.status !== 'pending_review') return { status: String(existing.status || ''), plan: existing };
+    if (!snapshot.etag) return { status: 'pending_review' };
+    const now = Date.now(), revision = Number(existing.revision || 0) + 1;
+    const plan = {
+      ...existing, status: 'approved', approvedBy: actorName(user), approvedByUserId: actorId(user), approvedAt: now, approvedVia: 'administration',
+      revision, updatedAt: now, modifiedBy: actorName(user),
+      audit: [...(existing.audit || []), { action: 'approve', via: 'administration', at: now, by: actorName(user), userId: actorId(user), revision }]
+    };
+    Object.assign(plan, generated(plan));
+    const write = await blobStore.setJSON(key, plan, { onlyIfMatch: snapshot.etag });
+    if (write?.modified) {
+      await mirrorQuickPlanState(plan).catch(() => null);
+      return { status: 'approved', plan, changed: true };
+    }
+  }
+  return { status: 'pending_review', conflict: true };
+}
+
 export default async request => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (!['GET', 'POST', 'PATCH'].includes(request.method)) return reply({ error: 'Method not allowed' }, 405);
@@ -289,7 +319,7 @@ export default async request => {
     optional.items = pruneOrphanOptionalItems(validated.items, optional.items);
     if (String(body.originalInput ?? '').length > 6000) return reply({ error: 'Original entry is too long' }, 400);
     const originalInput = clean(body.originalInput, 6000);
-    if (!originalInput) return reply({ error: 'Original nurse entry required' }, 400);
+    if (!originalInput) return reply({ error: 'Original dental assistant entry required / إدخال مساعدة الطبيب الأصلي مطلوب' }, 400);
     // QA4: the limit is on validated items; raw lines may also carry the (max 20) optional lines
     if (countQuickEntries(originalInput) > MAX_QUICK_PLAN_ITEMS + 20) return reply(tooManyItems(), 400);
     const fingerprint = sha(JSON.stringify([
@@ -373,7 +403,7 @@ export default async request => {
   if (action === 'delete') return deletePlan({ blobStore, key, snapshot, user, clinicId, expectedRevision: body.expectedRevision });
   if (!snapshot.etag) return reply({ error: 'Revision token unavailable' }, 503);
   if (Number(body.expectedRevision) !== existing.revision) return reply({ error: MESSAGES.revisionConflict[0], errorAr: MESSAGES.revisionConflict[1], code: 'REVISION_CONFLICT', revision: existing.revision, latestRevision: existing.revision }, 409);
-  if (action === 'approve' && !await verifyTreatingDentist(user, clinicId)) return reply({ error: 'Verified treating dentist or clinic nurse account required for approval' }, 403);
+  if (action === 'approve' && !await verifyTreatingDentist(user, clinicId)) return reply({ error: 'Verified treating dentist or clinic dental assistant account required for approval / يلزم حساب طبيب العيادة أو مساعدة الطبيب المسجلة على العيادة' }, 403);
   if (action === 'complete' && user.role !== 'admin') return reply({ error: 'Admin access required to complete' }, 403);
   if (action === 'update' && existing.status !== 'pending_review') return reply({ error: 'Approved plans cannot be silently edited' }, 409);
   if (action === 'update' && body.clinicianData && user.role !== 'clinic') return reply({ error: 'Clinical note fields require a clinic clinician account' }, 403);

@@ -652,61 +652,70 @@
       const meta=data.plan?.meta||{},status=String(data.sourceQuickPlanStatus||meta.sourceQuickPlanStatus||'').slice(0,30);
       planSourceInfo={planNo:String(meta.planNo||''),sourceDeleted:data.sourceDeleted===true||meta.sourceDeleted===true||status==='deleted',sourceQuickPlanStatus:status};
     }
-    /* قفل التوقيع: خطة مولّدة من خطة سريعة لا يُوقّعها المريض (على الجهاز أو برابط) قبل اعتماد الإدارة، ولا بعد حذف مصدرها.
-       الخطط القديمة (بلا adminApprovalStatus) تبقى كما كانت. */
+    /* قرار المالك 2026-12-12 (تبسيط المسار): الممرضة ترسل ← الإدارة تعتمد وتشارك ← «مكتمل». لا خطوة للطبيب.
+       الشرط نفسه في الخادم والواجهة: costed-approval-rule.js (BestCareCostedApproval). خطة قديمة من خطة سريعة بلا الحقل = بانتظار.
+       توقيع المريض ورابط التوقيع اختياريان ويُفعَّلان بعد اعتماد الإدارة فقط، ولا يُفعَّلان بعد حذف المصدر. */
+    const approvalRule=()=>globalThis.BestCareCostedApproval;
     function planGate(meta=state?.meta||{}){
       const own=!planSourceInfo.planNo||planSourceInfo.planNo===String(meta.planNo||'');
-      const approval=String(meta.adminApprovalStatus||''),quickStatus=String(meta.sourceQuickPlanStatus||(own?planSourceInfo.sourceQuickPlanStatus:'')||'');
+      const quickStatus=String(meta.sourceQuickPlanStatus||(own?planSourceInfo.sourceQuickPlanStatus:'')||'');
       const deleted=meta.sourceDeleted===true||quickStatus==='deleted'||(own&&planSourceInfo.sourceDeleted===true);
-      const adminDone=approval==='approved',awaitingDoctor=!deleted&&!adminDone&&quickStatus==='pending_review';
-      const signBlocked=deleted||(approval!==''&&!adminDone);
+      const rule=approvalRule(),tracked=Boolean(rule&&rule.fromQuickPlan(meta));
+      const adminDone=tracked&&rule.adminApproved(meta),approval=tracked?(adminDone?'approved':'pending'):'';
+      const signBlocked=deleted||(tracked&&!adminDone);
       const reason=deleted?['حُذفت الخطة السريعة المصدر — لا يمكن اعتماد هذه الخطة أو توقيعها أو إرسال رابط توقيع لها.','The source quick plan was deleted — this plan can no longer be approved, signed or sent for signature.']
-        :awaitingDoctor?['بانتظار اعتماد الطبيب للخطة السريعة — اعتماد الإدارة وتوقيع المريض يُفعَّلان بعد اعتماد الطبيب.','Awaiting the dentist’s approval of the quick plan — administration approval and patient signature unlock after the dentist approves.']
         :signBlocked?['توقيع المريض ورابط التوقيع يُفعَّلان بعد اعتماد الإدارة.','Patient signature and the signature link unlock after administration approval.']:null;
-      return{approval,adminDone,deleted,awaitingDoctor,signBlocked,reason:reason?tr(reason[0],reason[1]):''};
+      return{tracked,approval,adminDone,deleted,awaitingDoctor:false,signBlocked,reason:reason?tr(reason[0],reason[1]):''};
     }
     function renderAdminApproval(){
       const box=$('adminApprovalBanner');if(!box)return;
-      const meta=state?.meta||{},gate=planGate(meta),tracked=meta.sourceType==='quick_plan'&&(['pending','approved'].includes(meta.adminApprovalStatus)||gate.deleted);
+      const meta=state?.meta||{},gate=planGate(meta);
       const adminDone=gate.adminDone,consentDone=patientConsentConfirmed(meta);
       box.classList.toggle('is-deleted',gate.deleted);box.classList.toggle('is-admin-approved',adminDone&&!gate.deleted);
-      if(!tracked||meta.status==='cancelled'||(adminDone&&consentDone&&!gate.deleted)){box.hidden=true;box.innerHTML='';return}
+      if(!gate.tracked||meta.status==='cancelled'){box.hidden=true;box.innerHTML='';return}
       const admin=workflowRole()==='admin'&&currentUser?.role==='admin';
-      const chip=(done,ar,en)=>`<span class="approval-chip ${done?'done':'pending'}">${done?'✓':'⏳'} ${tr(ar,en)}</span>`;
-      const title=gate.deleted?tr('حُذفت الخطة السريعة المصدر','The source quick plan was deleted'):gate.awaitingDoctor?tr('بانتظار اعتماد الطبيب للخطة السريعة','Awaiting the dentist’s approval of the quick plan'):adminDone?tr('اعتمدتها الإدارة — بانتظار موافقة المريض','Approved by administration — awaiting patient consent'):tr('بانتظار اعتماد الإدارة وتأكيد موافقة المريض','Awaiting administration approval and patient consent confirmation');
-      const consentHint=gate.reason||(meta.status==='submitted'?tr('أرسل رابط التوقيع للمريض، أو أكّد موافقته الحضورية هنا.','Send the signature link, or confirm in-person consent here.'):tr('بعد الحفظ والتجهيز للتوقيع: رابط توقيع المريض أو تأكيد الإدارة.','After saving and preparing for signature: the patient signature link or administration confirmation.'));
-      const approveBlocked=gate.deleted||gate.awaitingDoctor,approveWhy=approveBlocked?gate.reason:'';
-      const consentBlocked=gate.deleted||!adminDone||meta.status!=='submitted',consentWhy=gate.deleted?gate.reason:!adminDone?tr('يُفعَّل بعد اعتماد الإدارة','Available after administration approval'):meta.status!=='submitted'?tr('يُفعَّل بعد حفظ الخطة وتجهيزها للتوقيع','Available after the plan is saved and prepared for signature'):'';
-      const button=(id,label,blocked,why)=>`<button type="button" id="${id}" ${blocked?`disabled aria-disabled="true" aria-describedby="adminApprovalReason" title="${escapeAttr(why)}"`:''}>${label}</button>`;
-      box.innerHTML=`<strong>${escapeHtml(title)}</strong><div class="approval-chips">${chip(adminDone,adminDone?`اعتمدتها الإدارة${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`:'اعتماد الإدارة: معلّق',adminDone?`Approved by administration${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`:'Administration approval: pending')}${chip(consentDone,consentDone?'موافقة المريض مؤكدة':'موافقة المريض: لم تُؤكد بعد',consentDone?'Patient consent confirmed':'Patient consent: not confirmed yet')}</div><small id="adminApprovalReason" class="approval-reason">${escapeHtml(consentHint)}</small>${admin?`<div class="approval-actions">${adminDone?'':button('adminApproveBtn',tr('اعتماد الإدارة','Approve (administration)'),approveBlocked,approveWhy)}${consentDone?'':button('adminConsentBtn',tr('تأكيد موافقة المريض','Confirm patient consent'),consentBlocked,consentWhy)}</div>`:''}`;
+      const title=gate.deleted?tr('حُذفت الخطة السريعة المصدر','The source quick plan was deleted'):adminDone?tr(`✓ معتمدة من الإدارة${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`,`✓ Approved by administration${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`):tr('بانتظار اعتماد الإدارة','Awaiting administration approval');
+      const hint=gate.deleted?gate.reason:adminDone?(consentDone?tr('موافقة المريض مؤكدة.','Patient consent confirmed.'):tr('شارك الخطة مع المريض. توقيعه اختياري.','Share the plan with the patient. Their signature is optional.')):admin?tr('راجع الأسعار ثم اعتمدها وشاركها مع المريض.','Review the prices, then approve and share with the patient.'):tr('تعتمدها الإدارة ثم تشاركها مع المريض.','Administration approves it and shares it with the patient.');
+      let actions='';
+      if(admin&&!gate.deleted){
+        actions=adminDone
+          ?`<div class="approval-actions"><button type="button" id="adminShareWhatsappBtn">${tr('مشاركة PDF عبر واتساب','Share PDF via WhatsApp')}</button><button type="button" id="adminSharePdfBtn" class="secondary">${tr('طباعة / حفظ PDF','Print / save PDF')}</button>${consentDone?'':`<button type="button" id="adminConsentBtn" class="secondary">${tr('تأكيد موافقة حضورية (اختياري)','Confirm in-person consent (optional)')}</button>`}</div>`
+          :`<div class="approval-actions"><button type="button" id="adminApproveBtn">${tr('اعتماد ومشاركة مع المريض','Approve and share with patient')}</button></div>`;
+      }
+      box.innerHTML=`<strong>${escapeHtml(title)}</strong><small id="adminApprovalReason" class="approval-reason">${escapeHtml(hint)}</small>${actions}`;
       box.hidden=false;
     }
     /* رمز رفض الخادم يحدّث حالة القفل محليًا فورًا (الخادم يبقى صاحب القرار) */
     function applyServerRejection(data){
       const code=String(data?.code||'');
       if(code==='SOURCE_DELETED'||String(data?.quickPlanStatus||'')==='deleted')planSourceInfo={...planSourceInfo,planNo:String(state?.meta?.planNo||''),sourceDeleted:true};
-      else if(code==='QUICK_PLAN_NOT_APPROVED')planSourceInfo={...planSourceInfo,planNo:String(state?.meta?.planNo||''),sourceQuickPlanStatus:'pending_review'};
       else if(code==='ADMIN_APPROVAL_REQUIRED'&&state?.meta){const status=String(data?.adminApprovalStatus||'pending');state.meta.adminApprovalStatus=status==='approved'?'pending':status}
       else return false;
       return true;
     }
     async function adminApprovalAction(action){
       const body={action,clinicId,patientId,date:appointmentDate,planNo:state.meta.planNo},gate=planGate();
-      if(gate.deleted||(action==='approve'&&gate.awaitingDoctor)||(action==='confirm_consent'&&!gate.adminDone)){toast(tr('تعذر تنفيذ الإجراء','Action failed'),gate.reason||tr('يُفعَّل بعد اعتماد الإدارة','Available after administration approval'));return}
-      if(action==='approve'&&!confirm(tr('اعتماد هذه الخطة المسعّرة من الإدارة؟ أي تعديل لاحق على الإجراءات من غير الإدارة يعيدها للاعتماد.','Approve this costed plan as administration? Later procedure edits by non-administration re-open approval.')))return;
+      if(gate.deleted||(action==='confirm_consent'&&!gate.adminDone)){toast(tr('تعذر تنفيذ الإجراء','Action failed'),gate.reason||tr('يُفعَّل بعد اعتماد الإدارة','Available after administration approval'));return}
+      if(action==='approve'&&!confirm(tr('اعتماد هذه الخطة ومشاركتها مع المريض؟ أي تعديل لاحق على الإجراءات من غير الإدارة يعيدها للاعتماد.','Approve this plan and share it with the patient? Later procedure edits by non-administration re-open approval.')))return;
       if(action==='confirm_consent'){
         const signerName=prompt(tr('اسم المريض أو الوصي الذي وافق:','Name of the consenting patient or guardian:'),state.signatures?.signerName||state.patient?.fullName||'');if(signerName===null)return;
         const note=prompt(tr('كيف تأكدت الإدارة من موافقة المريض؟ (مثال: حضوريًا بعد شرح الخطة)','How did administration confirm the consent? (e.g. in person after explaining the plan)'),'');if(note===null)return;
         Object.assign(body,{signerName,note});
       }
+      const button=$(action==='approve'?'adminApproveBtn':'adminConsentBtn');if(button){button.disabled=true;button.setAttribute('aria-busy','true')}
       try{
         if(hasUnsyncedChanges){const saved=await savePlan(true);if(!saved)return}
         const remote=await loadRemote();body.expectedRevision=Number(remote?.revision||0);
         const response=await fetch(ADMIN_APPROVAL_API,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),data=await response.json().catch(()=>({}));
         if(!response.ok){if(applyServerRejection(data))render();throw new Error(serverErrorText(data,'تعذر تنفيذ الإجراء','Action failed'))}
         state=normalizeState(data.plan);hydrateFields();render();
-        toast(action==='approve'?tr('اعتمدت الإدارة الخطة ✓','Approved by administration ✓'):tr('تم تأكيد موافقة المريض ✓','Patient consent confirmed ✓'));
+        // بعد الاعتماد مباشرة: خيارات المشاركة القائمة (PDF واتساب ورابط التوقيع الاختياري)؛ إن نقصت بيانات المشاركة تُذكر بوضوح
+        const shareMissing=action==='approve'?approvalMissing():[];
+        toast(action==='approve'?tr('اعتمدت الإدارة الخطة ✓','Approved by administration ✓'):tr('تم تأكيد موافقة المريض ✓','Patient consent confirmed ✓'),action==='approve'?(shareMissing.length?tr(`قبل المشاركة مع المريض أكمل: ${shareMissing.join('، ')}`,`Before sharing with the patient, complete: ${shareMissing.join(', ')}`):tr('جارٍ تجهيز خيارات المشاركة مع المريض…','Preparing the sharing options for the patient…')):'');
+        if(action==='approve'&&shareMissing.length)renderProgress();
+        if(action==='approve'&&!shareMissing.length)void sendWhatsAppPlan('pdf');
       }catch(error){toast(tr('تعذر تنفيذ الإجراء','Action failed'),error.message)}
+      finally{const again=$(action==='approve'?'adminApproveBtn':'adminConsentBtn');if(again){again.disabled=false;again.removeAttribute('aria-busy')}}
     }
     // QA3: مرحلة بلا أي إجراء مختار (سطر «اختر الإجراء» فقط) تُخفى في المعاينة والطباعة والعرض المقفل — العرض فقط، البيانات المحفوظة كما هي
     function phaseIsEmpty(phase){return !phase?.deferred&&!(phase?.items||[]).some(item=>String(item?.service||'').trim()||String(item?.code||'').trim()||String(item?.customService||'').trim())}
@@ -866,7 +875,10 @@
     /* QA3: رموز أخطاء الخادم بلغة الواجهة — errorAr في العربية، ونص إنجليزي ثابت لكل رمز معروف */
     const SERVER_ERROR_EN={
       ADMIN_APPROVAL_REQUIRED:'Administration approval is required first.',
-      QUICK_PLAN_NOT_APPROVED:'The source quick plan has not been approved by the doctor yet.',
+      QUICK_PLAN_NOT_APPROVED:'The source quick plan has not been approved yet.',
+      PENDING_ITEMS:'Confirm or remove the possible items first.',
+      NOT_APPLICABLE:'This plan does not need administration approval.',
+      NOT_READY_FOR_CONSENT:'Save and prepare the plan for signature first, or send the patient signature link.',
       SOURCE_DELETED:'The source quick plan was deleted; this plan can no longer be approved.',
       CONCURRENT_UPDATE:'The plan was updated elsewhere. Reload the page and try again.',
       TOO_MANY_ITEMS:'Too many procedures (maximum 60).',
@@ -1559,7 +1571,7 @@
       document.addEventListener('input',event=>{if(event.target.matches('.edit-field')&&!event.target.closest('#phasesContainer'))markDirty();if(event.target.matches('[data-field]'))updateItemFromInput(event.target,false)});
       document.addEventListener('change',event=>{if(event.target.matches('.edit-field')&&!event.target.closest('#phasesContainer'))markDirty();if(event.target.matches('[data-field]'))updateItemFromInput(event.target,true)});
       $('phasesContainer').addEventListener('focusin',event=>{const row=event.target.closest('[data-item-row]');if(row){const [phase,item]=row.dataset.itemRow.split(':').map(Number);activeItem={phase,item};document.querySelectorAll('[data-item-row]').forEach(itemRow=>itemRow.style.boxShadow=itemRow===row?'inset -3px 0 0 var(--teal)':'')}});
-      $('adminApprovalBanner')?.addEventListener('click',event=>{const id=event.target.closest('button')?.id;if(id==='adminApproveBtn')adminApprovalAction('approve');else if(id==='adminConsentBtn')adminApprovalAction('confirm_consent')});
+      $('adminApprovalBanner')?.addEventListener('click',event=>{const id=event.target.closest('button')?.id;if(id==='adminApproveBtn')adminApprovalAction('approve');else if(id==='adminConsentBtn')adminApprovalAction('confirm_consent');else if(id==='adminShareWhatsappBtn')sendWhatsAppPlan('pdf');else if(id==='adminSharePdfBtn')$('printBtn')?.click()});
       $('phasesContainer').addEventListener('click',event=>{
         const add=event.target.closest('[data-add-item]'),delItem=event.target.closest('[data-delete-item]'),delPhase=event.target.closest('[data-delete-phase]'),included=event.target.closest('[data-toggle-included]'),togglePhase=event.target.closest('[data-toggle-phase]'),toggleDeferred=event.target.closest('[data-toggle-deferred]'),qtyButton=event.target.closest('[data-qty-action]');
         if(toggleDeferred){togglePhaseDeferred(Number(toggleDeferred.dataset.toggleDeferred));return}

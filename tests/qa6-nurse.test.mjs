@@ -64,8 +64,14 @@ test('QA6-2: نص لافتة خطة اليوم حسب الحالة: المعتم
   assert.equal(approved({ pendingPlan: { status: 'pending_review' } }), false);
   assert.equal(approved({ pendingPlan: null }), false);
   const post = between(layer, 'function postRender(){', 'const engineView=');
-  assert.match(post, /pendingApproved\(\)\?L\('✓ اعتُمدت خطة اليوم لهذا المريض — فتح للعرض','✓ Today’s plan for this patient was approved — open to view'\):L\('⚠ توجد خطة بانتظار المراجعة لهذا الملف — فتح وتعديل'/);
-  assert.match(post, /slots\.pending\.classList\.toggle\('is-approved'/);
+  // قرار المالك 2026-12-12: «أُرسلت — بانتظار اعتماد الإدارة» أو «اعتمدتها الإدارة» (لا ذكر للطبيب)
+  const adminApproved = new Function('planState', `${layer.match(/const pendingApproved=\(\)=>[^\n]*;/)[0]}${layer.match(/const pendingAdminApproved=\(\)=>[^\n]*;/)[0]}return pendingAdminApproved();`);
+  assert.equal(adminApproved({ pendingPlan: { status: 'approved', approvedVia: 'administration' } }), true);
+  assert.equal(adminApproved({ pendingPlan: { status: 'approved' } }), false, 'an optional clinic sign-off is not administration approval');
+  assert.match(post, /pendingAdminApproved\(\)\?L\('✓ اعتمدتها الإدارة — خطة اليوم لهذا المريض · فتح للعرض','✓ Approved by administration — today’s plan for this patient · open to view'\):pendingApproved\(\)\?L\('⏳ أُرسلت للتنسيق — بانتظار اعتماد الإدارة · فتح للعرض'/);
+  assert.match(post, /L\('⏳ أُرسلت للتنسيق — بانتظار اعتماد الإدارة · فتح وتعديل','⏳ Sent to coordination — awaiting administration approval · open and edit'\)/);
+  assert.doesNotMatch(post, /الطبيب|dentist/);
+  assert.match(post, /slots\.pending\.classList\.toggle\('is-approved',Boolean\(pending\)&&pendingAdminApproved\(\)\)/);
   const send = between(layer, 'function send(){', '\nconst textOf');
   assert.match(send, /pendingApproved\(\)\?L\('الإرسال مقفل لهذا الملف: اعتُمدت له خطة اليوم — افتحها من «فتح للعرض»/);
   const css = await read('quick-plan-runtime.css');

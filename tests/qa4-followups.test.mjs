@@ -18,6 +18,6 @@ test('QA4: same-day duplicate reply carries the first plan status and the nurse 
   const fn = new Function(`return ({${line}}).DUPLICATE_SAME_DAY`)();
   assert.match(fn({ existingStatus: 'approved' })[0], /اعتُمدت/);
   assert.match(fn({ existingStatus: 'approved' })[1], /already approved/);
-  assert.match(fn({ existingStatus: 'pending_review' })[0], /بانتظار المراجعة/);
-  assert.match(fn({})[1], /pending review/);
+  assert.match(fn({ existingStatus: 'pending_review' })[0], /بانتظار اعتماد الإدارة/);
+  assert.match(fn({})[1], /awaits administration approval/);
 });

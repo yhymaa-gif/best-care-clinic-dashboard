@@ -72,7 +72,7 @@ test('QA2-1: صف المريض يعرض «⏳ بانتظار المزامنة» 
 
 test('QA2-2: ما أُرسل اليوم يظهر منجزًا «أُرسل اليوم» ولا يُعاد تعبئته',async()=>{
   const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  assert.match(dash,/const sentToday=\(Number\(patient\.paymentRequestedAt\|\|0\)>0&&Array\.isArray\(patient\.paymentItems\)/);
+  assert.match(dash,/const sentToday=\[\.\.\.\(Number\(patient\.paymentRequestedAt\|\|0\)>0&&Array\.isArray\(patient\.paymentItems\)\?patient\.paymentItems:\[\]\),\.\.\.\(Array\.isArray\(patient\.doneItems\)\?patient\.doneItems:\[\]\)\]/);
   const code=between(ui,'  function linesFrom(ctx){','  function todayItems(){');
   const ctx=vm.createContext({NAMES:{'root-canal':'علاج عصب','cosmetic-filling':'حشوة تجميلية'},PHASE:{initial:1,implant:2,prosthetic:3},L:(a)=>a,toothNumbers:t=>t.map(Number).filter(n=>n>=11&&n<=48)});
   vm.runInContext(code,ctx);
@@ -138,7 +138,7 @@ test('QA2-8: تذكير المتابعة في طلب المعمل السريع �
 
 test('QA2-10: إجراء المخطط غير الموجود في قائمة الدفع يُنقل إلى «إجراء آخر» بدل إسقاطه',async()=>{
   const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  const prefill=between(dash,'  async prefillCompletion(id,items,lab=null){','  /* الدخول برمز التحقق');
+  const prefill=between(dash,'  async prefillCompletion(id,items,lab=null,options={}){','  /* المنجز بلا أمر دفع');
   assert.match(prefill,/otherCheck\.checked=true;otherCheck\.dispatchEvent/);
   assert.match(prefill,/\$\('paymentOtherInput'\)\.value=text;/);
   assert.match(prefill,/return \{ok:true,missing:\[\],mappedToOther:missing\};/);
@@ -160,51 +160,52 @@ test('QA2-11: لا تظهر مرحلة فارغة، والسن المنجزة ك
   assert.equal(out.lower[0].cls,'tb alldone');assert.equal(out.lower[1].cls,'tb');
 });
 
-test('QA2-12: زر «اختيار المنجز من الخطة» متاح في نافذة الإدارة لاستكمال الدفع',async()=>{
+test('QA2-12 (قرار المالك 2026-12-12): لا زر «اختيار المنجز» في نافذة الإدارة؛ استكمال الدفع بالمسار القائم',async()=>{
   const dash=await read('dashboard.js');
-  assert.match(between(dash,'function openMissingPaymentOrder(id){','function completionReviewProceduresMarkup('),/ensureDoneChartButton\(\);/);
-  assert.match(dash,/if\(VIEW_MODE==='admin'&&paymentMissingAfterCompletion\(patient\)\)openMissingPaymentOrder\(id\);else finishPatient\(id\);/);
+  assert.doesNotMatch(between(dash,'function openMissingPaymentOrder(id){','function completionReviewProceduresMarkup('),/ensureDoneChartButton|BestCareDone/);
+  assert.match(dash,/if\(!modalOpen\)\{if\(VIEW_MODE==='admin'&&paymentMissingAfterCompletion\(patient\)\)openMissingPaymentOrder\(id\);else finishPatient\(id\)\}/);
 });
 
-test('QA2 ميزة: الخطة المسعّرة من خطة سريعة تنتظر اعتماد الإدارة وموافقة المريض',async()=>{
-  const [dash,ui,css,T]=await Promise.all([read('dashboard.js'),read('ui-v2.js'),read('ui-v2.css'),templates()]);
+test('QA2 ميزة (مبسّطة 2026-12-12): الخطة المسعّرة من خطة سريعة تنتظر اعتماد الإدارة فقط — نفس قاعدة الخادم',async()=>{
+  const [dash,ui,css,T,rule]=await Promise.all([read('dashboard.js'),read('ui-v2.js'),read('ui-v2.css'),templates(),read('costed-approval-rule.js')]);
   const code=between(dash,'function costedPlanPendingApproval(record){','function costedPlanRecordFor(');
-  const ctx=vm.createContext({String,Number});vm.runInContext(code,ctx);
+  const ctx=vm.createContext({String,Number,Boolean,Object,RegExp});vm.runInContext(rule,ctx);vm.runInContext(code,ctx);
   const pending=ctx.costedPlanPendingApproval;
-  assert.equal(pending({sourceType:'quick_plan',status:'draft'}),true);
-  assert.equal(pending({sourceType:'quick_plan',status:'approved'}),true,'approved but not signed = consent not confirmed');
-  assert.equal(pending({sourceType:'quick_plan',status:'approved_signed'}),false);
+  assert.equal(pending({sourceType:'quick_plan',status:'draft'}),true,'legacy without the field = pending');
+  assert.equal(pending({sourceType:'quick_plan',status:'approved_signed'}),false,'legacy already signed by the old flow');
   assert.equal(pending({sourceType:'quick_plan',status:'cancelled'}),false);
   assert.equal(pending({sourceType:'payment_order',status:'draft'}),false,'only plans created from quick plans');
   assert.equal(pending(null),false);
-  // حقول qa2-b عند وصولها تحسم الحالة
-  assert.equal(pending({status:'draft',adminApprovalStatus:'approved',patientConsentConfirmedAt:1}),false);
-  assert.equal(pending({status:'draft',adminApprovalStatus:'approved',patientConsentConfirmedAt:0}),true);
-  assert.equal(pending({status:'draft',adminApprovalStatus:'pending'}),true);
-  // سجلات الفهرس الحقيقية (بلا patientConsentConfirmedAt): نفس قاعدة الخادم
+  // قرار المالك: اعتماد الإدارة وحده يُخرجها من الانتظار؛ موافقة المريض اختيارية
+  assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'approved'}),false);
+  assert.equal(pending({sourceType:'quick_plan',status:'submitted',adminApprovalStatus:'approved'}),false);
+  assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending'}),true);
+  assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending',sourceQuickPlanStatus:'pending_review'}),true,'no dentist step: pending_review is approvable');
+  assert.equal(pending({sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending',sourceDeleted:true}),false);
   const signed={sourceType:'quick_plan',status:'approved_signed',consentMethod:'admin_verified',consentEvidenceId:'ev-1',patientAcceptedAt:5};
-  assert.equal(pending({...signed,adminApprovalStatus:'approved'}),false);
   assert.equal(pending({...signed,adminApprovalStatus:'pending'}),true,'consent alone is not enough');
-  assert.equal(pending({...signed,consentEvidenceId:'',adminApprovalStatus:'approved'}),true,'approval without evidenced consent');
-  assert.equal(pending({sourceType:'quick_plan',status:'submitted',adminApprovalStatus:'approved'}),true);
+  // الخادم يستخدم الملف نفسه: needsAdministration تطابق الواجهة على المصفوفة كلها
   const server=await import('../netlify/functions/treatment-plan-admin-approval.mjs');
-  if(typeof server.patientConsentConfirmedAt==='function'){
-    for(const r of [{...signed,adminApprovalStatus:'approved'},{...signed,adminApprovalStatus:'pending'},{sourceType:'quick_plan',status:'submitted',adminApprovalStatus:'approved'}]){
-      assert.equal(pending(r),r.adminApprovalStatus!=='approved'||!server.patientConsentConfirmedAt(r),'client and server agree');
-    }
+  for(const r of [{sourceType:'quick_plan',status:'draft'},{...signed,adminApprovalStatus:'approved'},{...signed,adminApprovalStatus:'pending'},{sourceType:'quick_plan',status:'submitted',adminApprovalStatus:'approved'},{sourceType:'quick_plan',status:'draft',adminApprovalStatus:'pending',sourceQuickPlanStatus:'pending_review'},{sourceType:'quick_plan',status:'cancelled',adminApprovalStatus:'pending'},{sourceType:'payment_order',status:'draft'},{sourceType:'quick_plan',status:'draft',sourceDeleted:true}]){
+    assert.equal(pending(r),server.__test.needsAdministration(r),`client and server agree: ${JSON.stringify(r)}`);
   }
-  // صندوق الإدارة والإشعار يركبان تحديث الوارد القائم — لا استطلاع ولا طلبات جديدة
-  const block=between(dash,'/* QA2 (قرار المالك)','function canHandlePayments(){');
+  // صندوق الإدارة والإشعار يركبان تحديث الوارد القائم — لا استطلاع؛ الاعتماد المباشر طلب عند الضغط فقط
+  const block=between(dash,'/* قرار المالك 2026-12-12 (تبسيط المسار)','/* اعتماد مباشر من الصندوق');
   assert.doesNotMatch(block,/setInterval|request\(|fetch\(/);
+  const approveFn=between(dash,'/* اعتماد مباشر من الصندوق','function canHandlePayments(){');
+  assert.doesNotMatch(approveFn,/setInterval|setTimeout/);
+  assert.equal((approveFn.match(/method:'POST'/g)||[]).length,1,'one POST on click');
+  assert.match(approveFn,/authUser\?\.role!=='admin'/);
   assert.match(between(dash,'function renderAdminQuickPlanInbox(){','function scheduleAdminQuickPlanInbox(){'),/renderCostedApprovalBox\(\);/);
   assert.match(block,/if\(!adminQuickPlans\.loaded\|\|adminQuickPlans\.loading\)return;/);
   assert.match(block,/box\.className='card admin-costed-approval admin-only'/);
-  assert.match(block,/'Plan awaiting administration approval and patient consent':'خطة بانتظار اعتماد الإدارة وموافقة المريض'/);
+  assert.match(block,/data-costed-approve=/);
+  assert.match(block,/'Plan awaiting administration approval':'خطة بانتظار اعتماد الإدارة'/);
   // ربط الصف برقم ملف مطابق تمامًا وغير صفري فقط
   assert.match(block,/if\(!file\|\|isZeroFileNumber\(file\)\)return false;/);
   assert.match(block,/normalizedPlanFile\(toLatinDigits\(plan\.patientMrn\)\)===file/);
   assert.match(dash,/costedPending:patientCostedPlanPending\(p\)/);
-  assert.match(ui,/approvalBadge:p\.costedPending\?T\('خطة بانتظار اعتماد الإدارة وموافقة المريض','Plan awaiting administration approval and patient consent'\):''/);
+  assert.match(ui,/approvalBadge:p\.costedPending\?T\('خطة بانتظار اعتماد الإدارة','Plan awaiting administration approval'\):''/);
   assert.match(T.main,/<sc-if value="\{\{ p\.approvalBadge \}\}" hint-placeholder-val="\{\{ false \}\}"><span class="v2-approval-badge" role="status">⏳ \{\{p\.approvalBadge\}\}<\/span><\/sc-if>/);
   assert.match(css,/\.admin-costed-approval-list a\{[^}]*min-height:44px/);
   assert.match(css,/html\[data-theme="dark"\] \.admin-costed-approval\{/);

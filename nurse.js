@@ -18,8 +18,9 @@
   };
   const zeroFile = value => !normalizeFile(value);
   const query = new URLSearchParams(location.search);
-  // اللغة من الرابط (?lang=en) — الصفحة لا تستخدم التخزين المحلي
-  const lang = query.get('lang') === 'en' ? 'en' : 'ar', T = (ar, en) => lang === 'en' ? en : ar;
+  // اللغة: الرابط (?lang=) أولًا، ثم لغة هذا الجهاز المحفوظة (المفتاح القائم bestcare_lang) — طلب المالك 2026-12-12
+  const storedLang = (() => { try { return localStorage.getItem('bestcare_lang') || ''; } catch { return ''; } })();
+  const lang = query.get('lang') === 'en' ? 'en' : query.get('lang') === 'ar' ? 'ar' : storedLang === 'en' ? 'en' : 'ar', T = (ar, en) => lang === 'en' ? en : ar;
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
   let day = /^\d{4}-\d{2}-\d{2}$/.test(query.get('date') || '') ? query.get('date') : today;
   const requested = query.get('clinic') || '';
@@ -63,7 +64,7 @@
     return { doctors, rows, progressText: T(`أُنجز ${done} من ${rows.length} خطط`, `${done} of ${rows.length} plans done`), progressPct: (rows.length ? Math.round(done / rows.length * 100) : 0) + '%',
       stateLine: ui.error ? ` · ⚠ ${ui.error}` : ui.loading ? T(' · جارٍ التحميل…', ' · Loading…') : !rows.length ? (day === today ? T(' · لا مرضى في قائمة اليوم لهذه العيادة', ' · No patients on today’s list for this clinic') : T(` · لا مرضى في قائمة ${day} لهذه العيادة`, ` · No patients on ${day} for this clinic`)) : '',
       dir: lang === 'en' ? 'ltr' : 'rtl',
-      t: { title: T('الممرضة — الخطط السريعة', 'Nurse — quick plans'), steps: T('١) اختاري الطبيب ← ٢) اختاري المريض ← ٣) أدخلي الخطة', '1) Choose the dentist → 2) Choose the patient → 3) Enter the plan'), foot: T('زر «ابدئي الخطة» يفتح شاشة الخطة السريعة. عند الاعتماد تُرسل مباشرة لشاشة التنسيق لإكمال إجراءات الاعتماد مع المريض. الممرضة لا ترى المبالغ.', 'The “Start quick plan” button opens the quick plan screen. Once approved it goes straight to coordination to complete approval with the patient. The nurse never sees amounts.') } };
+      t: { title: T('شاشة الخطط السريعة', 'Quick plans'), steps: T('١) اختاري الطبيب ← ٢) اختاري المريض ← ٣) أدخلي الخطة', '1) Choose the dentist → 2) Choose the patient → 3) Enter the plan'), foot: T('زر «ابدئي الخطة» يفتح شاشة الخطة السريعة. عند الاعتماد تُرسل مباشرة لشاشة التنسيق لإكمال إجراءات الاعتماد مع المريض. مساعدة الطبيب لا ترى المبالغ.', 'The “Start quick plan” button opens the quick plan screen. Once approved it goes straight to coordination to complete approval with the patient. The dental assistant never sees amounts.') } };
   }
   view = ENGINE.mount(root, TPL.nurse, values);
   /* يوم العرض والعودة للداشبورد */
@@ -84,9 +85,9 @@
   const setText = (id, ar, en, attr) => { const el = document.getElementById(id); if (!el) return; if (attr) el.setAttribute(attr, T(ar, en)); else el.textContent = T(ar, en); };
   setText('nurseBackBtn', '← العودة للداشبورد', '← Back to dashboard'); setText('nurseToday', 'اليوم', 'Today');
   setText('nurseDayPrev', 'اليوم السابق', 'Previous day', 'aria-label'); setText('nurseDayNext', 'اليوم التالي', 'Next day', 'aria-label'); setText('nurseDate', 'يوم العرض', 'Display day', 'aria-label');
-  document.querySelector('.nurse-bar')?.setAttribute('aria-label', T('تنقل صفحة الممرضة', 'Nurse page navigation')); document.title = T('الممرضة — الخطط السريعة | أفضل عناية', 'Nurse — quick plans | Best Care');
+  document.querySelector('.nurse-bar')?.setAttribute('aria-label', T('تنقل شاشة الخطط السريعة', 'Quick plans navigation')); document.title = T('شاشة الخطط السريعة | أفضل عناية', 'Quick plans | Best Care');
   const langBtn = document.getElementById('nurseLangBtn');
-  if (langBtn) { langBtn.textContent = lang === 'en' ? 'العربية' : 'English'; langBtn.addEventListener('click', () => { const url = new URL(location.href); if (lang === 'en') url.searchParams.delete('lang'); else url.searchParams.set('lang', 'en'); location.replace(url); }); }
+  if (langBtn) { langBtn.textContent = lang === 'en' ? 'العربية' : 'English'; langBtn.addEventListener('click', () => { const next = lang === 'en' ? 'ar' : 'en'; try { localStorage.setItem('bestcare_lang', next); } catch { /* التخزين غير متاح: الرابط يكفي */ } const url = new URL(location.href); url.searchParams.set('lang', next); location.replace(url); }); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.clinic && Date.now() - ui.loadedAt > 60000) loadClinic(ui.clinic); });
   start();
 })();

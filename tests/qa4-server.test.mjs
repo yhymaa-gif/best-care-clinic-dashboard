@@ -107,9 +107,8 @@ test('Q1e: GET list heals a pending registry record from the plan copy (one read
   let list;
   try { list = (await adminList()).data; } finally { plans.get = originalGet; }
   assert.ok(versionReads <= 2, `one check read, plus one re-read only while repairing (${versionReads})`);
-  const entry = list.pending.find(candidate => candidate.planNo === cost.planNo);
-  assert.ok(entry, 'listed for patient consent');
-  assert.equal(entry.adminApprovalStatus, 'approved', 'the reply uses the plan copy');
+  // Owner decision 2026-12-12: an approved plan leaves the queue (consent is optional); the healed copy says approved.
+  assert.equal(list.pending.find(candidate => candidate.planNo === cost.planNo), undefined, 'the reply uses the plan copy: approved, not listed');
   assert.equal(list.counts.awaitingAdministration, 0);
   assert.equal((await registryRecord(cost.planNo)).adminApprovalStatus, 'approved', 'the registry is corrected');
   // Steady state: the healed (approved) record needs no plan read; a genuinely pending record needs exactly one.

@@ -236,7 +236,7 @@ test('مكتمل: طلب المعمل السريع يظهر للإجراءات �
   const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
   assert.match(T.done,/<div id="v2DoneLab" data-keep="1"><\/div>/);
   assert.match(ui,/const items=current\?todayItems\(\)\.filter\(item=>B\.requiresLab&&B\.requiresLab\(item\)\):\[\];/);
-  assert.match(ui,/B\.prefillCompletion\(current\.patientId,items\.filter\(item=>item\.code\),lab\)/);
+  assert.match(ui,/B\.prefillCompletion\(patientId,items\.filter\(item=>item\.code\),lab,\{complete:true\}\)/);
   assert.match(dash,/applyLabPrefill\(patient\.id\);\n  renderLabWorkChips\(\);\n  openModal\('labCaseModal'\);/);
   assert.match(dash,/const fill=pendingLabPrefill;pendingLabPrefill=null;if\(!fill\|\|fill\.patientId!==String\(patientId\)\)return;/);
   assert.doesNotMatch(dash.slice(dash.indexOf('function applyLabPrefill'),dash.indexOf('function renderLabTeethLine')),/saveLabCase\(|createLabCase\(/);
@@ -289,15 +289,16 @@ test('الخطة السريعة: زر مشاركة صورة مسودة الخط�
   assert.match(js,/label:`\$\{r\.proc\} × \$\{r\.count\}/);assert.match(js,/draft:true\}/);
 });
 
-test('اكتمال العلاج: زر يفتح رسم الأسنان بخطة المريض لاختيار المنجز ثم يعود للنافذة معبّأً',async()=>{
+test('اكتمال العلاج (قرار المالك 2026-12-12): لا زر «اختيار المنجز» في نافذة الخيارات؛ شاشة المنجز بعد اختيار الإجراء',async()=>{
   const dash=await read('dashboard.js');
-  assert.match(dash,/function finishPatient\(id\)\{\n  const p=patientById\(id\);if\(!p\)return;\n  pendingCompletionId=String\(id\);\n  ensureDoneChartButton\(\);/);
-  assert.match(dash,/closeModal\('paymentModal'\);window\.BestCareDone\(id\)/);
+  assert.doesNotMatch(dash,/ensureDoneChartButton|doneChartBtn/);
+  assert.match(dash,/function finishPatient\(id\)\{\n  const p=patientById\(id\);if\(!p\)return;\n  pendingCompletionId=String\(id\);\n  pendingDoneRecord=null;completionDoctorRequest=null;hideDoneAsk\(\);/);
+  assert.match(dash,/window\.BestCareDone\(id,\{mode,choice,choiceLabel:completionChoiceLabel\(choice\)\}\)/);
 });
 
 test('مكتمل: «النافذة الكاملة» لا تُضيّع ما حُدد في رسم الأسنان، ويعود كما هو عند الرجوع للمخطط',async()=>{
   const ui=await read('ui-v2.js');
-  assert.match(ui,/openText:\(\)=>\{if\(!current\)return;keepDone\(\);if\(todayItems\(\)\.length\)\{send\(\);return\}/);
+  assert.match(ui,/openText:\(\)=>\{if\(!current\)return;keepDone\(\);if\(doc\.getElementById\('paymentModal'\)\?\.classList\.contains\('open'\)\)\{close\(\);return\}if\(todayItems\(\)\.length\)\{send\(\);return\}/);
   assert.match(ui,/if\(kept&&kept\.patientId===String\(patientId\)&&Date\.now\(\)-kept\.at<60\*60\*1000/);
 });
 

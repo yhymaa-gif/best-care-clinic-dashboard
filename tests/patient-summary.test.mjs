@@ -63,7 +63,7 @@ test('summary renderer escapes patient content, keeps actions and provides Engli
 test('summary renderer includes linked quick plans without merging them into legacy records',()=>{
   const source={patient:{name:'Patient'},appointments:[],plans:[],quickPlans:[{id:'qp1',status:'pending_review',submittedBy:'Nurse',createdAt:now,items:[{toothNumber:'09',officialName:'علاج عصب',officialNameEn:'Root canal treatment'}]}],labs:[],prescriptions:[],summary:{}};
   const html=summary.render(source,{now,patientId:'p1',lang:'en'});
-  assert.match(html,/Quick plan/);assert.match(html,/Pending doctor review/);assert.match(html,/#09 · Root canal treatment/);
+  assert.match(html,/Quick plan/);assert.match(html,/Awaiting administration approval/);assert.match(html,/#09 · Root canal treatment/);
   assert.match(html,/quick-plan-review\.html/);assert.doesNotMatch(html,/No linked treatment plans/);
 });
 

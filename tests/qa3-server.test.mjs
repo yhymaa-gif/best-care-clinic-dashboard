@@ -87,32 +87,24 @@ test('R1: the patient signature link is not created, nor signed, before administ
 // ---------------------------------------------------------------- R3
 const registryRecordFor = async planNo => Object.values((await registry()).records).find(entry => entry.planNo === planNo);
 
-test('R3: a costed plan is not approvable before the dentist approves its Quick Plan (awaitingDoctor + QUICK_PLAN_NOT_APPROVED)', async () => {
+// Owner decision 2026-12-12 replaces QA3 R3: the nurse's submission counts as the dentist's approval.
+test('Simplified flow: a costed plan is approvable at once (no dentist step); approval also approves the source Quick Plan', async () => {
   await seed();
   const plan = (await submit()).data.plan;
   assert.equal((await registryRecordFor(plan.costPlan.planNo)).sourceQuickPlanStatus, 'pending_review', 'mirrored at creation');
   const early = await adminList();
   assert.equal(early.status, 200);
-  assert.equal(early.data.pending.length, 0, 'not offered for approval');
-  assert.equal(early.data.counts.awaitingDoctor, 1);
-  assert.equal(early.data.counts.total, 0);
-  assert.equal(early.data.awaitingDoctor[0].planNo, plan.costPlan.planNo);
-  assert.equal(early.data.awaitingDoctor[0].approvalState, 'awaiting_doctor');
-  assert.equal(early.data.awaitingDoctor[0].canApprove, false);
-  const refused = await approveCosted(plan.costPlan);
-  assert.equal(refused.status, 409);
-  assert.equal(refused.data.code, 'QUICK_PLAN_NOT_APPROVED');
-  assert.equal(refused.data.quickPlanStatus, 'pending_review');
-  assert.match(refused.data.errorAr, arabic);
-  assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.adminApprovalStatus, 'pending', 'nothing was written');
-  const approvedQuick = await quickAction('doctor', plan, 'approve');
-  assert.equal(approvedQuick.status, 200);
-  assert.equal((await registryRecordFor(plan.costPlan.planNo)).sourceQuickPlanStatus, 'approved', 'the dentist approval is mirrored');
-  const after = await adminList();
-  assert.equal(after.data.pending.length, 1);
-  assert.equal(after.data.pending[0].quickPlanStatus, 'approved');
-  assert.equal(after.data.counts.awaitingDoctor, 0);
-  assert.equal((await approveCosted(plan.costPlan)).status, 200);
+  assert.equal(early.data.pending.length, 1, 'offered for approval right after the nurse submits');
+  assert.equal(early.data.pending[0].canApprove, true);
+  assert.equal(early.data.counts.awaitingDoctor, 0);
+  assert.deepEqual(early.data.awaitingDoctor, []);
+  const approved = await approveCosted(plan.costPlan);
+  assert.equal(approved.status, 200, JSON.stringify(approved.data));
+  assert.notEqual(approved.data.code, 'QUICK_PLAN_NOT_APPROVED');
+  assert.equal(approved.data.quickPlanStatus, 'approved');
+  assert.equal(versionRecord(plan.costPlan.planNo).plan.meta.adminApprovalStatus, 'approved');
+  assert.equal((await registryRecordFor(plan.costPlan.planNo)).sourceQuickPlanStatus, 'approved', 'the Quick Plan state is mirrored');
+  assert.equal((await adminList()).data.pending.length, 0);
 });
 
 test('R3: the list reads a Quick Plan only when the mirror is missing or not final (legacy records self-heal)', async () => {

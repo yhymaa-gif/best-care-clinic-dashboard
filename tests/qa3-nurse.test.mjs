@@ -104,8 +104,9 @@ test('4) رفض DUPLICATE_SAME_DAY يُعرض برسالة قصيرة بلغة �
   const failure = Object.assign(new Error('A pending Quick Plan already exists … / توجد خطة … — /quick-plan-review.html?clinic=c&id=x'), { code: 'DUPLICATE_SAME_DAY' });
   const ar = (await errorHarness('ar')).errorFrom(failure)();
   const en = (await errorHarness('en')).errorFrom(failure)();
-  assert.match(ar, /^توجد خطة لهذا المريض اليوم بانتظار المراجعة/);
-  assert.match(en, /^This patient already has a plan pending review today/);
+  // قرار المالك 2026-12-12: الخطة المرسلة بانتظار اعتماد الإدارة (لا مراجعة طبيب)
+  assert.match(ar, /^أُرسلت خطة لهذا المريض اليوم للتنسيق وهي بانتظار اعتماد الإدارة/);
+  assert.match(en, /^A plan for this patient was already sent today and awaits administration approval/);
   for (const text of [ar, en]) { assert.doesNotMatch(text, /quick-plan-review\.html|A pending Quick Plan/); assert.ok(text.length < 200); }
   assert.doesNotMatch(en, /[؀-ۿ]/);
 });

@@ -1,16 +1,18 @@
 import { getStore } from '@netlify/blobs';
+// The single approval rule shared with the browser (costed-approval-rule.js attaches
+// globalThis.BestCareCostedApproval). Owner decision 2026-12-12: nurse submission counts as the
+// dentist's approval; administration approval is the only gate. Legacy quick-plan plans without
+// adminApprovalStatus are treated as pending (unless already approved/signed by the old flow).
+import '../../../costed-approval-rule.js';
+export const costedApprovalRule = globalThis.BestCareCostedApproval;
 // QA3 R1 (owner decision): patient consent for a costed plan generated from a Quick Plan is
-// confirmed only after administration approval. Applies only to plans that carry
-// meta.adminApprovalStatus (quick-plan plans since QA2); older plans keep their behaviour.
+// confirmed only after administration approval (optional after it).
 export const ADMIN_APPROVAL_REQUIRED = Object.freeze({
   code: 'ADMIN_APPROVAL_REQUIRED',
   en: 'Administration approval of this plan is required before patient consent',
   ar: 'يلزم اعتماد الإدارة لهذه الخطة قبل تأكيد موافقة المريض أو توقيعه'
 });
-export const consentBlockedByAdminApproval = meta => Boolean(meta
-  && meta.sourceType === 'quick_plan'
-  && meta.adminApprovalStatus
-  && meta.adminApprovalStatus !== 'approved');
+export const consentBlockedByAdminApproval = meta => Boolean(meta && costedApprovalRule.consentBlocked(meta));
 export const adminApprovalRequiredBody = (extra = {}) => ({
   error: `${ADMIN_APPROVAL_REQUIRED.en} / ${ADMIN_APPROVAL_REQUIRED.ar}`,
   errorAr: ADMIN_APPROVAL_REQUIRED.ar,
@@ -30,7 +32,7 @@ export async function readSourceQuickPlanState(clinicId, quickPlanId) {
 }
 // True only for costed plans generated from a Quick Plan whose Quick Plan was deleted.
 export async function sourceQuickPlanDeleted(clinicId, meta) {
-  if (meta?.sourceType !== 'quick_plan' || !meta?.sourceQuickPlanId) return false;
+  if (!costedApprovalRule.fromQuickPlan(meta || {}) || !meta?.sourceQuickPlanId) return false;
   return await readSourceQuickPlanState(clinicId, meta.sourceQuickPlanId) === 'deleted';
 }
 export const SOURCE_DELETED = Object.freeze({

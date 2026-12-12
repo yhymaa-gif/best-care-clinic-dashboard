@@ -92,6 +92,8 @@ function send(){
 const textOf=value=>typeof value==='function'?value():value||'';
 /* QA6: خطة اليوم المعروضة في اللافتة معتمدة (أو مكتملة): تُفتح للعرض لا للتعديل */
 const pendingApproved=()=>['approved','completed'].includes(String(planState.pendingPlan?.status||''));
+/* قرار المالك 2026-12-12: إرسال الممرضة = اعتماد الطبيب؛ اللافتة تذكر الإدارة فقط */
+const pendingAdminApproved=()=>pendingApproved()&&String(planState.pendingPlan?.approvedVia||'')==='administration';
 function currentError(){return textOf(notice)||(planState.error||'')}
 function values(){
   const vals=logic.renderVals(),state=$('patientLookupState'),stateText=(state.textContent||'').trim();
@@ -100,7 +102,7 @@ function values(){
     f:{mrnLabel:L('رقم الملف *','File number *'),docLabel:L('الطبيب *','Dentist *'),numLabel:L('ترقيم الأسنان','Tooth numbering'),mrnState:stateText,mrnFg:/error|bad|fail|missing/.test(state.className)?'#b3261e':'#125c3b'},
     tLegend:dm?vals.tLegend:[L('اضغط رقم السن لحذفه من الإجراء · البرتقالي المنقّط = محتمل يؤكده التنسيق · حذف الزراعة يحذف دعامتها وتاجها وبنودها المحتملة ويُبقي الخلع','Tap a tooth number to remove it · dashed amber = possible, confirmed by coordination · removing an implant removes its abutment, crown and possible items but keeps the extraction'),optional?L('البنود المحتملة تصل خطة المريض موسومة «محتمل» ويؤكدها التنسيق قبل مشاركة الخطة','Possible items reach the patient plan marked “possible”; coordination confirms them before the plan is shared'):''].filter(Boolean).join(' · '),
     tApps:L('أطقم وقوالب وتجميل · تُسجَّل للفك: الطقم وقالب الحماية وحدة لكل فك، وقالب التبييض «فوق وتحت» وحدة واحدة للفكين','Dentures, trays & cosmetics · recorded per jaw: a denture or night guard is one unit per jaw; whitening trays “upper + lower” are one unit for both jaws'),
-    sendLabel:dm?vals.sendLabel:busy?L('جارٍ الإرسال…','Sending…'):L('إرسال للطبيب للمراجعة','Send for dentist review'),
+    sendLabel:dm?vals.sendLabel:busy?L('جارٍ الإرسال…','Sending…'):L('اعتماد وإرسال للتنسيق','Approve & send to coordination'),
     sendBg:busy?'#5f8f7a':vals.sendBg,sendBusy:busy?'true':'false',textOpen:textOpen?'true':'false',
     toggleLang:()=>{$('languageToggle').click();logic.setState({lang:en()?'ar':'en'})},
     send,openText:()=>{textOpen=!textOpen;show();if(textOpen)slots.mirror.scrollIntoView({block:'nearest'})}};
@@ -127,7 +129,7 @@ function postRender(){
   /* QA4: خطة اليوم موجودة لهذا الملف (لافتة «فتح وتعديل» ظاهرة): الإرسال معطّل مع سطر السبب حتى يتغير الملف أو تبدأ خطة جديدة */
   const locked=logic.state.mode!=='done'&&Boolean(planState.duplicateBlocked&&planState.pendingPlan);
   if(sendButton){sendButton.disabled=busy;sendButton.setAttribute('aria-busy',busy?'true':'false');if(locked)sendButton.disabled=true;sendButton.classList.toggle('qp-locked',locked);if(locked)sendButton.setAttribute('aria-describedby','qpSendReason');else sendButton.removeAttribute('aria-describedby')}
-  slots.reason.hidden=!locked;slots.reason.textContent=!locked?'':pendingApproved()?L('🔒 الإرسال مقفل: اعتُمدت خطة اليوم لهذا الملف — افتحها من «فتح للعرض» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: today’s plan for this file was approved — open it via “Open to view” above, or change the file number'):L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم — افتحها من «فتح وتعديل» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has a plan today — open it via “Open and edit” above, or change the file number');
+  slots.reason.hidden=!locked;slots.reason.textContent=!locked?'':pendingAdminApproved()?L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم (اعتمدتها الإدارة) — افتحها من «فتح للعرض» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has today’s plan (approved by administration) — open it via “Open to view” above, or change the file number'):pendingApproved()?L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم (أُرسلت للتنسيق) — افتحها من «فتح للعرض» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has today’s plan (sent to coordination) — open it via “Open to view” above, or change the file number'):L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم (أُرسلت للتنسيق) — افتحها من «فتح وتعديل» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has today’s plan (sent to coordination) — open it via “Open and edit” above, or change the file number');
   root.classList.toggle('qp-busy',busy);
   root.querySelectorAll('[data-qp="mrn"],[data-qp="clinic"]').forEach(node=>{node.disabled=busy});
   const error=logic.state.mode==='done'?textOf(notice):currentError(),infoText=textOf(info);
@@ -141,8 +143,8 @@ function postRender(){
   slots.mirrorBody.textContent=mirrorText()||L('لا بنود بعد','No items yet');
   const pending=logic.state.mode!=='done'&&planState.pendingPlan;
   slots.pending.hidden=!pending;
-  slots.pending.classList.toggle('is-approved',Boolean(pending)&&pendingApproved());
-  if(pending){slots.pending.href=`${pending.href}&lang=${en()?'en':'ar'}`;slots.pending.textContent=pendingApproved()?L('✓ اعتُمدت خطة اليوم لهذا المريض — فتح للعرض','✓ Today’s plan for this patient was approved — open to view'):L('⚠ توجد خطة بانتظار المراجعة لهذا الملف — فتح وتعديل','⚠ A plan for this file is pending review — open and edit')}
+  slots.pending.classList.toggle('is-approved',Boolean(pending)&&pendingAdminApproved());
+  if(pending){slots.pending.href=`${pending.href}&lang=${en()?'en':'ar'}`;slots.pending.textContent=pendingAdminApproved()?L('✓ اعتمدتها الإدارة — خطة اليوم لهذا المريض · فتح للعرض','✓ Approved by administration — today’s plan for this patient · open to view'):pendingApproved()?L('⏳ أُرسلت للتنسيق — بانتظار اعتماد الإدارة · فتح للعرض','⏳ Sent to coordination — awaiting administration approval · open to view'):L('⏳ أُرسلت للتنسيق — بانتظار اعتماد الإدارة · فتح وتعديل','⏳ Sent to coordination — awaiting administration approval · open and edit')}
   /* QA6: إشعارات تبديل الملف (حفظ مسودة الملف السابق/استعادة مسودة) تظهر قرب حقل رقم الملف لا أسفل الصفحة */
   const fileText=logic.state.mode==='done'?'':textOf(fileInfo);
   slots.fileNote.hidden=!fileText;slots.fileNote.textContent=fileText?`ℹ ${fileText}`:'';
