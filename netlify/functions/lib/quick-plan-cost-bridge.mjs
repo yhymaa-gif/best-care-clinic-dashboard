@@ -9,22 +9,31 @@ const legacyPlanKey = (clinicId, date, patientId) => `clinics/${clinicId}/days/$
 const permanentPlanKey = (clinicId, identity) => `clinics/${clinicId}/patients/${hash(identity)}`;
 const versionedPlanKey = (clinicId, date, patientId, planNo) => `clinics/${clinicId}/versions/${hash(`${date}|${patientId}|${planNo}`)}`;
 const clean = (value, max = 120) => String(value ?? '').trim().slice(0, max);
-const managedSyncValue = plan => ({
+const JAW_SCOPES = ['UPPER', 'LOWER', 'FULL'];
+const cleanScopes = value => [...new Set((Array.isArray(value) ? value : []).map(entry => String(entry || '').toUpperCase()).filter(entry => JAW_SCOPES.includes(entry)))];
+// ignorePrices: used only for the sequence check when the stored sync hash proves the
+// costed plan was not edited separately (a catalog price change must not block edits).
+const managedSyncValue = (plan, { ignorePrices = false } = {}) => ({
   phases: (plan?.phases || []).map(phase => ({
     kind: phase?.kind || '', title: phase?.title || '', deferred: Boolean(phase?.deferred),
     estimatedVisits: phase?.estimatedVisits || '', estimatedDuration: phase?.estimatedDuration || '',
     items: (phase?.items || []).map(item => ({
       code: item?.code || '', service: item?.service || '', variant: item?.variant || '', customService: item?.customService || '',
-      teeth: item?.teeth || [], qty: Number(item?.qty || 0), unitPriceBefore: item?.unitPriceBefore ?? '', unitPriceAfter: item?.unitPriceAfter ?? '',
-      beforePriceSource: item?.beforePriceSource || '', afterPriceSource: item?.afterPriceSource || '', priceSource: item?.priceSource || '',
+      teeth: item?.teeth || [], qty: Number(item?.qty || 0),
+      ...(ignorePrices ? {} : {
+        unitPriceBefore: item?.unitPriceBefore ?? '', unitPriceAfter: item?.unitPriceAfter ?? '',
+        beforePriceSource: item?.beforePriceSource || '', afterPriceSource: item?.afterPriceSource || '', priceSource: item?.priceSource || ''
+      }),
       type: item?.type || '', includedWith: item?.includedWith || '', includedLabel: item?.includedLabel || '',
       // يُضاف فقط عند وجوده حتى لا تتغير بصمة الخطط القديمة؛ تأكيد البند في المحرر = تعديل منفصل لا يُستبدل بصمت
-      ...(item?.pendingConfirmation === true ? { pendingConfirmation: true } : {})
+      ...(item?.pendingConfirmation === true ? { pendingConfirmation: true } : {}),
+      // نطاق الفك (علوي/سفلي/كامل) — يدخل البصمة فقط عند وجوده (QA2 #19)
+      ...(cleanScopes(item?.scopes).length ? { scopes: cleanScopes(item.scopes) } : {})
     }))
   })),
   clinicalNotes: clean(plan?.clinical?.notes, 2000)
 });
-const phaseSyncHash = plan => hash(JSON.stringify(managedSyncValue(plan)));
+const phaseSyncHash = (plan, options) => hash(JSON.stringify(managedSyncValue(plan, options)));
 const fullPlanHash = plan => hash(JSON.stringify(plan || {}));
 const quickPlanNote = quickPlan => clean(quickPlan?.patientFileSummaryAr || quickPlan?.clinicalNote, 2000);
 
@@ -39,7 +48,9 @@ const phaseDefinitions = [
   { kind: 'implant', title: 'الجراحة والزراعة' },
   { kind: 'prosthetic', title: 'التركيبات' }
 ];
-const phaseKind = value => ['initial', 'implant', 'prosthetic'].includes(value) ? value : 'initial';
+// «إجراءات أخرى» (category: all) لها مرحلة مستقلة كما في واجهة الخطة السريعة؛ تُضاف فقط عند وجود بنود منها (QA2 #25)
+const OTHER_PHASE = { kind: 'other', storedKind: '', title: 'إجراءات أخرى' };
+const phaseKind = value => ['initial', 'implant', 'prosthetic'].includes(value) ? value : value === 'all' ? 'other' : 'initial';
 const normalizedTooth = (value, numberingSystem) => {
   const raw = String(value || '').replace(/^#/, '').trim();
   if (numberingSystem === 'universal') {
@@ -69,15 +80,17 @@ function groupedPlanItems(quickPlan, catalog) {
       beforePriceSource: procedure.beforePrice === '' || procedure.beforePrice == null ? '' : 'catalog',
       afterPriceSource: (procedure.afterPrice ?? procedure.price) === '' || (procedure.afterPrice ?? procedure.price) == null ? '' : 'catalog',
       priceSource: (procedure.afterPrice ?? procedure.price) === '' || (procedure.afterPrice ?? procedure.price) == null ? '' : 'catalog',
-      type: 'billable', includedWith: '', includedLabel: '', kind,
+      type: 'billable', includedWith: '', includedLabel: '', kind, scopes: [],
       ...(source.optional ? { pendingConfirmation: true } : {})
     };
     current.qty += 1;
     const tooth = normalizedTooth(source.toothNumber, quickPlan.numberingSystem);
     if (tooth && !current.teeth.includes(tooth)) current.teeth.push(tooth);
+    const scope = String(source.toothNumber || '').toUpperCase();
+    if (!tooth && JAW_SCOPES.includes(scope) && !current.scopes.includes(scope)) current.scopes.push(scope);
     grouped.set(key, current);
   }
-  return [...grouped.values()];
+  return [...grouped.values()].map(({ scopes, ...item }) => scopes.length ? { ...item, scopes } : item);
 }
 
 export function buildQuickPlanCostDraft({ quickPlan, catalog, patientRecord = {}, actor = '' }) {
@@ -86,8 +99,9 @@ export function buildQuickPlanCostDraft({ quickPlan, catalog, patientRecord = {}
   const patientId = clean(quickPlan.patientId || `file:${quickPlan.patientMrn}`, 80).replace(/[^a-zA-Z0-9._:-]/g, '') || `file:${clean(quickPlan.patientMrn, 40)}`;
   const planNo = `TP-QP-${date.replaceAll('-', '')}-${String(quickPlan.id || '').slice(0, 8).toUpperCase()}`.slice(0, 40);
   const grouped = groupedPlanItems(quickPlan, catalog);
-  const phases = phaseDefinitions.map((phase, index) => ({
-    index, kind: phase.kind, title: phase.title, deferred: false, estimatedVisits: '', estimatedDuration: '',
+  const definitions = grouped.some(item => item.kind === OTHER_PHASE.kind) ? [...phaseDefinitions, OTHER_PHASE] : phaseDefinitions;
+  const phases = definitions.map((phase, index) => ({
+    index, kind: phase.storedKind ?? phase.kind, title: phase.title, deferred: false, estimatedVisits: '', estimatedDuration: '',
     items: grouped.filter(item => item.kind === phase.kind).map(({ kind, ...item }) => item)
   }));
   const patient = {
@@ -107,7 +121,9 @@ export function buildQuickPlanCostDraft({ quickPlan, catalog, patientRecord = {}
       consentVerifiedBy: '', consentVerificationNote: '', consentPlanRevision: 0, consentVersion: 0, lastPrintedAt: 0,
       rejectedAt: 0, rejectedBy: '', rejectionReason: '', cancelledAt: 0, cancelledBy: '', cancellationReason: '',
       sourceType: 'quick_plan', sourceQuickPlanId: clean(quickPlan.id, 64), sourceQuickPlanRevision: Number(quickPlan.revision || 1),
-      toothNumberingSystem: quickPlan.numberingSystem === 'universal' ? 'universal' : 'fdi'
+      toothNumberingSystem: quickPlan.numberingSystem === 'universal' ? 'universal' : 'fdi',
+      // الخطة المسعّرة المولّدة تلقائيًا تنتظر اعتماد الإدارة (قرار المالك، QA2)؛ موافقة المريض تبقى في مسار التوقيع القائم
+      adminApprovalStatus: 'pending', adminApprovalRequestedAt: now, adminApprovedAt: 0, adminApprovedBy: '', adminApprovedByUserId: ''
     },
     clinic: { nameAr: 'عيادات أفضل عناية الاستشارية للأسنان', nameEn: 'Best Care Dental Clinics', city: 'أبها', address: '', phone: '' },
     patient,
@@ -119,7 +135,36 @@ export function buildQuickPlanCostDraft({ quickPlan, catalog, patientRecord = {}
     signatures: { patientSignature: '', signerName: patient.fullName, guardianRelation: '', doctorName: doctor, doctorSignedAt: '', witnessName: '', witnessSignedAt: '' }
   };
   plan.meta.sourceQuickPlanSyncHash = phaseSyncHash(plan);
-  return { clinicId: quickPlan.clinicId, patientId, date, plan, actor: clean(actor, 120) };
+  return { clinicId: quickPlan.clinicId, patientId, date, plan, actor: clean(actor, 120), sourceQuickPlanStatus: clean(quickPlan.status, 30) };
+}
+
+// Bilingual, accurate messages (QA2 #22). English first: existing callers/tests match on it.
+export const SYNC_MESSAGES = Object.freeze({
+  unavailable: 'Linked costed treatment plan is unavailable / الخطة المسعّرة المرتبطة غير متاحة حاليًا؛ أعد المحاولة.',
+  identity: 'Linked costed treatment plan identity conflict / تعارض في هوية الخطة المسعّرة المرتبطة.',
+  workflow: 'The linked costed plan has already entered its approval workflow; edit it directly / دخلت الخطة المسعّرة مسار الاعتماد؛ عدّلها مباشرة من محرر الخطة.',
+  newer: 'A newer Quick Plan revision is already linked; reload before editing / رُبطت نسخة أحدث من الخطة السريعة؛ أعد التحميل قبل التعديل.',
+  sameRevision: 'Quick Plan revision conflict; reload before editing / تعارض في نسخة الخطة السريعة؛ أعد التحميل قبل التعديل.',
+  editedSeparately: 'The linked costed plan was edited separately (procedures, prices or notes changed in the costed-plan editor); open it directly to continue / عُدّلت الخطة المسعّرة المرتبطة بشكل منفصل (إجراءات أو أسعار أو ملاحظات من محرر الخطة)؛ افتحها مباشرة لإكمال التعديل.',
+  outOfSequence: 'Quick Plan and costed-plan content are out of sequence; reload before editing / محتوى الخطة السريعة والخطة المسعّرة غير متزامن؛ أعد التحميل قبل التعديل.',
+  legacyChanged: 'Quick Plan and costed-plan content are out of sequence: this earlier linked plan (saved before sync tracking) was edited separately or its catalog prices changed; open it directly / الخطة المسعّرة القديمة المرتبطة عُدّلت منفصلًا أو تغيّرت أسعار الكتالوج؛ افتحها مباشرة.',
+  legacyOpen: 'This earlier linked plan must be opened directly before it can be updated / يجب فتح هذه الخطة المسعّرة القديمة مباشرة قبل تحديثها.',
+  writeConflict: 'Concurrent costed treatment-plan update conflict / تعارض متزامن أثناء تحديث الخطة المسعّرة؛ أعد المحاولة.'
+});
+
+// QA3 R6: editing the Quick Plan never re-prices what the costed plan already holds. An item that
+// already exists (same procedure, same confirmed/possible state) keeps its stored prices; only new
+// items take the current catalog price.
+const PRICE_FIELDS = ['unitPriceBefore', 'unitPriceAfter', 'beforePriceSource', 'afterPriceSource', 'priceSource'];
+const priceKey = item => `${item?.code || ''}|${item?.pendingConfirmation === true ? 'pending' : 'confirmed'}`;
+export function preserveStoredPrices(nextPlan, storedPlan) {
+  const stored = new Map();
+  for (const phase of storedPlan?.phases || []) for (const item of phase?.items || []) if (!stored.has(priceKey(item))) stored.set(priceKey(item), item);
+  for (const phase of nextPlan?.phases || []) for (const item of phase?.items || []) {
+    const previous = stored.get(priceKey(item));
+    if (previous) for (const field of PRICE_FIELDS) if (previous[field] !== undefined) item[field] = previous[field];
+  }
+  return nextPlan;
 }
 
 export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
@@ -127,15 +172,16 @@ export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
   const key = versionedPlanKey(draft.clinicId, draft.date, draft.patientId, draft.plan.meta.planNo);
   const snapshot = await targetStore.getWithMetadata(key, { type: 'json', consistency: 'strong' });
   const current = snapshot?.data;
-  if (!current?.plan || !snapshot?.etag) throw new Error('Linked costed treatment plan is unavailable');
-  if (current.plan.meta?.sourceQuickPlanId !== draft.plan.meta.sourceQuickPlanId) throw new Error('Linked costed treatment plan identity conflict');
-  if (current.plan.meta?.status !== 'draft') throw new Error('The linked costed plan has already entered its approval workflow; edit it directly');
+  if (!current?.plan || !snapshot?.etag) throw new Error(SYNC_MESSAGES.unavailable);
+  if (current.plan.meta?.sourceQuickPlanId !== draft.plan.meta.sourceQuickPlanId) throw new Error(SYNC_MESSAGES.identity);
+  if (current.plan.meta?.status !== 'draft') throw new Error(SYNC_MESSAGES.workflow);
+  preserveStoredPrices(draft.plan, current.plan);
   const requestedRevision = Math.max(1, Number(input.quickPlan?.revision || 1));
   const currentSourceRevision = Math.max(1, Number(current.plan.meta?.sourceQuickPlanRevision || 1));
-  if (requestedRevision < currentSourceRevision) throw new Error('A newer Quick Plan revision is already linked; reload before editing');
+  if (requestedRevision < currentSourceRevision) throw new Error(SYNC_MESSAGES.newer);
   const desiredManagedHash = phaseSyncHash(draft.plan);
   if (requestedRevision === currentSourceRevision) {
-    if (phaseSyncHash(current.plan) !== desiredManagedHash) throw new Error('Quick Plan revision conflict; reload before editing');
+    if (phaseSyncHash(current.plan) !== desiredManagedHash) throw new Error(SYNC_MESSAGES.sameRevision);
     await synchronizeLinkedPointers(targetStore, draft, current, current);
     return {
       planNo: current.plan.meta.planNo, patientId: draft.patientId, date: draft.date, clinicId: draft.clinicId,
@@ -145,19 +191,25 @@ export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
   const previousQuickPlan = input.previousQuickPlan;
   const storedHash = String(current.plan.meta?.sourceQuickPlanSyncHash || '');
   const currentManagedHash = phaseSyncHash(current.plan);
-  if (storedHash && currentManagedHash !== storedHash) throw new Error('The linked costed plan was edited separately; open it directly to continue');
+  if (storedHash && currentManagedHash !== storedHash) throw new Error(SYNC_MESSAGES.editedSeparately);
+  // The stored hash proves nobody edited the costed plan since the last sync, prices included.
+  // Compare the sequence without prices so a catalog price change cannot block edits (QA2 #21).
+  const verifiedUnedited = Boolean(storedHash) && currentManagedHash === storedHash;
+  const hashOptions = verifiedUnedited ? { ignorePrices: true } : undefined;
   let previousManagedHashes = null;
   if (previousQuickPlan) {
     const previousDraft = buildQuickPlanCostDraft({ ...input, quickPlan: previousQuickPlan });
-    previousManagedHashes = new Set([phaseSyncHash(previousDraft.plan)]);
+    previousManagedHashes = new Set([phaseSyncHash(previousDraft.plan, hashOptions)]);
     const legacyClinicalDraft = structuredClone(previousDraft.plan);
     legacyClinicalDraft.clinical.notes = clean(previousQuickPlan.clinicalNote, 2000);
-    previousManagedHashes.add(phaseSyncHash(legacyClinicalDraft));
-    if (!previousManagedHashes.has(currentManagedHash)) throw new Error('Quick Plan and costed-plan content are out of sequence; reload before editing');
+    previousManagedHashes.add(phaseSyncHash(legacyClinicalDraft, hashOptions));
+    if (!previousManagedHashes.has(phaseSyncHash(current.plan, hashOptions))) throw new Error(storedHash ? SYNC_MESSAGES.outOfSequence : SYNC_MESSAGES.legacyChanged);
   }
   if (!storedHash) {
-    if (!previousManagedHashes) throw new Error('This earlier linked plan must be opened directly before it can be updated');
+    if (!previousManagedHashes) throw new Error(SYNC_MESSAGES.legacyOpen);
   }
+  const contentChanged = currentManagedHash !== desiredManagedHash;
+  const wasAdminApproved = current.plan.meta?.adminApprovalStatus === 'approved';
   const nextPlan = {
     ...current.plan,
     phases: draft.plan.phases,
@@ -167,18 +219,42 @@ export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
       revision: Math.max(1, Number(current.plan.meta?.revision || 1) + 1),
       sourceQuickPlanRevision: requestedRevision,
       sourceQuickPlanPreviousPlanHash: fullPlanHash(current.plan),
-      lastPrintedAt: 0
+      lastPrintedAt: 0,
+      // Administration approval covers specific content; a later content change re-opens it.
+      ...(wasAdminApproved && contentChanged ? { adminApprovalStatus: 'pending', adminApprovedAt: 0, adminApprovedBy: '', adminApprovedByUserId: '', adminApprovalRequestedAt: Date.now() } : {})
     }
   };
   nextPlan.meta.sourceQuickPlanSyncHash = phaseSyncHash(nextPlan);
   const nextRecord = { ...current, plan: nextPlan, revision: Number(current.revision || 0) + 1, updatedAt: Date.now(), updatedBy: draft.actor };
   const write = await targetStore.setJSON(key, nextRecord, { onlyIfMatch: snapshot.etag });
-  if (!write.modified) throw new Error('Concurrent costed treatment-plan update conflict');
+  if (!write.modified) throw new Error(SYNC_MESSAGES.writeConflict);
   await synchronizeLinkedPointers(targetStore, draft, current, nextRecord);
+  if (wasAdminApproved && contentChanged) {
+    await updateRegistryAdminApproval({ clinicId: draft.clinicId, planNo: nextPlan.meta.planNo, patientId: draft.patientId, date: draft.date }, { adminApprovalStatus: 'pending', adminApprovedAt: 0, adminApprovedBy: '' }, dependencies.registryBlobStore).catch(() => null);
+  }
   return {
     planNo: nextPlan.meta.planNo, patientId: draft.patientId, date: draft.date, clinicId: draft.clinicId,
     status: nextPlan.meta.status, sourceQuickPlanId: nextPlan.meta.sourceQuickPlanId
   };
+}
+
+// Updates only the given fields of one registry record (etag-guarded retry): administration
+// approval (QA2 S9) and the mirrored source Quick Plan state (QA3 R3/R4).
+export async function updateRegistryAdminApproval(scope, fields, store = registryStore()) {
+  const target = store || registryStore();
+  const key = 'registry/global';
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const snapshot = await target.getWithMetadata(key, { type: 'json', consistency: 'strong' });
+    const current = snapshot?.data;
+    if (!current?.records) return null;
+    const canonical = Object.entries(current.records).find(([, record]) => record?.clinicId === scope.clinicId && record?.planNo === scope.planNo
+      && (!scope.patientId || record?.sourcePatientId === scope.patientId) && (!scope.date || record?.sourceDate === scope.date))?.[0];
+    if (!canonical) return null;
+    const records = { ...current.records, [canonical]: { ...current.records[canonical], ...fields, updatedAt: Date.now() } };
+    const write = await target.setJSON(key, { ...current, records, revision: Number(current.revision || 0) + 1, updatedAt: Date.now() }, snapshot.etag ? { onlyIfMatch: snapshot.etag } : { onlyIfNew: true });
+    if (write.modified) return records[canonical];
+  }
+  throw new Error('Concurrent treatment-plan registry update conflict / تعارض متزامن في فهرس الخطط؛ أعد المحاولة.');
 }
 
 async function synchronizePointer(store, key, previousRecord, nextRecord) {
@@ -289,6 +365,9 @@ async function indexPlan(draft, record, store = registryStore()) {
       consentMethod: plan.meta.consentMethod || '', consentEvidenceId: plan.meta.consentEvidenceId || '', consentVerifiedAt: Number(plan.meta.consentVerifiedAt || 0),
       consentVerifiedBy: plan.meta.consentVerifiedBy || '', consentVerificationNote: plan.meta.consentVerificationNote || '', photoConsent: Boolean(plan.consent?.photoConsent),
       photoConsentRecorded: Boolean(plan.consent?.photoConsentRecorded), consentTermsVersion: Number(plan.consent?.termsVersion || 0), lastPrintedAt: Number(plan.meta.lastPrintedAt || 0),
+      // حالة الخطة السريعة المصدر (QA3 R3): تمنع اعتماد الإدارة قبل اعتماد الطبيب دون قراءة إضافية
+      ...(draft.sourceQuickPlanStatus ? { sourceQuickPlanStatus: draft.sourceQuickPlanStatus } : {}),
+      ...(plan.meta.adminApprovalStatus ? { adminApprovalStatus: plan.meta.adminApprovalStatus, adminApprovalRequestedAt: Number(plan.meta.adminApprovalRequestedAt || 0), adminApprovedAt: Number(plan.meta.adminApprovedAt || 0), adminApprovedBy: plan.meta.adminApprovedBy || '' } : {}),
       createdAt: Number(previous.createdAt || record.updatedAt),
       ...previous,
       canonical, clinicId: draft.clinicId, fullName: patient.fullName, fileNo: patient.fileNo, mobile: patient.mobile, nationalId: patient.nationalId,
@@ -317,4 +396,16 @@ export async function ensureQuickPlanCostDraft(input, dependencies = {}) {
   };
 }
 
-export const __test = { riyadhDate, groupedPlanItems, normalizedTooth, phaseSyncHash, saveCurrentPlan, indexPlan };
+export const __test = { riyadhDate, groupedPlanItems, normalizedTooth, phaseSyncHash, managedSyncValue, saveCurrentPlan, indexPlan };
+export { phaseSyncHash, versionedPlanKey, legacyPlanKey, permanentPlanKey, riyadhDate };
+
+// QA3 R3/R4: mirror the Quick Plan state on its costed plan's registry record (best effort; the
+// approval endpoint re-checks the Quick Plan itself before approving).
+export async function mirrorQuickPlanState(quickPlan, store) {
+  const costPlan = quickPlan?.costPlan;
+  if (!costPlan?.planNo || !costPlan?.clinicId) return null;
+  const fields = quickPlan.deletedAt
+    ? { sourceQuickPlanStatus: 'deleted', sourceDeleted: true, sourceDeletedAt: Number(quickPlan.deletedAt) || Date.now() }
+    : { sourceQuickPlanStatus: clean(quickPlan.status, 30) };
+  return updateRegistryAdminApproval({ clinicId: costPlan.clinicId, planNo: costPlan.planNo, patientId: costPlan.patientId, date: costPlan.date }, fields, store);
+}

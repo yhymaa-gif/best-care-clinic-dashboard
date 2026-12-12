@@ -40,7 +40,9 @@ export function normalizeToothNumber(value, system = 'universal') {
 export const JAW_SCOPES = ['UPPER', 'LOWER', 'FULL'];
 export const JAW_SCOPE_PROCEDURE_IDS = new Set([
   'examination', 'cbct-scan', 'cleaning-standard', 'cleaning-gbt', 'periodontal-treatment',
-  'smile-analysis', 'smile-design', 'whitening-trays', 'removable-denture', 'night-guard', 'ortho-referral'
+  'smile-analysis', 'smile-design', 'whitening-trays', 'removable-denture', 'night-guard', 'ortho-referral',
+  // «حل مشكلة إجراء سابق» قد لا يخص سنًا بعينه
+  'fix-previous-procedure'
 ]);
 const JAW_SCOPE_WORDS = {
   upper: 'UPPER', 'upper jaw': 'UPPER', 'upper arch': 'UPPER', 'علوي': 'UPPER', 'الفك العلوي': 'UPPER', 'فوق': 'UPPER',
@@ -294,11 +296,15 @@ export function generatePatientFileSummary(items, numberingSystem = 'fdi', patie
   if (discussionConfirmed) sentences.push('This treatment plan was discussed with the patient, and the proposed procedures were explained.');
   return sentences.join(' ');
 }
-export function generateWhatsAppText(items, numberingSystem = 'universal') {
+// Share text. Draft (default): DRAFT prefix kept for review copies. Approved: no draft
+// prefix, readable procedure names instead of raw codes, jaw scopes as words (QA2 #16).
+export const shareToothText = (value, language = 'en') => isJawScope(value) ? toothLabel(value, language) : `#${value}`;
+export function generateWhatsAppText(items, numberingSystem = 'universal', { approved = false } = {}) {
   const ordered = orderTreatmentItems(items);
   const sections = TREATMENT_PHASES.map(phase => {
     const phaseItems = ordered.filter(item => treatmentPhase(item?.category) === phase.id);
-    return phaseItems.length ? `${phase.en}\n${phaseItems.map(item => `${isJawScope(item.toothNumber) ? toothLabel(item.toothNumber) : `#${item.toothNumber}`} – ${item.procedureCode || item.officialName || item.procedureId}`).join('\n')}` : '';
+    return phaseItems.length ? `${phase.en}\n${phaseItems.map(item => `${shareToothText(item.toothNumber)} – ${procedureDisplayLabel(item, 'en')}`).join('\n')}` : '';
   }).filter(Boolean).join('\n\n');
-  return `${DRAFT_NOTICE}\n\nTreatment Plan\nTooth numbering: ${numberingLabel(numberingSystem)}\n${sections}`;
+  const body = `Treatment Plan\nTooth numbering: ${numberingLabel(numberingSystem)}\n${sections}`;
+  return approved ? body : `${DRAFT_NOTICE}\n\n${body}`;
 }

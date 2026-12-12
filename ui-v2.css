@@ -179,3 +179,65 @@ body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:has(#fNationalI
 /* نافذة «ما المنجز اليوم؟» على الجوال: تظهر كاملة أسفل الشاشة بدل خروجها عن الحافة */
 @media (max-width:600px){.v2-root div:has(> .askp){position:fixed!important;left:8px!important;right:8px;bottom:12px!important;top:auto!important;transform:none!important;z-index:2147483000!important}.v2-root .askp{white-space:normal!important}.v2-root .askp>div:last-child{flex-wrap:wrap}}
 body.v2-done-open .floating-lab-btn{display:none!important}
+/* QA2 — شاشة «مكتمل» */
+/* زر ✕ في سطره الخاص أعلى البطاقة (كان طافيًا بهامش سالب فيغطي زر اللغة) */
+body.ui-v2 #v2Done .v2-done-close{float:none;display:block;margin:0 0 8px;margin-inline-start:auto}
+@media(max-width:640px){body.ui-v2 #v2Done .v2-done-close{margin:6px 8px 6px;margin-inline-start:auto}}
+/* صف الخطة: عمود واحد على الجوال بدل 260px ثابتة تسبب تمريرًا أفقيًا */
+@media(max-width:640px){body.ui-v2 #v2Done .v2-done-body div[style*="repeat(4, minmax(0, 1fr))"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}body.ui-v2 #v2Done .v2-done-row{grid-template-columns:minmax(0,1fr)!important;padding:6px 4px!important}body.ui-v2 #v2Done .v2-done-row>*{min-width:0}}
+/* أسنان المخطط: منطقة لمس أوسع (حتى الفجوة بين الأسنان) وبارتفاع 44px على الأقل */
+body.ui-v2 #v2Done [dir=ltr]>button.tb{position:relative;min-height:44px}
+body.ui-v2 #v2Done [dir=ltr]>button.tb::after{content:"";position:absolute;inset:-6px -1px;min-height:44px}
+/* سن أُنجزت كل بنوده المخططة: إطار أخضر */
+body.ui-v2 #v2Done [dir=ltr]>button.tb.alldone{outline:2.5px solid #1f9d63;outline-offset:-1px;border-radius:10px;background:#eafaf1}
+/* مساعد يحيى العائم لا يغطي شاشة «مكتمل» */
+body.v2-done-open .yahya-assistant-root,body.v2-done-open #yahyaAssistantBtn{display:none!important}
+/* رسالة «لم يصل للإدارة بعد» داخل نافذة مكتمل */
+.completion-sync-retry{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0;padding:12px 14px;border-radius:14px;background:#fff4df;border:1.5px solid #d98a00;color:#7a4b06}
+.completion-sync-retry[hidden]{display:none}
+.completion-sync-retry p{margin:0;flex:1 1 220px;font-weight:700;font-size:14px}
+.completion-sync-retry button{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:#176344;color:#fff;font:700 14px inherit;font-family:inherit;cursor:pointer}
+.completion-sync-retry button:disabled{opacity:.6;cursor:progress}
+/* QA2: شارة الخطة المسعّرة بانتظار الاعتماد وصندوق الإدارة */
+body.ui-v2 .v2-approval-badge,.costed-approval-badge{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;max-width:100%;padding:3px 10px;border-radius:999px;background:#fff4df;border:1px solid #d98a00;color:#7a4b06;font-size:12px;font-weight:700;line-height:1.5;white-space:normal}
+.admin-costed-approval{margin:0 0 14px;padding:16px;border:1.5px solid #d98a00;border-radius:18px;background:#fffaf0;color:#173d30}
+.admin-costed-approval[hidden]{display:none}
+.admin-costed-approval h2{margin:0 0 4px;font-size:17px}.admin-costed-approval h2 b{display:inline-grid;place-items:center;min-width:26px;height:26px;margin-inline-start:6px;border-radius:999px;background:#d98a00;color:#fff;font-size:13px}
+.admin-costed-approval p{margin:0 0 10px;font-size:13px;color:#55695f}
+.admin-costed-approval-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.admin-costed-approval-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #f0d49a}
+.admin-costed-approval-list li>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.admin-costed-approval-list small{color:#55695f;font-size:12px}
+.admin-costed-approval-list a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:#176344;color:#fff;font-weight:700;text-decoration:none}
+html[data-theme="dark"] .admin-costed-approval{background:#2a2414;border-color:#b07a10;color:#f3ead6}
+html[data-theme="dark"] .admin-costed-approval p,html[data-theme="dark"] .admin-costed-approval-list small{color:#cbbf9f}
+html[data-theme="dark"] .admin-costed-approval-list li{background:#1d1a10;border-color:#6b5420}
+html[data-theme="dark"] .completion-sync-retry{background:#2a2414;color:#f6d79a;border-color:#b07a10}
+/* QA3 (قرار المالك): رسمة الأسنان في «مكتمل» على الجوال — كل فك صفان (8 لكل صف) بنفس الترتيب السريري، وأهداف لمس ≥44px */
+@media(max-width:600px){
+  body.ui-v2 #v2Done .v2-done-jaw{grid-template-columns:repeat(8,minmax(0,1fr))!important;row-gap:6px!important;column-gap:2px!important}
+  body.ui-v2 #v2Done .v2-done-jaw>button{min-width:44px;min-height:72px!important}
+}
+/* QA3: زر اسم المريض في صف الإدارة — منطقة نقر ≥44px دون تغيير مكان النص */
+body.ui-v2 .v2-root .v2-pt-name{display:inline-flex;align-items:center;min-height:44px;margin-block:-10px;cursor:pointer}
+/* QA5: وعرض 44px على الأقل أيضًا (اسم قصير كان أضيق من هدف اللمس) */
+body.ui-v2 .v2-root .v2-pt-name{min-width:44px}
+/* QA3: الوضع الداكن — بطاقة «مكتمل» بيضاء في الوضعين، فالعناوين تبقى داكنة (كان التباين 1.13) */
+html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-body :is(h1,h2,h3,h4,strong){color:#173d30}
+/* شارة «اليوم» الصغيرة فوق السن: برتقالي أغمق لتباين ≥4.5 مع النص الأبيض */
+body.ui-v2 #v2Done .v2-done-jaw>button>span[style*="background: #d98a00"]{background:#9a5b00!important}
+/* QA3: على الشاشات الأكبر يبقى كل فك صفًا واحدًا، والنافذة أعرض قليلًا لتصل أسنان الصف إلى 44px */
+@media(min-width:960px){body.ui-v2 #v2Done .v2-done-body{max-width:980px}body.ui-v2 #v2Done .v2-done-body>div{max-width:none!important}}
+
+/* QA5: الأزرار العائمة (المساعد، المعمل، الوضع الداكن) لا تغطي أزرار النوافذ («إلغاء» في نافذة الإكمال على 390): تُخفى ما دامت أي نافذة حوار مفتوحة */
+body:has(.modal.open) :is(.yahya-assistant-root,#yahyaAssistantBtn,.floating-lab-btn,.theme-toggle),body.bc-dialog-open :is(.yahya-assistant-root,#yahyaAssistantBtn,.floating-lab-btn,.theme-toggle){display:none!important}
+/* QA5: على الجوال لا يغطي زر المساعد أزرار الصفوف (مثل «تأكيد الاستلام» في الاستقبال): خامل = غير مرئي ولا يلتقط اللمس،
+   ومساحة أسفل القائمة تكفي ليرتفع آخر صف فوق الأزرار العائمة */
+@media(max-width:680px){
+  body.ui-v2 .yahya-assistant-fab.is-idle{visibility:hidden}
+  body.ui-v2 .app{padding-bottom:150px}
+}
+/* QA5: زر عائم فوق زر قابل للنقر على الجوال: يُزاح مؤقتًا (لا يُرى ولا يلتقط اللمس) حتى يتحرك المحتوى */
+@media(max-width:680px){
+  body .yahya-assistant-fab.v2-fab-dodge,body .theme-toggle.v2-fab-dodge{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:none!important}
+}

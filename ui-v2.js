@@ -192,9 +192,9 @@ function mainValues(){
       svc[k+'_aria']=names[k]+': '+(labels[k][v]||labels[k][0]);svc[k+'_next']=actions[k]});
     const planSummary=p.planStatus?`${T('الخطة','Plan')}: ${p.planLabel}`:'';
     const paySent=p.paymentRequired;
-    const payLabel=p.paymentStage==='completed'?T('تم تنفيذ الدفع','Payment completed'):p.paymentStage==='received'?T('استلمت الإدارة أمر الدفع','Payment order received'):p.paymentStage==='requested'?T('أُرسل أمر الدفع للإدارة','Payment order sent'):p.paymentNotRequired?T('لا توجد دفعة مطلوبة','No payment required'):live||isDone?T('لم يُحدد الدفع بعد','Payment not set yet'):T('لا يوجد أمر دفع','No payment order');
+    const payLabel=p.pendingSync?T('⏳ بانتظار المزامنة','⏳ Pending sync'):p.paymentStage==='completed'?T('تم تنفيذ الدفع','Payment completed'):p.paymentStage==='received'?T('استلمت الإدارة أمر الدفع','Payment order received'):p.paymentStage==='requested'?T('أُرسل أمر الدفع للإدارة','Payment order sent'):p.paymentNotRequired?T('لا توجد دفعة مطلوبة','No payment required'):live||isDone?T('لم يُحدد الدفع بعد','Payment not set yet'):T('لا يوجد أمر دفع','No payment order');
     const payDone=p.paymentStage==='completed'||p.paymentNotRequired,payWarn=!payDone&&(live||isDone);
-    return {...svc,n:i+1,name:p.name,meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
+    return {...svc,n:i+1,name:p.name,approvalBadge:p.costedPending?T('خطة بانتظار اعتماد الإدارة وموافقة المريض','Plan awaiting administration approval and patient consent'):'',meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
       planText:names.plan+': '+(p.planLabel||T('لا توجد خطة','No plan')),planOn:true,labText:p.labNeeded?T('يلزم إضافة حالة معمل','Lab case required'):p.labStatus?`${T('المعمل','Lab')}: ${p.labStatus}`:T('لا يوجد طلب معمل','No lab request'),
       st:isCancelled?'cancel':isDone?'done':p.status==='active'?'active':live?'live':p.status==='late'?'late':'waiting',
       live,isDone,isCancelled,hasAction:live||waitingRow,canCancel:waitingRow,actClass:waitingRow?'ib pulse-g':'ib',
@@ -207,7 +207,7 @@ function mainValues(){
       act:()=>{if(!waitingRow&&snapshot.view==='clinic'&&window.BestCareDone){window.BestCareDone(p.id);return}B.setStatus(p.id,waitingRow?'arrived':'done')},
       open,chev:open?180:0,toggleOpen:()=>{if(open)ui.open.delete(p.id);else ui.open.add(p.id);refresh()},
       payLabel,payBg:payDone?'#e8f6ee':payWarn?'#fff4df':'#f1f5f3',payFg:payDone?'#125c3b':payWarn?'#7a4b06':'#40544a',
-      showPay:isDone&&snapshot.view==='clinic',payCls:paySent?'ib':'ib pulse-a',payBtn:paySent?T('أُرسل أمر الدفع للإدارة','Payment order sent'):T('أمر الدفع — اضغط للإرسال','Payment order — tap to send'),
+      showPay:isDone&&snapshot.view==='clinic',payCls:paySent?'ib':'ib pulse-a',payBtn:p.pendingSync?T('⏳ بانتظار المزامنة — لم يصل للإدارة بعد','⏳ Pending sync — not delivered yet'):paySent?T('أُرسل أمر الدفع للإدارة','Payment order sent'):T('أمر الدفع — اضغط للإرسال','Payment order — tap to send'),
       payBd:paySent?'#9fd1b8':'#d98a00',payBtnBg:paySent?'#e8f6ee':'#fff4df',payBtnFg:paySent?'#125c3b':'#7a4b06',paySend:()=>{if(!paySent&&window.BestCareDone){window.BestCareDone(p.id);return}B.openPayment(p.id)},
       openName:()=>{if(open)ui.open.delete(p.id);else ui.open.add(p.id);refresh()},edit:()=>B.editPatient(p.id),remove:()=>B.deletePatient(p.id),review:()=>B.requestReview(p.id)};
   });
@@ -412,13 +412,16 @@ if(DoneLogic&&TPL.done){
   const logic=new DoneLogic();
   let current=null,notice='',busy=false;
   const L=(a,b)=>en()?b:a;
-  const close=()=>{host.hidden=true;body.classList.remove('v2-done-open');current=null};
+  // الإغلاق بـ✕ يحفظ التحديد الحالي (لا يعود تحديد قديم)، والإرسال الناجح يمسحه (bestcare:completion-saved)
+  const close=()=>{keepDone();host.hidden=true;body.classList.remove('v2-done-open');current=null};
   closeBtn.addEventListener('click',close);
   doc.addEventListener('keydown',event=>{if(event.key==='Escape'&&!host.hidden)close()});
   const toothNumbers=teeth=>teeth.map(Number).filter(n=>n>=11&&n<=48);
   function linesFrom(ctx){
     const lines=[],st={};let id=1;
     const done=(code,tooth)=>ctx.history.some(entry=>entry.code===code&&(tooth===null?true:entry.teeth.includes(String(tooth))));
+    const sentKeys=new Set(),sent=Array.isArray(ctx.sentToday)?ctx.sentToday:[];
+    const sentFor=(code,tooth)=>sent.some(entry=>entry.code===code&&(tooth===null?true:entry.teeth.includes(String(tooth))));
     (ctx.plan?.items||[]).forEach(item=>{
       if(!item.code&&!item.service)return;
       const proc=NAMES[item.code]||item.service||item.code,teeth=toothNumbers(item.teeth),line={id:id++,proc,code:item.code,teeth,ph:PHASE[item.kind]||1};
@@ -426,16 +429,24 @@ if(DoneLogic&&TPL.done){
       if(item.pending)line.opt=true;
       if(!teeth.length)Object.assign(line,{jaw:'b',tag:L('كل الفم','Full mouth'),tagEn:'Full mouth'});
       lines.push(line);
-      (teeth.length?teeth:[0]).forEach(tooth=>{if(done(item.code,teeth.length?tooth:null))st[`${line.id}:${tooth}`]='done'});
+      (teeth.length?teeth:[0]).forEach(tooth=>{const key=`${line.id}:${tooth}`;if(sentFor(item.code,teeth.length?tooth:null)){st[key]='done';sentKeys.add(key)}else if(done(item.code,teeth.length?tooth:null))st[key]='done'});
     });
-    return {lines,st};
+    // ما أُرسل اليوم وليس في الخطة (أُضيف جديدًا من المخطط): يظهر منجزًا «أُرسل اليوم» ولا يُرسل مرة أخرى
+    sent.forEach(entry=>{
+      const teeth=toothNumbers(entry.teeth),covered=tooth=>lines.some(line=>line.code===entry.code&&(tooth===0?!line.teeth.length:line.teeth.includes(tooth)));
+      const rest=teeth.length?teeth.filter(tooth=>!covered(tooth)):(covered(0)?[]:[0]);if(!rest.length)return;
+      const line={id:id++,proc:NAMES[entry.code]||entry.name||entry.code,code:entry.code,teeth:rest.filter(Boolean),ph:1};
+      if(!line.teeth.length)Object.assign(line,{jaw:'b',tag:L('كل الفم','Full mouth'),tagEn:'Full mouth'});
+      lines.push(line);(line.teeth.length?line.teeth:[0]).forEach(tooth=>{st[`${line.id}:${tooth}`]='done';sentKeys.add(`${line.id}:${tooth}`)});
+    });
+    return {lines,st,sentKeys};
   }
   function todayItems(){
     const s=logic.state,st=s.st||{},out=[];
     (s.lines||[]).forEach(line=>{
       if(line.opt)return;
       const fr=s.fr||{},all=(line.teeth&&line.teeth.length?line.teeth:[0]).filter(tooth=>st[`${line.id}:${tooth}`]==='today');
-      [false,true].forEach(free=>{const teeth=all.filter(tooth=>Boolean(fr[`${line.id}:${tooth}`])===free);if(teeth.length)out.push({code:line.code||CODES[line.proc]||'',name:line.proc,teeth:teeth.filter(Boolean).map(String),quantity:teeth.length,free})});
+      [false,true].forEach(free=>{const teeth=all.filter(tooth=>Boolean(fr[`${line.id}:${tooth}`])===free);if(teeth.length)out.push({code:line.code||CODES[line.proc]||'unlisted',name:line.proc,teeth:teeth.filter(Boolean).map(String),quantity:teeth.length,free})});
     });
     return out;
   }
@@ -443,24 +454,54 @@ if(DoneLogic&&TPL.done){
     if(busy||!current)return;
     const items=todayItems();
     if(!items.length){notice=L('حدد المنجز اليوم أولًا: اضغط السن ثم الإجراء','Mark today’s work first: tap the tooth, then the procedure');view.update();return}
-    const unknown=items.filter(item=>!item.code);
     keepDone();
     busy=true;notice=L('جارٍ تجهيز نافذة التأكيد…','Preparing the confirmation…');view.update();
     const labItems=items.filter(item=>B.requiresLab&&B.requiresLab(item));
-    const lab=labItems.length?{work:labUi.work,name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow}:null;
+    const lab=labItems.length?{work:labUi.work,name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow,followUpDays:labUi.followUpDays}:null;
+    // ما ليس له رمز في قائمة العيادة يُرسل باسمه فيُنقل إلى «إجراء آخر» في النافذة بدل إسقاطه
     const result=await B.prefillCompletion(current.patientId,items.filter(item=>item.code),lab);
     busy=false;
-    const missing=[...unknown.map(item=>item.name),...(result.missing||[])];
+    const mapped=[...new Set([...(result.mappedToOther||[]),...(result.missing||[])])].map(name=>B.procedureName?B.procedureName(name):name);
     close();
-    if(missing.length)setTimeout(()=>alert(L(`هذه الإجراءات غير موجودة في قائمة إجراءات العيادة ولم تُضف لأمر الدفع: ${missing.join('، ')}\nأضفها من «إجراء آخر» في النافذة.`,`These procedures are not in the clinic procedure list and were not added: ${missing.join(', ')}\nAdd them under “Other procedure”.`)),50);
+    if(mapped.length&&B.notify)B.notify(L('أُضيفت كـ«إجراء آخر»','Added as “Other procedure”'),L(`غير موجودة في قائمة إجراءات العيادة: ${mapped.join('، ')} — راجع الاسم والعدد قبل التأكيد.`,`Not in the clinic procedure list: ${mapped.join(', ')} — check the name and quantity before confirming.`));
+  }
+  /* ترتيب صفوف الخطة كما يبنيها منطق المسودة (مرحلة ← أول ظهور للإجراء ← المحتمل آخرًا) لوسم «أُرسل اليوم» على أسنانها */
+  function rowProcs(lines){
+    const out=[];[1,2,3,4].forEach(n=>{const groups=[];lines.filter(line=>line.ph===n).forEach(line=>{const key=line.proc+(line.opt?'?':'');let g=groups.find(x=>x.key===key);if(!g){g={key,opt:!!line.opt,lines:[]};groups.push(g)}g.lines.push(line)});groups.sort((x,y)=>x.opt-y.opt).forEach(g=>out.push(g))});
+    return out;
+  }
+  function polish(vals){
+    const s=logic.state,lines=s.lines||[],st=s.st||{},sentKeys=current?.sentKeys||new Set();
+    // مراحل بلا بنود («2 · الجراحة — أُنجز 0 من 0») لا تُعرض
+    const flat=(vals.flat||[]).filter((item,i,list)=>!item.isHead||(list[i+1]&&list[i+1].isRow));
+    // «أُرسل اليوم» على أسنان ما أُرسل في زيارة اليوم نفسها
+    if(sentKeys.size){const groups=rowProcs(lines);let r=0;flat.forEach(item=>{if(!item.isRow)return;const g=groups[r++];if(!g||g.opt)return;
+      const keys=g.lines.flatMap(line=>(line.teeth.length?line.teeth:[0]).map(tooth=>`${line.id}:${tooth}`));
+      item.chips=(item.chips||[]).map((chip,k)=>sentKeys.has(keys[k])&&st[keys[k]]==='done'?{...chip,label:chip.label+L(' · أُرسل اليوم',' · sent today'),aria:`${chip.aria} ${L('أُرسل اليوم','sent today')}`}:chip)})}
+    // سن أُنجزت كل بنوده المخططة: إطار أخضر
+    const allDone=n=>{const keys=lines.filter(line=>!line.opt&&line.teeth.includes(n)).map(line=>`${line.id}:${n}`);return keys.length&&keys.every(key=>st[key]==='done')};
+    const mark=list=>(list||[]).map(t=>allDone(t.n)?{...t,cls:`${t.cls} alldone`}:t);
+    return {...vals,flat,upper:mark(vals.upper),lower:mark(vals.lower)};
+  }
+  // QA3: الواجهة الإنجليزية — لا سطر عربي تحت أزرار الإحالة، واسم الحشوة كما في الكتالوج الإنجليزي («Cosmetic filling»)
+  function localizeEn(vals){
+    if(!en())return vals;
+    return catalogNamesEn({...vals,refs:(vals.refs||[]).map(r=>({...r,en:''}))});
+  }
+  function catalogNamesEn(value){
+    if(typeof value==='string')return value.replace(/Composite filling/g,'Cosmetic filling');
+    if(Array.isArray(value))return value.map(catalogNamesEn);
+    if(value&&Object.prototype.toString.call(value)==='[object Object]'){const next={};for(const key of Object.keys(value))next[key]=catalogNamesEn(value[key]);return next}
+    return value;
   }
   function values(){
-    const vals=logic.renderVals(),ctx=current;
+    const vals=localizeEn(polish(logic.renderVals())),ctx=current;
     const state=ctx?(ctx.loading?L(' · جارٍ تحميل الخطة والزيارات السابقة…',' · loading plan and previous visits…'):ctx.errors?.length?L(' · تعذّر تحميل جزء من الخطة أو الزيارات السابقة — ما يظهر قد يكون ناقصًا',' · part of the plan or previous visits could not be loaded'):!ctx.plan?L(' · لا خطة محفوظة لهذا المريض — ما تختاره يصبح خطة مرتبطة بأمر الدفع',' · no saved plan — what you pick becomes a payment-linked plan'):ctx.plan.source==='quick'?L(' · الأسنان المميزة من الخطة السريعة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth come from the quick plan: tap the tooth, then the procedure to mark it done'):L(' · الأسنان المميزة لها خطة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth have planned work: tap the tooth, then the procedure to mark it done')):'';
     return {...vals,
       idFields:[{label:L('المريض','Patient'),value:ctx?`${ctx.name}${ctx.file?` · ${L('ملف','File')} ${ctx.file}`:''}`:''},{label:L('الطبيب','Dentist'),value:ctx?.doctor||'—'},{label:L('ترقيم الأسنان','Tooth numbering'),value:'FDI (11–48)'}],
       selText:notice?'⚠ '+notice:vals.selText,
-      tHint:vals.tHint+state,
+      tHint:vals.tHint+state+(ctx?.sentKeys?.size?L(' · ما أُرسل اليوم يظهر منجزًا «أُرسل اليوم» ولا يُرسل مرة ثانية',' · items already sent today show as “sent today” and are not sent again'):'')+(ctx?.pendingSync?L(' · ⏳ إكمال اليوم بانتظار المزامنة — لم يصل للإدارة بعد',' · ⏳ today’s completion is pending sync — not delivered yet'):''),
+      popDir:en()?'ltr':'rtl',closeAria:L('إغلاق','Close'),
       modePlan:()=>{if(current){const id=current.patientId;close();B.openQuickPlan(id)}},modeDone:()=>{},
       toggleLang:()=>doc.getElementById('langBtn')?.click(),
       tText:L('النافذة الكاملة بدون مخطط','Full window without the chart'),openText:()=>{if(!current)return;keepDone();if(todayItems().length){send();return}const id=current.patientId;close();B.openPayment(id)},
@@ -468,8 +509,10 @@ if(DoneLogic&&TPL.done){
   }
   const view=ENGINE.mount(bodyNode,TPL.done,values);
   /* طلب المعمل السريع: يظهر تلقائيًا عند تحديد تاج أو أي إجراء معملي، ويعبّئ نموذج المعمل بعد تأكيد الدفع */
-  const labUi={name:'',custom:'',work:'',material:'',shade:'',sentNow:false};
+  const labUi={name:'',custom:'',work:'',material:'',shade:'',sentNow:false,followUpDays:0};
+  const FOLLOW=[[0,'بدون','None'],[3,'3 أيام','3 days'],[7,'أسبوع','1 week'],[14,'أسبوعين','2 weeks']];
   const MATERIALS=['زركون','E-max','PFM','مؤقت'];
+  const MATERIAL_EN={'زركون':'Zirconia','مؤقت':'Temporary'};
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const chip=(attr,value,label,on)=>`<button type="button" class="v2-chip${on?' on':''}" ${attr}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
   function renderLab(){
@@ -481,19 +524,21 @@ if(DoneLogic&&TPL.done){
     if(!labUi.work&&opts.suggest)labUi.work=opts.suggest(items)||'';
     const units=items.reduce((n,item)=>n+Math.max(1,Number(item.quantity||1)),0),teeth=[...new Set(items.flatMap(item=>item.teeth||[]))];
     slot.innerHTML=`<div class="v2-donelab" role="group" aria-label="${esc(L('طلب المعمل','Lab order'))}">
-<div class="v2-donelab-head">🧪 ${esc(L('طلب المعمل','Lab order'))} · ${esc(items.map(item=>item.name).join('، '))} · ${units} ${esc(L('وحدة','unit(s)'))}${teeth.length?` · ${esc(L('الأسنان','Teeth'))} ${esc(teeth.join(', '))}`:''}</div>
+<div class="v2-donelab-head">🧪 ${esc(L('طلب المعمل','Lab order'))} · ${esc(items.map(item=>B.procedureName?B.procedureName(item.name,item.code):item.name).join(L('، ',', ')))} · ${units} ${esc(L('وحدة','unit(s)'))}${teeth.length?` · ${esc(L('الأسنان','Teeth'))} ${esc(teeth.join(', '))}`:''}</div>
 <div class="v2-donelab-row"><span>${esc(L('نوع العمل','Work'))}</span><div class="v2-chips">${works.map(w=>chip('data-work',w.value,w.label,labUi.work===w.value)).join('')}</div></div>
 <div class="v2-donelab-row"><span>${esc(L('المعمل','Lab'))}</span><div class="v2-chips">${labs.map(name=>chip('data-lab',name,name,labUi.name===name)).join('')}${chip('data-lab','other',L('معمل آخر','Other lab'),labUi.name==='other')}${labUi.name==='other'?`<input data-lab-custom maxlength="100" value="${esc(labUi.custom)}" placeholder="${esc(L('اسم المعمل','Lab name'))}">`:''}</div></div>
-<div class="v2-donelab-row"><span>${esc(L('المادة','Material'))}</span><div class="v2-chips">${MATERIALS.map(m=>chip('data-mat',m,m,labUi.material===m)).join('')}<input data-lab-shade maxlength="50" value="${esc(labUi.shade)}" placeholder="${esc(L('اللون (اختياري)','Shade (optional)'))}"></div></div>
+<div class="v2-donelab-row"><span>${esc(L('المادة','Material'))}</span><div class="v2-chips">${MATERIALS.map(m=>chip('data-mat',m,L(m,MATERIAL_EN[m]||m),labUi.material===m)).join('')}<input data-lab-shade maxlength="50" value="${esc(labUi.shade)}" placeholder="${esc(L('اللون (اختياري)','Shade (optional)'))}"></div></div>
 <div class="v2-donelab-row"><span>${esc(L('الحالة','Status'))}</span><div class="v2-chips">${chip('data-sent','0',L('⏳ بانتظار التسليم','⏳ Awaiting handoff'),!labUi.sentNow)}${chip('data-sent','1',L('📦 سُلّم للمعمل الآن','📦 Handed to lab now'),labUi.sentNow)}</div></div>
+<div class="v2-donelab-row"><span>${esc(L('⏰ تذكير متابعة','⏰ Follow-up'))}</span><div class="v2-chips">${FOLLOW.map(([d,ar,e])=>chip('data-follow',String(d),L(ar,e),labUi.followUpDays===d)).join('')}</div></div>
 <small class="v2-donelab-note">${esc(L('بعد تأكيد أمر الدفع يُفتح نموذج المعمل معبّأً بهذه البيانات — راجعه واضغط حفظ.','After confirming the payment order, the lab form opens pre-filled — review it and press save.'))}</small></div>`;
   }
   bodyNode.addEventListener('click',event=>{
-    const t=event.target.closest('[data-lab],[data-mat],[data-sent],[data-work]');if(!t||!bodyNode.querySelector('#v2DoneLab')?.contains(t))return;
+    const t=event.target.closest('[data-lab],[data-mat],[data-sent],[data-work],[data-follow]');if(!t||!bodyNode.querySelector('#v2DoneLab')?.contains(t))return;
     if(t.dataset.lab!==undefined)labUi.name=labUi.name===t.dataset.lab?'':t.dataset.lab;
     if(t.dataset.work!==undefined)labUi.work=t.dataset.work;
     if(t.dataset.mat!==undefined)labUi.material=labUi.material===t.dataset.mat?'':t.dataset.mat;
     if(t.dataset.sent!==undefined)labUi.sentNow=t.dataset.sent==='1';
+    if(t.dataset.follow!==undefined)labUi.followUpDays=Number(t.dataset.follow)||0;
     renderLab();if(labUi.name==='other')bodyNode.querySelector('[data-lab-custom]')?.focus();
   });
   bodyNode.addEventListener('input',event=>{if(event.target.matches('[data-lab-custom]'))labUi.custom=event.target.value;if(event.target.matches('[data-lab-shade]'))labUi.shade=event.target.value});
@@ -503,20 +548,24 @@ if(DoneLogic&&TPL.done){
   /* حفظ ما حُدد في رسم الأسنان عند الانتقال للنافذة الكاملة، ليعود كما هو عند الرجوع للمخطط لنفس المريض */
   let kept=null;
   function keepDone(){if(current&&!current.loading)kept={patientId:current.patientId,lines:logic.state.lines,st:{...(logic.state.st||{})},fr:{...(logic.state.fr||{})},at:Date.now()}}
+  window.addEventListener('bestcare:completion-saved',event=>{const id=String(event.detail?.patientId||'');if(kept&&(!id||kept.patientId===id))kept=null});
   window.BestCareDone=async patientId=>{
     current={patientId:String(patientId),loading:true,name:'',file:'',doctor:'',plan:null,history:[],errors:[]};notice='';
     logic.state={lang:en()?'en':'ar',mode:'done',lines:[],sel:[],st:{},sent:false};
-    Object.assign(labUi,{name:(B.labOptions?B.labOptions().last:'')||'',custom:'',work:'',material:'',shade:'',sentNow:false});
+    Object.assign(labUi,{name:(B.labOptions?B.labOptions().last:'')||'',custom:'',work:'',material:'',shade:'',sentNow:false,followUpDays:0});
     if(labUi.name&&B.labOptions&&!B.labOptions().labs.includes(labUi.name)){labUi.custom=labUi.name;labUi.name='other'}
     host.hidden=false;body.classList.add('v2-done-open');view.update();host.scrollTop=0;
     const ctx=await B.completionContext(patientId);
     if(!current||current.patientId!==String(patientId))return;
     if(!ctx){close();return}
-    current={...ctx,loading:false};
     const built=linesFrom(ctx);
+    current={...ctx,loading:false,sentKeys:built.sentKeys};
     logic.state={...logic.state,lines:built.lines,st:built.st};
-    if(kept&&kept.patientId===String(patientId)&&Date.now()-kept.at<60*60*1000&&kept.lines?.length)logic.state={...logic.state,lines:kept.lines,st:{...built.st,...kept.st},fr:kept.fr};
+    // التحديد المحفوظ لا يُستعاد فوق ما أُرسل اليوم (لا تعبئة مكررة)، ويُتجاهل إن أُرسل شيء بعد حفظه
+    if(kept&&kept.patientId===String(patientId)&&Date.now()-kept.at<60*60*1000&&kept.lines?.length&&!built.sentKeys.size)logic.state={...logic.state,lines:kept.lines,st:{...built.st,...kept.st},fr:kept.fr};
     view.update();
+    // لوحة المعمل تُبنى من الاختيار المستعاد أيضًا (لا تختفي عند الرجوع للمخطط)
+    renderLab();
   };
 }
 })();
@@ -524,3 +573,37 @@ if(DoneLogic&&TPL.done){
 /* رقم النسخة أسفل الصفحة: يكشف الأجهزة العالقة على نسخة قديمة (يكفي مقارنته بين جهازين) */
 (()=>{try{const v=(/[?&]v=([^&]+)/.exec(document.querySelector('script[src*="dashboard.js"]')?.getAttribute('src')||'')||[])[1];if(!v||document.getElementById('v2Version'))return;
 const el=document.createElement('div');el.id='v2Version';el.className='v2-version';el.textContent='v'+v;el.setAttribute('aria-hidden','true');document.body.appendChild(el)}catch{}})();
+
+/* QA5: الأزرار العائمة (المساعد وزر الوضع الداكن) لا تغطي أزرار الصفحة أو النوافذ.
+   - نافذة حوار مفتوحة (.modal.open) ← صنف bc-dialog-open على body فيُخفى المساعد (احتياط للمتصفحات بلا :has).
+   - على الجوال: إذا وقع تحت الزر العائم زر/رابط قابل للنقر (مثل «تأكيد الاستلام») يُزاح الزر العائم مؤقتًا (v2-fab-dodge) حتى يتحرك المحتوى.
+   فحص محلي للتخطيط فقط عند التمرير/تغيير الحجم/إعادة الرسم — لا طلبات شبكة. */
+(()=>{
+  const doc=document,body=doc.body;if(!body)return;
+  const FLOATING=['#yahyaAssistantBtn','#themeToggleBtn'];
+  const INTERACTIVE='button,a[href],select,input:not([type=hidden]),summary,[role=button]';
+  function syncDialog(){body.classList.toggle('bc-dialog-open',Boolean(doc.querySelector('.modal.open')))}
+  function covered(el){
+    const r=el.getBoundingClientRect();if(!r.width||!r.height)return false;
+    const points=[[r.left+r.width/2,r.top+r.height/2],[r.left+4,r.top+4],[r.right-4,r.top+4],[r.left+4,r.bottom-4],[r.right-4,r.bottom-4]];
+    return points.some(([x,y])=>doc.elementsFromPoint(x,y).some(node=>{
+      if(el.contains(node)||node.closest('.yahya-assistant-root,.theme-toggle,.doctor-floating-alerts'))return false;
+      const target=node.closest(INTERACTIVE);return Boolean(target&&!target.disabled&&target!==el);
+    }));
+  }
+  let frame=0;
+  function check(){
+    frame=0;syncDialog();
+    const mobile=window.matchMedia('(max-width:680px)').matches;
+    FLOATING.forEach(sel=>{const el=doc.querySelector(sel);if(!el)return;
+      const open=el.getAttribute('aria-expanded')==='true';
+      el.classList.toggle('v2-fab-dodge',mobile&&!open&&covered(el));
+    });
+  }
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(check)};
+  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);
+  window.addEventListener('bestcare:render',schedule);
+  doc.addEventListener('click',()=>setTimeout(schedule,0),true);
+  const dialogObserver=new MutationObserver(syncDialog);doc.querySelectorAll('.modal').forEach(modal=>dialogObserver.observe(modal,{attributes:true,attributeFilter:['class']}));
+  schedule();
+})();

@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
 import { lazyStore } from './lib/lazy-store.mjs';
+import { writePlanPointer } from './lib/plan-pointer.mjs';
+import { consentBlockedByAdminApproval, adminApprovalRequiredBody, sourceQuickPlanDeleted, sourceDeletedBody } from './lib/admin-approval-gate.mjs';
 
 const headers = apiHeaders('GET,PUT,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -30,6 +32,8 @@ const cleanTooth = (value, numberingSystem) => {
   }
   return /^[1-4][1-8]$/.test(raw) ? raw : '';
 };
+const cleanScopes = value => [...new Set((Array.isArray(value) ? value : []).map(entry => String(entry || '').toUpperCase()).filter(entry => ['UPPER', 'LOWER', 'FULL'].includes(entry)))];
+const cleanHash = value => /^[a-f0-9]{64}$/.test(String(value || '')) ? String(value) : '';
 const cleanItem = (item, numberingSystem) => ({
   code: cleanText(item?.code, 50),
   service: cleanText(item?.service, 160),
@@ -45,7 +49,9 @@ const cleanItem = (item, numberingSystem) => ({
   type: item?.type === 'included' ? 'included' : 'billable',
   includedWith: cleanText(item?.includedWith, 50),
   includedLabel: cleanText(item?.includedLabel, 120),
-  ...(item?.pendingConfirmation === true ? { pendingConfirmation: true } : {})
+  ...(item?.pendingConfirmation === true ? { pendingConfirmation: true } : {}),
+  // نطاق الفك من الخطة السريعة (علوي/سفلي/كامل) — للعرض فقط، ويدخل بصمة المزامنة (QA2 #19)
+  ...(cleanScopes(item?.scopes).length ? { scopes: cleanScopes(item.scopes) } : {})
 });
 const cleanPhase = (phase, index, numberingSystem) => ({
   index,
@@ -56,11 +62,18 @@ const cleanPhase = (phase, index, numberingSystem) => ({
   estimatedDuration: cleanText(phase?.estimatedDuration, 80),
   items: (Array.isArray(phase?.items) ? phase.items : []).slice(0, 30).map(item => cleanItem(item, numberingSystem))
 });
+export const adminApprovalFields = meta => ({
+  adminApprovalStatus: meta?.adminApprovalStatus === 'approved' ? 'approved' : 'pending',
+  adminApprovalRequestedAt: cleanNumber(meta?.adminApprovalRequestedAt, 0, Number.MAX_SAFE_INTEGER) || 0,
+  adminApprovedAt: cleanNumber(meta?.adminApprovedAt, 0, Number.MAX_SAFE_INTEGER) || 0,
+  adminApprovedBy: cleanText(meta?.adminApprovedBy, 120),
+  adminApprovedByUserId: cleanText(meta?.adminApprovedByUserId, 100)
+});
 const cleanSignature = value => {
   const signature = String(value || '');
   return signature.startsWith('data:image/png;base64,') ? signature.slice(0, 350_000) : '';
 };
-const cleanPlan = plan => {
+export const cleanPlan = plan => {
   const numberingSystem = plan?.meta?.toothNumberingSystem === 'universal' ? 'universal' : 'fdi';
   return ({
   meta: {
@@ -98,6 +111,12 @@ const cleanPlan = plan => {
     sourceType: ['payment_order', 'quick_plan'].includes(plan?.meta?.sourceType) ? plan.meta.sourceType : '',
     sourcePaymentRequestedAt: cleanNumber(plan?.meta?.sourcePaymentRequestedAt, 0, Number.MAX_SAFE_INTEGER),
     sourceQuickPlanId: cleanText(plan?.meta?.sourceQuickPlanId, 64),
+    // Sync bookkeeping must survive editor saves, otherwise the bridge loses track (QA2 #22).
+    ...(plan?.meta?.sourceType === 'quick_plan' ? {
+      sourceQuickPlanRevision: Math.max(0, Math.min(1_000_000, Math.round(Number(plan?.meta?.sourceQuickPlanRevision || 0)))),
+      sourceQuickPlanSyncHash: cleanHash(plan?.meta?.sourceQuickPlanSyncHash),
+      sourceQuickPlanPreviousPlanHash: cleanHash(plan?.meta?.sourceQuickPlanPreviousPlanHash)
+    } : {}),
     toothNumberingSystem: numberingSystem
   },
   clinic: {
@@ -161,6 +180,129 @@ const cleanPlan = plan => {
   });
 };
 
+
+const RETRY = Symbol('retry');
+const PUT_ATTEMPTS = 4;
+// One read-check-write attempt of PUT. Returns a Response, or RETRY when the numbered copy changed
+// between this attempt's read and its write (QA3 R2, docs/CHECKPOINT-qa2-sync.md).
+async function saveTreatmentPlan({ body, auth, clinicId, date, patientId, key }) {
+  const existing = await store.get(key, { type: 'json', consistency: 'strong' });
+  const plan = cleanPlan(body.plan);
+  if (auth.user?.role !== 'admin' && Number(plan.meta.administrationPreparedAt || 0) > 0) {
+    return reply({ error: 'Administration preparation metadata requires administration access' }, 403);
+  }
+  if (body.createIfMissing === true) {
+    const identityKeys = patientIdentityKeys(plan.patient);
+    const identityRecords = existing
+      ? []
+      : await Promise.all(identityKeys.map(identity => store.get(permanentPlanKey(clinicId, identity), { type: 'json', consistency: 'strong' })));
+    const existingPlan = existing || identityRecords
+      .filter(Boolean)
+      .sort((left, right) => Number(right.updatedAt || 0) - Number(left.updatedAt || 0))[0] || null;
+    if (existingPlan?.plan) {
+      return reply({
+        ok: true,
+        created: false,
+        existing: true,
+        plan: existingPlan.plan,
+        revision: Number(existingPlan.revision || 0),
+        updatedAt: Number(existingPlan.updatedAt || 0),
+        carriedForward: !existing
+      });
+    }
+  }
+  const versionKey = plan.meta.planNo ? versionedPlanKey(clinicId, date, patientId, plan.meta.planNo) : '';
+  const versionSnapshot = versionKey ? await store.getWithMetadata(versionKey, { type: 'json', consistency: 'strong' }) : null;
+  const existingVersioned = versionSnapshot?.data || null;
+  const existingForPlan = existingVersioned || (existing?.plan?.meta?.planNo === plan.meta.planNo ? existing : null);
+  const storedMeta = existingForPlan?.plan?.meta || {};
+  // A costed-plan editor opened before a newer Quick Plan synchronization must not overwrite it (QA2 race).
+  if (storedMeta.sourceType === 'quick_plan' && Number(storedMeta.sourceQuickPlanRevision || 0) > Number(plan.meta.sourceQuickPlanRevision || 0)) {
+    return reply({ error: 'This costed plan was updated from its Quick Plan after you opened it; reload before saving / حُدّثت هذه الخطة من الخطة السريعة بعد فتحها؛ أعد تحميل الصفحة قبل الحفظ حتى لا تضيع التحديثات.', code: 'QUICK_PLAN_UPDATED', sourceQuickPlanRevision: Number(storedMeta.sourceQuickPlanRevision || 0) }, 409);
+  }
+  // Administration approval is server-owned: copied from storage, never accepted from the client.
+  // A content change by a non-admin re-opens it (S9 in docs/CHECKPOINT-qa2-sync.md).
+  if (storedMeta.adminApprovalStatus) {
+    const approval = adminApprovalFields(storedMeta);
+    const contentChanged = JSON.stringify(plan.phases) !== JSON.stringify(cleanPlan(existingForPlan.plan).phases);
+    if (approval.adminApprovalStatus === 'approved' && contentChanged && auth.user?.role !== 'admin') {
+      Object.assign(approval, { adminApprovalStatus: 'pending', adminApprovedAt: 0, adminApprovedBy: '', adminApprovedByUserId: '', adminApprovalRequestedAt: Date.now() });
+    }
+    Object.assign(plan.meta, approval);
+  }
+  const previousStatus = String(existingForPlan?.plan?.meta?.status || '');
+  const existingSignature = String(existingForPlan?.plan?.signatures?.patientSignature || '');
+  const existingConsentEvidence = cleanText(existingForPlan?.plan?.meta?.consentEvidenceId, 80);
+  const existingConsentMethod = cleanText(existingForPlan?.plan?.meta?.consentMethod, 40);
+  const existingHasVerifiedConsent = Boolean(existingSignature)
+    || (existingConsentMethod === 'admin_verified'
+      && Boolean(existingConsentEvidence)
+      && Number(existingForPlan?.plan?.meta?.consentVerifiedAt || 0) > 0);
+  const preservesSignedConsent = plan.meta.status === 'approved_signed'
+    && plan.signatures.patientSignature === existingSignature
+    && Boolean(existingConsentEvidence)
+    && plan.meta.consentEvidenceId === existingConsentEvidence
+    && plan.meta.consentMethod === existingConsentMethod
+    && Number(plan.meta.patientAcceptedAt || 0) === Number(existingForPlan?.plan?.meta?.patientAcceptedAt || 0);
+  if (previousStatus === 'approved_signed' && existingHasVerifiedConsent && !preservesSignedConsent) {
+    return reply({ error: 'الخطة الموقعة محمية ولا يمكن مسح توقيع المريض أو استبدال موافقته. أنشئ خطة أو ملحقًا جديدًا للتعديل.' }, 409);
+  }
+  // البنود المحتملة (من الخطة السريعة) يؤكدها التنسيق أو يحذفها قبل الإرسال أو الاعتماد — يُفرض هنا لا في الواجهة فقط
+  const hasPendingItems = (plan.phases || []).some(phase => (phase?.items || []).some(item => item?.pendingConfirmation === true));
+  if (hasPendingItems && ['submitted', 'approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus) {
+    return reply({ error: 'في الخطة بنود محتملة لم تُؤكَّد. أكّدها أو احذفها قبل الإرسال أو الاعتماد.', code: 'PENDING_ITEMS' }, 409);
+  }
+  if (plan.meta.status === 'patient_accepted' && previousStatus !== 'patient_accepted') {
+    return reply({ error: 'Patient consent must be completed through the plan signature flow' }, 409);
+  }
+  // QA3 R1: a quick-plan costed plan is signed/approved only after administration approval (server-owned field).
+  if (['approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus
+    && consentBlockedByAdminApproval({ ...storedMeta, adminApprovalStatus: plan.meta.adminApprovalStatus })) {
+    return reply(adminApprovalRequiredBody({ adminApprovalStatus: plan.meta.adminApprovalStatus }), 409);
+  }
+  // QA4 Q2: a costed plan whose source Quick Plan was deleted is never signed/approved (one read, transition only).
+  if (['approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus
+    && await sourceQuickPlanDeleted(clinicId, { ...storedMeta, sourceType: storedMeta.sourceType || plan.meta.sourceType, sourceQuickPlanId: storedMeta.sourceQuickPlanId || plan.meta.sourceQuickPlanId })) {
+    return reply(sourceDeletedBody({ quickPlanStatus: 'deleted' }), 409);
+  }
+  if (['approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus) {
+    const hasDigitalSignatureEvidence = Boolean(plan.signatures?.patientSignature)
+      && Boolean(plan.meta.consentEvidenceId)
+      && ['patient_link', 'in_clinic'].includes(plan.meta.consentMethod);
+    const hasAdministrationVerification = auth.user?.role === 'admin'
+      && plan.meta.consentMethod === 'admin_verified'
+      && Boolean(plan.meta.consentEvidenceId)
+      && Number(plan.meta.consentVerifiedAt || 0) > 0
+      && Boolean(plan.meta.consentVerifiedBy)
+      && Boolean(plan.meta.consentVerificationNote)
+      && Number(plan.meta.patientAcceptedAt || 0) > 0
+      && Boolean(plan.meta.patientAcceptedBy)
+      && Boolean(plan.signatures?.signerName);
+    if (!hasDigitalSignatureEvidence && !hasAdministrationVerification) return reply({ error: 'Verified patient signature evidence is required' }, 409);
+  }
+  if (auth.user?.role !== 'admin' && !['draft', 'submitted', 'rejected'].includes(plan.meta.status)) {
+    return reply({ error: 'Administration approval is required for this plan status' }, 403);
+  }
+  if (auth.user?.role !== 'admin' && ['approved', 'approved_signed', 'cancelled'].includes(existingForPlan?.plan?.meta?.status)) {
+    return reply({ error: 'An approved plan can only be changed by administration' }, 403);
+  }
+  // Revision stays monotonic across the day pointer and the numbered copy (QA3 R2b).
+  const revision = Math.max(Number(existing?.revision || 0), Number(existingVersioned?.revision || 0)) + 1;
+  const record = { patientId, clinicId, date, plan, revision, updatedAt: Date.now(), updatedBy: String(auth.user?.displayName || auth.user?.username || '').slice(0, 120) };
+  if (versionKey) {
+    const write = await store.setJSON(versionKey, record, versionSnapshot?.etag ? { onlyIfMatch: versionSnapshot.etag } : { onlyIfNew: true });
+    if (!write?.modified) return RETRY;
+  }
+  const preservation = existing?.plan?.meta?.planNo && existing.plan.meta.planNo !== plan.meta.planNo
+    ? store.setJSON(versionedPlanKey(clinicId, date, patientId, existing.plan.meta.planNo), existing)
+    : Promise.resolve();
+  await writePlanPointer(store, key, record, { replaceOtherPlan: true });
+  await preservation;
+  const keys = patientIdentityKeys(plan.patient);
+  await Promise.all(keys.map(identity => writePlanPointer(store, permanentPlanKey(clinicId, identity), record, { replaceOtherPlan: true })));
+  return reply({ ok: true, revision: record.revision, updatedAt: record.updatedAt });
+}
+
 export default async request => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'GET' && !sameOriginRequest(request)) return reply({ error: 'Invalid request origin' }, 403);
@@ -222,91 +364,13 @@ export default async request => {
     let body;
     try { body = await request.json(); } catch { return reply({ error: 'Invalid JSON' }, 400); }
     if (!body?.plan || typeof body.plan !== 'object') return reply({ error: 'Invalid plan' }, 400);
-    const existing = await store.get(key, { type: 'json', consistency: 'strong' });
-    const plan = cleanPlan(body.plan);
-    if (auth.user?.role !== 'admin' && Number(plan.meta.administrationPreparedAt || 0) > 0) {
-      return reply({ error: 'Administration preparation metadata requires administration access' }, 403);
+    // QA3 R2: the numbered copy is written with onlyIfMatch on the etag that was read; a lost race
+    // re-reads the latest copy and re-applies every guard and the server-owned approval fields.
+    for (let attempt = 0; attempt < PUT_ATTEMPTS; attempt += 1) {
+      const outcome = await saveTreatmentPlan({ body, auth, clinicId, date, patientId, key });
+      if (outcome !== RETRY) return outcome;
     }
-    if (body.createIfMissing === true) {
-      const identityKeys = patientIdentityKeys(plan.patient);
-      const identityRecords = existing
-        ? []
-        : await Promise.all(identityKeys.map(identity => store.get(permanentPlanKey(clinicId, identity), { type: 'json', consistency: 'strong' })));
-      const existingPlan = existing || identityRecords
-        .filter(Boolean)
-        .sort((left, right) => Number(right.updatedAt || 0) - Number(left.updatedAt || 0))[0] || null;
-      if (existingPlan?.plan) {
-        return reply({
-          ok: true,
-          created: false,
-          existing: true,
-          plan: existingPlan.plan,
-          revision: Number(existingPlan.revision || 0),
-          updatedAt: Number(existingPlan.updatedAt || 0),
-          carriedForward: !existing
-        });
-      }
-    }
-    const existingVersioned = plan.meta.planNo
-      ? await store.get(versionedPlanKey(clinicId, date, patientId, plan.meta.planNo), { type: 'json', consistency: 'strong' })
-      : null;
-    const existingForPlan = existingVersioned || (existing?.plan?.meta?.planNo === plan.meta.planNo ? existing : null);
-    const previousStatus = String(existingForPlan?.plan?.meta?.status || '');
-    const existingSignature = String(existingForPlan?.plan?.signatures?.patientSignature || '');
-    const existingConsentEvidence = cleanText(existingForPlan?.plan?.meta?.consentEvidenceId, 80);
-    const existingConsentMethod = cleanText(existingForPlan?.plan?.meta?.consentMethod, 40);
-    const existingHasVerifiedConsent = Boolean(existingSignature)
-      || (existingConsentMethod === 'admin_verified'
-        && Boolean(existingConsentEvidence)
-        && Number(existingForPlan?.plan?.meta?.consentVerifiedAt || 0) > 0);
-    const preservesSignedConsent = plan.meta.status === 'approved_signed'
-      && plan.signatures.patientSignature === existingSignature
-      && Boolean(existingConsentEvidence)
-      && plan.meta.consentEvidenceId === existingConsentEvidence
-      && plan.meta.consentMethod === existingConsentMethod
-      && Number(plan.meta.patientAcceptedAt || 0) === Number(existingForPlan?.plan?.meta?.patientAcceptedAt || 0);
-    if (previousStatus === 'approved_signed' && existingHasVerifiedConsent && !preservesSignedConsent) {
-      return reply({ error: 'الخطة الموقعة محمية ولا يمكن مسح توقيع المريض أو استبدال موافقته. أنشئ خطة أو ملحقًا جديدًا للتعديل.' }, 409);
-    }
-    // البنود المحتملة (من الخطة السريعة) يؤكدها التنسيق أو يحذفها قبل الإرسال أو الاعتماد — يُفرض هنا لا في الواجهة فقط
-    const hasPendingItems = (plan.phases || []).some(phase => (phase?.items || []).some(item => item?.pendingConfirmation === true));
-    if (hasPendingItems && ['submitted', 'approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus) {
-      return reply({ error: 'في الخطة بنود محتملة لم تُؤكَّد. أكّدها أو احذفها قبل الإرسال أو الاعتماد.', code: 'PENDING_ITEMS' }, 409);
-    }
-    if (plan.meta.status === 'patient_accepted' && previousStatus !== 'patient_accepted') {
-      return reply({ error: 'Patient consent must be completed through the plan signature flow' }, 409);
-    }
-    if (['approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus) {
-      const hasDigitalSignatureEvidence = Boolean(plan.signatures?.patientSignature)
-        && Boolean(plan.meta.consentEvidenceId)
-        && ['patient_link', 'in_clinic'].includes(plan.meta.consentMethod);
-      const hasAdministrationVerification = auth.user?.role === 'admin'
-        && plan.meta.consentMethod === 'admin_verified'
-        && Boolean(plan.meta.consentEvidenceId)
-        && Number(plan.meta.consentVerifiedAt || 0) > 0
-        && Boolean(plan.meta.consentVerifiedBy)
-        && Boolean(plan.meta.consentVerificationNote)
-        && Number(plan.meta.patientAcceptedAt || 0) > 0
-        && Boolean(plan.meta.patientAcceptedBy)
-        && Boolean(plan.signatures?.signerName);
-      if (!hasDigitalSignatureEvidence && !hasAdministrationVerification) return reply({ error: 'Verified patient signature evidence is required' }, 409);
-    }
-    if (auth.user?.role !== 'admin' && !['draft', 'submitted', 'rejected'].includes(plan.meta.status)) {
-      return reply({ error: 'Administration approval is required for this plan status' }, 403);
-    }
-    if (auth.user?.role !== 'admin' && ['approved', 'approved_signed', 'cancelled'].includes(existingForPlan?.plan?.meta?.status)) {
-      return reply({ error: 'An approved plan can only be changed by administration' }, 403);
-    }
-    const record = { patientId, clinicId, date, plan, revision: Number(existing?.revision || 0) + 1, updatedAt: Date.now(), updatedBy: String(auth.user?.displayName || auth.user?.username || '').slice(0, 120) };
-    const preservation = existing?.plan?.meta?.planNo && existing.plan.meta.planNo !== plan.meta.planNo
-      ? store.setJSON(versionedPlanKey(clinicId, date, patientId, existing.plan.meta.planNo), existing)
-      : Promise.resolve();
-    await store.setJSON(key, record);
-    await preservation;
-    if (plan.meta.planNo) await store.setJSON(versionedPlanKey(clinicId, date, patientId, plan.meta.planNo), record);
-    const keys = patientIdentityKeys(plan.patient);
-    await Promise.all(keys.map(identity => store.setJSON(permanentPlanKey(clinicId, identity), record)));
-    return reply({ ok: true, revision: record.revision, updatedAt: record.updatedAt });
+    return reply({ error: 'Another change was saved at the same moment; reload the plan / حُفظ تعديل آخر في اللحظة نفسها؛ أعد تحميل الخطة.', errorAr: 'حُفظ تعديل آخر في اللحظة نفسها؛ أعد تحميل الخطة.', code: 'CONCURRENT_UPDATE' }, 409);
   }
   return reply({ error: 'Method not allowed' }, 405);
 };

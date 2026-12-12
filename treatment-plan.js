@@ -200,6 +200,7 @@
       try{return{data:raw?JSON.parse(raw):{},raw}}catch{return{data:{},raw}}
     }
     function consentLinkRequestError(response,data){
+      if(data?.code||data?.errorAr)return new Error(serverErrorText(data,'تعذر إنشاء رابط توقيع المريض.','Could not create the patient signature link.'));
       const message=String(data?.error||'').trim();
       if(message)return new Error(message);
       if(response.status===401)return new Error('انتهت جلسة الدخول. ارجع للداشبورد وسجّل الدخول ثم أعد فتح الخطة.');
@@ -212,6 +213,7 @@
     async function ensureConsentLink(){
       if(state.meta.status!=='submitted')return'';
       if(workflowRole()!=='admin')throw new Error('يجب فتح الخطة من واجهة الإدارة لمشاركتها وإنشاء رابط توقيع المريض.');
+      {const gate=planGate();if(gate.signBlocked){const error=new Error(gate.reason);error.retryable=false;throw error}}
       if(preparedConsentUrl)return preparedConsentUrl;
       if(consentLinkPromise)return consentLinkPromise;
       consentLinkPromise=(async()=>{
@@ -231,6 +233,7 @@
               return preparedConsentUrl;
             }
             lastError=consentLinkRequestError(response,data);
+            if(applyServerRejection(data))render();
             if(response.status<500&&response.status!==408&&response.status!==429){lastError.retryable=false;throw lastError}
           }catch(error){
             if(error?.retryable===false)throw error;
@@ -389,7 +392,8 @@
         const response=await fetch(url,{credentials:'include',cache:'no-store'});
         if(!response.ok)return null;
         const data=await response.json();
-        return data.exists?{plan:data.plan,carriedForward:Boolean(data.carriedForward)}:null;
+        if(data.exists&&!data.carriedForward)rememberPlanSource(data);
+        return data.exists?{plan:data.plan,carriedForward:Boolean(data.carriedForward),revision:Number(data.revision||0)}:null;
       }catch{return null}
     }
     async function loadProcedureCatalog(rerender=false,force=false){
@@ -628,17 +632,97 @@
       const pct=totals.total?Math.round(totals.done/totals.total*100):0;
       box.innerHTML=`<div><strong>${tr('المنجز والمتبقي','Done and remaining')}</strong><small>${tr(`من زيارات «مكتمل» منذ ${planProgressDate()||'تاريخ الخطة'}`,`From completed visits since ${planProgressDate()||'the plan date'}`)}</small></div><b>${tr(`أُنجز ${totals.done} من ${totals.total}`,`${totals.done} of ${totals.total} done`)}</b><span class="plan-progress-bar"><span style="width:${pct}%"></span></span>`;
     }
+    // الأسنان ونطاق الفك تحت كل إجراء — للعرض فقط (QA2 #19)
+    const JAW_SCOPE_TEXT={UPPER:['الفك العلوي','Upper arch'],LOWER:['الفك السفلي','Lower arch'],FULL:['كامل الفم','Full mouth']};
+    function itemTeethText(item){
+      const teeth=(Array.isArray(item?.teeth)?item.teeth:[]).map(String).filter(Boolean);
+      const scopes=(Array.isArray(item?.scopes)?item.scopes:[]).filter(scope=>JAW_SCOPE_TEXT[scope]).map(scope=>JAW_SCOPE_TEXT[scope][uiLang==='en'?1:0]);
+      const parts=[];
+      if(teeth.length)parts.push(uiLang==='en'?`${teeth.length>1?'Teeth':'Tooth'} ${teeth.map(tooth=>`#${tooth}`).join(', ')}`:`${teeth.length>1?'الأسنان':'السن'} ${teeth.join('، ')}`);
+      if(scopes.length)parts.push(scopes.join(uiLang==='en'?', ':'، '));
+      return parts.join(' · ');
+    }
+    // اعتماد الإدارة وتأكيد موافقة المريض للخطة المولّدة من الخطة السريعة (QA2، قرار المالك)
+    const ADMIN_APPROVAL_API='/api/treatment-plan-admin-approval';
+    function patientConsentConfirmed(meta=state?.meta||{}){return meta.status==='approved_signed'&&['patient_link','in_clinic','admin_verified'].includes(meta.consentMethod)&&Boolean(meta.consentEvidenceId)&&Number(meta.patientAcceptedAt||0)>0}
+    /* QA4: حالة الخطة السريعة المصدر كما يرويها الخادم (رد الخطة أو meta أو رمز رفض). لا تُحفظ مع الخطة؛ للعرض وقفل التوقيع فقط */
+    let planSourceInfo={planNo:'',sourceDeleted:false,sourceQuickPlanStatus:''};
+    function rememberPlanSource(data){
+      if(!data||typeof data!=='object')return;
+      const meta=data.plan?.meta||{},status=String(data.sourceQuickPlanStatus||meta.sourceQuickPlanStatus||'').slice(0,30);
+      planSourceInfo={planNo:String(meta.planNo||''),sourceDeleted:data.sourceDeleted===true||meta.sourceDeleted===true||status==='deleted',sourceQuickPlanStatus:status};
+    }
+    /* قفل التوقيع: خطة مولّدة من خطة سريعة لا يُوقّعها المريض (على الجهاز أو برابط) قبل اعتماد الإدارة، ولا بعد حذف مصدرها.
+       الخطط القديمة (بلا adminApprovalStatus) تبقى كما كانت. */
+    function planGate(meta=state?.meta||{}){
+      const own=!planSourceInfo.planNo||planSourceInfo.planNo===String(meta.planNo||'');
+      const approval=String(meta.adminApprovalStatus||''),quickStatus=String(meta.sourceQuickPlanStatus||(own?planSourceInfo.sourceQuickPlanStatus:'')||'');
+      const deleted=meta.sourceDeleted===true||quickStatus==='deleted'||(own&&planSourceInfo.sourceDeleted===true);
+      const adminDone=approval==='approved',awaitingDoctor=!deleted&&!adminDone&&quickStatus==='pending_review';
+      const signBlocked=deleted||(approval!==''&&!adminDone);
+      const reason=deleted?['حُذفت الخطة السريعة المصدر — لا يمكن اعتماد هذه الخطة أو توقيعها أو إرسال رابط توقيع لها.','The source quick plan was deleted — this plan can no longer be approved, signed or sent for signature.']
+        :awaitingDoctor?['بانتظار اعتماد الطبيب للخطة السريعة — اعتماد الإدارة وتوقيع المريض يُفعَّلان بعد اعتماد الطبيب.','Awaiting the dentist’s approval of the quick plan — administration approval and patient signature unlock after the dentist approves.']
+        :signBlocked?['توقيع المريض ورابط التوقيع يُفعَّلان بعد اعتماد الإدارة.','Patient signature and the signature link unlock after administration approval.']:null;
+      return{approval,adminDone,deleted,awaitingDoctor,signBlocked,reason:reason?tr(reason[0],reason[1]):''};
+    }
+    function renderAdminApproval(){
+      const box=$('adminApprovalBanner');if(!box)return;
+      const meta=state?.meta||{},gate=planGate(meta),tracked=meta.sourceType==='quick_plan'&&(['pending','approved'].includes(meta.adminApprovalStatus)||gate.deleted);
+      const adminDone=gate.adminDone,consentDone=patientConsentConfirmed(meta);
+      box.classList.toggle('is-deleted',gate.deleted);box.classList.toggle('is-admin-approved',adminDone&&!gate.deleted);
+      if(!tracked||meta.status==='cancelled'||(adminDone&&consentDone&&!gate.deleted)){box.hidden=true;box.innerHTML='';return}
+      const admin=workflowRole()==='admin'&&currentUser?.role==='admin';
+      const chip=(done,ar,en)=>`<span class="approval-chip ${done?'done':'pending'}">${done?'✓':'⏳'} ${tr(ar,en)}</span>`;
+      const title=gate.deleted?tr('حُذفت الخطة السريعة المصدر','The source quick plan was deleted'):gate.awaitingDoctor?tr('بانتظار اعتماد الطبيب للخطة السريعة','Awaiting the dentist’s approval of the quick plan'):adminDone?tr('اعتمدتها الإدارة — بانتظار موافقة المريض','Approved by administration — awaiting patient consent'):tr('بانتظار اعتماد الإدارة وتأكيد موافقة المريض','Awaiting administration approval and patient consent confirmation');
+      const consentHint=gate.reason||(meta.status==='submitted'?tr('أرسل رابط التوقيع للمريض، أو أكّد موافقته الحضورية هنا.','Send the signature link, or confirm in-person consent here.'):tr('بعد الحفظ والتجهيز للتوقيع: رابط توقيع المريض أو تأكيد الإدارة.','After saving and preparing for signature: the patient signature link or administration confirmation.'));
+      const approveBlocked=gate.deleted||gate.awaitingDoctor,approveWhy=approveBlocked?gate.reason:'';
+      const consentBlocked=gate.deleted||!adminDone||meta.status!=='submitted',consentWhy=gate.deleted?gate.reason:!adminDone?tr('يُفعَّل بعد اعتماد الإدارة','Available after administration approval'):meta.status!=='submitted'?tr('يُفعَّل بعد حفظ الخطة وتجهيزها للتوقيع','Available after the plan is saved and prepared for signature'):'';
+      const button=(id,label,blocked,why)=>`<button type="button" id="${id}" ${blocked?`disabled aria-disabled="true" aria-describedby="adminApprovalReason" title="${escapeAttr(why)}"`:''}>${label}</button>`;
+      box.innerHTML=`<strong>${escapeHtml(title)}</strong><div class="approval-chips">${chip(adminDone,adminDone?`اعتمدتها الإدارة${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`:'اعتماد الإدارة: معلّق',adminDone?`Approved by administration${meta.adminApprovedBy?` — ${meta.adminApprovedBy}`:''}`:'Administration approval: pending')}${chip(consentDone,consentDone?'موافقة المريض مؤكدة':'موافقة المريض: لم تُؤكد بعد',consentDone?'Patient consent confirmed':'Patient consent: not confirmed yet')}</div><small id="adminApprovalReason" class="approval-reason">${escapeHtml(consentHint)}</small>${admin?`<div class="approval-actions">${adminDone?'':button('adminApproveBtn',tr('اعتماد الإدارة','Approve (administration)'),approveBlocked,approveWhy)}${consentDone?'':button('adminConsentBtn',tr('تأكيد موافقة المريض','Confirm patient consent'),consentBlocked,consentWhy)}</div>`:''}`;
+      box.hidden=false;
+    }
+    /* رمز رفض الخادم يحدّث حالة القفل محليًا فورًا (الخادم يبقى صاحب القرار) */
+    function applyServerRejection(data){
+      const code=String(data?.code||'');
+      if(code==='SOURCE_DELETED'||String(data?.quickPlanStatus||'')==='deleted')planSourceInfo={...planSourceInfo,planNo:String(state?.meta?.planNo||''),sourceDeleted:true};
+      else if(code==='QUICK_PLAN_NOT_APPROVED')planSourceInfo={...planSourceInfo,planNo:String(state?.meta?.planNo||''),sourceQuickPlanStatus:'pending_review'};
+      else if(code==='ADMIN_APPROVAL_REQUIRED'&&state?.meta){const status=String(data?.adminApprovalStatus||'pending');state.meta.adminApprovalStatus=status==='approved'?'pending':status}
+      else return false;
+      return true;
+    }
+    async function adminApprovalAction(action){
+      const body={action,clinicId,patientId,date:appointmentDate,planNo:state.meta.planNo},gate=planGate();
+      if(gate.deleted||(action==='approve'&&gate.awaitingDoctor)||(action==='confirm_consent'&&!gate.adminDone)){toast(tr('تعذر تنفيذ الإجراء','Action failed'),gate.reason||tr('يُفعَّل بعد اعتماد الإدارة','Available after administration approval'));return}
+      if(action==='approve'&&!confirm(tr('اعتماد هذه الخطة المسعّرة من الإدارة؟ أي تعديل لاحق على الإجراءات من غير الإدارة يعيدها للاعتماد.','Approve this costed plan as administration? Later procedure edits by non-administration re-open approval.')))return;
+      if(action==='confirm_consent'){
+        const signerName=prompt(tr('اسم المريض أو الوصي الذي وافق:','Name of the consenting patient or guardian:'),state.signatures?.signerName||state.patient?.fullName||'');if(signerName===null)return;
+        const note=prompt(tr('كيف تأكدت الإدارة من موافقة المريض؟ (مثال: حضوريًا بعد شرح الخطة)','How did administration confirm the consent? (e.g. in person after explaining the plan)'),'');if(note===null)return;
+        Object.assign(body,{signerName,note});
+      }
+      try{
+        if(hasUnsyncedChanges){const saved=await savePlan(true);if(!saved)return}
+        const remote=await loadRemote();body.expectedRevision=Number(remote?.revision||0);
+        const response=await fetch(ADMIN_APPROVAL_API,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),data=await response.json().catch(()=>({}));
+        if(!response.ok){if(applyServerRejection(data))render();throw new Error(serverErrorText(data,'تعذر تنفيذ الإجراء','Action failed'))}
+        state=normalizeState(data.plan);hydrateFields();render();
+        toast(action==='approve'?tr('اعتمدت الإدارة الخطة ✓','Approved by administration ✓'):tr('تم تأكيد موافقة المريض ✓','Patient consent confirmed ✓'));
+      }catch(error){toast(tr('تعذر تنفيذ الإجراء','Action failed'),error.message)}
+    }
+    // QA3: مرحلة بلا أي إجراء مختار (سطر «اختر الإجراء» فقط) تُخفى في المعاينة والطباعة والعرض المقفل — العرض فقط، البيانات المحفوظة كما هي
+    function phaseIsEmpty(phase){return !phase?.deferred&&!(phase?.items||[]).some(item=>String(item?.service||'').trim()||String(item?.code||'').trim()||String(item?.customService||'').trim())}
     function renderPhases(){
+      let shownIndex=0;
       $('phasesContainer').innerHTML=state.phases.map((phase,pIndex)=>{
-        const total=phaseTotals(phase);
+        const total=phaseTotals(phase),empty=phaseIsEmpty(phase),shownNumber=empty?'':String(++shownIndex);
         const rows=phase.items.map((item,iIndex)=>{
           const total=itemTotals(item),active=activeItem.phase===pIndex&&activeItem.item===iIndex;
           const phaseCatalog=phase.kind?procedureCatalog.filter(option=>option.category===phase.kind||option.category==='all'||option.id===item.code):procedureCatalog;
           const procedureOptions=`<option value="">${uiLang==='en'?'Select procedure':'اختر الإجراء'}</option>`+phaseCatalog.map(option=>`<option value="${escapeAttr(option.id)}" ${(item.code===option.id||(!item.code&&item.service===option.name))?'selected':''}>${escapeHtml(procedureDisplayName(option))}</option>`).join('');
           const variant=item.code==='ceramic-veneer'?`<select class="line-input variant-select" data-field="variant"><option value="">${tr('اختر النوع','Select type')}</option><option value="with-prep" ${item.variant==='with-prep'?'selected':''}>${tr('بتحضير','With preparation')}</option><option value="without-prep" ${item.variant==='without-prep'?'selected':''}>${tr('بدون تحضير','Without preparation')}</option></select>`:'';
           const custom=item.code==='other'?`<input class="line-input custom-procedure" data-field="customService" value="${escapeAttr(item.customService||'')}" placeholder="${tr('اكتب الإجراء','Enter procedure')}">`:'';
+          const teethLine=itemTeethText(item);
           return`<tr data-item-row="${pIndex}:${iIndex}" style="${active?'box-shadow:inset -3px 0 0 var(--teal)':''}">
-            <td><select class="line-input procedure-select" data-field="procedureCode" aria-label="${tr(`اختيار الإجراء في المرحلة ${pIndex+1}`,`Select procedure in stage ${pIndex+1}`)}">${procedureOptions}</select>${variant}${custom}</td>
+            <td><select class="line-input procedure-select" data-field="procedureCode" aria-label="${tr(`اختيار الإجراء في المرحلة ${pIndex+1}`,`Select procedure in stage ${pIndex+1}`)}">${procedureOptions}</select>${variant}${custom}${teethLine?`<div class="item-teeth" dir="auto">${escapeHtml(teethLine)}</div>`:''}</td>
             <td class="num"><div class="qty-stepper" aria-label="${tr('عدد الإجراءات','Procedure quantity')}"><button type="button" data-qty-action="decrease" aria-label="${tr('إنقاص العدد','Decrease quantity')}">−</button><output>${Number(item.qty||1)}</output><button type="button" data-qty-action="increase" aria-label="${tr('زيادة العدد','Increase quantity')}">+</button></div></td>
             <td class="money"><input class="line-input money" data-field="unitPriceBefore" inputmode="decimal" aria-label="${tr(`السعر قبل الخصم للإجراء ${iIndex+1}`,`Before-discount price for procedure ${iIndex+1}`)}" value="${escapeAttr(item.unitPriceBefore)}" placeholder="${item.type==='included'?tr('مجاني','Included'):'—'}" ${item.type==='included'?'disabled':''}></td>
             <td class="money"><input class="line-input money" data-field="unitPriceAfter" inputmode="decimal" aria-label="${tr(`السعر بعد الخصم للإجراء ${iIndex+1}`,`After-discount price for procedure ${iIndex+1}`)}" value="${escapeAttr(item.unitPriceAfter)}" placeholder="${item.type==='included'?tr('مجاني','Included'):'—'}" ${item.type==='included'?'disabled':''}></td>
@@ -647,8 +731,8 @@
           </tr>`}).join('');
         const collapsed=collapsedPhases.has(pIndex);
         const definition=TREATMENT_PHASES.find(item=>item.kind===phase.kind),displayTitle=phaseDisplayTitle(phase,pIndex),displayHint=phaseDisplayHint(phase);
-        return`<div class="phase-block${collapsed?' collapsed':''}${phase.deferred?' phase-deferred':''}" data-phase="${pIndex}">
-          <div class="phase-head"><div class="phase-name"><span class="phase-index">${pIndex+1}</span><span class="phase-title-stack"><input data-phase-title="${pIndex}" aria-label="${tr(`اسم المرحلة العلاجية ${pIndex+1}`,`Treatment stage ${pIndex+1} name`)}" value="${escapeAttr(displayTitle)}">${definition?`<small>${escapeHtml(displayHint)}</small>`:''}</span></div><div class="phase-actions edit-only">${phase.kind?`<label class="phase-order-control">${tr('الترتيب','Order')} <select data-phase-order="${pIndex}" aria-label="${tr(`ترتيب قسم ${displayTitle}`,`${displayTitle} order`)}">${state.phases.map((_,orderIndex)=>`<option value="${orderIndex+1}" ${orderIndex===pIndex?'selected':''}>${orderIndex+1}</option>`).join('')}</select></label><button type="button" class="phase-defer-btn${phase.deferred?' active':''}" data-toggle-deferred="${pIndex}">${phase.deferred?tr('إضافة الآن','Add now'):tr('إضافة لاحقًا','Add later')}</button>`:''}<button type="button" class="phase-collapse" data-toggle-phase="${pIndex}" aria-expanded="${collapsed?'false':'true'}" aria-label="${collapsed?tr('فتح المرحلة','Expand stage'):tr('طي المرحلة','Collapse stage')}">⌄</button><button type="button" data-delete-phase="${pIndex}" ${state.phases.length===1?'disabled':''}>${tr('حذف المرحلة','Delete stage')}</button></div></div>
+        return`<div class="phase-block${collapsed?' collapsed':''}${phase.deferred?' phase-deferred':''}${empty?' phase-empty':''}" data-phase="${pIndex}">
+          <div class="phase-head"><div class="phase-name"><span class="phase-index"><span class="phase-index-edit">${pIndex+1}</span><span class="phase-index-shown">${shownNumber}</span></span><span class="phase-title-stack"><input data-phase-title="${pIndex}" aria-label="${tr(`اسم المرحلة العلاجية ${pIndex+1}`,`Treatment stage ${pIndex+1} name`)}" value="${escapeAttr(displayTitle)}">${definition?`<small>${escapeHtml(displayHint)}</small>`:''}</span></div><div class="phase-actions edit-only">${phase.kind?`<label class="phase-order-control">${tr('الترتيب','Order')} <select data-phase-order="${pIndex}" aria-label="${tr(`ترتيب قسم ${displayTitle}`,`${displayTitle} order`)}">${state.phases.map((_,orderIndex)=>`<option value="${orderIndex+1}" ${orderIndex===pIndex?'selected':''}>${orderIndex+1}</option>`).join('')}</select></label><button type="button" class="phase-defer-btn${phase.deferred?' active':''}" data-toggle-deferred="${pIndex}">${phase.deferred?tr('إضافة الآن','Add now'):tr('إضافة لاحقًا','Add later')}</button>`:''}<button type="button" class="phase-collapse" data-toggle-phase="${pIndex}" aria-expanded="${collapsed?'false':'true'}" aria-label="${collapsed?tr('فتح المرحلة','Expand stage'):tr('طي المرحلة','Collapse stage')}">⌄</button><button type="button" data-delete-phase="${pIndex}" ${state.phases.length===1?'disabled':''}>${tr('حذف المرحلة','Delete stage')}</button></div></div>
           <div class="phase-content">
             ${phase.deferred?`<div class="phase-deferred-note">${tr('هذه المرحلة محددة للاستكمال لاحقًا، ويمكن فتحها وإضافة الإجراءات في أي وقت.','This stage is marked for later completion and can be reopened to add procedures at any time.')}</div>`:''}
             <table><thead><tr><th style="width:25%">${tr('الإجراء','Procedure')}</th><th class="num" style="width:14%">${tr('العدد','Quantity')}</th><th class="money" style="width:16%">${tr('قبل الخصم','Before discount')}</th><th class="money" style="width:16%">${tr('بعد الخصم','After discount')}</th><th class="money" style="width:17%">${tr('الإجمالي','Total')}</th><th class="edit-only" style="width:12%">${tr('إجراء','Action')}</th></tr></thead><tbody>${rows}</tbody></table>
@@ -700,6 +784,7 @@
       $('doctorApproveShortcutBtn').classList.remove('admin-guide');
       $('doctorApproveShortcutLabel').textContent=tr('إرسال المسودة للإدارة','Send draft to administration');
       $('patientAcceptedBtn').hidden=workflowRole()!=='admin'||status!=='submitted';
+      {const gate=planGate(),blocked=!$('patientAcceptedBtn').hidden&&gate.signBlocked;$('patientAcceptedBtn').disabled=blocked;$('patientAcceptedBtn').classList.toggle('is-gated',blocked);if(blocked){$('patientAcceptedBtn').title=gate.reason;$('patientAcceptedBtn').setAttribute('aria-describedby','adminApprovalReason')}else{$('patientAcceptedBtn').removeAttribute('title');$('patientAcceptedBtn').removeAttribute('aria-describedby')}}
       $('approvePlanBtn').hidden=workflowRole()!=='admin'||status!=='patient_accepted';
       $('rejectPlanBtn').hidden=workflowRole()!=='admin'||!['submitted','patient_accepted'].includes(status);
       const shareGroup=document.querySelector('.share-draft-buttons');
@@ -747,7 +832,7 @@
       return missing;
     }
     function render(){
-      renderDocMeta();renderPhases();renderFinancials();renderProgress();renderWorkflow();applyUiLanguage();renderPlanProgress();loadPlanProgress();renderLabFollowUp();
+      renderDocMeta();renderPhases();renderFinancials();renderProgress();renderWorkflow();renderAdminApproval();applyUiLanguage();renderPlanProgress();loadPlanProgress();renderLabFollowUp();
     }
     function focusRequestedAction(){
       if(requestedAction!=='share'||workflowRole()!=='admin'||state.meta.status!=='submitted')return;
@@ -778,6 +863,24 @@
       clearTimeout(saveTimer);saveTimer=setTimeout(()=>savePlan(true),900);
       renderDocMeta();renderFinancials();renderProgress();renderWorkflow();
     }
+    /* QA3: رموز أخطاء الخادم بلغة الواجهة — errorAr في العربية، ونص إنجليزي ثابت لكل رمز معروف */
+    const SERVER_ERROR_EN={
+      ADMIN_APPROVAL_REQUIRED:'Administration approval is required first.',
+      QUICK_PLAN_NOT_APPROVED:'The source quick plan has not been approved by the doctor yet.',
+      SOURCE_DELETED:'The source quick plan was deleted; this plan can no longer be approved.',
+      CONCURRENT_UPDATE:'The plan was updated elsewhere. Reload the page and try again.',
+      TOO_MANY_ITEMS:'Too many procedures (maximum 60).',
+      NO_ITEMS:'Add at least one procedure.',
+      INVALID_ITEM:'One of the procedures is invalid. Review the procedures and teeth.',
+      REVISION_CONFLICT:'Someone else saved this plan after you opened it. Reload and try again.'
+    };
+    function serverErrorText(data,fallbackAr,fallbackEn){
+      const code=String(data?.code||'');
+      if(uiLang!=='en')return String(data?.errorAr||(data?.error&&/[؀-ۿ]/.test(data.error)?String(data.error).split(' / ').pop():'')||fallbackAr);
+      if(SERVER_ERROR_EN[code])return code==='TOO_MANY_ITEMS'&&Number(data?.limit)>0?`Too many procedures (maximum ${Number(data.limit)}).`:SERVER_ERROR_EN[code];
+      return String(data?.error||fallbackEn).split(' / ')[0];
+    }
+    let lastSaveFailure=null,lastRejectionToast={message:'',at:0};
     async function savePlan(silent=false){
       collectHeaderFields();
       hasUnsyncedChanges=true;
@@ -786,9 +889,20 @@
         try{
           const url=`${PLAN_API}?patientId=${encodeURIComponent(patientId)}&date=${encodeURIComponent(appointmentDate)}&clinic=${encodeURIComponent(clinicId)}`;
           const response=await fetch(url,{method:'PUT',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({plan:state})});
-          if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'تعذر الحفظ المركزي')}
-        }catch(error){$('saveStatus').classList.remove('saved');$('saveStatus').textContent=tr('محفوظ على هذا الجهاز فقط','Saved on this device only');if(!silent)toast(tr('تعذر الحفظ المركزي','Central save failed'),error.message);return false}
+          if(!response.ok){const data=await response.json().catch(()=>({})),rejection=new Error(serverErrorText(data,'رفض الخادم حفظ الخطة','The server rejected the plan save'));rejection.serverRejected=true;rejection.code=String(data?.code||'');if(applyServerRejection(data)){renderWorkflow();renderAdminApproval()}throw rejection}
+        }catch(error){
+          $('saveStatus').classList.remove('saved');lastSaveFailure={rejected:Boolean(error?.serverRejected),message:String(error?.message||''),at:Date.now()};
+          /* QA4: رفض الخادم ليس «حفظًا محليًا»: تُعرض رسالته بلغة الواجهة دائمًا (مرة واحدة لكل رسالة خلال 30 ث في الحفظ التلقائي) */
+          if(error?.serverRejected){
+            $('saveStatus').textContent=tr('لم يُحفظ — رفضه الخادم','Not saved — rejected by the server');
+            const repeat=silent&&lastRejectionToast.message===error.message&&Date.now()-lastRejectionToast.at<30000;
+            if(!repeat){toast(tr('لم يقبل الخادم الحفظ','The server did not accept the save'),error.message);lastRejectionToast={message:error.message,at:Date.now()}}
+            lastSaveFailure.toasted=true;
+          }else{$('saveStatus').textContent=tr('محفوظ على هذا الجهاز فقط','Saved on this device only');if(!silent){toast(tr('تعذر الحفظ المركزي','Central save failed'),error.message);lastSaveFailure.toasted=true}}
+          return false;
+        }
       }
+      lastSaveFailure=null;
       hasUnsyncedChanges=false;
       clearLocalPlanCache();
       $('saveStatus').classList.add('saved');$('saveStatus').textContent=tr('محفوظ ومؤرشف','Saved and archived');
@@ -847,6 +961,8 @@
             cancellationReason:state.meta.cancellationReason||''
           })
         });
+        /* QA4: تعارض الفهرس (CONCURRENT_UPDATE) أو حذف المصدر يُعرضان بلغة الواجهة بدل الفشل الصامت */
+        if(!response.ok){const data=await response.json().catch(()=>({})),code=String(data?.code||'');if(applyServerRejection(data))render();if(code==='CONCURRENT_UPDATE')toast(tr('تعارض — أعد التحميل','Conflict — reload'),serverErrorText(data,'حُدّث سجل الخطط من جهاز آخر في اللحظة نفسها؛ أعد تحميل الصفحة.','The plan list was updated elsewhere at the same moment. Reload the page.'));else if(code==='SOURCE_DELETED')toast(tr('حُذفت الخطة السريعة المصدر','The source quick plan was deleted'),serverErrorText(data,'',''))}
         return response.ok;
       }catch{return false}
     }
@@ -943,6 +1059,7 @@
     }
     async function confirmPatientAcceptance(){
       if(workflowRole()!=='admin'||state.meta.status!=='submitted')return;
+      const gate=planGate();if(gate.signBlocked){toast(tr('توقيع المريض غير متاح بعد','Patient signature is not available yet'),gate.reason);renderAdminApproval();return}
       collectHeaderFields();const missing=approvalMissing();
       if(!(state.signatures.signerName||'').trim())missing.push('اسم المريض أو الوصي الموقّع');
       if(missing.length){toast('تعذر تأكيد موافقة المريض',`أكمل: ${[...new Set(missing)].join('، ')}`);renderProgress();return}
@@ -956,7 +1073,12 @@
       const previousMeta={...state.meta},now=Date.now();
       state.meta.status='approved_signed';state.meta.patientAcceptedAt=now;state.meta.patientAcceptedBy=state.signatures.signerName;state.meta.approvedAt=now;state.meta.approvedBy=currentUser?.displayName||currentUser?.username||'الإدارة';state.meta.consentMethod='in_clinic';state.meta.consentEvidenceId=crypto.randomUUID?.()||`in-clinic-${now}`;state.meta.consentPlanRevision=Number(state.meta.revision||1);state.meta.consentVersion=2;
       state.consent.photoConsentRecorded=true;state.consent.photoConsentAcceptedAt=state.consent.photoConsent?now:0;state.consent.termsVersion=2;
-      const saved=await savePlan(true);if(!saved){state.meta=previousMeta;render();return}
+      const saved=await savePlan(true);
+      if(!saved){
+        state.meta=previousMeta;persistLocalPlan();render();
+        if(!lastSaveFailure?.toasted)toast(tr('لم يُعتمد التوقيع','The signature was not recorded'),lastSaveFailure?.message||tr('تعذر الاتصال بالخادم؛ لم تُعتمد الخطة. أعد المحاولة.','Could not reach the server; the plan was not approved. Try again.'));
+        return;
+      }
       await Promise.all([syncPlanStatusToDashboard('approved_signed'),syncPlanRegistry('approved_signed')]);
       render();toast('تم اعتماد الخطة الموقعة','حُفظ توقيع المريض المباشر وأصبحت الخطة جاهزة للطباعة.');
     }
@@ -1166,6 +1288,7 @@
         toast('رقم جوال المريض غير مكتمل','أدخل رقمًا سعوديًا صحيحًا مثل 05xxxxxxxx ثم أعد المشاركة.');
         return;
       }
+      {const gate=planGate();if(gate.signBlocked){closeShareReady();toast(tr('رابط التوقيع غير متاح بعد','The signature link is not available yet'),gate.reason);return}}
       const whatsappUrl=`https://wa.me/${patientPhone}?text=${encodeURIComponent(consentLinkOnlyMessage())}`;
       const whatsappLink=document.createElement('a');
       whatsappLink.href=whatsappUrl;whatsappLink.target='_blank';whatsappLink.rel='noopener noreferrer';
@@ -1231,6 +1354,7 @@
       const items=state.phases.flatMap(phase=>phase.items).filter(item=>item.service);
       if(!items.length){toast('لا توجد إجراءات','أضف إجراءً واحدًا على الأقل قبل المشاركة.');return}
       const label=format==='image'?'الصورة':'ملف PDF';
+      {const gate=planGate();if(workflowRole()==='admin'&&gate.signBlocked&&['draft','rejected','submitted'].includes(state.meta.status)){toast(tr('المشاركة للتوقيع غير متاحة بعد','Sharing for signature is not available yet'),gate.reason);renderAdminApproval();return}}
       if(workflowRole()==='admin'&&['draft','rejected'].includes(state.meta.status)){
         if(!(await prepareAdministrationPlanForSignature()))return;
       }
@@ -1435,6 +1559,7 @@
       document.addEventListener('input',event=>{if(event.target.matches('.edit-field')&&!event.target.closest('#phasesContainer'))markDirty();if(event.target.matches('[data-field]'))updateItemFromInput(event.target,false)});
       document.addEventListener('change',event=>{if(event.target.matches('.edit-field')&&!event.target.closest('#phasesContainer'))markDirty();if(event.target.matches('[data-field]'))updateItemFromInput(event.target,true)});
       $('phasesContainer').addEventListener('focusin',event=>{const row=event.target.closest('[data-item-row]');if(row){const [phase,item]=row.dataset.itemRow.split(':').map(Number);activeItem={phase,item};document.querySelectorAll('[data-item-row]').forEach(itemRow=>itemRow.style.boxShadow=itemRow===row?'inset -3px 0 0 var(--teal)':'')}});
+      $('adminApprovalBanner')?.addEventListener('click',event=>{const id=event.target.closest('button')?.id;if(id==='adminApproveBtn')adminApprovalAction('approve');else if(id==='adminConsentBtn')adminApprovalAction('confirm_consent')});
       $('phasesContainer').addEventListener('click',event=>{
         const add=event.target.closest('[data-add-item]'),delItem=event.target.closest('[data-delete-item]'),delPhase=event.target.closest('[data-delete-phase]'),included=event.target.closest('[data-toggle-included]'),togglePhase=event.target.closest('[data-toggle-phase]'),toggleDeferred=event.target.closest('[data-toggle-deferred]'),qtyButton=event.target.closest('[data-qty-action]');
         if(toggleDeferred){togglePhaseDeferred(Number(toggleDeferred.dataset.toggleDeferred));return}

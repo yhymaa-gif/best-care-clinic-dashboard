@@ -128,7 +128,8 @@ test('مكتمل بتصميم المسودة: يملأ نافذة مكتمل ا�
 
 test('البنود المحتملة: تُحفظ منفصلة في الخطة السريعة، وتصل الخطة موسومة، وتمنع المشاركة والاعتماد قبل تأكيدها',async()=>{
   const [server,bridge,plan,editor]=await Promise.all([read('netlify/functions/quick-treatment-plans.mjs'),read('netlify/functions/lib/quick-plan-cost-bridge.mjs'),read('netlify/functions/treatment-plan.mjs'),read('treatment-plan.js')]);
-  assert.match(server,/optionalSource = Array\.isArray\(body\.optionalItems\) \? body\.optionalItems\.slice\(0, 20\) : \[\]/);
+  assert.match(server,/optionalSource = Array\.isArray\(body\.optionalItems\) \? body\.optionalItems : \[\]/);
+  assert.match(server,/body\.optionalItems\.length > MAX_QUICK_PLAN_OPTIONAL_ITEMS\) return reply\(tooManyOptionalItems\(\), 400\)/);
   assert.match(bridge,/\.\.\.\(source\.optional \? \{ pendingConfirmation: true \} : \{\}\)/);
   assert.match(plan,/\.\.\.\(item\?\.pendingConfirmation === true \? \{ pendingConfirmation: true \} : \{\}\)/);
   assert.match(editor,/if\(state\.phases\.some\(phase=>phase\.items\.some\(item=>item\.pendingConfirmation\)\)\)missing\.push\(/);

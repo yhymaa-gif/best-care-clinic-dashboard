@@ -1,6 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
-import { QUICK_ALIASES as SHARED_QUICK_ALIASES, ENGLISH_NAMES as SHARED_ENGLISH_NAMES, DEFAULT_CATALOG_ITEMS as SHARED_DEFAULT_CATALOG_ITEMS } from '../../procedure-catalog-defaults.js';
+import { QUICK_ALIASES as SHARED_QUICK_ALIASES, ENGLISH_NAMES as SHARED_ENGLISH_NAMES, DEFAULT_CATALOG_ITEMS as SHARED_DEFAULT_CATALOG_ITEMS, withRequiredCatalogItems } from '../../procedure-catalog-defaults.js';
 
 const headers = apiHeaders('GET,PUT,PATCH,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -57,9 +57,11 @@ const inferCategory = item => {
   const code = String(item?.id || '').toLowerCase();
   const name = String(item?.name || '');
   if (code === 'other') return 'all';
-  if (['examination', 'cosmetic-filling', 'post-rct-filling', 'root-canal', 'root-canal-retreatment', 'cleaning-standard', 'cleaning-gbt', 'periodontal-treatment', 'smile-analysis', 'remove-post', 'place-post', 'remove-crown', 'recement-crown', 'smile-design'].includes(code)) return 'initial';
-  if (/implant-surgery|extraction|bone-graft|sinus-lift|cbct-scan|implant-uncovering|healing-abutment/.test(code) || /زراع.*جراح|خلع|تطعيم عظمي|رفع الجيب|أشعة مقطعية|كشف الزراعة|دعامة الالتئام/.test(name)) return 'implant';
-  if (/crown|veneer|post|temporary|smile-design|implant-impression|implant-temporary|implant-prosthetic-abutment/.test(code) || /تاج|تركيب|تركيبة|فينير|وتد|طبعة|مسح رقمي|تصميم ابتسامة|دعامة زراعة للتركيب/.test(name)) return 'prosthetic';
+  if (['examination', 'cosmetic-filling', 'post-rct-filling', 'root-canal', 'root-canal-retreatment', 'cleaning-standard', 'cleaning-gbt', 'periodontal-treatment', 'smile-analysis', 'remove-post', 'place-post', 'remove-crown', 'recement-crown', 'smile-design', 'ortho-referral', 'fix-previous-procedure'].includes(code)) return 'initial';
+  // الطقم المتحرك وقالب حماية العضة تركيبات (قبلها كانت تُصنَّف «أساسي» لعدم تطابقها مع أي نمط)
+  if (/denture|night-guard|occlusal-guard|prosthesis/.test(code) || /طقم|حماية العضة|واقي/.test(name)) return 'prosthetic';
+  if (/implant-surgery|implant-removal|extraction|bone-graft|sinus-lift|cbct-scan|implant-uncovering|healing-abutment/.test(code) || /زراع.*جراح|إزالة زرعة|خلع|تطعيم عظمي|رفع الجيب|أشعة مقطعية|كشف الزراعة|دعامة الالتئام/.test(name)) return 'implant';
+  if (/crown|veneer|post|temporary|smile-design|whitening|implant-impression|implant-temporary|implant-prosthetic-abutment/.test(code) || /تاج|تركيب|تركيبة|فينير|وتد|طبعة|مسح رقمي|تصميم ابتسامة|دعامة زراعة للتركيب|قوالب تبييض|قالب تبييض/.test(name)) return 'prosthetic';
   return 'initial';
 };
 const LEGACY_DEFAULT_ITEMS = [
@@ -92,6 +94,12 @@ const LEGACY_DEFAULT_ITEMS = [
   ['temporary', 'تركيب مؤقت', 'prosthetic'],
   ['smile-design', 'تصميم ابتسامة', 'initial'],
   ['whitening-trays', 'قوالب تبييض', 'prosthetic'],
+  ['removable-denture', 'طقم متحرك', 'prosthetic'],
+  ['night-guard', 'قالب حماية العضة', 'prosthetic'],
+  ['ortho-referral', 'تحويل للتقويم', 'initial'],
+  ['prosthesis-old-implant', 'تركيبة على زرعة قديمة', 'prosthetic'],
+  ['implant-removal', 'إزالة زرعة', 'implant'],
+  ['fix-previous-procedure', 'حل مشكلة إجراء سابق', 'initial'],
   ['other', 'إجراء آخر', 'all']
 ].map(([id, name, category]) => ({ id, name, nameEn: LEGACY_ENGLISH_NAMES[id] || '', category, status: 'active', beforePrice: '', afterPrice: '', aliases: LEGACY_QUICK_ALIASES[id] || [] }));
 const QUICK_ALIASES = SHARED_QUICK_ALIASES;
@@ -99,7 +107,10 @@ const ENGLISH_NAMES = SHARED_ENGLISH_NAMES;
 const DEFAULT_ITEMS = SHARED_DEFAULT_CATALOG_ITEMS.map(item => ({ ...item, aliases: [...item.aliases] }));
 export const DEFAULT_CATALOG_ITEMS = DEFAULT_ITEMS;
 
-export const normalizeCatalogItems = items => (Array.isArray(items) ? items : []).slice(0, 60).map((item, index) => {
+// كل قراءة لقائمة محفوظة (العرض، الحفظ، التحقق من خطة الممرضة) تُكمل البنود المطلوبة للخطة السريعة إن نقصت،
+// دون تغيير أي بند موجود أو سعره. الحد 80 يتسع لـ60 بندًا محفوظًا مع البنود المضافة.
+export const normalizeCatalogItems = items => withRequiredCatalogItems(normalizeStoredCatalogItems(items));
+const normalizeStoredCatalogItems = items => (Array.isArray(items) ? items : []).slice(0, 80).map((item, index) => {
   const id = cleanText(item?.id, 50).toLowerCase().replace(/[^a-z0-9_-]/g, '') || `custom-${index + 1}`;
   const cleanPrice = value => value === '' || value === null || value === undefined
     ? ''

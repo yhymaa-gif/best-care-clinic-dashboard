@@ -23,7 +23,7 @@ h=must(h,'<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 
 h=must(h,'<div style="display: grid; grid-template-columns: 28px minmax(0, 1fr) 190px 150px 386px;','<div class="v2g-row" style="display: grid; grid-template-columns: 28px minmax(0, 1fr) 190px 150px 386px;')
 h=must(h,'<div style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 14px; background: {{d.bg}}; color: {{d.fg}}; border: 2px solid {{d.bd}}">','<button type="button" class="ib" onClick="{{ d.pick }}" aria-label="{{d.aria}}" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; min-height: 44px; border-radius: 14px; background: {{d.bg}}; color: {{d.fg}}; border: 2px solid {{d.bd}}">')
 h=must(h,'<span style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.num}}</span></div>','<span style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.num}}</span></button>')
-h=must(h,'<span style="font-size: 16px; font-weight: 700">{{p.name}}</span>','<button type="button" onClick="{{ p.openName }}" style="font-size: 16px; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-align: start; font-family: inherit">{{p.name}}</button>')
+h=must(h,'<span style="font-size: 16px; font-weight: 700">{{p.name}}</span>','<button type="button" class="v2-pt-name" onClick="{{ p.openName }}" style="font-size: 16px; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-align: start; font-family: inherit">{{p.name}}</button>')
 h=must(h,'font-weight: 600">طلب تقييم</button>','font-weight: 600" onClick="{{ p.review }}">طلب تقييم</button>')
 h=must(h,'<button type="button" class="ib" aria-label="تعديل" title="تعديل"','<button type="button" class="ib" onClick="{{ p.edit }}" aria-label="تعديل" title="تعديل"')
 h=must(h,'color: #8f2418; font-size: 13px; font-weight: 600">حذف</button>','color: #8f2418; font-size: 13px; font-weight: 600" onClick="{{ p.remove }}">حذف</button>')
@@ -41,6 +41,8 @@ h=must(h,'عيادة 1 · مرضى اليوم','{{clinicLine}}')
 h=must(h,'تراجع عن الإلغاء</button>','{{t.undoCancel}}</button>')
 h=must(h,'إلغاء</button>','{{t.cancel}}</button>')
 h=must(h,'مكتمل</span>','{{t.done}}</span>')
+# QA2: شارة «خطة بانتظار اعتماد الإدارة وموافقة المريض» تحت بيانات المريض في الصف
+h=must(h,'<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>','<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>\n<sc-if value="{{ p.approvalBadge }}" hint-placeholder-val="{{ false }}"><span class="v2-approval-badge" role="status">⏳ {{p.approvalBadge}}</span></sc-if>')
 out['main']=h
 # ---- الاستقبال ----
 css,h=parts('Reception');styles.append(css)
@@ -116,12 +118,47 @@ h=h[:i]+f'<label style="{lab}">{{{{f.mrnLabel}}}}<input data-qp="mrn" type="text
 h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
 # زر مشاركة صورة مسودة الخطة بالواتساب بجانب «إدخال نصي سريع»
 h=must(h,'font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>','font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button><span id="qpShareSlot" data-keep="1" style="display: contents"></span>')
+# مواضع ثابتة (data-keep) تملؤها ui-v2-quickplan.js: تنبيه خطة بانتظار المراجعة تحت الحقول، وشريط الخطأ ونص الخطة بجانب زر الإرسال
+h=must(h,'FDI (11–48)</span></label>\n</div>','FDI (11–48)</span></label>\n</div>\n<div id="qpPendingSlot" data-keep="1" style="display: contents"></div>')
+h=must(h,'<button type="button" class="tb" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #d5dfda;','<button type="button" class="tb" id="qpTextToggle" aria-expanded="{{textOpen}}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #d5dfda;')
+h=must(h,'<button type="button" class="tb" onClick="{{ send }}" style="','<button type="button" class="tb" id="qpSend" aria-busy="{{sendBusy}}" onClick="{{ send }}" style="')
+h=must(h,'{{sendLabel}}</button>','{{sendLabel}}</button><div id="qpSendSlot" data-keep="1" style="flex: 1 1 100%; order: 9; min-width: 0"></div>')
+# QA3 (2026-12-12): فئات ثابتة لتصميم الجوال في quick-plan-runtime.css — صف البند بعمود واحد تحت 600px، والفك في صفين (ربع لكل صف)،
+# وقائمة «كل الإجراءات» تحت زرها وتُغلق بـEsc والنقر خارجها، وزر «لا» بعرض 44px على الأقل
+h=must(h,'<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid #e3ebe7; border-radius: 16px; box-shadow: 0 8px 22px rgba(23,61,48,.10)">','<div class="qp-jaws" style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid #e3ebe7; border-radius: 16px; box-shadow: 0 8px 22px rgba(23,61,48,.10)">')
+assert h.count('<div dir="ltr" style="display: grid; grid-template-columns: 1.3fr 1.3fr 1.3fr 1fr 1fr 1fr .9fr .9fr .9fr .9fr 1fr 1fr 1fr 1.3fr 1.3fr 1.3fr; gap: 2px">')==2
+h=h.replace('<div dir="ltr" style="display: grid; grid-template-columns: 1.3fr 1.3fr 1.3fr 1fr 1fr 1fr .9fr .9fr .9fr .9fr 1fr 1fr 1fr 1.3fr 1.3fr 1.3fr; gap: 2px">','<div dir="ltr" class="qp-jaw" style="display: grid; grid-template-columns: 1.3fr 1.3fr 1.3fr 1fr 1fr 1fr .9fr .9fr .9fr .9fr 1fr 1fr 1fr 1.3fr 1.3fr 1.3fr; gap: 2px">')
+h=must(h,'<div style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;','<div class="qp-line-row" style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;')
+h=must(h,'<button type="button" class="tb" onClick="{{ toggleMenu }}" aria-expanded="{{ menuOpen }}"','<button type="button" class="tb" id="qpAllBtn" aria-haspopup="true" aria-controls="qpAllMenu" onClick="{{ toggleMenu }}" aria-expanded="{{ menuOpen }}"')
+h=must(h,'<div style="position: absolute; top: 54px; inset-inline-end: 0; z-index: 5; width: 320px;','<div id="qpAllMenu" class="qp-menu" style="position: absolute; top: 54px; inset-inline-end: 0; z-index: 5; width: 320px;')
+h=must(h,'<button type="button" class="tb" onClick="{{ q.no }}" style="min-height: 44px; padding: 0 16px;','<button type="button" class="tb qp-no" onClick="{{ q.no }}" style="min-height: 44px; min-width: 44px; padding: 0 16px;')
 out['quickplan']=h
 s_full=(SRC/'QuickPlan.dc.html').read_text(encoding='utf8')
 logic=s_full[s_full.find('<script',s_full.find('</helmet>')):];logic=logic[logic.find('>')+1:logic.rfind('</script>')]
 a=logic.find('lines = s.lines || [');b=logic.find('];',a)+1;assert a>0
 logic=logic[:a]+'lines = s.lines || []'+logic[b:]
 old="st = s.st || { '1:36': 'done', '4:48': 'done' }";assert old in logic;logic=logic.replace(old,'st = s.st || {}')
+# حذف الزراعة يحذف دعامتها وتاجها وبنودها المحتملة (تطعيم/رفع جيب) فقط، ويُبقي الخلع المرتبط بها (يُفك ربطه)
+old="lines: lines.map((x) => ((x.id === l.id || x.link === l.id) && x.teeth.includes(t) ? { ...x, teeth: x.teeth.filter((n) => n !== t), gone: x.teeth.length <= 1 } : x)).filter((x) => !x.gone) });";assert old in logic
+logic=logic.replace(old,"lines: lines.map((x) => (x.link === l.id && x.ref === 'ext' ? (x.teeth.includes(t) ? { ...x, link: undefined } : x) : (x.id === l.id || x.link === l.id) && x.teeth.includes(t) ? { ...x, teeth: x.teeth.filter((n) => n !== t), gone: x.teeth.length <= 1 } : x)).filter((x) => !x.gone) });")
+# QA3 (2026-12-12): أعداد الاستخدام في المسودة وهمية (158، 140…). تُستبدل ببيانات الاستخدام الفعلية من ملف العيادة (s.usage يملؤها
+# ui-v2-quickplan.js من catalogProfile.usage)، وبدونها لا يظهر أي عدد ويصبح العنوان «إجراءات شائعة».
+m=re.search(r"const catalog = (\[\['حشوة تجميلية', 158, 1\].*?\]\]);",logic);assert m
+logic=logic.replace(m.group(0),"const catalog0 = "+re.sub(r"', \d+, ","', 0, ",m.group(1))+";\n    const USE = s.usage && typeof s.usage === 'object' ? s.usage : {}, hasUse = catalog0.some((c) => c[1] >= 0 && Number(USE[c[0]]) > 0);\n    const catalog = hasUse ? catalog0.map((c, i) => [c[0], c[1] < 0 ? -1 : Math.max(0, Math.round(Number(USE[c[0]]) || 0)), c[2], i]).sort((a, b) => Number(a[1] < 0) - Number(b[1] < 0) || b[1] - a[1] || a[3] - b[3]) : catalog0.map((c) => [c[0], c[1] < 0 ? -1 : 0, c[2]]);")
+old="uses: uses < 0 ? L('حالة خاصة', 'Special case') : uses + L(' مرة', '×')";assert old in logic
+logic=logic.replace(old,"uses: uses < 0 ? L('حالة خاصة', 'Special case') : uses > 0 ? L(uses === 1 ? 'مرة واحدة' : uses === 2 ? 'مرتان' : uses + (uses <= 10 ? ' مرات' : ' مرة'), uses + '×') : ''")
+old="tFreq: L('الأكثر تكرارًا في خططك الفعلية · والباقي من القائمة', 'Most used in your real plans · the rest in the list')";assert old in logic
+logic=logic.replace(old,"tFreq: hasUse ? L('الأكثر استخدامًا فعليًا · والباقي من «كل الإجراءات»', 'Most used (actual counts) · the rest in “All procedures”') : L('إجراءات شائعة', 'Common procedures')")
+assert '158' not in logic and ', 140, ' not in logic and "uses > 0 ? L(uses === 1" in logic
+# QA4 (2026-12-12): الاسم الإنجليزي للحشوة كما في الكتالوج («Cosmetic filling»)، وبلا سطر عربي تحت أزرار الإحالة في الواجهة الإنجليزية،
+# وعدد البنود بصيغة عربية صحيحة (بند واحد، بندان، 3–10 بنود، 11+ بندًا) والإنجليزية item/items
+old="'حشوة تجميلية': 'Composite filling'";assert logic.count(old)==1;logic=logic.replace(old,"'حشوة تجميلية': 'Cosmetic filling'")
+old="return { ar: en ? d[1] : d[0], en: en ? d[0] : d[1], tone: d[2]";assert logic.count(old)==1;logic=logic.replace(old,"return { ar: en ? d[1] : d[0], en: en ? '' : d[1], tone: d[2]")
+old="const L = (ar, e) => (en ? e : ar),";assert logic.count(old)==1
+logic=logic.replace(old,"const L = (ar, e) => (en ? e : ar), itemsText = (n) => (en ? n + (n === 1 ? ' item' : ' items') : n === 0 ? 'لا بنود' : n === 1 ? 'بند واحد' : n === 2 ? 'بندان' : n <= 10 ? n + ' بنود' : n + ' بندًا'),")
+old="ls.filter((l) => !l.opt).length + L(' بند', ' items')";assert logic.count(old)==1;logic=logic.replace(old,"itemsText(ls.filter((l) => !l.opt).length)")
+old="lines.filter((l) => !l.opt).length + L(' بند', ' items')";assert logic.count(old)==1;logic=logic.replace(old,"itemsText(lines.filter((l) => !l.opt).length)")
+assert "L(' بند'" not in logic and 'Composite filling' not in logic
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)
@@ -177,6 +214,15 @@ h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700
 h=must(h,'<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">','<div id="v2DoneLab" data-keep="1"></div>\n<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">')
 # شاشة «مكتمل» خاصة بالمنجز وأمر الدفع: لا داعي لتبويبَي «الممرضة/الطبيب» فيها (المنجز الجديد يُضاف للخطة السريعة تلقائيًا)
 h=must(h,'<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1.5px solid #173d30;','<div class="v2-done-modes" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1.5px solid #173d30;')
+# QA2 (2026-12-12): نافذة السن تتبع لغة الواجهة (dir وaria-label)، و✕ بارتفاع 44px، وصف الخطة بعمود واحد على الجوال (فئة v2-done-row)
+h=must(h,'<div dir="rtl" style="position: absolute; left: {{mo.left}};','<div dir="{{popDir}}" style="position: absolute; left: {{mo.left}};',0)
+h=must(h,'aria-label="إغلاق" style="width: 44px; height: 32px;','aria-label="{{closeAria}}" style="width: 44px; height: 44px;',0)
+h=must(h,'<div style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;','<div class="v2-done-row" style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;')
+# QA3 (قرار المالك 2026-12-12): رسمة الأسنان في «مكتمل» — فئة v2-done-jaw ليصبح كل فك صفين (8 لكل صف) على الجوال بنفس الترتيب السريري
+jaw='<div dir="ltr" style="display: grid; grid-template-columns: 1.3fr 1.3fr 1.3fr 1fr 1fr 1fr .9fr .9fr .9fr .9fr 1fr 1fr 1fr 1.3fr 1.3fr 1.3fr; gap: 2px">'
+assert h.count(jaw)==2
+h=must(h,jaw,jaw.replace('<div dir="ltr" style=','<div dir="ltr" class="v2-done-jaw" style='),0)
+assert 'dir="rtl" style="position: absolute' not in h and 'إغلاق' not in h
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
