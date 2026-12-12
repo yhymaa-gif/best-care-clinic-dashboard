@@ -157,6 +157,11 @@
     .plan-progress-chip{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700}
     .plan-progress-chip.is-done{background:#e8f6ee;color:#125c3b}.plan-progress-chip.is-partial{background:#fff4df;color:#7a4b06}.plan-progress-chip.is-left{background:#f1f5f3;color:#55695f}
     @media print{.plan-progress-box,.plan-progress-chip{display:none!important}}
+    /* QA3: المراحل الفارغة لا تظهر في المعاينة والطباعة والعرض المقفل، والترقيم يتبع المراحل الظاهرة */
+    .phase-index-shown{display:none}
+    body.preview-mode .phase-block.phase-empty,body.workflow-locked .phase-block.phase-empty,body.draft-pdf .phase-block.phase-empty{display:none!important}
+    body.preview-mode .phase-index-edit,body.workflow-locked .phase-index-edit,body.draft-pdf .phase-index-edit{display:none}body.preview-mode .phase-index-shown,body.workflow-locked .phase-index-shown,body.draft-pdf .phase-index-shown{display:inline}
+    @media print{.phase-block.phase-empty{display:none!important}.phase-index-edit{display:none!important}.phase-index-shown{display:inline!important}}
     .pending-chip{background:#fff4df!important;color:#7a4b06!important;border:1px dashed #d98a00}
     .row-action.pending-confirm{border-color:#d98a00;color:#7a4b06;background:#fff4df}
     .included-chip{display:inline-block;padding:1px 5px;border-radius:999px;background:var(--teal-tint);color:var(--teal-dark);font-size:6.5pt;font-weight:750}
@@ -253,8 +258,20 @@
     .approval-chips,.approval-actions{display:flex;flex-wrap:wrap;gap:8px}
     .approval-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:900;background:#fff;border:1px solid #e9cf8f}
     .approval-chip.done{background:#e8f7ef;border-color:#9fd5b5;color:#176a47}
-    .approval-actions button{min-height:44px;padding:0 16px;border:1px solid #b7791f;border-radius:12px;background:#b7791f;color:#fff;font-weight:950;cursor:pointer}
+    .approval-actions button{min-height:44px;padding:0 16px;border:1px solid #8a5a12;border-radius:12px;background:#8a5a12;color:#fff;font-weight:950;cursor:pointer}
     .approval-actions button:disabled{opacity:.5;cursor:not-allowed}
+    /* QA3: الوضع الداكن — بطاقات الإحصاء وشارة الحفظ والزر الأساسي بتباين ≥4.5 (theme.css يفتّح متغيرات النص فقط) */
+    html[data-theme="dark"] .metric,html[data-theme="dark"] .status-pill{background:#17241f;border-color:#34483f;color:#dceae3}
+    html[data-theme="dark"] .metric span{color:#b7c8bf}
+    html[data-theme="dark"] .hero-eyebrow{color:#7fd6bd}
+    html[data-theme="dark"] .primary{background:#176344;border-color:#176344;color:#fff}
+    .workflow-step{color:#5f7069}
+    .phase-index{background:var(--teal-dark)}
+    /* الورقة ولوحات الإعداد تبقى بيضاء في الداكن (مستند للطباعة)، فتعود متغيرات النص داكنة داخلها */
+    html[data-theme="dark"] :is(.paper,.panel-card){--ink:#264653;--ink-2:#5a6e77;--muted:#5a6e77;--text:#264653;--rule:#d9e1e3;color:#264653}
+    html[data-theme="dark"] :is(.paper,.panel-card) :is(h1,h2,h3,h4,strong){color:#264653}
+    html[data-theme="dark"] :is(.paper,.panel-card) :is(p,small){color:#5a6e77}
+    html[data-theme="dark"] .workflow-step{color:#5f7069}
     html[data-theme="dark"] .admin-approval-banner{background:#2d2412;color:#f3d9a4;border-color:#a8792a}
     html[data-theme="dark"] .approval-chip{background:#1d1a12;border-color:#79652d}
     html[data-theme="dark"] .approval-chip.done{background:#14271f;color:#a8e3c4}

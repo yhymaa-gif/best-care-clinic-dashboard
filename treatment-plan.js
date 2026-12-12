@@ -200,6 +200,7 @@
       try{return{data:raw?JSON.parse(raw):{},raw}}catch{return{data:{},raw}}
     }
     function consentLinkRequestError(response,data){
+      if(data?.code||data?.errorAr)return new Error(serverErrorText(data,'تعذر إنشاء رابط توقيع المريض.','Could not create the patient signature link.'));
       const message=String(data?.error||'').trim();
       if(message)return new Error(message);
       if(response.status===401)return new Error('انتهت جلسة الدخول. ارجع للداشبورد وسجّل الدخول ثم أعد فتح الخطة.');
@@ -664,14 +665,17 @@
         if(hasUnsyncedChanges){const saved=await savePlan(true);if(!saved)return}
         const remote=await loadRemote();body.expectedRevision=Number(remote?.revision||0);
         const response=await fetch(ADMIN_APPROVAL_API,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),data=await response.json().catch(()=>({}));
-        if(!response.ok)throw new Error(data.errorAr&&uiLang!=='en'?data.errorAr:String(data.error||tr('تعذر تنفيذ الإجراء','Action failed')).split(' / ')[0]);
+        if(!response.ok)throw new Error(serverErrorText(data,'تعذر تنفيذ الإجراء','Action failed'));
         state=normalizeState(data.plan);hydrateFields();render();
         toast(action==='approve'?tr('اعتمدت الإدارة الخطة ✓','Approved by administration ✓'):tr('تم تأكيد موافقة المريض ✓','Patient consent confirmed ✓'));
       }catch(error){toast(tr('تعذر تنفيذ الإجراء','Action failed'),error.message)}
     }
+    // QA3: مرحلة بلا أي إجراء مختار (سطر «اختر الإجراء» فقط) تُخفى في المعاينة والطباعة والعرض المقفل — العرض فقط، البيانات المحفوظة كما هي
+    function phaseIsEmpty(phase){return !phase?.deferred&&!(phase?.items||[]).some(item=>String(item?.service||'').trim()||String(item?.code||'').trim()||String(item?.customService||'').trim())}
     function renderPhases(){
+      let shownIndex=0;
       $('phasesContainer').innerHTML=state.phases.map((phase,pIndex)=>{
-        const total=phaseTotals(phase);
+        const total=phaseTotals(phase),empty=phaseIsEmpty(phase),shownNumber=empty?'':String(++shownIndex);
         const rows=phase.items.map((item,iIndex)=>{
           const total=itemTotals(item),active=activeItem.phase===pIndex&&activeItem.item===iIndex;
           const phaseCatalog=phase.kind?procedureCatalog.filter(option=>option.category===phase.kind||option.category==='all'||option.id===item.code):procedureCatalog;
@@ -689,8 +693,8 @@
           </tr>`}).join('');
         const collapsed=collapsedPhases.has(pIndex);
         const definition=TREATMENT_PHASES.find(item=>item.kind===phase.kind),displayTitle=phaseDisplayTitle(phase,pIndex),displayHint=phaseDisplayHint(phase);
-        return`<div class="phase-block${collapsed?' collapsed':''}${phase.deferred?' phase-deferred':''}" data-phase="${pIndex}">
-          <div class="phase-head"><div class="phase-name"><span class="phase-index">${pIndex+1}</span><span class="phase-title-stack"><input data-phase-title="${pIndex}" aria-label="${tr(`اسم المرحلة العلاجية ${pIndex+1}`,`Treatment stage ${pIndex+1} name`)}" value="${escapeAttr(displayTitle)}">${definition?`<small>${escapeHtml(displayHint)}</small>`:''}</span></div><div class="phase-actions edit-only">${phase.kind?`<label class="phase-order-control">${tr('الترتيب','Order')} <select data-phase-order="${pIndex}" aria-label="${tr(`ترتيب قسم ${displayTitle}`,`${displayTitle} order`)}">${state.phases.map((_,orderIndex)=>`<option value="${orderIndex+1}" ${orderIndex===pIndex?'selected':''}>${orderIndex+1}</option>`).join('')}</select></label><button type="button" class="phase-defer-btn${phase.deferred?' active':''}" data-toggle-deferred="${pIndex}">${phase.deferred?tr('إضافة الآن','Add now'):tr('إضافة لاحقًا','Add later')}</button>`:''}<button type="button" class="phase-collapse" data-toggle-phase="${pIndex}" aria-expanded="${collapsed?'false':'true'}" aria-label="${collapsed?tr('فتح المرحلة','Expand stage'):tr('طي المرحلة','Collapse stage')}">⌄</button><button type="button" data-delete-phase="${pIndex}" ${state.phases.length===1?'disabled':''}>${tr('حذف المرحلة','Delete stage')}</button></div></div>
+        return`<div class="phase-block${collapsed?' collapsed':''}${phase.deferred?' phase-deferred':''}${empty?' phase-empty':''}" data-phase="${pIndex}">
+          <div class="phase-head"><div class="phase-name"><span class="phase-index"><span class="phase-index-edit">${pIndex+1}</span><span class="phase-index-shown">${shownNumber}</span></span><span class="phase-title-stack"><input data-phase-title="${pIndex}" aria-label="${tr(`اسم المرحلة العلاجية ${pIndex+1}`,`Treatment stage ${pIndex+1} name`)}" value="${escapeAttr(displayTitle)}">${definition?`<small>${escapeHtml(displayHint)}</small>`:''}</span></div><div class="phase-actions edit-only">${phase.kind?`<label class="phase-order-control">${tr('الترتيب','Order')} <select data-phase-order="${pIndex}" aria-label="${tr(`ترتيب قسم ${displayTitle}`,`${displayTitle} order`)}">${state.phases.map((_,orderIndex)=>`<option value="${orderIndex+1}" ${orderIndex===pIndex?'selected':''}>${orderIndex+1}</option>`).join('')}</select></label><button type="button" class="phase-defer-btn${phase.deferred?' active':''}" data-toggle-deferred="${pIndex}">${phase.deferred?tr('إضافة الآن','Add now'):tr('إضافة لاحقًا','Add later')}</button>`:''}<button type="button" class="phase-collapse" data-toggle-phase="${pIndex}" aria-expanded="${collapsed?'false':'true'}" aria-label="${collapsed?tr('فتح المرحلة','Expand stage'):tr('طي المرحلة','Collapse stage')}">⌄</button><button type="button" data-delete-phase="${pIndex}" ${state.phases.length===1?'disabled':''}>${tr('حذف المرحلة','Delete stage')}</button></div></div>
           <div class="phase-content">
             ${phase.deferred?`<div class="phase-deferred-note">${tr('هذه المرحلة محددة للاستكمال لاحقًا، ويمكن فتحها وإضافة الإجراءات في أي وقت.','This stage is marked for later completion and can be reopened to add procedures at any time.')}</div>`:''}
             <table><thead><tr><th style="width:25%">${tr('الإجراء','Procedure')}</th><th class="num" style="width:14%">${tr('العدد','Quantity')}</th><th class="money" style="width:16%">${tr('قبل الخصم','Before discount')}</th><th class="money" style="width:16%">${tr('بعد الخصم','After discount')}</th><th class="money" style="width:17%">${tr('الإجمالي','Total')}</th><th class="edit-only" style="width:12%">${tr('إجراء','Action')}</th></tr></thead><tbody>${rows}</tbody></table>
@@ -820,6 +824,23 @@
       clearTimeout(saveTimer);saveTimer=setTimeout(()=>savePlan(true),900);
       renderDocMeta();renderFinancials();renderProgress();renderWorkflow();
     }
+    /* QA3: رموز أخطاء الخادم بلغة الواجهة — errorAr في العربية، ونص إنجليزي ثابت لكل رمز معروف */
+    const SERVER_ERROR_EN={
+      ADMIN_APPROVAL_REQUIRED:'Administration approval is required first.',
+      QUICK_PLAN_NOT_APPROVED:'The source quick plan has not been approved by the doctor yet.',
+      SOURCE_DELETED:'The source quick plan was deleted; this plan can no longer be approved.',
+      CONCURRENT_UPDATE:'The plan was updated elsewhere. Reload the page and try again.',
+      TOO_MANY_ITEMS:'Too many procedures (maximum 60).',
+      NO_ITEMS:'Add at least one procedure.',
+      INVALID_ITEM:'One of the procedures is invalid. Review the procedures and teeth.',
+      REVISION_CONFLICT:'Someone else saved this plan after you opened it. Reload and try again.'
+    };
+    function serverErrorText(data,fallbackAr,fallbackEn){
+      const code=String(data?.code||'');
+      if(uiLang!=='en')return String(data?.errorAr||(data?.error&&/[؀-ۿ]/.test(data.error)?String(data.error).split(' / ').pop():'')||fallbackAr);
+      if(SERVER_ERROR_EN[code])return code==='TOO_MANY_ITEMS'&&Number(data?.limit)>0?`Too many procedures (maximum ${Number(data.limit)}).`:SERVER_ERROR_EN[code];
+      return String(data?.error||fallbackEn).split(' / ')[0];
+    }
     async function savePlan(silent=false){
       collectHeaderFields();
       hasUnsyncedChanges=true;
@@ -828,7 +849,7 @@
         try{
           const url=`${PLAN_API}?patientId=${encodeURIComponent(patientId)}&date=${encodeURIComponent(appointmentDate)}&clinic=${encodeURIComponent(clinicId)}`;
           const response=await fetch(url,{method:'PUT',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({plan:state})});
-          if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'تعذر الحفظ المركزي')}
+          if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(serverErrorText(data,'تعذر الحفظ المركزي','Central save failed'))}
         }catch(error){$('saveStatus').classList.remove('saved');$('saveStatus').textContent=tr('محفوظ على هذا الجهاز فقط','Saved on this device only');if(!silent)toast(tr('تعذر الحفظ المركزي','Central save failed'),error.message);return false}
       }
       hasUnsyncedChanges=false;

@@ -29,8 +29,11 @@ const statusLabel=status=>({pending_review:L('بانتظار المراجعة','
 
 // ===== Friendly bilingual errors (next to the action bar) =====
 async function readJson(response){try{return await response.json()}catch{return{}}}
-const CODE_EN={REVISION_CONFLICT:'Someone else saved this plan after you opened it. Reload, or apply your edits to the latest version.',DUPLICATE_SAME_DAY:'A pending Quick Plan already exists for this patient today.'};
+const CODE_EN={REVISION_CONFLICT:'Someone else saved this plan after you opened it. Reload, or apply your edits to the latest version.',DUPLICATE_SAME_DAY:'A quick plan was already sent for this patient today.',
+  // QA3: رموز الخادم الجديدة (qa3-srv) — العربية من errorAr، والإنجليزية ثابتة هنا
+  ADMIN_APPROVAL_REQUIRED:'Administration approval is required first.',QUICK_PLAN_NOT_APPROVED:'This quick plan has not been approved by the doctor yet.',SOURCE_DELETED:'This quick plan was deleted.',CONCURRENT_UPDATE:'The plan was updated elsewhere. Reload and try again.',TOO_MANY_ITEMS:'Too many procedures (maximum 60).',NO_ITEMS:'Add at least one procedure.',INVALID_ITEM:'One of the procedures is invalid. Review the procedures and teeth.'};
 function friendlyError(status,data={}){
+  if(data.code==='TOO_MANY_ITEMS'&&Number(data.limit)>0)return{ar:data.errorAr||`عدد الإجراءات كبير (الحد ${Number(data.limit)}).`,en:`Too many procedures (maximum ${Number(data.limit)}).`};
   if(data.errorAr&&CODE_EN[data.code])return{ar:data.errorAr,en:CODE_EN[data.code]};
   if(data.errorAr&&data.error)return{ar:data.errorAr,en:String(data.error).split(' / ')[0]};
   if(data.error&&/[؀-ۿ]/.test(data.error)&&data.error.includes(' / ')){const [en,...ar]=String(data.error).split(' / ');return{ar:ar.join(' / '),en}}
@@ -88,7 +91,7 @@ async function confirmMissingReviewPlan(clinicId){
   }catch{ /* Keep the current editor and unsaved changes on network errors. */ }
 }
 async function loadPlans(){if(plansLoading)return;plansLoading=true;setError('queueError');if(!plans.length)$('reviewQueueList').innerHTML=`<p class="empty-preview">${L('جارٍ تحميل الخطط…','Loading submissions…')}</p>`;try{const clinicId=$('reviewClinic').value;let response;try{response=await request(`/api/quick-treatment-plans?clinic=${encodeURIComponent(clinicId)}`)}catch{throw networkError()}const data=await readJson(response);if(!response.ok)throw new ReviewError(response.status,data);if(clinicId!==$('reviewClinic').value)return;plans=(data.plans||[]).filter(plan=>!plan.deletedAt);await confirmMissingReviewPlan(clinicId);if(clinicId!==$('reviewClinic').value)return;renderQueue();const focus=urlParams.get('id');if(focus&&!active){const plan=plans.find(item=>item.id===focus);if(plan)openPlan(plan)}}finally{plansLoading=false}}
-function renderQueue(){const status=$('reviewStatus').value,visible=plans.filter(plan=>status==='all'||plan.status===status);if(!visible.length){$('reviewQueueList').innerHTML=`<p class="empty-preview">${L('لا توجد خطط في هذا العرض.','No submissions in this view.')}</p>`;return}$('reviewQueueList').innerHTML=visible.map(plan=>`<button type="button" class="queue-item ${active?.id===plan.id?'active':''}" data-plan-id="${esc(plan.id)}"><strong>${esc(plan.patientName||`${L('ملف','MRN')} ${plan.patientMrn}`)}</strong><small>${L('ملف','MRN')} <bdi>${esc(plan.patientMrn)}</bdi> · <bdi>${esc(plan.treatingDentist||clinicLabel(plan.clinicId))}</bdi></small><small>${esc(statusLabel(plan.status))} · <bdi>${esc(new Date(plan.createdAt).toLocaleString(dateLocale()))}</bdi></small></button>`).join('')}
+function renderQueue(){const status=$('reviewStatus').value,visible=plans.filter(plan=>status==='all'||plan.status===status);if(!visible.length){$('reviewQueueList').innerHTML=`<p class="empty-preview">${L('لا توجد خطط في هذا العرض.','No submissions in this view.')}</p>`;return}$('reviewQueueList').innerHTML=visible.map(plan=>`<button type="button" class="queue-item ${active?.id===plan.id?'active':''}" data-plan-id="${esc(plan.id)}"><strong><bdi>${esc(plan.patientName||`${L('ملف','MRN')} ${plan.patientMrn}`)}</bdi></strong><small>${L('ملف','MRN')} <bdi>${esc(plan.patientMrn)}</bdi> · <bdi>${esc(plan.treatingDentist||clinicLabel(plan.clinicId))}</bdi></small><small>${esc(statusLabel(plan.status))} · <bdi>${esc(new Date(plan.createdAt).toLocaleString(dateLocale()))}</bdi></small></button>`).join('')}
 function procedureOptions(selected){const snapshot=active?.items?.find(item=>item.procedureId===selected);const historical=snapshot&&(!catalog.some(item=>item.id===selected)||active.status!=='pending_review')?`<option value="${esc(selected)}" selected>${esc(procedureLabel(snapshot))} ${L('(محفوظ)','(saved)')}</option>`:'';return historical+`<option value="">${L('اختر الإجراء','SELECT PROCEDURE')}</option>`+TREATMENT_PHASES.map(phase=>{const options=catalog.filter(item=>treatmentPhase(item.category)===phase.id);return options.length?`<optgroup label="${esc(treatmentPhaseLabel(phase.id,language))}">${options.map(item=>`<option value="${esc(item.id)}" ${selected===item.id&&!historical?'selected':''}>${esc(procedureLabel(item))}</option>`).join('')}</optgroup>`:''}).join('')}
 
 // Duplicate (same tooth + procedure) and missing-tooth markers for the cards.
@@ -189,7 +192,7 @@ $('conflictReload').addEventListener('click',reloadLatest);$('conflictApply').ad
 $('conflictCostPlan').addEventListener('click',event=>{event.preventDefault();openCostPlan()});
 $('sharePlan').addEventListener('click',()=>share().catch(error=>{if(error?.name!=='AbortError')showActionError(new ReviewError(0,{error:error?.message||''}))}));$('printPlan').addEventListener('click',()=>window.print());
 document.querySelector('.generated-output').addEventListener('click',event=>{const button=event.target.closest('[data-copy]');if(!button)return;const node=button.dataset.copy==='plan'?$('generatedPlan'):button.dataset.copy==='note'?$('generatedNote'):$('generatedWhatsApp');copyValue(node.value,button).catch(()=>node.select())});
-$('reviewLanguageToggle').addEventListener('click',()=>{language=language==='en'?'ar':'en';localStorage.setItem('bestcare_lang',language);const url=new URL(location.href);url.searchParams.set('lang',language);history.replaceState(null,'',url);applyLanguage();renderClinicOptions();renderQueue();if(active){const note=$('shortNote').value;renderMeta();renderItems();updateActionState();setSaving(saving);if(shortNoteTouched)$('shortNote').value=note}});
+$('reviewLanguageToggle').addEventListener('click',()=>{language=language==='en'?'ar':'en';localStorage.setItem('bestcare_lang',language);const url=new URL(location.href);url.searchParams.set('lang',language);history.replaceState(null,'',url);applyLanguage();renderClinicOptions();renderQueue();if(active){const note=$('shortNote').value;renderMeta();renderItems();updateActionState();setSaving(saving);if(shortNoteTouched)$('shortNote').value=note;else refreshShortNote()}});
 
 quickPlanChannel?.addEventListener('message',event=>{if(['submitted','deleted'].includes(event.data?.type)&&(!event.data.clinicId||event.data.clinicId===$('reviewClinic').value))loadPlans().catch(error=>setError('queueError',error))});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadPlans().catch(error=>setError('queueError',error))});window.addEventListener('focus',()=>loadPlans().catch(error=>setError('queueError',error)));setInterval(()=>{if(!document.hidden&&navigator.onLine)loadPlans().catch(error=>setError('queueError',error))},15000);
@@ -226,7 +229,8 @@ function whereText(group,lang){
   if(group.noTooth)parts.push(lang==='en'?`no tooth ×${group.noTooth}`:`بلا سن ×${group.noTooth}`);
   return parts.join(lang==='en'?'; ':'؛ ');
 }
-function shortMedicalNote(){
+// QA3: لغة الواجهة تحدد القسم الأول (العربية أولًا في الواجهة العربية، والإنجليزية أولًا في الإنجليزية) — المحتوى كما هو
+function shortMedicalNote(order=(typeof language!=='undefined'?language:'en')){
   if(!active)return'';
   const exam=$('reviewConfirmExamination')?.checked,discussed=$('reviewConfirmDiscussion')?.checked,clinic=clinics.find(item=>item.id===active.clinicId),data=collectClinicianData();
   const doctor=String(clinic?.doctorName||active.treatingDentist||'').trim(),date=new Date().toLocaleDateString('en-GB');
@@ -259,7 +263,7 @@ function shortMedicalNote(){
   if(discussed)ar.push('تمت مناقشة الخطة العلاجية المقترحة وبدائلها مع المريض.');
   ar.push(`المريض: ${active.patientName||'—'}${active.patientMrn?` · رقم الملف ${active.patientMrn}`:''}${active.patientAge?` · العمر ${active.patientAge}`:''}`);
   ar.push(`${doctor?`${doctorPrefix(doctor,'ar')} — `:''}${date}`);
-  return `${en.join('\n')}\n\n— — —\n\n${ar.join('\n')}`;
+  return order==='ar'?`${ar.join('\n')}\n\n— — —\n\n${en.join('\n')}`:`${en.join('\n')}\n\n— — —\n\n${ar.join('\n')}`;
 }
 function refreshShortNote(force=false){if(!active||(shortNoteTouched&&!force))return;$('shortNote').value=shortMedicalNote()}
 $('reviewEditor').addEventListener('input',event=>{if(event.target.id==='shortNote'){shortNoteTouched=true;shortNotePlanId=active?.id||'';markDirty();return}if(event.target.closest('[data-clinical],.generated-output,[data-review-tooth]'))markDirty();refreshShortNote()});

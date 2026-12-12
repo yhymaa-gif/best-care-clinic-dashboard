@@ -23,7 +23,7 @@ h=must(h,'<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 
 h=must(h,'<div style="display: grid; grid-template-columns: 28px minmax(0, 1fr) 190px 150px 386px;','<div class="v2g-row" style="display: grid; grid-template-columns: 28px minmax(0, 1fr) 190px 150px 386px;')
 h=must(h,'<div style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 14px; background: {{d.bg}}; color: {{d.fg}}; border: 2px solid {{d.bd}}">','<button type="button" class="ib" onClick="{{ d.pick }}" aria-label="{{d.aria}}" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; min-height: 44px; border-radius: 14px; background: {{d.bg}}; color: {{d.fg}}; border: 2px solid {{d.bd}}">')
 h=must(h,'<span style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.num}}</span></div>','<span style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.num}}</span></button>')
-h=must(h,'<span style="font-size: 16px; font-weight: 700">{{p.name}}</span>','<button type="button" onClick="{{ p.openName }}" style="font-size: 16px; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-align: start; font-family: inherit">{{p.name}}</button>')
+h=must(h,'<span style="font-size: 16px; font-weight: 700">{{p.name}}</span>','<button type="button" class="v2-pt-name" onClick="{{ p.openName }}" style="font-size: 16px; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-align: start; font-family: inherit">{{p.name}}</button>')
 h=must(h,'font-weight: 600">طلب تقييم</button>','font-weight: 600" onClick="{{ p.review }}">طلب تقييم</button>')
 h=must(h,'<button type="button" class="ib" aria-label="تعديل" title="تعديل"','<button type="button" class="ib" onClick="{{ p.edit }}" aria-label="تعديل" title="تعديل"')
 h=must(h,'color: #8f2418; font-size: 13px; font-weight: 600">حذف</button>','color: #8f2418; font-size: 13px; font-weight: 600" onClick="{{ p.remove }}">حذف</button>')
@@ -191,6 +191,10 @@ h=must(h,'<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 
 h=must(h,'<div dir="rtl" style="position: absolute; left: {{mo.left}};','<div dir="{{popDir}}" style="position: absolute; left: {{mo.left}};',0)
 h=must(h,'aria-label="إغلاق" style="width: 44px; height: 32px;','aria-label="{{closeAria}}" style="width: 44px; height: 44px;',0)
 h=must(h,'<div style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;','<div class="v2-done-row" style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;')
+# QA3 (قرار المالك 2026-12-12): رسمة الأسنان في «مكتمل» — فئة v2-done-jaw ليصبح كل فك صفين (8 لكل صف) على الجوال بنفس الترتيب السريري
+jaw='<div dir="ltr" style="display: grid; grid-template-columns: 1.3fr 1.3fr 1.3fr 1fr 1fr 1fr .9fr .9fr .9fr .9fr 1fr 1fr 1fr 1.3fr 1.3fr 1.3fr; gap: 2px">'
+assert h.count(jaw)==2
+h=must(h,jaw,jaw.replace('<div dir="ltr" style=','<div dir="ltr" class="v2-done-jaw" style='),0)
 assert 'dir="rtl" style="position: absolute' not in h and 'إغلاق' not in h
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}

@@ -483,8 +483,19 @@ if(DoneLogic&&TPL.done){
     const mark=list=>(list||[]).map(t=>allDone(t.n)?{...t,cls:`${t.cls} alldone`}:t);
     return {...vals,flat,upper:mark(vals.upper),lower:mark(vals.lower)};
   }
+  // QA3: الواجهة الإنجليزية — لا سطر عربي تحت أزرار الإحالة، واسم الحشوة كما في الكتالوج الإنجليزي («Cosmetic filling»)
+  function localizeEn(vals){
+    if(!en())return vals;
+    return catalogNamesEn({...vals,refs:(vals.refs||[]).map(r=>({...r,en:''}))});
+  }
+  function catalogNamesEn(value){
+    if(typeof value==='string')return value.replace(/Composite filling/g,'Cosmetic filling');
+    if(Array.isArray(value))return value.map(catalogNamesEn);
+    if(value&&Object.prototype.toString.call(value)==='[object Object]'){const next={};for(const key of Object.keys(value))next[key]=catalogNamesEn(value[key]);return next}
+    return value;
+  }
   function values(){
-    const vals=polish(logic.renderVals()),ctx=current;
+    const vals=localizeEn(polish(logic.renderVals())),ctx=current;
     const state=ctx?(ctx.loading?L(' · جارٍ تحميل الخطة والزيارات السابقة…',' · loading plan and previous visits…'):ctx.errors?.length?L(' · تعذّر تحميل جزء من الخطة أو الزيارات السابقة — ما يظهر قد يكون ناقصًا',' · part of the plan or previous visits could not be loaded'):!ctx.plan?L(' · لا خطة محفوظة لهذا المريض — ما تختاره يصبح خطة مرتبطة بأمر الدفع',' · no saved plan — what you pick becomes a payment-linked plan'):ctx.plan.source==='quick'?L(' · الأسنان المميزة من الخطة السريعة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth come from the quick plan: tap the tooth, then the procedure to mark it done'):L(' · الأسنان المميزة لها خطة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth have planned work: tap the tooth, then the procedure to mark it done')):'';
     return {...vals,
       idFields:[{label:L('المريض','Patient'),value:ctx?`${ctx.name}${ctx.file?` · ${L('ملف','File')} ${ctx.file}`:''}`:''},{label:L('الطبيب','Dentist'),value:ctx?.doctor||'—'},{label:L('ترقيم الأسنان','Tooth numbering'),value:'FDI (11–48)'}],
@@ -553,6 +564,8 @@ if(DoneLogic&&TPL.done){
     // التحديد المحفوظ لا يُستعاد فوق ما أُرسل اليوم (لا تعبئة مكررة)، ويُتجاهل إن أُرسل شيء بعد حفظه
     if(kept&&kept.patientId===String(patientId)&&Date.now()-kept.at<60*60*1000&&kept.lines?.length&&!built.sentKeys.size)logic.state={...logic.state,lines:kept.lines,st:{...built.st,...kept.st},fr:kept.fr};
     view.update();
+    // لوحة المعمل تُبنى من الاختيار المستعاد أيضًا (لا تختفي عند الرجوع للمخطط)
+    renderLab();
   };
 }
 })();
