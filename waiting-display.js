@@ -109,7 +109,9 @@
         adjustPrayer, prayerTip: T('اضغط لتعديل الأوقات بالدقائق لمطابقة التقويم الرسمي', 'Tap to adjust times in minutes to match the official calendar'), prayerCls: st.current ? 'is-now' : soon ? 'is-soon' : '', prayerBg: st.current ? '#176344' : soon ? '#fff4dc' : '#ffffff', prayerFg: st.current ? '#ffffff' : soon ? '#8a5a00' : '#173d30', prayerRing: st.current ? '#3fcf8e' : soon ? '#e0a020' : '#cfe5d9'
       };
     };
-    const queue = [...upcoming.slice(2), ...done.slice(-4).reverse()].slice(0, 12).map(row);
+    // طلب المالك 2026-12-12: لا مريض عند الطبيب وفي الانتظار مريض وصل ← ينتقل لبطاقة «الآن» كـ«تفضّل بالدخول» ويتقدّم الدور
+    const ready = !active && arrived.length ? arrived[0] : null, shift = ready ? 1 : 0;
+    const queue = [...upcoming.slice(2 + shift), ...done.slice(-4).reverse()].slice(0, 12).map(row);
     const clinicName = snapshot?.clinicName || T('عيادات أفضل عناية', 'Best Care Clinics');
     const selected = /^(\d{4})-(\d{2})-(\d{2})$/.exec(snapshot?.date || ''), day = selected ? new Date(+selected[1], +selected[2] - 1, +selected[3]) : d;
     const dateText = en ? `${DAYS_EN[day.getDay()]} ${day.getDate()} ${MONTHS_EN[day.getMonth()]} ${day.getFullYear()}` : `${DAYS_AR[day.getDay()]} ${day.getDate()} ${MONTHS_AR[day.getMonth()]} ${day.getFullYear()}`;
@@ -119,10 +121,11 @@
       fsLabel: fs ? T('خروج من العرض الكامل', 'Exit full screen') : T('عرض شاشة كاملة', 'Full screen'), fsBg: fs ? '#1f9d63' : '#ffffff', fsFg: fs ? '#ffffff' : '#1f8a5c',
       clinicTitle: fs ? `${clinicName} — ${T('شاشة الدور', 'Queue screen')}` : `${T('شاشة العيادة', 'Clinic screen')} · ${clinicName}`, titleSize: fs ? '30px' : '24px',
       dateLine: state ? `${dateText} · ${state}` : dateText,
-      t: { now: T('الآن عند الطبيب', 'Now with the dentist'), since: T('منذ دخوله', 'since entering'), next: T('التالي — استعد', 'Next — get ready'), after: T('من بعده', 'After that') },
+      t: { now: ready ? T('تفضّل بالدخول الآن', 'Please come in now') : T('الآن عند الطبيب', 'Now with the dentist'), since: ready ? T('مدة الانتظار', 'waiting') : T('منذ دخوله', 'since entering'), next: T('التالي — استعد', 'Next — get ready'), after: T('من بعده', 'After that') },
       now: active ? { name: active.first, timer: active.startedAt ? mmss(inRoom) : '--:--', sub: `${T('الموعد', 'Appointment')} ${active.time || '—'}`, off: Math.round(264 * (1 - Math.min(1, inRoom / (EXPECTED_MINUTES * 60)))), ring: over ? '#c0392b' : inRoom > EXPECTED_MINUTES * 48 ? '#f2b33d' : '#3fcf8e', note: over ? T('تجاوز الوقت المتوقع', 'Over the expected time') : T(`الوقت المتوقع ${EXPECTED_MINUTES} دقيقة`, `Expected ${EXPECTED_MINUTES} minutes`), noteFg: over ? '#b3261e' : '#2d6b52' }
+        : ready ? { name: ready.first, timer: mmss(waited(ready)), sub: `${T('الموعد', 'Appointment')} ${ready.time || '—'} · ${T('وصل', 'Arrived')}`, off: 264, ring: '#e0a020', note: T('وصل — بانتظار بدء العلاج', 'Arrived — waiting to start'), noteFg: '#8a5a00' }
         : { name: T('لا يوجد مريض الآن', 'No patient right now'), timer: '--:--', sub: '', off: 264, ring: '#3fcf8e', note: '', noteFg: '#2d6b52' },
-      next: card(upcoming[0]), after: card(upcoming[1]), queue,
+      next: card(upcoming[shift]), after: card(upcoming[shift + 1]), queue,
       kpis: [{ label: T('في الانتظار', 'Waiting'), n: arrived.length, tone: '#1f9d63' }, { label: T('متأخر', 'Late'), n: items.filter(item => item.status === 'late').length, tone: '#d0583f' }, { label: T('مكتمل اليوم', 'Completed today'), n: done.length, tone: '#2e7dd1' }],
       ...clockState(),
       ...prayerState(),
