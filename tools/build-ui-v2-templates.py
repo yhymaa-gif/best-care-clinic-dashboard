@@ -43,6 +43,9 @@ h=must(h,'إلغاء</button>','{{t.cancel}}</button>')
 h=must(h,'مكتمل</span>','{{t.done}}</span>')
 # QA2: شارة «خطة بانتظار اعتماد الإدارة وموافقة المريض» تحت بيانات المريض في الصف
 h=must(h,'<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>','<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>\n<sc-if value="{{ p.approvalBadge }}" hint-placeholder-val="{{ false }}"><span class="v2-approval-badge" role="status">⏳ {{p.approvalBadge}}</span></sc-if>')
+# QA6: شرائح أيام الأسبوع ≥44px عرضًا على 375/390 (المسافات تضيق على الجوال في ui-v2.css)
+h=must(h,'<div style="display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 20px; border: 1px solid #e3ebe7; background: #ffffff; box-shadow: 0 10px 26px rgba(23,61,48,.12)">\n<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #55695f"><span>{{t.week}}</span>','<div class="v2g-weekcard" style="display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 20px; border: 1px solid #e3ebe7; background: #ffffff; box-shadow: 0 10px 26px rgba(23,61,48,.12)">\n<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #55695f"><span>{{t.week}}</span>')
+h=must(h,'<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">\n<sc-for list="{{ week }}"','<div class="v2g-week" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">\n<sc-for list="{{ week }}"')
 out['main']=h
 # ---- الاستقبال ----
 css,h=parts('Reception');styles.append(css)
