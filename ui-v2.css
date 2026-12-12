@@ -220,9 +220,24 @@ html[data-theme="dark"] .completion-sync-retry{background:#2a2414;color:#f6d79a;
 }
 /* QA3: زر اسم المريض في صف الإدارة — منطقة نقر ≥44px دون تغيير مكان النص */
 body.ui-v2 .v2-root .v2-pt-name{display:inline-flex;align-items:center;min-height:44px;margin-block:-10px;cursor:pointer}
+/* QA5: وعرض 44px على الأقل أيضًا (اسم قصير كان أضيق من هدف اللمس) */
+body.ui-v2 .v2-root .v2-pt-name{min-width:44px}
 /* QA3: الوضع الداكن — بطاقة «مكتمل» بيضاء في الوضعين، فالعناوين تبقى داكنة (كان التباين 1.13) */
 html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-body :is(h1,h2,h3,h4,strong){color:#173d30}
 /* شارة «اليوم» الصغيرة فوق السن: برتقالي أغمق لتباين ≥4.5 مع النص الأبيض */
 body.ui-v2 #v2Done .v2-done-jaw>button>span[style*="background: #d98a00"]{background:#9a5b00!important}
 /* QA3: على الشاشات الأكبر يبقى كل فك صفًا واحدًا، والنافذة أعرض قليلًا لتصل أسنان الصف إلى 44px */
 @media(min-width:960px){body.ui-v2 #v2Done .v2-done-body{max-width:980px}body.ui-v2 #v2Done .v2-done-body>div{max-width:none!important}}
+
+/* QA5: الأزرار العائمة (المساعد، المعمل، الوضع الداكن) لا تغطي أزرار النوافذ («إلغاء» في نافذة الإكمال على 390): تُخفى ما دامت أي نافذة حوار مفتوحة */
+body:has(.modal.open) :is(.yahya-assistant-root,#yahyaAssistantBtn,.floating-lab-btn,.theme-toggle),body.bc-dialog-open :is(.yahya-assistant-root,#yahyaAssistantBtn,.floating-lab-btn,.theme-toggle){display:none!important}
+/* QA5: على الجوال لا يغطي زر المساعد أزرار الصفوف (مثل «تأكيد الاستلام» في الاستقبال): خامل = غير مرئي ولا يلتقط اللمس،
+   ومساحة أسفل القائمة تكفي ليرتفع آخر صف فوق الأزرار العائمة */
+@media(max-width:680px){
+  body.ui-v2 .yahya-assistant-fab.is-idle{visibility:hidden}
+  body.ui-v2 .app{padding-bottom:150px}
+}
+/* QA5: زر عائم فوق زر قابل للنقر على الجوال: يُزاح مؤقتًا (لا يُرى ولا يلتقط اللمس) حتى يتحرك المحتوى */
+@media(max-width:680px){
+  body .yahya-assistant-fab.v2-fab-dodge,body .theme-toggle.v2-fab-dodge{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:none!important}
+}

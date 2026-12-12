@@ -573,3 +573,37 @@ if(DoneLogic&&TPL.done){
 /* رقم النسخة أسفل الصفحة: يكشف الأجهزة العالقة على نسخة قديمة (يكفي مقارنته بين جهازين) */
 (()=>{try{const v=(/[?&]v=([^&]+)/.exec(document.querySelector('script[src*="dashboard.js"]')?.getAttribute('src')||'')||[])[1];if(!v||document.getElementById('v2Version'))return;
 const el=document.createElement('div');el.id='v2Version';el.className='v2-version';el.textContent='v'+v;el.setAttribute('aria-hidden','true');document.body.appendChild(el)}catch{}})();
+
+/* QA5: الأزرار العائمة (المساعد وزر الوضع الداكن) لا تغطي أزرار الصفحة أو النوافذ.
+   - نافذة حوار مفتوحة (.modal.open) ← صنف bc-dialog-open على body فيُخفى المساعد (احتياط للمتصفحات بلا :has).
+   - على الجوال: إذا وقع تحت الزر العائم زر/رابط قابل للنقر (مثل «تأكيد الاستلام») يُزاح الزر العائم مؤقتًا (v2-fab-dodge) حتى يتحرك المحتوى.
+   فحص محلي للتخطيط فقط عند التمرير/تغيير الحجم/إعادة الرسم — لا طلبات شبكة. */
+(()=>{
+  const doc=document,body=doc.body;if(!body)return;
+  const FLOATING=['#yahyaAssistantBtn','#themeToggleBtn'];
+  const INTERACTIVE='button,a[href],select,input:not([type=hidden]),summary,[role=button]';
+  function syncDialog(){body.classList.toggle('bc-dialog-open',Boolean(doc.querySelector('.modal.open')))}
+  function covered(el){
+    const r=el.getBoundingClientRect();if(!r.width||!r.height)return false;
+    const points=[[r.left+r.width/2,r.top+r.height/2],[r.left+4,r.top+4],[r.right-4,r.top+4],[r.left+4,r.bottom-4],[r.right-4,r.bottom-4]];
+    return points.some(([x,y])=>doc.elementsFromPoint(x,y).some(node=>{
+      if(el.contains(node)||node.closest('.yahya-assistant-root,.theme-toggle,.doctor-floating-alerts'))return false;
+      const target=node.closest(INTERACTIVE);return Boolean(target&&!target.disabled&&target!==el);
+    }));
+  }
+  let frame=0;
+  function check(){
+    frame=0;syncDialog();
+    const mobile=window.matchMedia('(max-width:680px)').matches;
+    FLOATING.forEach(sel=>{const el=doc.querySelector(sel);if(!el)return;
+      const open=el.getAttribute('aria-expanded')==='true';
+      el.classList.toggle('v2-fab-dodge',mobile&&!open&&covered(el));
+    });
+  }
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(check)};
+  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);
+  window.addEventListener('bestcare:render',schedule);
+  doc.addEventListener('click',()=>setTimeout(schedule,0),true);
+  const dialogObserver=new MutationObserver(syncDialog);doc.querySelectorAll('.modal').forEach(modal=>dialogObserver.observe(modal,{attributes:true,attributeFilter:['class']}));
+  schedule();
+})();

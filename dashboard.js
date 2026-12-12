@@ -1310,7 +1310,8 @@ function markDirty(){
   render();
   clearTimeout(sync.pushTimer);
   sync.pushTimer=setTimeout(async()=>{
-    await pushState();
+    // QA5: بعد 409 لا إرسال فوري قبل انقضاء التأخير المتزايد (توقيت فقط؛ الدورة التلقائية ترسل عند انقضائه)
+    if(!(Number(sync.conflictRetryAt||0)>Date.now()))await pushState();
     scheduleAutomaticSync(syncConflictDelay(sync.dirty&&!sync.error?250:syncCadence().delay));
   },100);
 }
@@ -2786,8 +2787,10 @@ async function refreshTreatmentPlanRegistry(force=false){
   try{
     // QA3: مفاتيح الخطط المسعّرة المعلّقة (برقم ملف غير صفري فقط) تُضاف لنفس الطلب، فتتحدث حالة مريض ليس في قائمة اليوم
     const keys=[...new Set([...patients.flatMap(planRegistryIdentityKeys),...pendingCostedPlanRegistryKeys()])].slice(0,500);
+    // QA5: رقم تسلسلي للطلب — رد طلب أقدم (بمفاتيح أقل) يصل متأخرًا لا يستبدل رد طلب أحدث
+    const fetchSeq=refreshTreatmentPlanRegistry.seq=Number(refreshTreatmentPlanRegistry.seq||0)+1;
     if(!keys.length){
-      treatmentPlanRegistry={records:{},aliases:{},revision:0,updatedAt:0,lastFetchedAt:Date.now()};
+      treatmentPlanRegistry={records:{},aliases:{},revision:0,updatedAt:0,lastFetchedAt:Date.now(),requestedKeys:[]};
       updateTreatmentPlanCenterTrigger();renderOperationsCenter();
       return true;
     }
@@ -2796,12 +2799,15 @@ async function refreshTreatmentPlanRegistry(force=false){
     });
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||'تعذر تحميل سجل الخطط');
+    if(fetchSeq!==refreshTreatmentPlanRegistry.seq)return false;
     const nextRegistry={
-      records:data.records&&typeof data.records==='object'?data.records:{},
+      records:data.records&&typeof data.records==='object'?{...data.records}:{},
       aliases:data.aliases&&typeof data.aliases==='object'?data.aliases:{},
       approvedAliases:data.approvedAliases&&typeof data.approvedAliases==='object'?data.approvedAliases:{},
-      revision:Number(data.revision||0),updatedAt:Number(data.updatedAt||0),lastFetchedAt:Date.now()
+      revision:Number(data.revision||0),updatedAt:Number(data.updatedAt||0),lastFetchedAt:Date.now(),
+      requestedKeys:keys
     };
+    keepCostedPlanRecords(treatmentPlanRegistry,nextRegistry);
     const changed=registryContentChanged(treatmentPlanRegistry,nextRegistry);
     treatmentPlanRegistry=nextRegistry;
     if(!changed&&!force){renderCostedApprovalBox();return true}
@@ -2809,6 +2815,15 @@ async function refreshTreatmentPlanRegistry(force=false){
     render();
     return true;
   }catch(error){console.warn('Treatment plan registry unavailable',error);return false}
+}
+/* QA5: دمج لا استبدال لسجلات خطط الوارد المسعّرة. إذا أجاب الخادم عن مفتاح ملف الخطة بمرجع آخر (خطة أحدث لنفس المريض)
+   يبقى سجل خطتها المعروف من الجلب السابق، فلا تعود «بانتظار» من نسخة الوارد القديمة. إن لم يُجب عن المفتاح (حُذفت) تسقط. */
+function keepCostedPlanRecords(previous,next){
+  costedInboxPlans().forEach(plan=>{
+    const canonical=String(plan.costPlan?.registryCanonical||''),key=costedPlanFileKey(plan),answered=key?next.aliases?.[key]:'';
+    if(canonical&&answered&&answered!==canonical&&!next.records[canonical]&&previous.records?.[canonical])next.records[canonical]=previous.records[canonical];
+  });
+  return next;
 }
 function registryContentChanged(previous,next){
   return JSON.stringify(previous.records)!==JSON.stringify(next.records)||JSON.stringify(previous.aliases)!==JSON.stringify(next.aliases);
@@ -4749,17 +4764,20 @@ function settleCompletionPending(){
   if(changed){persistCompletionPending();render()}
   if(deferredCompletion)setTimeout(resumeDeferredCompletion,0);
 }
+/* QA5: محاولة إرسال واحدة فقط لكل ضغطة (التأكيد أو «أعد المحاولة الآن»)، وتحترم تأخير 409 المتزايد (conflictRetryAt):
+   لا PUT قبل انقضائه. ما بعد ذلك تتولاه دورة المزامنة التلقائية بالتأخير نفسه، ويُستكمل الإكمال عند قبول الخادم. */
 async function saveCompletionState(version){
-  const deadline=Date.now()+25000;let attempts=0;
+  const deadline=Date.now()+25000;let attempted=false;
+  const wait=()=>new Promise(resolve=>setTimeout(resolve,200));
   while(Date.now()<deadline){
     if(completionStateSynced(version))return true;
     if(sync.blockedCode)return false;
-    if(sync.pushing||sync.pulling){await new Promise(resolve=>setTimeout(resolve,200));continue}
-    if(!sync.dirty)return completionStateSynced(version);
-    if(attempts>=3)return false;
-    attempts+=1;
-    const saved=await pushState();
-    if(!saved&&sync.error)return completionStateSynced(version);
+    if(sync.pushing||sync.pulling){await wait();continue}
+    if(attempted||!sync.dirty)return completionStateSynced(version);
+    const retryAt=Number(sync.conflictRetryAt||0);
+    if(retryAt>Date.now()){if(retryAt>deadline)return completionStateSynced(version);await wait();continue}
+    attempted=true;
+    await pushState();
   }
   return completionStateSynced(version);
 }
@@ -5357,16 +5375,51 @@ function costedPlanRecordFor(costPlan){
   const known=fromCenter&&fromRegistry?(Number(fromRegistry.updatedAt||0)>=Number(fromCenter.updatedAt||0)?fromRegistry:fromCenter):(fromCenter||fromRegistry);
   return known?{...known,sourceType:known.sourceType||'quick_plan'}:{...costPlan,sourceType:'quick_plan'};
 }
+function costedPlanRecordKnown(costPlan){
+  const canonical=String(costPlan?.registryCanonical||'');
+  return Boolean(canonical&&(treatmentPlanCenter.records?.[canonical]||treatmentPlanRegistry.records?.[canonical]));
+}
+/* QA5: الصندوق والإشعار لا يعتمدان على نسخة الوارد وحدها:
+   - خطة سريعة ما زالت pending_review (بانتظار الطبيب) أو محذوفة تُستبعد مباشرة من الوارد، قبل وصول سجلها.
+   - رقم ملف صفري/فارغ: الخادم لا يقبل طلب السجل إلا بمفاتيح file|phone|national (لا بالمرجع)، والربط بالجوال ممنوع،
+     فلا يتحدث سجلها أبدًا — تبقى في وارد الخطط السريعة وتُستبعد من صندوق الاعتماد.
+   - لا تُعرض خطة قبل أن يجيب الخادم عن مفتاح ملفها (لا وميض «بانتظار» عند الفتح)، ولا يصدر إشعار قبل وصول سجلها. */
 function pendingCostedPlans(){
   if(!adminQuickPlanActive())return[];
-  return adminQuickPlans.plans.filter(plan=>plan&&!plan.deletedAt&&!adminQuickPlans.removed.includes(plan.id)&&plan.costPlan?.planNo&&costedPlanPendingApproval(costedPlanRecordFor(plan.costPlan))).map(plan=>({
-    id:String(plan.id),planNo:String(plan.costPlan.planNo),patientName:String(plan.patientName||''),patientMrn:String(plan.patientMrn||''),at:Number(plan.updatedAt||plan.createdAt||0),
+  const requested=new Set(treatmentPlanRegistry.requestedKeys||[]);
+  return costedInboxPlans().filter(plan=>{
+    if(String(plan.status||'')==='pending_review'||plan.sourceDeleted===true||plan.costPlan?.sourceDeleted===true)return false;
+    const key=costedPlanFileKey(plan);if(!key)return false;
+    if(!costedPlanRecordKnown(plan.costPlan)&&!requested.has(key))return false;
+    return costedPlanPendingApproval(costedPlanRecordFor(plan.costPlan));
+  }).map(plan=>({
+    id:String(plan.id),planNo:String(plan.costPlan.planNo),patientName:String(plan.patientName||''),patientMrn:String(plan.patientMrn||''),at:Number(plan.updatedAt||plan.createdAt||0),recordKnown:costedPlanRecordKnown(plan.costPlan),
     url:`./treatment-plan.html?${new URLSearchParams({patientId:String(plan.costPlan.patientId||''),date:String(plan.costPlan.date||''),planNo:String(plan.costPlan.planNo),clinic:String(plan.costPlan.clinicId||ACTIVE_CLINIC_ID),view:'admin',lang}).toString()}`
   }));
 }
-// مفاتيح سجل الخطط للخطط المسعّرة المعلّقة: نفس صيغة planRegistryIdentityKeys (file:رقم) وبرقم ملف غير صفري فقط
+// مفاتيح سجل الخطط للخطط المسعّرة: نفس صيغة planRegistryIdentityKeys (file:رقم) وبرقم ملف غير صفري فقط.
+// QA5: المعلّقة أولًا ثم كل خطط الوارد المسعّرة (حد 200)، فلا يسقط مفتاح خطة بعد اعتمادها فيعود سجلها «بانتظار» (تذبذب)
 function pendingCostedPlanRegistryKeys(){
-  return [...new Set(pendingCostedPlans().map(plan=>normalizedPlanFile(toLatinDigits(plan.patientMrn))).filter(file=>file&&!isZeroFileNumber(file)).map(file=>`file:${file}`))];
+  return [...new Set([...pendingCostedPlans(),...costedInboxPlans()].map(costedPlanFileKey).filter(Boolean))].slice(0,200);
+}
+function costedPlanFileKey(plan){
+  const file=normalizedPlanFile(toLatinDigits(plan?.patientMrn));
+  return file&&!isZeroFileNumber(file)?`file:${file}`:'';
+}
+// خطط الوارد المسعّرة غير المحذوفة (فحص typeof لأن الدالة تُستدعى أيضًا قبل تهيئة الوارد)
+function costedInboxPlans(){
+  if(typeof adminQuickPlans==='undefined'||typeof adminQuickPlanActive!=='function'||!adminQuickPlanActive())return[];
+  return adminQuickPlans.plans.filter(plan=>plan&&!plan.deletedAt&&!adminQuickPlans.removed.includes(plan.id)&&plan.costPlan?.planNo);
+}
+// QA5: عند ظهور مفاتيح جديدة بعد تحميل الوارد: طلب سجل واحد فقط (لا استطلاع) — لا يتكرر لنفس مجموعة المفاتيح الناقصة
+function requestRegistryForNewCostedKeys(){
+  if(!adminQuickPlanActive())return false;
+  const requested=new Set(treatmentPlanRegistry.requestedKeys||[]);
+  const missing=pendingCostedPlanRegistryKeys().filter(key=>!requested.has(key)),signature=missing.join('|');
+  if(!missing.length||signature===requestRegistryForNewCostedKeys.last)return false;
+  requestRegistryForNewCostedKeys.last=signature;
+  void refreshTreatmentPlanRegistry(true);
+  return true;
 }
 function costedApprovalBadgeText(){return lang==='en'?'Plan awaiting administration approval and patient consent':'خطة بانتظار اعتماد الإدارة وموافقة المريض'}
 // صف المريض: سجل خطته (بالمفاتيح القائمة للسجل) أو خطة سريعة له برقم ملف مطابق تمامًا وغير صفري — لا ربط بالاسم أو الجوال
@@ -5389,7 +5442,7 @@ function renderCostedApprovalBox(){
   // إشعار داخل اللوحة عند ظهور خطة جديدة بانتظار الاعتماد (بعد اكتمال تحميل الوارد فقط)
   if(!adminQuickPlans.loaded||adminQuickPlans.loading)return;
   let seen=[];try{seen=JSON.parse(localStorage.getItem(costedApprovalSeenKey())||'[]')}catch{}
-  const fresh=plans.filter(plan=>!seen.includes(plan.planNo));
+  const fresh=plans.filter(plan=>plan.recordKnown&&!seen.includes(plan.planNo));
   if(fresh.length){
     toast(en?'New costed plan awaiting approval':'خطة مسعّرة جديدة بانتظار الاعتماد',en?`${fresh.map(plan=>plan.patientName||plan.patientMrn||plan.planNo).join(', ')} — approve it and confirm the patient’s consent.`:`${fresh.map(plan=>plan.patientName||plan.patientMrn||plan.planNo).join('، ')} — اعتمدها وأكّد موافقة المريض.`);
     try{localStorage.setItem(costedApprovalSeenKey(),JSON.stringify([...new Set([...seen,...fresh.map(plan=>plan.planNo)])].slice(-300)))}catch{}
@@ -5725,6 +5778,7 @@ async function refreshAdminQuickPlanInbox(){
     if(!response.ok)throw new Error(data.error||'Quick plans unavailable');
     adminQuickPlans.plans=(Array.isArray(data.plans)?data.plans:[]).filter(plan=>plan?.clinicId===clinicId).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
     adminQuickPlans.error='';adminQuickPlans.loaded=true;
+    requestRegistryForNewCostedKeys();
   }catch(error){if(adminQuickPlanActive()&&generation===adminQuickPlans.generation){adminQuickPlans.error=String(error?.message||error);adminQuickPlans.loaded=true}}
   finally{if(generation===adminQuickPlans.generation){adminQuickPlans.loading=false;renderAdminQuickPlanInbox();if(adminQuickPlans.refreshAgain){adminQuickPlans.refreshAgain=false;refreshAdminQuickPlanInbox()}else scheduleAdminQuickPlanInbox()}}
 }
