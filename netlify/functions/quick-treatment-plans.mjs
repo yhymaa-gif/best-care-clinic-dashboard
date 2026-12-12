@@ -243,6 +243,36 @@ async function deletePlan({ blobStore, key, snapshot, user, clinicId, expectedRe
   return reply({ ok: true, plan });
 }
 
+// Owner decision 2026-12-12: the nurse's submission counts as the dentist's approval and administration
+// approval of the linked costed plan is the only gate. When administration approves, the source Quick
+// Plan (still `pending_review` = submitted, editable) becomes `approved` with the same write rules as
+// PATCH approve (etag + onlyIfMatch, revision +1, audit). Best effort: returns the plan state.
+export async function approveQuickPlanByAdministration({ clinicId, id, user }, blobStore = store()) {
+  if (!validClinic(clinicId) || !/^[a-f0-9]{64}$/.test(String(id || ''))) return { status: 'missing' };
+  const key = planKey(clinicId, id);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const snapshot = await blobStore.getWithMetadata(key, { type: 'json', consistency: 'strong' });
+    const existing = snapshot?.data;
+    if (!existing) return { status: 'missing' };
+    if (existing.deletedAt) return { status: 'deleted' };
+    if (existing.status !== 'pending_review') return { status: String(existing.status || ''), plan: existing };
+    if (!snapshot.etag) return { status: 'pending_review' };
+    const now = Date.now(), revision = Number(existing.revision || 0) + 1;
+    const plan = {
+      ...existing, status: 'approved', approvedBy: actorName(user), approvedByUserId: actorId(user), approvedAt: now, approvedVia: 'administration',
+      revision, updatedAt: now, modifiedBy: actorName(user),
+      audit: [...(existing.audit || []), { action: 'approve', via: 'administration', at: now, by: actorName(user), userId: actorId(user), revision }]
+    };
+    Object.assign(plan, generated(plan));
+    const write = await blobStore.setJSON(key, plan, { onlyIfMatch: snapshot.etag });
+    if (write?.modified) {
+      await mirrorQuickPlanState(plan).catch(() => null);
+      return { status: 'approved', plan, changed: true };
+    }
+  }
+  return { status: 'pending_review', conflict: true };
+}
+
 export default async request => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (!['GET', 'POST', 'PATCH'].includes(request.method)) return reply({ error: 'Method not allowed' }, 405);

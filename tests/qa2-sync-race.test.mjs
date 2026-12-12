@@ -241,10 +241,13 @@ test('admin approval: pending on creation, admin-only, clinic-scoped, revision-c
   assert.ok(adminApproval, 'admin approval endpoint exists');
   const submitted = (await submit()).data.plan;
   assert.equal(versionRecord(submitted.costPlan.planNo).plan.meta.adminApprovalStatus, 'pending');
-  // QA3 R3: until the dentist approves the Quick Plan the costed plan is listed as awaiting the doctor, not approvable.
+  // Owner decision 2026-12-12 (replaces QA3 R3): the nurse's submission counts as the dentist's approval —
+  // the costed plan is approvable at once; awaitingDoctor stays empty (compatibility field).
   const early = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
-  assert.equal(early.data.pending.length, 0);
-  assert.equal(early.data.counts.awaitingDoctor, 1);
+  assert.equal(early.data.pending.length, 1);
+  assert.equal(early.data.counts.awaitingDoctor, 0);
+  assert.deepEqual(early.data.awaitingDoctor, []);
+  // An optional dentist approval of the Quick Plan still works and changes nothing in the queue.
   const plan = (await qp('doctor', 'PATCH', { clinicId: 'clinic-1', id: submitted.id, expectedRevision: submitted.revision, action: 'approve' })).data.plan;
   const cost = versionRecord(plan.costPlan.planNo);
   const list = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
@@ -273,8 +276,8 @@ test('admin approval: pending on creation, admin-only, clinic-scoped, revision-c
   const record = Object.values(registry.records).find(entry => entry.planNo === plan.costPlan.planNo);
   assert.equal(record.adminApprovalStatus, 'approved');
   const after = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
-  assert.equal(after.data.pending[0]?.adminApprovalStatus, 'approved', 'still listed until patient consent is confirmed');
-  assert.equal(after.data.pending[0]?.patientConsentConfirmedAt, 0);
+  // Owner decision 2026-12-12: administration approval alone takes the plan out of the queue (consent is optional).
+  assert.equal(after.data.pending.length, 0, 'approved plans leave the queue without patient consent');
   // A later content change by a non-admin editor re-opens the administration approval.
   // (QA3: an approved Quick Plan can no longer be edited, so the re-open path is the costed-plan editor.)
   const reopenEditor = await editorLoad(plan.costPlan, 'doctor');

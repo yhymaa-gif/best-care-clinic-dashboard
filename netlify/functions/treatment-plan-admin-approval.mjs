@@ -1,5 +1,7 @@
 // Administration approval for costed plans generated automatically from a Quick Plan
-// (owner decision, QA2). The costed plan is still created automatically; it carries
+// (owner decision, QA2; simplified 2026-12-12: the nurse's submission counts as the dentist's approval,
+// administration approval is the only gate, patient consent is optional after it and no longer keeps
+// the plan in the administration queue). The costed plan is still created automatically; it carries
 // meta.adminApprovalStatus = 'pending' until an administrator approves it here.
 // Patient consent REUSES the existing consent model (patientAcceptedAt / consentMethod /
 // consentEvidenceId): the patient-link signature (treatment-plan-consent), the in-clinic
@@ -11,7 +13,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
 import { writePlanPointer } from './lib/plan-pointer.mjs';
-import { adminApprovalRequiredBody, quickPlanStateOf, readSourceQuickPlanState, sourceDeletedBody } from './lib/admin-approval-gate.mjs';
+import { adminApprovalRequiredBody, costedApprovalRule, quickPlanStateOf, readSourceQuickPlanState, sourceDeletedBody } from './lib/admin-approval-gate.mjs';
+import { approveQuickPlanByAdministration } from './quick-treatment-plans.mjs';
 import { versionedPlanKey, legacyPlanKey, permanentPlanKey, updateRegistryAdminApproval } from './lib/quick-plan-cost-bridge.mjs';
 
 const headers = apiHeaders('GET,POST,OPTIONS');
@@ -34,9 +37,9 @@ export const patientConsentConfirmedAt = value => {
   return source.status === 'approved_signed' && CONSENT_METHODS.has(source.consentMethod) && Boolean(source.consentEvidenceId) && Number(source.patientAcceptedAt || 0) > 0
     ? Number(source.patientAcceptedAt) : 0;
 };
-export const needsAdministration = record => Boolean(record && record.sourceType === 'quick_plan' && ['pending', 'approved'].includes(record.adminApprovalStatus)
-  && record.status !== 'cancelled' && record.sourceDeleted !== true
-  && (record.adminApprovalStatus !== 'approved' || !patientConsentConfirmedAt(record)));
+// Owner decision 2026-12-12: pending = generated from a Quick Plan and not yet approved by administration
+// (legacy records without the field included); the same rule the browser uses (costed-approval-rule.js).
+export const needsAdministration = record => Boolean(record && costedApprovalRule.awaitingAdministration(record));
 // QA3 R3: state of the source Quick Plan — from the mirrored registry field when it is final,
 // otherwise (legacy record, or still pending_review in the mirror) from the Quick Plan itself.
 export { quickPlanStateOf };
@@ -89,7 +92,7 @@ async function repairRegistryApproval(scope) {
 async function healPendingRecords(entries, clinicId) {
   const repairs = [];
   const healed = await Promise.all(entries.map(async ([canonical, record]) => {
-    if (record.adminApprovalStatus !== 'pending' || !validDate(record.sourceDate) || !validPatientId(record.sourcePatientId) || !record.planNo) return [canonical, record];
+    if (costedApprovalRule.adminApproved(record) || !validDate(record.sourceDate) || !validPatientId(record.sourcePatientId) || !record.planNo) return [canonical, record];
     const copy = await planStore().get(versionedPlanKey(clinicId, record.sourceDate, record.sourcePatientId, record.planNo), { type: 'json', consistency: 'strong' }).catch(() => null);
     const meta = copy?.plan?.meta;
     if (!meta?.adminApprovalStatus || meta.planNo !== record.planNo) return [canonical, record];
@@ -117,7 +120,7 @@ export function pendingList(registry, clinicId, entries = null) {
       date: cleanText(record.sourceDate, 10),
       status: cleanText(record.status, 30),
       sourceQuickPlanId: cleanText(record.sourceQuickPlanId, 64),
-      adminApprovalStatus: record.adminApprovalStatus,
+      adminApprovalStatus: record.adminApprovalStatus === 'approved' ? 'approved' : 'pending',
       adminApprovalRequestedAt: Number(record.adminApprovalRequestedAt || record.createdAt || 0),
       adminApprovedAt: Number(record.adminApprovedAt || 0),
       adminApprovedBy: cleanText(record.adminApprovedBy, 120),
@@ -162,26 +165,25 @@ export default async request => {
     const registry = await registryStore().get('registry/global', { type: 'json', consistency: 'strong' }) || {};
     const listed = Object.entries(registry?.records || {}).filter(([, record]) => record?.clinicId === clinicId && needsAdministration(record));
     // QA4 Q1e: pending records are checked against their plan copy (bounded like the Quick Plan reads below).
-    const pendingSlice = listed.filter(([, record]) => record.adminApprovalStatus === 'pending').slice(0, 100);
+    const pendingSlice = listed.slice(0, 100);
     const healedMap = new Map(await healPendingRecords(pendingSlice, clinicId));
     const candidates = listed.map(([canonical, record]) => [canonical, healedMap.get(canonical) || record])
       .filter(([, record]) => needsAdministration(record));
-    // Only records still waiting for administration approval need the source Quick Plan state.
-    const resolved = await resolveQuickPlanStates(candidates.filter(([, record]) => record.adminApprovalStatus === 'pending').slice(0, 100), clinicId);
+    // The source Quick Plan is read only to drop plans whose source was deleted (no doctor gate any more).
+    const resolved = await resolveQuickPlanStates(candidates.slice(0, 100), clinicId);
     const states = new Map(resolved);
     const entries = candidates.map(([canonical, record]) => [canonical, states.get(canonical) || record])
       .filter(([, record]) => record.quickPlanStatus !== 'deleted');
-    const isAwaitingDoctor = record => record.adminApprovalStatus === 'pending' && !QUICK_APPROVED.has(record.quickPlanStatus);
-    const pending = pendingList(registry, clinicId, entries.filter(([, record]) => !isAwaitingDoctor(record)));
-    const awaitingDoctor = pendingList(registry, clinicId, entries.filter(([, record]) => isAwaitingDoctor(record)))
-      .map(item => ({ ...item, approvalState: 'awaiting_doctor', canApprove: false }));
+    const pending = pendingList(registry, clinicId, entries).map(item => ({ ...item, approvalState: 'awaiting_administration', canApprove: true }));
+    // awaitingDoctor is kept empty for compatibility with older clients (no dentist step any more).
+    const awaitingDoctor = [];
     return reply({
       ok: true, clinicId, pending, awaitingDoctor,
       counts: {
         total: pending.length,
-        awaitingAdministration: pending.filter(item => item.adminApprovalStatus === 'pending').length,
-        awaitingPatientConsent: pending.filter(item => !item.patientConsentConfirmedAt).length,
-        awaitingDoctor: awaitingDoctor.length
+        awaitingAdministration: pending.length,
+        awaitingPatientConsent: 0,
+        awaitingDoctor: 0
       },
       registryRevision: Number(registry.revision || 0)
     });
@@ -201,7 +203,8 @@ export default async request => {
   if (!record?.plan || record.plan.meta?.planNo !== scope.planNo) return fail(404, 'NOT_FOUND', 'Treatment plan not found', 'تعذر العثور على الخطة');
   if (!snapshot.etag) return reply({ error: 'Revision token unavailable' }, 503);
   const meta = record.plan.meta || {};
-  if (!meta.adminApprovalStatus) return fail(409, 'NOT_APPLICABLE', 'This plan does not require administration approval', 'هذه الخطة لا تتطلب اعتماد الإدارة');
+  // Any costed plan generated from a Quick Plan can be approved, including legacy plans without the field.
+  if (!costedApprovalRule.approvable(meta)) return fail(409, 'NOT_APPLICABLE', 'This plan does not require administration approval', 'هذه الخطة لا تتطلب اعتماد الإدارة');
   if (Number(body?.expectedRevision) !== Number(record.revision || 0)) {
     return fail(409, 'REVISION_CONFLICT', 'Revision conflict; reload the plan', 'تعارض في النسخة؛ أعد تحميل الخطة', { revision: Number(record.revision || 0), latestRevision: Number(record.revision || 0) });
   }
@@ -214,23 +217,28 @@ export default async request => {
     if (meta.adminApprovalStatus === 'approved') {
       // QA4 Q1c: repair a registry record that lost the approval (best effort; reply unchanged).
       await repairRegistryApproval(scope).catch(() => null);
+      // The source Quick Plan follows (repair when an earlier approval could not update it).
+      await approveQuickPlanByAdministration({ clinicId: scope.clinicId, id: meta.sourceQuickPlanId, user }).catch(() => null);
       return reply({ ok: true, alreadyApproved: true, plan: record.plan, revision: Number(record.revision || 0) });
     }
-    // Owner flow (QA3 R3/R4): the dentist approves the Quick Plan first; a deleted source is never approved.
+    // Owner decision 2026-12-12: no dentist step (the nurse's submission counts as the dentist's approval).
+    // A deleted source is never approved.
     const quickPlanStatus = await readQuickPlanState(scope.clinicId, meta.sourceQuickPlanId);
     if (quickPlanStatus === 'deleted') return fail(409, 'SOURCE_DELETED', 'The source Quick Plan was deleted; this costed plan cannot be approved', 'حُذفت الخطة السريعة المصدر؛ لا يمكن اعتماد هذه الخطة المسعّرة', { quickPlanStatus });
-    if (!QUICK_APPROVED.has(quickPlanStatus)) return fail(409, 'QUICK_PLAN_NOT_APPROVED', 'The treating dentist has not approved the Quick Plan yet', 'لم يعتمد الطبيب الخطة السريعة بعد؛ تُعتمد الخطة المسعّرة بعد اعتماده', { quickPlanStatus });
-    Object.assign(plan.meta, { adminApprovalStatus: 'approved', adminApprovedAt: now, adminApprovedBy: actor, adminApprovedByUserId: actorId });
-    registryFields = { adminApprovalStatus: 'approved', adminApprovedAt: now, adminApprovedBy: actor };
+    Object.assign(plan.meta, { adminApprovalStatus: 'approved', adminApprovedAt: now, adminApprovedBy: actor, adminApprovedByUserId: actorId,
+      adminApprovalRequestedAt: Number(meta.adminApprovalRequestedAt || 0) || Number(record.updatedAt || 0) || now });
+    // A legacy plan without sourceType still carries its Quick Plan id; mark it so every guard recognises it.
+    if (!plan.meta.sourceType) plan.meta.sourceType = 'quick_plan';
+    registryFields = { adminApprovalStatus: 'approved', adminApprovedAt: now, adminApprovedBy: actor, adminApprovalRequestedAt: plan.meta.adminApprovalRequestedAt };
   } else {
     if (patientConsentConfirmedAt(meta)) {
       await repairRegistryApproval(scope).catch(() => null);
       return reply({ ok: true, alreadyConfirmed: true, plan: record.plan, revision: Number(record.revision || 0) });
     }
     // Owner decision (QA3 R1): no patient-consent confirmation before administration approval.
-    if (meta.adminApprovalStatus !== 'approved') return reply(adminApprovalRequiredBody({ adminApprovalStatus: meta.adminApprovalStatus }), 409);
+    if (!costedApprovalRule.adminApproved(meta)) return reply(adminApprovalRequiredBody({ adminApprovalStatus: meta.adminApprovalStatus || 'pending' }), 409);
     // QA4 Q2: no patient consent for a costed plan whose source Quick Plan was deleted.
-    if (meta.sourceType === 'quick_plan' && await readQuickPlanState(scope.clinicId, meta.sourceQuickPlanId) === 'deleted') {
+    if (costedApprovalRule.fromQuickPlan(meta) && await readQuickPlanState(scope.clinicId, meta.sourceQuickPlanId) === 'deleted') {
       return reply(sourceDeletedBody({ quickPlanStatus: 'deleted' }), 409);
     }
     // Same precondition as the in-clinic signature flow: the plan must be prepared for signature.
@@ -264,7 +272,13 @@ export default async request => {
   if (evidence) await writeEvidence(evidence);
   await writeCopies(store, scope, nextRecord);
   await updateRegistryAdminApproval(scope, registryFields, registryStore());
-  return reply({ ok: true, action, plan, revision: nextRecord.revision, patientConsentConfirmedAt: patientConsentConfirmedAt(plan.meta) });
+  // Owner decision 2026-12-12: approval also approves the source Quick Plan (nurse banner, «مكتمل», edit lock).
+  let quickPlanStatus = '';
+  if (action === 'approve') {
+    const outcome = await approveQuickPlanByAdministration({ clinicId: scope.clinicId, id: plan.meta.sourceQuickPlanId, user }).catch(() => null);
+    quickPlanStatus = String(outcome?.status || '');
+  }
+  return reply({ ok: true, action, plan, revision: nextRecord.revision, patientConsentConfirmedAt: patientConsentConfirmedAt(plan.meta), ...(quickPlanStatus ? { quickPlanStatus } : {}) });
 };
 
 export const __test = { pendingList, needsAdministration, patientConsentConfirmedAt, quickPlanStateOf, registryApprovalFields };
