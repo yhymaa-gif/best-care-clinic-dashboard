@@ -4,6 +4,7 @@ import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './l
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
 import { sendPushNotifications } from './lib/push.mjs';
 import { lazyStore } from './lib/lazy-store.mjs';
+import { consentBlockedByAdminApproval, adminApprovalRequiredBody } from './lib/admin-approval-gate.mjs';
 
 const headers = apiHeaders('GET,POST,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -235,6 +236,7 @@ async function createConsentLink(request, body) {
   if ((plan?.phases || []).some(phase => (phase?.items || []).some(item => item?.pendingConfirmation === true))) {
     return reply({ error: 'في الخطة بنود محتملة لم تُؤكَّد بعد. أكّدها أو احذفها قبل إنشاء رابط التوقيع.', code: 'PENDING_ITEMS' }, 409);
   }
+  if (consentBlockedByAdminApproval(plan?.meta)) return reply(adminApprovalRequiredBody(), 409);
   const issuedAt = Date.parse(plan?.meta?.issuedAt || '') || Date.now();
   const planExpiresAt = issuedAt + Math.max(1, Math.min(90, Number(plan?.meta?.validityDays || 15))) * 24 * 60 * 60 * 1000;
   if (planExpiresAt <= Date.now()) return reply({ error: 'انتهت صلاحية الخطة. حدّث تاريخها قبل إرسالها للمريض.' }, 409);
@@ -307,6 +309,7 @@ async function signConsent(request, body) {
   if (plan?.meta?.status !== 'submitted' || consentDigest(plan) !== link.planDigest) {
     return reply({ error: 'تم تعديل الخطة بعد إرسال الرابط. اطلب النسخة الأحدث من العيادة.' }, 409);
   }
+  if (consentBlockedByAdminApproval(plan?.meta)) return reply(adminApprovalRequiredBody(), 409);
   if (Number(body?.consentVersion) !== CONSENT_VERSION) {
     return reply({ error: 'تم تحديث شروط الموافقة. حدّث الصفحة ثم راجع البنود وأعد التوقيع.' }, 409);
   }

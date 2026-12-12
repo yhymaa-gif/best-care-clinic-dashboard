@@ -284,15 +284,16 @@ test('confirm_consent reuses the existing admin_verified consent model and clear
   let record = versionRecord(scope.planNo);
   const notReady = await post('admin', { action: 'confirm_consent', expectedRevision: record.revision, signerName: 'مريض تجريبي ثان', note: 'تأكيد حضوري' });
   assert.equal(notReady.status, 409);
-  assert.equal(notReady.data.code, 'NOT_READY_FOR_CONSENT');
+  // QA3 R1: administration approval comes before any patient-consent confirmation.
+  assert.equal(notReady.data.code, 'ADMIN_APPROVAL_REQUIRED');
   // Prepare for signature the way the editor does (status submitted), then confirm.
   const loaded = await editorLoad(plan.costPlan);
   loaded.plan.meta.status = 'submitted'; loaded.plan.meta.administrationPreparedAt = Date.now(); loaded.plan.meta.administrationPreparedBy = 'الإدارة';
   assert.equal((await editorSave(plan.costPlan, loaded.plan)).status, 200);
   record = versionRecord(scope.planNo);
-  assert.equal((await post('admin', { action: 'confirm_consent', expectedRevision: record.revision, signerName: 'مر', note: 'تأكيد' })).status, 400);
   const approved = await post('admin', { action: 'approve', expectedRevision: record.revision });
   assert.equal(approved.status, 200);
+  assert.equal((await post('admin', { action: 'confirm_consent', expectedRevision: approved.data.revision, signerName: 'مر', note: 'تأكيد' })).status, 400);
   const confirmed = await post('admin', { action: 'confirm_consent', expectedRevision: approved.data.revision, signerName: 'مريض تجريبي ثان', note: 'وافق المريض حضوريًا بعد الشرح' });
   assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data));
   const meta = versionRecord(scope.planNo).plan.meta;

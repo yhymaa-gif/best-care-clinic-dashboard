@@ -4,6 +4,7 @@ import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './l
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
 import { lazyStore } from './lib/lazy-store.mjs';
 import { writePlanPointer } from './lib/plan-pointer.mjs';
+import { consentBlockedByAdminApproval, adminApprovalRequiredBody } from './lib/admin-approval-gate.mjs';
 
 const headers = apiHeaders('GET,PUT,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -253,6 +254,11 @@ async function saveTreatmentPlan({ body, auth, clinicId, date, patientId, key })
   }
   if (plan.meta.status === 'patient_accepted' && previousStatus !== 'patient_accepted') {
     return reply({ error: 'Patient consent must be completed through the plan signature flow' }, 409);
+  }
+  // QA3 R1: a quick-plan costed plan is signed/approved only after administration approval (server-owned field).
+  if (['approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus
+    && consentBlockedByAdminApproval({ ...storedMeta, adminApprovalStatus: plan.meta.adminApprovalStatus })) {
+    return reply(adminApprovalRequiredBody({ adminApprovalStatus: plan.meta.adminApprovalStatus }), 409);
   }
   if (['approved', 'approved_signed'].includes(plan.meta.status) && plan.meta.status !== previousStatus) {
     const hasDigitalSignatureEvidence = Boolean(plan.signatures?.patientSignature)

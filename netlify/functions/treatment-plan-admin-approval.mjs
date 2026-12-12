@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
 import { writePlanPointer } from './lib/plan-pointer.mjs';
+import { adminApprovalRequiredBody } from './lib/admin-approval-gate.mjs';
 import { versionedPlanKey, legacyPlanKey, permanentPlanKey, updateRegistryAdminApproval } from './lib/quick-plan-cost-bridge.mjs';
 
 const headers = apiHeaders('GET,POST,OPTIONS');
@@ -124,6 +125,8 @@ export default async request => {
     registryFields = { adminApprovalStatus: 'approved', adminApprovedAt: now, adminApprovedBy: actor };
   } else {
     if (patientConsentConfirmedAt(meta)) return reply({ ok: true, alreadyConfirmed: true, plan: record.plan, revision: Number(record.revision || 0) });
+    // Owner decision (QA3 R1): no patient-consent confirmation before administration approval.
+    if (meta.adminApprovalStatus !== 'approved') return reply(adminApprovalRequiredBody({ adminApprovalStatus: meta.adminApprovalStatus }), 409);
     // Same precondition as the in-clinic signature flow: the plan must be prepared for signature.
     if (meta.status !== 'submitted') return fail(409, 'NOT_READY_FOR_CONSENT', 'Save and prepare the plan for signature first, or send the patient signature link', 'احفظ الخطة وجهّزها للتوقيع أولًا، أو أرسل رابط توقيع المريض');
     const signerName = cleanText(body?.signerName, 120), note = cleanText(body?.note, 500);
