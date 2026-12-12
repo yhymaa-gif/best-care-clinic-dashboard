@@ -26,7 +26,7 @@ test('sixty timer renders preserve patient action markup until actual content ch
 function harness(overrides={}){
   const calls={pull:0,push:0,delays:[],updates:0};
   const context=vm.createContext({
-    document:{hidden:false},window:{},navigator:{onLine:true},lang:'en',
+    document:{hidden:false},window:{},navigator:{onLine:true},lang:'en',authReady:true,
     console,clearTimeout(){},setBadge(){},setIdleSyncBadge(){},
     sync:{dirty:false,error:'',cycleRunning:false,pwaCheckAt:0,pwaChecking:false},
     async pullState(){calls.pull++},async pushState(){calls.push++},

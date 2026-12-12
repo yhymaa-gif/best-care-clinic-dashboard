@@ -262,6 +262,8 @@ pg=must(pg,'<div style="display: flex; gap: 6px">\n<sc-for list="{{ mo.chips }}"
 pg=pg.replace('class="v2-done-jaw"','class="v2-done-jaw pp-jaw"')
 assert 'mc.act' not in pg and 'white-space: nowrap' not in pg
 out['progress']='<div dir="{{dir}}" class="pp-chart">'+g+pg+'</div>'
+# فتح أي تاريخ من شريط الأسبوع (طلب المالك 2026-12-12): زر تقويم بجانب «الموعد القادم»
+out['main']=must(out['main'],'<span style="color: #125c3b">{{nextText}}</span></div>','<span style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end"><span style="color: #125c3b">{{nextText}}</span><button type="button" class="ib v2-pickdate" onClick="{{ pickDate }}" aria-label="{{t.pickDate}}" title="{{t.pickDate}}" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #d5dfda; background: #ffffff; color: #173d30; font-size: 13px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>{{t.pickDateShort}}</button></span></div>')
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)

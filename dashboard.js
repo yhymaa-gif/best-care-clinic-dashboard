@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261212-ui-v2-progress';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2-weekdays';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -1210,6 +1210,13 @@ async function processPatientDirectoryCorrections(){
     if(sync.directoryCorrections.length)schedulePatientDirectoryCorrectionRetry(sync.pushing?250:15000);
     return false;
   }
+  /* حاجز نهائي: التصحيح المرفوض نهائيًا لا يُعاد في هذا التحميل مهما أعيدت إضافته
+     (من حفظ محلي أو تبويب آخر أو مسح التخزين). كان يُعاد كل دقيقة ويُرفض 409/400. */
+  const rejected=sync.rejectedCorrectionKeys||(sync.rejectedCorrectionKeys=new Set()),parkedNowIds=parkedCorrectionIds();
+  const before=sync.directoryCorrections.length;
+  sync.directoryCorrections=sync.directoryCorrections.filter(correction=>!rejected.has(correctionKey(correction))&&!parkedNowIds.has(String(correction?.id||'')));
+  if(sync.directoryCorrections.length!==before)persistPatientDirectoryCorrections();
+  if(!sync.directoryCorrections.length)return false;
   sync.directoryCorrectionRunning=true;
   const batch=sync.directoryCorrections.slice(0,25).map(correction=>({...correction,lookup:{...correction.lookup},patient:{...correction.patient}}));
   let retryDelay=0;
@@ -1227,6 +1234,7 @@ async function processPatientDirectoryCorrections(){
     const permanent=result.failed.filter(item=>PERMANENT_CORRECTION_STATUSES.has(Number(item.status)));
     if(permanent.length){
       const ids=new Set(permanent.map(item=>item.id));
+      batch.filter(correction=>ids.has(String(correction.id||''))).forEach(correction=>(sync.rejectedCorrectionKeys||(sync.rejectedCorrectionKeys=new Set())).add(correctionKey(correction)));
       const parkedNow=sync.directoryCorrections.filter(correction=>ids.has(String(correction.id||''))).map(correction=>({...correction,parkedAt:Date.now(),lastStatus:permanent.find(item=>item.id===String(correction.id))?.status||0}));
       sync.directoryCorrections=sync.directoryCorrections.filter(correction=>!ids.has(String(correction.id||'')));
       persistPatientDirectoryCorrections();
@@ -1247,6 +1255,7 @@ async function processPatientDirectoryCorrections(){
   }
   return true;
 }
+function correctionKey(correction){try{return `${String(correction?.patientId||'')}|${JSON.stringify(correction?.lookup||{})}|${JSON.stringify(correction?.patient||{})}`}catch{return String(correction?.id||'')}}
 function schedulePatientDirectoryCorrectionRetry(delay=30000){
   clearTimeout(sync.directoryCorrectionTimer);
   sync.directoryCorrectionTimer=setTimeout(processPatientDirectoryCorrections,delay);
@@ -1887,6 +1896,7 @@ async function pullState(force=false){
   if(!sync.ready)setBadge('connecting',lang==='en'?'Connecting automatically…':'جارٍ الاتصال تلقائيًا…');
   try{
     const res=await request(stateUrl(dateAtStart,true));
+    if(res.status===401){lockApp('انتهت الجلسة. سجّل الدخول مرة أخرى.');return false}
     if(!res.ok)throw new Error(`HTTP ${res.status}`);
     const data=await res.json();
     if(selectedDate!==dateAtStart)return false;
@@ -1922,6 +1932,8 @@ async function pullState(force=false){
 }
 function scheduleAutomaticSync(delay=POLL_MS){
   clearTimeout(sync.autoTimer);
+  /* بعد انتهاء الجلسة لا استطلاع: كان الطلب يُعاد كل 30 ث ويُرفض 401 لساعات */
+  if(!authReady)return;
   sync.autoTimer=setTimeout(runAutomaticSync,syncDelayUntilWorkStart(delay));
 }
 function syncDelayUntilWorkStart(delay,now=Date.now()){
@@ -1934,6 +1946,7 @@ function syncDelayUntilWorkStart(delay,now=Date.now()){
 
 async function runAutomaticSync(){
   clearTimeout(sync.autoTimer);
+  if(!authReady)return;
   if(sync.cycleRunning){sync.pendingWake=true;return}
 
   if(!navigator.onLine){
@@ -5938,7 +5951,7 @@ function mountAdminQuickPlanInbox(){
   panel.innerHTML='<div class="admin-quick-plan-head"><div><span id="adminQuickPlanKicker"></span><h2 id="adminQuickPlanInboxTitle"></h2><p id="adminQuickPlanScope"></p></div><button id="adminQuickPlanRefresh" type="button"></button></div><div class="admin-quick-plan-summary"><span><b id="adminQuickPlanPendingCount">0</b><small id="adminQuickPlanPendingLabel"></small></span><span><b id="adminQuickPlanReviewedCount">0</b><small id="adminQuickPlanReviewedLabel"></small></span></div><p id="adminQuickPlanMessage" class="admin-quick-plan-message" role="status"></p><div id="adminQuickPlanLists" class="admin-quick-plan-lists"></div>';
 }
 function adminQuickPlanActive(){const urlClinic=new URLSearchParams(location.search).get('clinic')||'clinic-1';return authReady&&authUser?.role==='admin'&&VIEW_MODE==='admin'&&!document.body.classList.contains('auth-locked')&&urlClinic===ACTIVE_CLINIC_ID}
-function adminQuickPlanCopy(){return lang==='en'?{kicker:'Administration inbox · separate plans',title:'Quick plans sent to administration',scope:`${currentClinic?.name||ACTIVE_CLINIC_ID} · All dates. Awaiting administration approval is separate from approved and completed.`,refresh:'↻ Refresh',pending:'Awaiting administration approval',reviewed:'Approved or completed',loading:'Loading quick plans…',empty:'No quick plans have been sent for this clinic.',pendingEmpty:'No plans awaiting administration approval.',reviewedEmpty:'No approved or completed plans.',error:'Could not load quick plans. Refresh to retry.',open:'Open and review',note:'Copy clinical note',copied:'Clinical note copied',copyFailed:'Could not copy the clinical note',file:'MRN',approved:'Approved',completed:'Completed',unknown:'Other status'}:{kicker:'وارد الإدارة · خطط مستقلة',title:'الخطط السريعة المرسلة للإدارة',scope:`${currentClinic?.name||ACTIVE_CLINIC_ID} · كل التواريخ. المرسلة بانتظار اعتماد الإدارة منفصلة عن المعتمدة والمكتملة.`,refresh:'↻ تحديث',pending:'بانتظار اعتماد الإدارة',reviewed:'معتمدة أو مكتملة',loading:'جارٍ تحميل الخطط السريعة…',empty:'لا توجد خطط سريعة مرسلة لهذه العيادة.',pendingEmpty:'لا توجد خطط بانتظار اعتماد الإدارة.',reviewedEmpty:'لا توجد خطط معتمدة أو مكتملة.',error:'تعذر تحميل الخطط السريعة. اضغط تحديث لإعادة المحاولة.',open:'فتح ومراجعة',note:'نسخ الملاحظة السريرية',copied:'تم نسخ الملاحظة السريرية',copyFailed:'تعذر نسخ الملاحظة السريرية',file:'ملف',approved:'معتمدة',completed:'مكتملة',unknown:'حالة أخرى'}}
+function adminQuickPlanCopy(){return lang==='en'?{kicker:'Administration inbox · separate plans',title:'Quick plans sent to administration',scope:`${currentClinic?.name||ACTIVE_CLINIC_ID} · All dates. A sent plan is approved for pricing automatically.`,refresh:'↻ Refresh',pending:'New · approved for pricing',reviewed:'Approved or completed',loading:'Loading quick plans…',empty:'No quick plans have been sent for this clinic.',pendingEmpty:'No new plans.',reviewedEmpty:'No approved or completed plans.',error:'Could not load quick plans. Refresh to retry.',open:'Open and review',note:'Copy clinical note',copied:'Clinical note copied',copyFailed:'Could not copy the clinical note',file:'MRN',approved:'Approved',completed:'Completed',unknown:'Other status'}:{kicker:'وارد الإدارة · خطط مستقلة',title:'الخطط السريعة المرسلة للإدارة',scope:`${currentClinic?.name||ACTIVE_CLINIC_ID} · كل التواريخ. الخطة المرسلة معتمدة للتسعير تلقائيًا.`,refresh:'↻ تحديث',pending:'جديدة · معتمدة للتسعير',reviewed:'معتمدة أو مكتملة',loading:'جارٍ تحميل الخطط السريعة…',empty:'لا توجد خطط سريعة مرسلة لهذه العيادة.',pendingEmpty:'لا توجد خطط جديدة.',reviewedEmpty:'لا توجد خطط معتمدة أو مكتملة.',error:'تعذر تحميل الخطط السريعة. اضغط تحديث لإعادة المحاولة.',open:'فتح ومراجعة',note:'نسخ الملاحظة السريرية',copied:'تم نسخ الملاحظة السريرية',copyFailed:'تعذر نسخ الملاحظة السريرية',file:'ملف',approved:'معتمدة',completed:'مكتملة',unknown:'حالة أخرى'}}
 function adminQuickPlanRow(plan,copy){
   const params=new URLSearchParams({clinic:ACTIVE_CLINIC_ID,id:String(plan.id),lang});
   const note=String((lang==='en'?plan.patientFileSummaryEn:plan.patientFileSummaryAr)||plan.outputOverrides?.clinicalNote||plan.clinicalNote||'').trim();

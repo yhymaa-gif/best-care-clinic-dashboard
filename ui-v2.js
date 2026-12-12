@@ -148,6 +148,27 @@ function summaryValues(snapshot,list){
   return {kpis,periods,sumTitle:title,sumHint:hint};
 }
 
+/* أيام فيها مواعيد (طلب المالك 2026-12-12): قراءة واحدة لكل شهر عند الحاجة، تُحفظ 10 دقائق، دون استطلاع جديد */
+const monthDays={};
+function daysFor(clinicId,month){
+  const key=`${clinicId}:${month}`,entry=monthDays[key];
+  if(!entry||(!entry.loading&&Date.now()-entry.at>600000)){
+    monthDays[key]={...(entry||{days:null}),loading:true,at:Date.now()};
+    fetch(`/api/state?clinic=${encodeURIComponent(clinicId)}&month=${month}`,{credentials:'include',cache:'no-store'})
+      .then(r=>r.ok?r.json():null).then(data=>{monthDays[key]={loading:false,at:Date.now(),days:data&&data.days&&typeof data.days==='object'?data.days:(monthDays[key].days||{})};refresh()})
+      .catch(()=>{monthDays[key]={...monthDays[key],loading:false,at:Date.now(),days:monthDays[key].days||{}}});
+  }
+  return monthDays[key].days;
+}
+function pickDateDialog(current){
+  const input=doc.createElement('input');input.type='date';input.className='v2-pickdate-input';input.value=current;input.setAttribute('aria-hidden','true');input.tabIndex=-1;
+  input.style.cssText='position:fixed;inset-inline-start:50%;top:40%;width:1px;height:1px;opacity:0;border:0;padding:0';
+  doc.body.append(input);
+  const done=()=>setTimeout(()=>input.remove(),0);
+  input.addEventListener('change',()=>{if(/^\d{4}-\d{2}-\d{2}$/.test(input.value))B.setDate(input.value);done()},{once:true});
+  input.addEventListener('blur',done,{once:true});
+  try{if(typeof input.showPicker==='function')input.showPicker();else{input.focus();input.click()}}catch{input.focus();input.click()}
+}
 function mainValues(){
   const snapshot=B.snapshot(),now=new Date(),nowMs=Date.now();
   loadStats(ui.period,snapshot);
@@ -161,21 +182,27 @@ function mainValues(){
   /* رأس اليوم والأسبوع وحلقة أيام الحضور: كما في المسودة */
   const selected=parseIso(snapshot.date),isToday=snapshot.date===iso(now);
   const y=now.getFullYear(),mo=now.getMonth(),today=now.getDate(),last=new Date(y,mo+1,0).getDate();
-  let workLeft=0,next=null;const perDay=[0,0,0,0];
-  for(let d=today+1;d<=last;d++){const dt=new Date(y,mo,d);if(isWork(dt)){workLeft++;perDay[dt.getDay()]++;if(!next)next=dt}}
-  if(isWork(now)){workLeft++;perDay[now.getDay()]++}
-  if(!next){for(let d=1;d<=7&&!next;d++){const dt=new Date(y,mo+1,d);if(isWork(dt))next=dt}}
-  const totalWork=Array.from({length:last},(_,i)=>new Date(y,mo,i+1)).filter(isWork).length,frac=totalWork?workLeft/totalWork:0,C=2*Math.PI*36;
+  const clinicId=snapshot.clinicId||query.get('clinic')||'clinic-1',ym=d=>iso(d).slice(0,7);
+  const liveCount=(snapshot.patients||[]).filter(p=>!CANCELLED.includes(p.status)).length;
+  /* عدد مرضى اليوم: اليوم المعروض من البيانات الحية، وبقية الأيام من قراءة الشهر */
+  const countOn=dt=>{const v=iso(dt);if(v===snapshot.date)return liveCount;const days=daysFor(clinicId,ym(dt));return days?Number(days[v]||0):0};
+  const isWorkDay=dt=>countOn(dt)>0;
+  let workLeft=0,next=null;const perDay=[0,0,0,0,0,0,0];
+  for(let d=today+1;d<=last;d++){const dt=new Date(y,mo,d);if(isWorkDay(dt)){workLeft++;perDay[dt.getDay()]++;if(!next)next=dt}}
+  if(isWorkDay(now)){workLeft++;perDay[now.getDay()]++}
+  /* الشهر التالي يُقرأ فقط إذا لم يبقَ موعد في الشهر الحالي بعد تحميله */
+  if(!next&&daysFor(clinicId,ym(now))){for(let d=1;d<=31&&!next;d++){const dt=new Date(y,mo+1,d);if(isWorkDay(dt))next=dt}}
+  const totalWork=Array.from({length:last},(_,i)=>new Date(y,mo,i+1)).filter(isWorkDay).length,frac=totalWork?workLeft/totalWork:0,C=2*Math.PI*36;
   const sunday=new Date(selected.getFullYear(),selected.getMonth(),selected.getDate()-selected.getDay());
-  const week=DAYS_AR.map((_,i)=>{const dt=new Date(sunday.getFullYear(),sunday.getMonth(),sunday.getDate()+i),w=i<=3,value=iso(dt),t=value===iso(now),sel=value===snapshot.date&&!t;
-    return {label:en()?SHORT_EN[i]:DAYS_AR[i],num:dt.getDate(),bg:sel?'#173d30':w?'#e8f6ee':'#f4f7f5',fg:sel?'#ffffff':w?'#125c3b':'#5d7268',bd:t?'#173d30':sel?'#173d30':(w?'#e8f6ee':'#f4f7f5'),aria:`${dayName(i)} ${dt.getDate()}`,pick:()=>B.setDate(value)}});
-  const workSelected=isWork(selected);
+  const week=DAYS_AR.map((_,i)=>{const dt=new Date(sunday.getFullYear(),sunday.getMonth(),sunday.getDate()+i),n=countOn(dt),w=n>0,value=iso(dt),t=value===iso(now),sel=value===snapshot.date&&!t;
+    return {label:en()?SHORT_EN[i]:DAYS_AR[i],num:dt.getDate(),bg:sel?'#173d30':w?'#e8f6ee':'#f4f7f5',fg:sel?'#ffffff':w?'#125c3b':'#5d7268',bd:t?'#173d30':sel?'#173d30':(w?'#e8f6ee':'#f4f7f5'),aria:`${dayName(i)} ${dt.getDate()} · ${n?T(`${n} مواعيد`,`${n} appointments`):T('لا مواعيد','No appointments')}`,pick:()=>B.setDate(value)}});
+  const workSelected=isWorkDay(selected);
   const head={dayName:dayName(selected.getDay()),dateText:`${selected.getDate()} ${monthName(selected.getMonth())} ${selected.getFullYear()}`,
-    todayTag:isToday?(workSelected?T('يوم حضورك','Your clinic day'):T('خارج أيام حضورك','Outside your clinic days')):(snapshot.date<iso(now)?T('يوم سابق','Past day'):T('يوم قادم','Upcoming day')),todayBg:isToday&&workSelected?'#7be0ae':'#ffffff',todayFg:'#173d30',
-    nextText:next?`${T('الحضور القادم','Next clinic day')}: ${dayName(next.getDay())} ${next.getDate()} ${monthName(next.getMonth())}`:'',week,
-    ringValue:String(workLeft),ringTitle:T('أيام حضورك حتى نهاية الشهر','Clinic days left this month'),
-    ringHint:en()?`Sun ${perDay[0]} · Mon ${perDay[1]} · Tue ${perDay[2]} · Wed ${perDay[3]}`:`أحد ${perDay[0]} · إثنين ${perDay[1]} · ثلاثاء ${perDay[2]} · أربعاء ${perDay[3]}`,
-    ringColor:workLeft<=2?'#b3261e':workLeft<=4?'#b26a00':'#176344',ringDash:(C*frac).toFixed(1)+' '+C.toFixed(1),
+    todayTag:isToday?(workSelected?T('يوم فيه مواعيد','Clinic day'):T('لا مواعيد اليوم','No appointments today')):(snapshot.date<iso(now)?T('يوم سابق','Past day'):T('يوم قادم','Upcoming day')),todayBg:isToday&&workSelected?'#7be0ae':'#ffffff',todayFg:'#173d30',
+    pickDate:()=>pickDateDialog(snapshot.date),nextText:next?`${T('الموعد القادم','Next clinic day')}: ${dayName(next.getDay())} ${next.getDate()} ${monthName(next.getMonth())}`:'',week,
+    ringValue:String(workLeft),ringTitle:T('أيام فيها مواعيد حتى نهاية الشهر','Clinic days left this month'),
+    ringHint:perDay.map((n,i)=>n?`${en()?SHORT_EN[i]:DAYS_AR[i]} ${n}`:'').filter(Boolean).join(' · ')||T('لا مواعيد مسجلة بعد','No appointments booked yet'),
+    ringColor:workLeft?'#176344':'#9aa9a2',ringDash:(C*frac).toFixed(1)+' '+C.toFixed(1),
     clinicLine:`${snapshot.clinicContext||snapshot.clinicName} · ${T('مرضى اليوم','today’s patients')}`};
   const total=list.length||1,filter=ui.filter;
   const tile=(key,label,value,pct,hint,dot,live)=>({label,value,pct:Math.max(0,Math.min(100,Math.round(pct))),hint,dot,anim:live?'livedot 1.6s ease-in-out infinite':'none',border:filter===key?'#176344':'#ffffff',pick:()=>{ui.filter=filter===key?'all':key;refresh()}});
@@ -226,7 +253,7 @@ function mainValues(){
       payBd:paySent?'#9fd1b8':'#d98a00',payBtnBg:paySent?'#e8f6ee':'#fff4df',payBtnFg:paySent?'#125c3b':'#7a4b06',paySend:()=>B.openPayment(p.id),
       openName:()=>{if(open)ui.open.delete(p.id);else ui.open.add(p.id);refresh()},edit:()=>B.editPatient(p.id),remove:()=>B.deletePatient(p.id),review:()=>B.requestReview(p.id)};
   });
-  const t={stats:T('الإحصائيات','Statistics'),week:T('هذا الأسبوع · أيام حضورك بالأخضر','This week · your clinic days in green'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
+  const t={stats:T('الإحصائيات','Statistics'),week:T('الأسبوع · الأخضر فيه مواعيد','Week · green days have appointments'),pickDate:T('فتح تاريخ آخر','Open another date'),pickDateShort:T('تاريخ','Date'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
   return {...head,...summaryValues(snapshot,list),t,statsOpen:ui.statsOpen,statsChev:ui.statsOpen?180:0,statsBadge:`${inClinic.length} ${T('في العيادة','in clinic')}`,toggleStats:()=>{ui.statsOpen=!ui.statsOpen;refresh()},items,tiles,
     clock:pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds()),speedLabel:T('عرض بالوقت الحقيقي','Real time'),toggleSpeed:()=>{},toggleRing:()=>{}};
 }

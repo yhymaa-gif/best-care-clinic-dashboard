@@ -183,9 +183,9 @@ test('نافذة المعمل: «✓ حفظ وإرسال للمعمل» و«إل
 });
 
 test('الإصدارات: الملف المشترك في APP_SHELL ولاحقة -progress في CACHE_NAME', () => {
-  assert.match(sw, /const CACHE_NAME='[^']*-progress';/);
+  assert.match(sw, /const CACHE_NAME='[^']*-progress[^']*';/);
   assert.match(sw, /'\.\/plan-progress-view\.js',\n  '\.\/plan-progress-view\.css',/);
   assert.match(reviewHtml, /quick-plan-review\.js\?v=20261212-progress/);
   assert.match(reviewJs, /from '\.\/plan-progress-view\.js\?v=20261212-progress';/);
-  assert.match(dash, /const V='20261212-ui-v2-progress'/);
+  assert.match(dash, /const V='20261212-ui-v2-(progress|weekdays)'/);
 });
