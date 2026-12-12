@@ -54,3 +54,10 @@ button{font-family:inherit;cursor:pointer}
 @media (max-width:600px){.v2-root .wd-clock{max-width:100%;box-sizing:border-box;padding:8px 14px!important}.v2-root .wd-clock>span:first-child{font-size:52px!important}.v2-root .wd-clock>span:last-child{font-size:14px!important}.v2-root span[style*="font-size: 13px"]{flex-basis:100%;text-align:center}}
 @media (max-width:600px){.v2-root div:has(> div > .wd-clock){flex-wrap:wrap}.v2-root div:has(> .wd-clock){width:100%;justify-content:center}}
 @media (max-width:600px){.v2-root div:has(> span[style*="font-size: 13px"]){flex-wrap:wrap;justify-content:center}}
+
+/* إعداد «نصف الشاشة»: يصغّر الشاشة كاملة بتناسب لتملأ نصف شاشة العرض (طوليًا أو عرضيًا) بلا تمرير */
+.wd-half-btn{position:fixed;bottom:12px;left:14px;z-index:5;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:0;background:rgba(23,61,48,.08);color:#173d30;font:700 14px "Best Care Arabic",sans-serif;cursor:pointer;opacity:.55}
+.wd-half-btn:hover,.wd-half-btn:focus-visible,.wd-half-btn[aria-pressed="true"]{opacity:1}
+.wd-half-btn[aria-pressed="true"]{background:#173d30;color:#fff}
+body.wd-half{overflow:hidden}
+body.wd-half .v2-root>div{zoom:var(--wd-zoom,1)!important;width:1280px;max-width:none;min-height:0!important;margin:0 auto;box-sizing:border-box}

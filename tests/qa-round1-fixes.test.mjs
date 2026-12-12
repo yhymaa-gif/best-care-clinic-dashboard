@@ -214,3 +214,11 @@ test('جولة التحسين: رمز الدخول بالبريد فقط، شر�
   assert.equal(P.status(new Date(base.getTime()+120000+10000),45,{asr:2}).current.key,'asr');
   assert.match(pt,/Math\.max\(-30, Math\.min\(30/);
 });
+
+test('شاشة العيادة: زر «نصف الشاشة» للتفعيل والإلغاء يصغّر التخطيط ليتسع بلا تمرير',async()=>{
+  const [html,js,css]=await Promise.all([read('waiting-display.html'),read('waiting-display.js'),read('waiting-display.css')]);
+  assert.match(html,/id="wdHalfBtn"[^>]*aria-pressed="false"/);
+  assert.match(js,/halfBtn\?\.addEventListener\('click', \(\) => \{ half = !half;/);
+  assert.match(js,/Math\.min\(innerWidth \/ 1280,/);assert.match(js,/get\('layout'\) === 'half'/);
+  assert.match(css,/body\.wd-half \.v2-root>div\{zoom:var\(--wd-zoom,1\)!important;width:1280px/);
+});

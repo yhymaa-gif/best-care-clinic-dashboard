@@ -117,6 +117,26 @@
     };
   }
   const view = ENGINE.mount(root, TPL.display, values);
+  // نصف الشاشة: التخطيط يُبنى على عرض مرجعي 1280 ثم يُصغَّر ليتسع كاملًا في النافذة الحالية (إعداد عرض محفوظ على الجهاز)
+  const LAYOUT_KEY = 'bestcare_display_layout', halfBtn = document.getElementById('wdHalfBtn');
+  let half = false; try { half = localStorage.getItem(LAYOUT_KEY) === 'half'; } catch { half = false; }
+  if (new URLSearchParams(location.search).get('layout') === 'half') half = true;
+  const fitHalf = () => {
+    document.body.classList.toggle('wd-half', half);
+    if (halfBtn) { const en = snapshot?.lang === 'en'; halfBtn.setAttribute('aria-pressed', String(half)); halfBtn.textContent = half ? (en ? '▣ Full screen layout' : '▣ ملء الشاشة') : (en ? '◧ Half screen' : '◧ نصف الشاشة'); }
+    const frame = root.firstElementChild; if (!frame) return;
+    if (!half) { document.body.style.removeProperty('--wd-zoom'); return; }
+    document.body.style.setProperty('--wd-zoom', '1');
+    const zoom = Math.min(innerWidth / 1280, (innerHeight - 64) / Math.max(1, frame.getBoundingClientRect().height, root.scrollHeight), 1.6);
+    document.body.style.setProperty('--wd-zoom', String(Math.max(0.3, Math.round(zoom * 1000) / 1000)));
+    // تصحيح ثانٍ بالقياس الفعلي بعد التصغير (الخطوط والعناصر الثابتة قد تغيّر الارتفاع)
+    const used = document.documentElement.scrollHeight, room = innerHeight - 56;
+    if (used > innerHeight) document.body.style.setProperty('--wd-zoom', String(Math.max(0.3, Math.round(zoom * room / used * 1000) / 1000)));
+  };
+  document.fonts?.ready?.then(() => fitHalf());
+  halfBtn?.addEventListener('click', () => { half = !half; try { localStorage.setItem(LAYOUT_KEY, half ? 'half' : 'full'); } catch { /* للجلسة فقط */ } fitHalf(); });
+  addEventListener('resize', fitHalf);
+  requestAnimationFrame(fitHalf);
   let channel = null;
   try { channel = new BroadcastChannel('bestcare-waiting-display'); } catch { /* غير مدعوم: تبقى رسالة الانتظار */ }
   channel?.addEventListener('message', event => {
@@ -129,5 +149,5 @@
   document.addEventListener('fullscreenchange', () => view.update());
   // نبضة محلية كل 30 ثانية (داخل المتصفح فقط، بلا أي اتصال بالخادم) لتتأكد الشاشة أن لوحة العيادة ما زالت مفتوحة
   let beat = 0;
-  setInterval(() => { view.update(); if (++beat % 30 === 0) channel?.postMessage({ type: 'hello', clinicId: clinic }); }, 1000);
+  setInterval(() => { view.update(); if (++beat % 30 === 0) channel?.postMessage({ type: 'hello', clinicId: clinic }); if (half && beat % 5 === 0) fitHalf(); }, 1000);
 })();
