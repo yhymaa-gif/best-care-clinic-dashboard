@@ -16,11 +16,11 @@ const requestedLanguage=new URLSearchParams(location.search).get('lang');
 Object.assign(text.ar,{submit:'تأكيد الإرسال للإدارة',submitted:'تم حفظ الخطة وإرسالها إلى الإدارة',deliveryHelp:'الخطة متاحة في قسم مستقل لدى الإدارة. هذا تأكيد حفظ وإرسال، وليس تأكيدًا بأن الموظف قرأها.',openAdminInbox:'فتح الخطط المرسلة في الإدارة',receiptPatient:'المريض',receiptMrn:'رقم الملف',receiptTime:'وقت الإرسال',receiptReference:'مرجع الإرسال',pendingReview:'بانتظار المراجعة والاعتماد',approvedStatus:'معتمدة',completedStatus:'مكتملة',retryReceipt:'إعادة المحاولة'});
 Object.assign(text.en,{submit:'CONFIRM SEND TO ADMINISTRATION',submitted:'Plan saved and sent to administration',deliveryHelp:'Available in a separate administration inbox. This confirms saving and sending, not that staff have read it.',openAdminInbox:'OPEN ADMINISTRATION INBOX',receiptPatient:'Patient',receiptMrn:'MRN / File number',receiptTime:'Submitted at',receiptReference:'Submission reference',pendingReview:'PENDING REVIEW AND APPROVAL',approvedStatus:'APPROVED',completedStatus:'COMPLETED',retryReceipt:'RETRY'});
 let submittedPlan=null;
-let language=requestedLanguage==='ar'?'ar':requestedLanguage==='en'?'en':localStorage.getItem('bestcare_lang')==='ar'?'ar':'en',catalog=[],catalogProfile={favorites:[],usage:{}},items=[],patient=null,patientLookupKey='',lookupGeneration=0,idempotencyKey=crypto.randomUUID(),parseTimer=0,deletedSourceKeys=new Set(),manualOrder=0,selectedTooth='',catalogGeneration=0,favoriteUpdateQueue=Promise.resolve();
+let language=requestedLanguage==='ar'?'ar':requestedLanguage==='en'?'en':localStorage.getItem('bestcare_lang')==='en'?'en':'ar',catalog=[],catalogProfile={favorites:[],usage:{}},items=[],patient=null,patientLookupKey='',lookupGeneration=0,idempotencyKey=crypto.randomUUID(),parseTimer=0,deletedSourceKeys=new Set(),manualOrder=0,selectedTooth='',catalogGeneration=0,favoriteUpdateQueue=Promise.resolve();
 const t=key=>text[language][key]||text.en[key]||key;
 const currentPatientKey=()=>`${$('clinicId').value}|${normalizeMrn($('patientMrn').value)}`;
 const quickPlanChannel='BroadcastChannel'in window?new BroadcastChannel('bestcare-quick-plans'):null;
-let catalogFingerprint='',catalogContext='',catalogRefreshBusy=false,catalogLastChecked=0,submitting=false,catalogSelectionContext='',catalogSelectionGeneration=0,favoriteRevision=0;
+let clinicsById=new Map(),lookupInFlight='',catalogFingerprint='',catalogContext='',catalogRefreshBusy=false,catalogLastChecked=0,submitting=false,catalogSelectionContext='',catalogSelectionGeneration=0,favoriteRevision=0;
 async function refreshCatalogIfVisible(force=false){
   if(previewMode||document.hidden||navigator.onLine===false||catalogRefreshBusy||submitting||!catalogContext||$('quickPlanForm').hidden)return;
   if(!force&&Date.now()-catalogLastChecked<5000)return;
@@ -36,8 +36,10 @@ setInterval(()=>refreshCatalogIfVisible(),30000);
 
 function applyLanguage(){
   document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.body.dir=document.documentElement.dir;
-  document.querySelectorAll('[data-i18n]').forEach(node=>{const key=node.dataset.i18n;if(t(key))node.textContent=t(key)});
+  document.querySelectorAll('[data-i18n]').forEach(node=>{if(node.id==='patientLookupState')return;const key=node.dataset.i18n;if(t(key))node.textContent=t(key)});
   $('languageToggle').textContent=language==='en'?'العربية':'English';
+  /* حالة البحث عن المريض («تم العثور على المريض»…) ورسالة الخطأ تُعاد صياغتها باللغة الجديدة بدل مسحها */
+  renderLookup();renderError();
   renderToothPicker();
   renderShortcuts();
   if(submittedPlan)renderSubmissionReceipt();
@@ -64,7 +66,7 @@ function showSubmissionReceipt(plan,costPlan){
 async function restoreSubmissionReceipt(id){
   $('quickPlanForm').hidden=true;$('fileSummaryBtn').hidden=true;
   try{
-    const response=await request(`/api/quick-treatment-plans?${new URLSearchParams({clinic:$('clinicId').value,id})}`),data=await response.json();
+    const response=await request(`/api/quick-treatment-plans?${new URLSearchParams({clinic:$('clinicId').value,id})}`),data=await response.json().catch(()=>({}));
     if(!response.ok||!data.plan)throw new Error(language==='ar'?'تعذر تحميل تأكيد الخطة المحفوظة. أعد المحاولة أو افتح قسم الخطط لدى الإدارة.':'Could not load the saved plan receipt. Retry or open the administration inbox.');
     showSubmissionReceipt(data.plan);
   }catch(error){$('receiptRestoreError').hidden=false;$('receiptRestoreMessage').textContent=error.message}
@@ -225,7 +227,7 @@ async function toggleProcedureFavorite(procedureId){
   favoriteUpdateQueue=favoriteUpdateQueue.catch(()=>{}).then(async()=>{
     if(context.generation!==catalogSelectionGeneration||context.clinicId!==$('clinicId').value||context.doctorKey!==$('treatingDentist').value.trim())return;
     try{
-      const response=await request(`/api/treatment-catalog?clinic=${encodeURIComponent(context.clinicId)}&doctor=${encodeURIComponent(context.doctorKey)}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({action:'favorite',doctorKey:context.doctorKey,procedureId:context.procedureId,favorite:context.favorite})}),data=await response.json();
+      const response=await request(`/api/treatment-catalog?clinic=${encodeURIComponent(context.clinicId)}&doctor=${encodeURIComponent(context.doctorKey)}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({action:'favorite',doctorKey:context.doctorKey,procedureId:context.procedureId,favorite:context.favorite})}),data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.error||'Could not update favorite');
       if(context.generation===catalogSelectionGeneration&&data.profile?.usage)catalogProfile={...catalogProfile,usage:{...catalogProfile.usage,...data.profile.usage}};
     }catch(error){
@@ -233,15 +235,69 @@ async function toggleProcedureFavorite(procedureId){
     }
   });
 }
+function clinicDoctorName(){return String(clinicsById.get($('clinicId').value)?.doctorName||'').trim()}
 function clinicLabel(clinic){return `${clinic.name||clinic.id}${clinic.roomNumber?` · ${language==='ar'?'غرفة':'Room'} ${clinic.roomNumber}`:''}${clinic.doctorName?` · ${clinic.doctorName}`:''}`}
-function setError(message=''){ $('formError').hidden=!message;$('formError').textContent=message }
-function setLookup(message,state=''){const node=$('patientLookupState');node.textContent=message;node.className=state?`lookup-state-${state}`:''}
+/* الرسائل تُحفظ كدوال للغة فتُعاد صياغتها عند تبديل اللغة، والأخطاء الخام (Failed to fetch، Unexpected token…) تُترجم لنص مفهوم */
+let errorMessage=null,lookupMessage=()=>t('mrnHelp'),lookupClass='';
+const ERROR_TEXT=[
+  [/failed to fetch|networkerror|load failed|network request failed|err_internet|offline/i,'تعذّر الاتصال بالخادم — تحقق من الإنترنت ثم أعد المحاولة. لم يُفقد شيء من الخطة.','Could not reach the server — check the connection and retry. Nothing in the plan was lost.'],
+  [/unexpected token|not valid json|json\.parse|<!doctype/i,'وصل ردّ غير متوقع من الخادم (ربما انتهت الجلسة) — حدّث الصفحة أو سجّل الدخول ثم أعد المحاولة.','The server sent an unexpected reply (the session may have expired) — reload or sign in, then retry.'],
+  [/idempotency key already used/i,'أُرسلت نسخة سابقة من هذه الخطة بمحتوى مختلف — افتح الخطط المرسلة لدى الإدارة أو ابدأ خطة جديدة.','An earlier version of this plan was already sent with different content — open the administration inbox or start a new plan.'],
+  [/submission was deleted/i,'حُذفت هذه الخطة بعد إرسالها — ابدأ خطة جديدة.','This plan was deleted after sending — start a new plan.'],
+  [/conflict/i,'تعارض مع تعديل آخر في الوقت نفسه — أعد المحاولة.','Conflict with another change at the same time — retry.'],
+  [/unknown procedure|invalid tooth or procedure|resolve every entry/i,'يوجد إجراء غير موجود في قائمة إجراءات العيادة أو سن غير صالح — احذفه أو اطلب من الإدارة إضافته.','A procedure is not in the clinic procedure list or a tooth is invalid — remove it or ask administration to add it.'],
+  [/patient mrn not found|mrn was not found/i,'رقم الملف غير موجود في هذه العيادة.','MRN was not found in this clinic.'],
+  [/authentication required|session|unauthor/i,'انتهت الجلسة — سجّل الدخول ثم أعد المحاولة.','Your session ended — sign in and retry.'],
+  [/access denied|forbidden|admin access required/i,'لا تملك صلاحية هذه العيادة.','You do not have access to this clinic.'],
+  [/catalog unavailable|could not load procedures/i,'تعذّر تحميل قائمة الإجراءات — أعد المحاولة.','Could not load the procedure list — retry.'],
+  [/linkage is pending|retry submission/i,'حُفظت الخطة لكن ربط خطة التكلفة لم يكتمل — أعد الإرسال بالضغط مرة أخرى (لن تتكرر الخطة).','The plan was saved but linking the costed plan is pending — press send again (it will not duplicate).'],
+  [/internal error|server error|bad gateway|service unavailable|timeout|lookup failed|could not submit/i,'خطأ مؤقت في الخادم — أعد المحاولة بعد قليل.','Temporary server error — retry in a moment.']
+];
+function friendlyError(raw,names=[]){
+  const text=String(raw||'').trim(),list=names.length?(language==='ar'?`: ${names.join('، ')}`:`: ${names.join(', ')}`):'';
+  const known=ERROR_TEXT.find(([pattern])=>pattern.test(text));
+  if(known)return (language==='ar'?known[1]:known[2])+list;
+  const arabic=/[\u0600-\u06FF]/.test(text);
+  if(text&&(language==='ar')===arabic)return text+list;
+  return (language==='ar'?'تعذّر إكمال العملية — أعد المحاولة.':'The action could not be completed — retry.')+list;
+}
+const errorFrom=(error,names=[])=>()=>friendlyError(error?.message??error,names);
+function renderError(){const message=typeof errorMessage==='function'?errorMessage():errorMessage?friendlyError(errorMessage):'';$('formError').hidden=!message;$('formError').textContent=message;emitQuickPlanState()}
+function setError(message=''){errorMessage=message||null;renderError()}
+function renderLookup(){const node=$('patientLookupState');node.textContent=typeof lookupMessage==='function'?lookupMessage():String(lookupMessage||'');node.className=lookupClass?`lookup-state-${lookupClass}`:''}
+function setLookup(message,state=''){lookupMessage=message;lookupClass=state;renderLookup()}
 function itemReady(item){return Boolean(normalizeToothOrScope(item.toothNumber,$('numberingSystem').value,item.procedureId)&&catalog.some(procedure=>procedure.id===item.procedureId)&&['exact','manual'].includes(item.matchState))}
 function updateReady(){
   const ready=Boolean(patient&&patientLookupKey===currentPatientKey()&&$('patientMrn').value.trim()&&items.length&&items.every(itemReady));
   $('submitPlan').disabled=submitting||!ready;$('readyState').textContent=ready?(language==='ar'?'جاهزة للإرسال':'Ready to submit'):t('notReady');
   $('parseSummary').textContent=language==='ar'?`${items.length} إجراء · ${items.filter(itemReady).length} جاهز`:`${items.length} item${items.length===1?'':'s'} · ${items.filter(itemReady).length} ready`;
+  emitQuickPlanState();
 }
+/* جسر واجهة المخطط (ui-v2-quickplan.js): الخطة المرسلة تُبنى من المخطط نفسه بندًا بندًا، لا من تحليل نص حر؛
+   فما يُرسل هو ما يظهر في المخطط تمامًا، وحقل النص مرآة للقراءة فقط. */
+let chartSource=null,pendingPlan=null,pendingPlanKey='',lastPlanState='';
+function chartItems(){
+  const rows=(()=>{try{return chartSource()||[]}catch{return[]}})();
+  return rows.map((row,index)=>{const procedure=catalog.find(option=>option.id===row.procedureId);return{toothNumber:String(row.toothNumber||''),procedureId:procedure?.id||'',procedureCode:procedure?.code||procedure?.id||'',officialName:procedure?.name||'',officialNameEn:procedure?.nameEn||'',category:treatmentPhase(procedure?.category),originalInput:String(row.label||row.procedureId||'').slice(0,200),matchState:procedure?'manual':'unmatched',sourceKey:'',manualId:`chart-${index}`,chartCode:row.procedureId}})
+}
+function quickPlanState(){return{submitting,ready:!$('submitPlan').disabled,error:typeof errorMessage==='function'?errorMessage():errorMessage?friendlyError(errorMessage):'',patientFound:Boolean(patient&&patientLookupKey===currentPatientKey()),patientKey:patientLookupKey,pendingPlan,sent:Boolean(submittedPlan)}}
+function emitQuickPlanState(){
+  const state=quickPlanState(),signature=JSON.stringify(state);if(signature===lastPlanState)return;lastPlanState=signature;
+  document.dispatchEvent(new CustomEvent('bestcare:quickplan-state',{detail:state}));
+}
+window.BestCareQuickPlanBridge=Object.freeze({
+  setChartSource(provider){chartSource=typeof provider==='function'?provider:null;$('quickEntry').readOnly=Boolean(chartSource);clearTimeout(parseTimer);parse()},
+  sync(mirror){const entry=$('quickEntry');if(typeof mirror==='string'&&entry.value!==mirror)entry.value=mirror;clearTimeout(parseTimer);parse()},
+  catalog:()=>catalog.map(item=>({id:item.id,name:item.name,nameEn:item.nameEn||''})),
+  state:quickPlanState,
+  items:()=>resolvedItems(),
+  getIdempotencyKey:()=>idempotencyKey,
+  setIdempotencyKey(value){if(/^[a-zA-Z0-9._:-]{8,100}$/.test(String(value||'')))idempotencyKey=String(value)},
+  patientName:()=>$('patientName').value.trim(),
+  dentistName:()=>$('treatingDentist').value.trim()||clinicDoctorName(),
+  setError(message){setError(message)},
+  friendlyError
+});
 function procedureOptions(item){
   return `<option value="">${language==='ar'?'اختر الإجراء':'SELECT PROCEDURE'}</option>`+TREATMENT_PHASES.map(phase=>{const options=catalog.filter(option=>treatmentPhase(option.category)===phase.id);return options.length?`<optgroup label="${esc(treatmentPhaseLabel(phase.id,language))}">${options.map(option=>`<option value="${esc(option.id)}" ${item.procedureId===option.id?'selected':''}>${esc(procedureDisplayLabel(option,language))}</option>`).join('')}</optgroup>`:''}).join('');
 }
@@ -256,15 +312,15 @@ function render(){
   $('previewList').innerHTML=items.map((item,index)=>{const state=itemReady(item)?'high':item.matchState==='possible'?'possible':'unmatched',label=state==='high'?t('matched'):state==='possible'?t('confirm'):t('unmatched'),duplicateLabel=language==='ar'?'نسخ البند':'Duplicate item',deleteLabel=language==='ar'?'حذف البند':'Delete item',phase=treatmentPhase(item.category);return `<article class="procedure-card match-${state} phase-${phase}" data-index="${index}"><input class="tooth-input" data-tooth aria-label="${language==='ar'?'رقم السن':'Tooth number'}" value="${esc(item.toothNumber||'')}" placeholder="${$('numberingSystem').value==='fdi'?'11':'09'}"><div class="card-copy"><select class="procedure-select" data-procedure aria-label="${language==='ar'?'الإجراء':'Procedure'}">${procedureOptions(item)}</select><small>${esc(item.originalInput||'')}</small><span class="phase-badge">${esc(treatmentPhaseLabel(phase,language))}</span><span class="match-badge">${state==='high'?'✓':state==='possible'?'?':'!'} ${esc(label)}</span></div><div class="card-actions"><button type="button" data-duplicate title="${duplicateLabel}" aria-label="${duplicateLabel}">⧉</button><button type="button" data-delete title="${deleteLabel}" aria-label="${deleteLabel}">×</button></div></article>`}).join('');
   updateReady();
 }
-function parse(){const next=parseQuickEntry($('quickEntry').value,catalog,$('numberingSystem').value),reconciled=reconcileQuickPlanItems(items,next,deletedSourceKeys);items=reconciled.items;deletedSourceKeys=new Set(reconciled.deletedSourceKeys);render()}
+function parse(){if(chartSource){items=chartItems();render();return}const next=parseQuickEntry($('quickEntry').value,catalog,$('numberingSystem').value),reconciled=reconcileQuickPlanItems(items,next,deletedSourceKeys);items=reconciled.items;deletedSourceKeys=new Set(reconciled.deletedSourceKeys);render()}
 function scheduleParse(){clearTimeout(parseTimer);parseTimer=setTimeout(parse,100)}
-function invalidatePatient(){lookupGeneration+=1;patient=null;patientLookupKey='';$('patientName').value='';$('patientAge').value='';$('confirmExamination').checked=false;$('confirmDiscussion').checked=false;setLookup(t('mrnHelp'));updateFileSummary();updateReady()}
+function invalidatePatient(){lookupGeneration+=1;patient=null;patientLookupKey='';pendingPlan=null;pendingPlanKey='';$('patientName').value='';$('patientAge').value='';$('confirmExamination').checked=false;$('confirmDiscussion').checked=false;setLookup(()=>t('mrnHelp'));updateFileSummary();updateReady()}
 async function loadCatalog(){
   const clinicId=$('clinicId').value;if(!clinicId)return;const generation=++catalogGeneration;
   const doctor=$('treatingDentist').value.trim(),selectionContext=`${clinicId}|${doctor}`;
   if(selectionContext!==catalogSelectionContext){catalogSelectionContext=selectionContext;catalogSelectionGeneration+=1}
   await favoriteUpdateQueue;
-  const profileRevision=favoriteRevision,response=await request(`/api/treatment-catalog?clinic=${encodeURIComponent(clinicId)}&doctor=${encodeURIComponent(doctor)}`),data=await response.json();
+  const profileRevision=favoriteRevision,response=await request(`/api/treatment-catalog?clinic=${encodeURIComponent(clinicId)}&doctor=${encodeURIComponent(doctor)}`),data=await response.json().catch(()=>({}));
   if(!response.ok)throw Object.assign(new Error(data.error||'Could not load procedures'),{status:response.status});
   if(generation!==catalogGeneration||clinicId!==$('clinicId').value||doctor!==$('treatingDentist').value.trim())return;
   const nextCatalog=Array.isArray(data.items)?data.items.filter(item=>item.active!==false&&item.status!=='inactive'):[],fingerprint=JSON.stringify(nextCatalog),context=`${clinicId}|${doctor}`;
@@ -287,14 +343,14 @@ async function loadClinics(){
   if(previewMode){
     $('clinicId').innerHTML='<option value="clinic-1">Preview Clinic</option>';catalog=previewCatalog;
     $('treatingDentist').value='Preview Dentist';$('patientMrn').value='18417';patient={name:'Preview Patient',file:'18417'};patientLookupKey=currentPatientKey();$('patientName').value=patient.name;
-    setLookup(language==='ar'?'معاينة محلية — لا يتم حفظ أي بيانات':'Local preview — no data is saved','ok');
+    setLookup(()=>language==='ar'?'معاينة محلية — لا يتم حفظ أي بيانات':'Local preview — no data is saved','ok');
     if(new URLSearchParams(location.search).has('sample')){selectedTooth='11';$('quickEntry').value='RCT 11\nRCT 12\nRCT 13\nRCT 14\nExtraction 21\nExtraction 22'}
     renderShortcuts();renderToothPicker();scheduleParse();return;
   }
-  const session=await request('/api/auth?action=session'),sessionData=await session.json();
+  const session=await request('/api/auth?action=session'),sessionData=await session.json().catch(()=>({}));
   if(!session.ok){$('authError').hidden=false;$('quickPlanForm').hidden=true;throw Object.assign(new Error(sessionData.error||'Authentication required'),{status:session.status})}
-  const response=await request('/api/clinics'),data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load clinics');
-  const active=(data.clinics||[]).filter(item=>item.active!==false);$('clinicId').innerHTML=active.map(item=>`<option value="${esc(item.id)}">${esc(clinicLabel(item))}</option>`).join('');
+  const response=await request('/api/clinics'),data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Could not load clinics');
+  const active=(data.clinics||[]).filter(item=>item.active!==false);clinicsById=new Map(active.map(item=>[item.id,item]));$('clinicId').innerHTML=active.map(item=>`<option value="${esc(item.id)}">${esc(clinicLabel(item))}</option>`).join('');
   const requested=new URLSearchParams(location.search).get('clinic');if(active.some(item=>item.id===requested))$('clinicId').value=requested;
   const clinic=active.find(item=>item.id===$('clinicId').value);if(clinic?.doctorName)$('treatingDentist').value=clinic.doctorName;
   if(sentPlanId){
@@ -306,10 +362,26 @@ async function loadClinics(){
   if(requestedMrn){$('patientMrn').value=normalizeMrn(requestedMrn);await findPatient()}
 }
 async function findPatient(){
-  const mrn=$('patientMrn').value.trim(),clinicId=$('clinicId').value,key=currentPatientKey(),generation=++lookupGeneration;patient=null;patientLookupKey='';updateReady();if(!mrn){setLookup(language==='ar'?'أدخل رقم الملف أولًا':'Enter the MRN first','error');return}
-  if(previewMode){patient={name:'Preview Patient',file:mrn};patientLookupKey=key;$('patientName').value=patient.name;setLookup(language==='ar'?'معاينة محلية — تم اختيار مريض تجريبي':'Local preview — sample patient selected','ok');updateReady();return}
-  setLookup(language==='ar'?'جارٍ البحث…':'Looking up patient…');
-  try{const response=await request(`/api/patient-lookup?type=file&value=${encodeURIComponent(mrn)}&clinic=${encodeURIComponent(clinicId)}`),data=await response.json();if(generation!==lookupGeneration||key!==currentPatientKey())return;if(!response.ok)throw new Error(data.error||'Lookup failed');const exact=(data.matches||[]).find(match=>normalizeMrn(match.patient?.file)===normalizeMrn(mrn));if(!exact)throw new Error(language==='ar'?'رقم الملف غير موجود في هذه العيادة':'MRN was not found in this clinic');patient=exact.patient;patientLookupKey=key;$('patientName').value=patient.name||'';if(patient.age!==undefined&&patient.age!==null&&patient.age!=='')$('patientAge').value=String(patient.age);setLookup(language==='ar'?`تم العثور على ${patient.name||'المريض'}`:`Patient found${patient.name?`: ${patient.name}`:''}`,'ok');updateFileSummary();updateReady()}catch(error){if(generation===lookupGeneration)setLookup(error.message,'error')}
+  const mrn=$('patientMrn').value.trim(),clinicId=$('clinicId').value,key=currentPatientKey();
+  /* نفس الرقم وقد وُجد المريض أو البحث جارٍ: لا بحث ثانٍ (Enter ثم مغادرة الحقل كانا يبحثان مرتين) */
+  if(mrn&&key===lookupInFlight)return;
+  if(mrn&&patient&&patientLookupKey===key)return;
+  const generation=++lookupGeneration;patient=null;patientLookupKey='';pendingPlan=null;updateReady();if(!mrn){setLookup(()=>language==='ar'?'أدخل رقم الملف أولًا':'Enter the MRN first','error');return}
+  if(previewMode){patient={name:'Preview Patient',file:mrn};patientLookupKey=key;$('patientName').value=patient.name;setLookup(()=>language==='ar'?'معاينة محلية — تم اختيار مريض تجريبي':'Local preview — sample patient selected','ok');updateReady();return}
+  setLookup(()=>language==='ar'?'جارٍ البحث…':'Looking up patient…');lookupInFlight=key;
+  try{const response=await request(`/api/patient-lookup?type=file&value=${encodeURIComponent(mrn)}&clinic=${encodeURIComponent(clinicId)}`),data=await response.json().catch(()=>({}));if(generation!==lookupGeneration||key!==currentPatientKey())return;if(!response.ok)throw new Error(data.error||`Lookup failed (${response.status})`);const exact=(data.matches||[]).find(match=>normalizeMrn(match.patient?.file)===normalizeMrn(mrn));if(!exact)throw new Error('MRN was not found');patient=exact.patient;patientLookupKey=key;$('patientName').value=patient.name||'';if(patient.age!==undefined&&patient.age!==null&&patient.age!=='')$('patientAge').value=String(patient.age);const foundName=patient.name||'';setLookup(()=>language==='ar'?`تم العثور على ${foundName||'المريض'}`:`Patient found${foundName?`: ${foundName}`:''}`,'ok');updateFileSummary();updateReady();checkPendingPlan(clinicId,mrn,key)}catch(error){if(generation===lookupGeneration)setLookup(errorFrom(error),'error')}
+  finally{if(lookupInFlight===key)lookupInFlight=''}
+}
+/* عند العثور على المريض: قراءة واحدة لخطط العيادة السريعة؛ إن وُجدت خطة بانتظار المراجعة لرقم الملف نفسه تمامًا يظهر تنبيه بفتحها وتعديلها بدل إرسال خطة مكررة */
+async function checkPendingPlan(clinicId,mrn,key){
+  if(previewMode||pendingPlanKey===key)return;pendingPlanKey=key;
+  try{
+    const response=await request(`/api/quick-treatment-plans?${new URLSearchParams({clinic:clinicId})}`),data=await response.json().catch(()=>({}));
+    if(!response.ok||patientLookupKey!==key||key!==currentPatientKey())return;
+    const wanted=normalizeMrn(mrn),match=(Array.isArray(data.plans)?data.plans:[]).filter(plan=>plan&&!plan.deletedAt&&plan.status==='pending_review'&&normalizeMrn(plan.patientMrn)===wanted).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0))[0];
+    pendingPlan=match?{id:String(match.id),clinicId,href:`./quick-plan-review.html?${new URLSearchParams({clinic:clinicId,id:String(match.id)})}`}:null;
+    emitQuickPlanState();
+  }catch{ /* التنبيه اختياري؛ لا يمنع إدخال الخطة */ }
 }
 function resolvedItems(){return items.map(item=>{const procedure=catalog.find(option=>option.id===item.procedureId);return{toothNumber:normalizeToothOrScope(item.toothNumber,$('numberingSystem').value,item.procedureId),procedureId:item.procedureId,procedureCode:procedure?.code||procedure?.id||item.procedureId,officialName:procedure?.name||'',officialNameEn:procedure?.nameEn||'',category:treatmentPhase(procedure?.category),originalInput:item.originalInput,matchState:item.matchState}})}
 async function submitWithCatalogRefresh(event){
@@ -320,11 +392,17 @@ async function submitWithCatalogRefresh(event){
   finally{submitting=false;updateReady()}
 }
 async function submit(event){
-  event.preventDefault();setError();if(!patient||!items.length||!items.every(itemReady)){setError(language==='ar'?'أكمل جميع المطابقات قبل الإرسال.':'Resolve every entry before submission.');return}
-  if(previewMode){setError(language==='ar'?'هذه معاينة محلية فقط ولا تحفظ بيانات المرضى.':'This local preview does not save patient data.');return}
-  if(!window.confirm(language==='ar'?`إرسال خطة ${$('patientName').value||'المريض'}، ملف ${$('patientMrn').value} إلى الإدارة؟\nعدد الإجراءات: ${items.length}. ستظهر كمسودة مستقلة بانتظار المراجعة.`:`Send the plan for ${$('patientName').value||'this patient'}, MRN ${$('patientMrn').value}, to administration?\n${items.length} procedure(s). It will appear as a separate draft pending review.`))return;
+  event.preventDefault();setError();
+  const notReady=items.filter(item=>!itemReady(item)).map(item=>procedureDisplayLabel(item,language)||item.originalInput||item.chartCode||item.procedureId).filter(Boolean);
+  if(!patient||!items.length||notReady.length){setError(()=>!patient?(language==='ar'?'تحقق من رقم الملف أولًا.':'Verify the MRN first.'):notReady.length?friendlyError('Unknown procedure',[...new Set(notReady)]):(language==='ar'?'أضف بندًا واحدًا على الأقل.':'Add at least one item.'));return}
+  if(previewMode){setError(()=>language==='ar'?'هذه معاينة محلية فقط ولا تحفظ بيانات المرضى.':'This local preview does not save patient data.');return}
+  if(!window.confirm(language==='ar'?`إرسال خطة ${$('patientName').value||'المريض'}، ملف ${$('patientMrn').value} إلى الطبيب للمراجعة؟\nعدد الإجراءات: ${items.length}. ستظهر كمسودة مستقلة بانتظار المراجعة والاعتماد.`:`Send the plan for ${$('patientName').value||'this patient'}, MRN ${$('patientMrn').value}, for dentist review?\n${items.length} procedure(s). It will appear as a separate draft pending review and approval.`))return;
   $('submitPlan').disabled=true;
-  try{if(patientLookupKey!==currentPatientKey())throw new Error(language==='ar'?'أعد التحقق من رقم الملف قبل الإرسال.':'Verify the current MRN before submission.');const body={clinicId:$('clinicId').value,patientMrn:$('patientMrn').value.trim(),patientName:$('patientName').value.trim(),patientAge:$('patientAge').value,treatingDentist:$('treatingDentist').value.trim(),numberingSystem:$('numberingSystem').value,originalInput:$('quickEntry').value.trim(),items:resolvedItems(),optionalItems:(typeof window.BestCareQuickPlanOptional==='function'?window.BestCareQuickPlanOptional():[]).filter(item=>catalog.some(procedure=>procedure.id===item.procedureId)).map(item=>({toothNumber:normalizeToothOrScope(item.toothNumber,$('numberingSystem').value,item.procedureId),procedureId:item.procedureId,matchState:'manual',originalInput:'optional'})).filter(item=>item.toothNumber),examinationConfirmed:$('confirmExamination').checked,discussionConfirmed:$('confirmDiscussion').checked,idempotencyKey};const response=await request('/api/quick-treatment-plans',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),data=await response.json();if(!response.ok)throw new Error(data.error||'Could not submit plan');const quantities=Object.entries(body.items.reduce((result,item)=>(result[item.procedureId]=(result[item.procedureId]||0)+1,result),{})).map(([code,quantity])=>({code,quantity}));request(`/api/treatment-catalog?clinic=${encodeURIComponent(body.clinicId)}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({action:'usage',doctorKey:body.treatingDentist,items:quantities})}).catch(()=>{});showSubmissionReceipt(data.plan,data.costPlan);quickPlanChannel?.postMessage({type:'submitted',clinicId:body.clinicId,id:data.plan.id,costPlanNo:submittedPlan.costPlan?.planNo||'',at:Date.now()});}catch(error){setError(error.message);$('submitPlan').disabled=false}
+  try{if(patientLookupKey!==currentPatientKey())throw new Error(language==='ar'?'أعد التحقق من رقم الملف قبل الإرسال.':'Verify the current MRN before submission.');const body={clinicId:$('clinicId').value,patientMrn:$('patientMrn').value.trim(),patientName:$('patientName').value.trim(),patientAge:$('patientAge').value,treatingDentist:$('treatingDentist').value.trim(),numberingSystem:$('numberingSystem').value,originalInput:$('quickEntry').value.trim(),items:resolvedItems(),optionalItems:(typeof window.BestCareQuickPlanOptional==='function'?window.BestCareQuickPlanOptional():[]).filter(item=>catalog.some(procedure=>procedure.id===item.procedureId)).map(item=>({toothNumber:normalizeToothOrScope(item.toothNumber,$('numberingSystem').value,item.procedureId),procedureId:item.procedureId,matchState:'manual',originalInput:item.originalInput||'optional'})).filter(item=>item.toothNumber),examinationConfirmed:$('confirmExamination').checked,discussionConfirmed:$('confirmDiscussion').checked,idempotencyKey};const response=await request('/api/quick-treatment-plans',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Could not submit plan (${response.status})`);const quantities=Object.entries(body.items.reduce((result,item)=>(result[item.procedureId]=(result[item.procedureId]||0)+1,result),{})).map(([code,quantity])=>({code,quantity}));request(`/api/treatment-catalog?clinic=${encodeURIComponent(body.clinicId)}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({action:'usage',doctorKey:body.treatingDentist,items:quantities})}).catch(()=>{});showSubmissionReceipt(data.plan,data.costPlan);quickPlanChannel?.postMessage({type:'submitted',clinicId:body.clinicId,id:data.plan.id,costPlanNo:submittedPlan.costPlan?.planNo||'',at:Date.now()});emitQuickPlanState();}catch(error){
+    /* رفض الخادم لإجراء: تُعاد قراءة قائمة العيادة لتسمية البند الذي لم يعد فيها */
+    if(/procedure/i.test(error.message||'')){try{await loadCatalog()}catch{}const bad=[...new Set(items.filter(item=>!catalog.some(procedure=>procedure.id===item.procedureId)).map(item=>item.originalInput||item.chartCode||item.procedureId).filter(Boolean))];setError(bad.length?()=>friendlyError(error.message,bad):error.message)}
+    else setError(error.message);
+    $('submitPlan').disabled=false}
 }
 
 $('retryReceipt').addEventListener('click',startQuickPlanPage);
@@ -352,7 +430,7 @@ $('closeFileSummary').addEventListener('click',()=>{$('fileSummaryPanel').hidden
 $('copyFileSummary').addEventListener('click',async()=>{updateFileSummary();const button=$('copyFileSummary');await navigator.clipboard.writeText($('fileSummaryText').value);const previous=button.textContent;button.textContent=language==='ar'?'تم النسخ':'COPIED';setTimeout(()=>{button.textContent=previous},1200)});
 $('patientName').addEventListener('input',updateFileSummary);$('patientAge').addEventListener('input',updateFileSummary);$('patientMrn').addEventListener('input',updateFileSummary);
 $('confirmExamination').addEventListener('change',updateFileSummary);$('confirmDiscussion').addEventListener('change',updateFileSummary);
-$('newPlan').addEventListener('click',()=>{lookupGeneration+=1;patient=null;patientLookupKey='';items=[];selectedTooth='';deletedSourceKeys=new Set();manualOrder=0;idempotencyKey=crypto.randomUUID();$('patientMrn').value='';$('patientName').value='';$('patientAge').value='';$('quickEntry').value='';$('confirmExamination').checked=false;$('confirmDiscussion').checked=false;$('openSubmittedPlan').hidden=true;$('successCard').hidden=true;$('quickPlanForm').hidden=false;setLookup(t('mrnHelp'));renderToothPicker();render()});
+$('newPlan').addEventListener('click',()=>{lookupGeneration+=1;patient=null;patientLookupKey='';items=[];selectedTooth='';deletedSourceKeys=new Set();manualOrder=0;idempotencyKey=crypto.randomUUID();$('patientMrn').value='';$('patientName').value='';$('patientAge').value='';$('quickEntry').value='';$('confirmExamination').checked=false;$('confirmDiscussion').checked=false;$('openSubmittedPlan').hidden=true;$('successCard').hidden=true;$('quickPlanForm').hidden=false;pendingPlan=null;pendingPlanKey='';setError();setLookup(()=>t('mrnHelp'));renderToothPicker();render()});
 
 async function startQuickPlanPage(){
   const receiptMode=Boolean(new URLSearchParams(location.search).get('sentPlan'));

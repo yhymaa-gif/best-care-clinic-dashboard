@@ -65,5 +65,9 @@
     } catch { button.disabled = false; button.textContent = T('تعذّر الحفظ — أعد المحاولة', 'Could not save — retry'); }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  // تبديل اللغة من الصفحة يغيّر <html lang>: تُعاد صياغة القائمة باللغة الجديدة دون طلب جديد للخادم
+  let renderedLang = document.documentElement.lang;
+  new MutationObserver(() => { if (document.documentElement.lang === renderedLang) return; renderedLang = document.documentElement.lang; if (cases.length) render(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
 })();
