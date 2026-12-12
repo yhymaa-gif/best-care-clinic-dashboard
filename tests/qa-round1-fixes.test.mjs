@@ -201,7 +201,7 @@ test('جولة التحسين: رمز الدخول بالبريد فقط، شر�
   const [dash,ui,wd,src,css,pt]=await Promise.all([read('dashboard.js'),read('ui-v2.js'),read('waiting-display.js'),read('ui-v2-templates.js'),read('waiting-display.css'),read('prayer-times.js')]);
   const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
   assert.match(dash,/body=\{username:String\(username\|\|''\)\.trim\(\),method:'email',email:value\}/);
-  assert.match(ui,/tab\('otp',L\('رمز تحقق بالبريد','Email code'\)\)/);assert.doesNotMatch(ui,/رمز تحقق للجوال/);
+  assert.match(ui,/modes:\[\], \/\* الدخول برمز التحقق أُلغي/);assert.doesNotMatch(ui,/رمز تحقق للجوال/);
   assert.match(T.display,/<sc-if value="\{\{ lostLink \}\}"/);assert.match(wd,/lostLink: Boolean\(stale\)/);
   assert.match(wd,/if \(\+\+beat % 30 === 0\) channel\?\.postMessage\(\{ type: 'hello'/);
   assert.match(T.display,/<button type="button" class="wd-prayer \{\{prayerCls\}\}" onClick="\{\{ adjustPrayer \}\}"/);
@@ -225,8 +225,19 @@ test('شاشة العيادة: زر «نصف الشاشة» للتفعيل وا�
 
 test('شاشة العيادة: خلفية داكنة بزر تفعيل وإلغاء وألوان حالات متوهجة',async()=>{
   const [html,js,css]=await Promise.all([read('waiting-display.html'),read('waiting-display.js'),read('waiting-display.css')]);
-  assert.match(html,/id="wdThemeBtn"[^>]*aria-pressed="false"/);
+  assert.match(html,/id="wdThemeBtn"[^>]*aria-pressed="true"/);assert.match(js,/let dark = true; try \{ dark = localStorage\.getItem\(THEME_KEY\) !== 'light'; \}/);
   assert.match(js,/const themed = \(\) => dark \? darkify\(values\(\)\) : values\(\);/);
   assert.match(js,/themeBtn\?\.addEventListener\('click', \(\) => \{ dark = !dark;/);
   assert.match(css,/body\.wd-dark \.v2-root \[style\*="background: #e3f6ec"\]/);assert.match(css,/@keyframes wdGlowG/);
+});
+
+test('مكتمل: طلب المعمل السريع يظهر للإجراءات المعملية ويعبّئ نموذج المعمل دون حفظ تلقائي',async()=>{
+  const [dash,ui,src]=await Promise.all([read('dashboard.js'),read('ui-v2.js'),read('ui-v2-templates.js')]);
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  assert.match(T.done,/<div id="v2DoneLab" data-keep="1"><\/div>/);
+  assert.match(ui,/const items=current\?todayItems\(\)\.filter\(item=>B\.requiresLab&&B\.requiresLab\(item\)\):\[\];/);
+  assert.match(ui,/B\.prefillCompletion\(current\.patientId,items\.filter\(item=>item\.code\),lab\)/);
+  assert.match(dash,/applyLabPrefill\(patient\.id\);\n  openModal\('labCaseModal'\);/);
+  assert.match(dash,/const fill=pendingLabPrefill;pendingLabPrefill=null;if\(!fill\|\|fill\.patientId!==String\(patientId\)\)return;/);
+  assert.doesNotMatch(dash.slice(dash.indexOf('function applyLabPrefill'),dash.indexOf('function renderLabTeethLine')),/saveLabCase\(|createLabCase\(/);
 });

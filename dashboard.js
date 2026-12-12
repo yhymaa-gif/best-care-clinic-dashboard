@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261212-ui-v2g';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2h';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -4153,9 +4153,20 @@ function openLabCaseEditor(patientId,{paymentItems=[]}={}){
   $('labPatientIdentity').textContent=[patient.file?`${lang==='en'?'File':'ملف'} ${patient.file}`:'',patient.phone?`${lang==='en'?'Mobile':'جوال'} ${patient.phone}`:''].filter(Boolean).join(' · ')||(lang==='en'?'Patient details':'بيانات المريض');
   const assignment=$('labAssignedDoctor');
   if(assignment)assignment.textContent=labAssignmentText();
+  applyLabPrefill(patient.id);
   openModal('labCaseModal');
 }
 let pendingLabTeeth=[];
+// تعبئة مسبقة لنموذج المعمل من شاشة «مكتمل» (اسم المعمل، المادة، اللون، الحالة) — إعداد مؤقت لا يُحفظ
+let pendingLabPrefill=null;const LAST_LAB_KEY='bestcare_last_lab_name';
+function applyLabPrefill(patientId){
+  const fill=pendingLabPrefill;pendingLabPrefill=null;if(!fill||fill.patientId!==String(patientId))return;
+  const select=$('labNameSelect'),known=[...select.options].some(o=>o.value===fill.name);
+  if(fill.name){select.value=known?fill.name:'other';$('labCustomNameLabel').hidden=known;if(!known)$('labCustomNameInput').value=String(fill.name).slice(0,100)}
+  if(fill.material)$('labMaterialInput').value=String(fill.material).slice(0,80);
+  if(fill.shade)$('labShadeInput').value=String(fill.shade).slice(0,50);
+  $('labSentNowCheck').checked=Boolean(fill.sentNow);
+}
 function renderLabTeethLine(){
   const strip=$('labPatientIdentity');if(!strip)return;
   let line=$('labTeethLine');
@@ -4209,6 +4220,7 @@ async function saveLabCase(){
   const patient=patientById(pendingLabPatientId);if(!patient)return;
   const draft=collectLabCaseDraft();
   if(draft.error){$('labCaseError').textContent=draft.error;$(draft.focus)?.focus();return}
+  try{const chosen=draft.labName==='other'?draft.customLabName:draft.labName;if(chosen)localStorage.setItem(LAST_LAB_KEY,chosen)}catch{}
   const button=$('saveLabCaseBtn'),original=button.textContent;
   button.disabled=true;button.textContent=lang==='en'?'Saving…':'جارٍ الحفظ…';$('labCaseError').textContent='';
   try{
@@ -5157,8 +5169,12 @@ window.BestCareBridge=Object.freeze({
     return result;
   },
   /* يملأ نافذة «مكتمل» الحالية بما اختاره الطبيب ويتركها مفتوحة للمراجعة والتأكيد: الحفظ والخطة والملحق والمعمل وتعليمات العصب كلها بالمسار القائم */
-  async prefillCompletion(id,items){
+  /* طلب المعمل السريع من شاشة «مكتمل»: قائمة المعامل، آخر معمل مختار، وهل الإجراء معملي */
+  labOptions(){const labs=[...($('labNameSelect')?.options||[])].map(o=>o.value).filter(v=>v&&v!=='other');let last='';try{last=localStorage.getItem(LAST_LAB_KEY)||''}catch{}return{labs,last}},
+  requiresLab(item){return paymentItemRequiresLab(item||{})},
+  async prefillCompletion(id,items,lab=null){
     const patient=patientById(id);if(!patient||VIEW_MODE!=='clinic')return {ok:false,missing:[]};
+    pendingLabPrefill=lab&&(lab.name||lab.material||lab.shade||lab.sentNow)?{patientId:String(id),...lab}:null;
     finishPatient(id);
     const required=$('paymentRequiredCheck');required.checked=true;required.dispatchEvent(new Event('change',{bubbles:true}));
     await refreshTreatmentCatalog({}).catch(()=>{});await paymentPlanPricesReady();renderPaymentProcedureOptions(true);

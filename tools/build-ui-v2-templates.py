@@ -131,6 +131,7 @@ lab='display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weig
 box='display: flex; align-items: center; min-height: 52px; padding: 0 16px; border: 1.5px solid #d5dfda; border-radius: 14px; background: #fbfdfc; color: #173d30; font-size: 15px; font-weight: 600'
 h=h[:i]+f'<label style="{lab}">{{{{userLabel}}}}<span data-keep="username" style="{box}"></span></label><label style="{lab}">{{{{passLabel}}}}<span data-keep="password" style="{box}"></span></label><span role="alert" style="min-height: 20px; font-size: 13px; font-weight: 700; color: #b3261e">{{{{error}}}}</span>'+h[j:]
 h=must(h,'box-shadow: 0 12px 24px rgba(23,99,68,.28)">{{cta}}</button>','box-shadow: 0 12px 24px rgba(23,99,68,.28)" onClick="{{ submit }}">{{cta}}</button>')
+h=must(h,'<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 4px; border-radius: 14px; background: #eef2f0">\n<sc-for list="{{ modes }}"','<div class="v2-login-modes" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 4px; border-radius: 14px; background: #eef2f0">\n<sc-for list="{{ modes }}"')
 out['login']=h
 # ---- صفحة الممرضة ----
 css,h=parts('Nurse');styles.append(css)
@@ -170,6 +171,8 @@ out['lab']=h
 css,h=parts('QuickPlan')
 h=must(h,'width: 820px; height: 1820px; box-sizing: border-box; padding: 20px;','max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 20px;')
 h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
+# خانة طلب المعمل السريع (تظهر عند اختيار تاج أو أي إجراء معملي) قبل زر الإرسال
+h=must(h,'<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">','<div id="v2DoneLab" data-keep="1"></div>\n<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">')
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)

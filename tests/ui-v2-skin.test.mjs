@@ -120,7 +120,7 @@ test('شاشة الدخول بواجهة المسودة تستخدم حقول ا
 
 test('مكتمل بتصميم المسودة: يملأ نافذة مكتمل الحالية ولا يحفظ بنفسه، والملحق فقط لما خارج الخطة الموقعة',async()=>{
   const [dashboard,script]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  assert.match(dashboard,/async prefillCompletion\(id,items\)\{\n    const patient=patientById\(id\);if\(!patient\|\|VIEW_MODE!=='clinic'\)return/);
+  assert.match(dashboard,/async prefillCompletion\(id,items,lab=null\)\{\n    const patient=patientById\(id\);if\(!patient\|\|VIEW_MODE!=='clinic'\)return/);
   assert.match(dashboard,/function paymentSelectionOutsidePlan\(\)\{[^\n]*return items\.some\(item=>!paymentPlanPrices\.prices\.has\(item\.code\)\)\}/);
   assert.doesNotMatch(script.slice(script.indexOf('const DoneLogic')),/confirmPatientCompletion|mutate\(|fetch\(/);
   assert.match(script,/if\(!waitingRow&&snapshot\.view==='clinic'&&window\.BestCareDone\)/);

@@ -118,7 +118,8 @@
   }
   // الوضع الداكن لشاشة العرض: خلفية سوداء وألوان حالات مضيئة متوهجة (إعداد عرض محفوظ على الجهاز)
   const THEME_KEY = 'bestcare_display_theme', themeBtn = document.getElementById('wdThemeBtn');
-  let dark = false; try { dark = localStorage.getItem(THEME_KEY) === 'dark'; } catch { dark = false; }
+  // الخلفية الداكنة هي الافتراضية؛ تُلغى بزر «خلفية فاتحة» ويُحفظ الاختيار على الجهاز
+  let dark = true; try { dark = localStorage.getItem(THEME_KEY) !== 'light'; } catch { dark = true; }
   const qsTheme = new URLSearchParams(location.search).get('theme'); if (qsTheme === 'dark') dark = true; else if (qsTheme === 'light') dark = false;
   const DARK = {
     bg: { '#e3f6ec': '#0b2a1c', '#fff4dc': '#2a1e05', '#fff6e3': '#2a1e05', '#ffffff': '#111915', '#e9f7ef': '#0b2418', '#eef5fd': '#0b1828', '#fdeeea': '#2d0e0a', '#f4f7f6': '#151b18' },
