@@ -113,7 +113,7 @@ test('QA2-7: لا عربية ثابتة في الوضع الإنجليزي (نا
   assert.match(ui,/popDir:en\(\)\?'ltr':'rtl',closeAria:L\('إغلاق','Close'\)/);
   assert.match(ui,/items\.map\(item=>B\.procedureName\?B\.procedureName\(item\.name,item\.code\):item\.name\)/);
   const code=between(dash,'function completionReviewRows(','function reviewCompletionChoices(');
-  const ctx=vm.createContext({lang:'en',procedureDisplayName:(name,code)=>({'root-canal':'Root canal treatment'}[code]||name)});
+  const ctx=vm.createContext({lang:'en',VIEW_MODE:'clinic',authUser:null,procedureDisplayName:(name,code)=>({'root-canal':'Root canal treatment'}[code]||name)});
   vm.runInContext(code,ctx);
   const rows=ctx.completionReviewRows({paymentRequired:true,selection:{items:[{code:'root-canal',name:'علاج عصب',quantity:2}]}});
   assert.deepEqual([...rows[0].items],['Root canal treatment ×2']);

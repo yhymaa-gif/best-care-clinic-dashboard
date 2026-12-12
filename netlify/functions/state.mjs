@@ -29,8 +29,10 @@ const patientStatusPush={
 const cleanPaymentTeeth=value=>{const teeth=[...new Set((Array.isArray(value)?value:[]).map(tooth=>String(tooth||'').trim().toUpperCase()).filter(tooth=>/^(?:[1-4][1-8]|0[1-9]|[12]\d|3[0-2]|UPPER|LOWER|FULL)$/.test(tooth)))].slice(0,32);return teeth.length?{teeth}:{}};
 // Optional unit price on a payment item and where it came from (approved plan or
 // price list). Old items without a price stay unchanged.
-const cleanPaymentPrice=item=>{const value=Number(item?.unitPrice);if(item?.unitPrice===''||item?.unitPrice===null||item?.unitPrice===undefined||!Number.isFinite(value)||value<0||value>1000000)return{};const source=['plan','plan_included','catalog','free'].includes(item?.priceSource)?item.priceSource:'catalog';return{unitPrice:Math.round(value*100)/100,priceSource:source}};
-const cleanPaymentItems=items=>(Array.isArray(items)?items:[]).slice(0,10).map(item=>({code:String(item?.code||'other').slice(0,40),name:String(item?.name||'').slice(0,100),quantity:Math.max(1,Math.min(99,Number(item?.quantity||1))),free:Boolean(item?.free),...cleanPaymentTeeth(item?.teeth),...cleanPaymentPrice(item)})).filter(item=>item.name);
+const cleanPaymentPrice=item=>{const value=Number(item?.unitPrice);if(item?.unitPrice===''||item?.unitPrice===null||item?.unitPrice===undefined||!Number.isFinite(value)||value<0||value>1000000)return{};const source=['plan','plan_included','catalog','free','manual'].includes(item?.priceSource)?item.priceSource:'catalog';return{unitPrice:Math.round(value*100)/100,priceSource:source,...(item?.priceEdited===true?{priceEdited:true}:{})}};
+// donefix (owner 2026-12-12): an item chosen from the patient's plan keeps that marker for reception/administration.
+const cleanPaymentPlanMark=item=>item?.fromPlan===true?{fromPlan:true}:{};
+const cleanPaymentItems=items=>(Array.isArray(items)?items:[]).slice(0,10).map(item=>({code:String(item?.code||'other').slice(0,40),name:String(item?.name||'').slice(0,100),quantity:Math.max(1,Math.min(99,Number(item?.quantity||1))),free:Boolean(item?.free),...cleanPaymentTeeth(item?.teeth),...cleanPaymentPrice(item),...cleanPaymentPlanMark(item)})).filter(item=>item.name);
 const cleanPaymentReceipts=items=>(Array.isArray(items)?items:[]).slice(0,50).filter(item=>Number(item?.amountCents)>0).map(item=>({
  id:String(item?.id||'').replace(/[^a-zA-Z0-9:_-]/g,'').slice(0,100),
  amountCents:Math.max(1,Math.min(100000000,Math.round(Number(item?.amountCents||0)))),

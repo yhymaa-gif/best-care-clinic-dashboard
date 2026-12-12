@@ -20,7 +20,7 @@ test('سعر الإجراء يُؤخذ من الخطة المعتمدة، وال
   assert.equal(prices.has('root-canal'), false);
 
   const source = slice('function paymentPriceFor', 'function currentPaymentSelections');
-  const paymentPriceFor = new Function('paymentPlanPrices', `${source}; return paymentPriceFor;`)({ prices });
+  const paymentPriceFor = new Function('paymentPlanPrices', 'completionPlanEntry', `${source}; return paymentPriceFor;`)({ prices }, () => null);
   assert.deepEqual(paymentPriceFor({ id: 'ceramic-crown', beforePrice: 1500, afterPrice: 1300 }, false), { beforePrice: 1500, afterPrice: 1100, unitPrice: 1100, priceSource: 'plan' });
   assert.equal(paymentPriceFor({ id: 'post-rct-filling', afterPrice: 300 }, false).priceSource, 'plan_included');
   assert.deepEqual(paymentPriceFor({ id: 'cosmetic-filling', beforePrice: 400, afterPrice: 300 }, false), { beforePrice: 400, afterPrice: 300, unitPrice: 300, priceSource: 'catalog' });
