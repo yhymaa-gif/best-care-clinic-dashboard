@@ -135,12 +135,26 @@ const pushEvents=(before=[],after=[],previousAlert={},nextAlert={},clinic={})=>{
  if(!events.length&&nextAlert?.active&&Number(nextAlert.updatedAt||0)>Number(previousAlert?.updatedAt||0))events.push(decorate({type:String(nextAlert.kind||'').startsWith('payment')?'payment':'patient',title:'تنبيه جديد من أفضل عناية',body:'يوجد تحديث جديد داخل لوحة المتابعة.',tag:`alert-${nextAlert.kind||'update'}`},after.find(patient=>String(nextAlert.message||'').includes(String(patient.name||'')))||{}));
  return events.slice(0,4);
 };
+/* أيام الشهر التي فيها مواعيد: قراءة فقط، لشريط الأسبوع (عدد المرضى غير الملغين لكل يوم). */
+export async function monthDays(user,clinicId,month){
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month||'')))return reply({error:'Invalid month'},400);
+ if(!validClinic(clinicId))return reply({error:'Invalid clinic'},400);
+ if(!canAccessClinic(user,clinicId))return reply({error:'Clinic access denied'},403);
+ const store=getStore({name:'clinic-dashboard-days',consistency:'strong'}),prefix=clinicId==='clinic-1'?`days/${month}-`:`clinics/${clinicId}/days/${month}-`;
+ const keys=[];let cursor;
+ for(let page=0;page<5;page++){const result=await store.list({prefix,...(cursor?{cursor}:{})});const blobs=Array.isArray(result?.blobs)?result.blobs:[];keys.push(...blobs.map(b=>b.key).filter(Boolean));const next=result?.cursor||'';if(!next||next===cursor||!blobs.length)break;cursor=next}
+ const days={};
+ await Promise.all(keys.slice(0,31).map(async key=>{const day=key.slice(-10);if(!validDate(day))return;const state=await store.get(key,{type:'json',consistency:'strong'}).catch(()=>null);const count=(Array.isArray(state?.patients)?state.patients:[]).filter(p=>p&&p.status!=='cancel').length;if(count)days[day]=count}));
+ return reply({month,clinicId,days});
+}
 export default async (request, context = {})=>{
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(request.method!=='GET'&&!sameOriginRequest(request))return reply({error:'Invalid request origin'},403);
  const auth=await requireUser(request);
  if(!auth.ok)return reply({error:auth.error},auth.status);
  const url=new URL(request.url),date=url.searchParams.get('date'),clinicId=url.searchParams.get('clinic')||'clinic-1';
+ const month=url.searchParams.get('month');
+ if(request.method==='GET'&&month!==null&&!date)return monthDays(auth.user,clinicId,month);
  if(!validDate(date))return reply({error:'Invalid date'},400);
  if(!validClinic(clinicId))return reply({error:'Invalid clinic'},400);
  if(!canAccessClinic(auth.user,clinicId))return reply({error:'Clinic access denied'},403);

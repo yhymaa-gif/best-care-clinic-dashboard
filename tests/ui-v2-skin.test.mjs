@@ -31,8 +31,11 @@ test('واجهة v2 تكتب عبر الجسر فقط، وطلبها الوحي�
   const script=await read('ui-v2.js');
   assert.doesNotMatch(script,/XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB|WebSocket/);
   const calls=script.match(/fetch\(/g)||[];
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,2);
   assert.match(script,/fetch\(`\/api\/statistics\?from=/);
+  /* القراءة الثانية الوحيدة: أيام الشهر التي فيها مواعيد (GET، مرة لكل شهر كل 10 دقائق) */
+  assert.match(script,/fetch\(`\/api\/state\?clinic=\$\{encodeURIComponent\(clinicId\)\}&month=\$\{month\}`/);
+  assert.match(script,/Date\.now\(\)-entry\.at>600000/);
   assert.match(script,/if\(snapshot\.role!=='admin'\|\|!snapshot\.ready\)return;/);
   assert.match(script,/Date\.now\(\)-state\.at<600000/);
   assert.doesNotMatch(script,/method:\s*'(POST|PUT|PATCH|DELETE)'/);

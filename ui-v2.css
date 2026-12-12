@@ -296,3 +296,32 @@ html[data-theme="dark"] .completion-review-price-error{color:#f4a59a}
 #labCaseModal .lab-case-actions #saveLabCaseBtn{flex:1 1 180px;font-weight:900}
 @media(max-width:520px){#labCaseModal .lab-case-actions button{flex:1 1 40%}#labCaseModal .lab-case-actions .lab-case-open-page{flex-basis:100%}}
 html[data-theme="dark"] #labCaseModal .modal-card.lab-case-modal-card>.lab-case-actions{background-color:var(--panel,#13201c);border-top-color:#34483f}
+/* لوحة «الأدوات»: شبكة بلاطات منظمة بدل رأس الصفحة القديم (التاريخ والساعة والعنوان مكررة في البطاقة الخضراء فتُخفى هنا) */
+body.ui-v2.v2-tools-open .app>header.header{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;align-items:stretch;padding:14px!important}
+body.ui-v2.v2-tools-open .app>header.header::before{content:"الأدوات";grid-column:1/-1;font-size:15px;font-weight:800;color:#173d30;padding:0 2px 2px}
+html[lang="en"] body.ui-v2.v2-tools-open .app>header.header::before{content:"Tools"}
+body.ui-v2.v2-tools-open .app>header.header :is(.header-main,.toolbar,.header-side){display:contents!important}
+body.ui-v2.v2-tools-open .app>header.header :is(.brand,#currentClinicContext,#clock,#dateText){display:none!important}
+body.ui-v2.v2-tools-open .app>header.header .toolbar>*,body.ui-v2.v2-tools-open .app>header.header #alertBtn{order:10;box-sizing:border-box;width:100%!important;min-width:0!important;max-width:none!important;min-height:52px!important;height:auto!important;margin:0!important;border-radius:14px!important;font-size:14px!important;line-height:1.25!important}
+body.ui-v2.v2-tools-open .app>header.header .toolbar>:is(button,a,input),body.ui-v2.v2-tools-open .app>header.header #alertBtn{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:8px!important;padding:6px 12px!important;text-align:center!important}
+body.ui-v2.v2-tools-open .app>header.header .toolbar>*>*:not(.settings-menu):not(.appointment-request-panel){min-width:0}
+body.ui-v2.v2-tools-open .app>header.header :is(#syncBadge,#waitingDisplayBtn,#addBtn,#langBtn){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.ui-v2.v2-tools-open .app>header.header #datePicker{order:1;justify-content:flex-start!important;font-size:16px!important}
+body.ui-v2.v2-tools-open .app>header.header #syncBadge{order:2}
+body.ui-v2.v2-tools-open .app>header.header #presenceBadge{order:3}
+body.ui-v2.v2-tools-open .app>header.header #treatmentPlanCenterBtn{position:relative!important;inset:auto!important;transform:none!important;z-index:auto!important;order:11}
+body.ui-v2.v2-tools-open .app>header.header .appointment-request-center>.appointment-request-button,body.ui-v2.v2-tools-open .app>header.header .settings>button{width:100%!important;min-height:52px!important;height:100%!important;border-radius:14px!important}
+body.ui-v2.v2-tools-open .app>header.header .settings{position:relative}
+body.ui-v2.v2-tools-open .app>header.header #alertBtn .alert-copy{text-align:start}
+@media(max-width:640px){
+  body.ui-v2.v2-tools-open .app>header.header{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px!important}
+  body.ui-v2.v2-tools-open .app>header.header #datePicker{grid-column:1/-1}
+  body.ui-v2.v2-tools-open .app>header.header .toolbar>*,body.ui-v2.v2-tools-open .app>header.header #alertBtn{font-size:13px!important;padding:6px 8px!important}
+}
+body.ui-v2.v2-tools-open .app>header.header #appointmentRequestButton,body.ui-v2.v2-tools-open .app>header.header #settingsBtn{width:100%!important;max-width:none!important;min-width:0!important;min-height:52px!important;height:100%!important;border-radius:14px!important;justify-content:center}
+body.ui-v2.v2-tools-open .app>header.header .settings{display:flex!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+body.ui-v2.v2-tools-open .app>header.header #patientIdentitySearchBtn small{display:none!important}
+body.ui-v2.v2-tools-open .app>header.header #patientIdentitySearchBtn strong{white-space:nowrap}
+html[data-theme="dark"] body.ui-v2.v2-tools-open .app>header.header::before{color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2.v2-tools-open .app>header.header :is(.toolbar>:not(#treatmentPlanCenterBtn):not(.settings):not(.appointment-request-center),#alertBtn,#appointmentRequestButton,#settingsBtn){background:#1d2b26!important;color:#e6f0eb!important;border-color:#30423a!important;box-shadow:none!important}
+html[data-theme="dark"] body.ui-v2.v2-tools-open .app>header.header :is(.toolbar>:not(#treatmentPlanCenterBtn),#alertBtn) :is(strong,small,span,em,b){color:inherit!important}
