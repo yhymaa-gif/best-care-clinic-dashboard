@@ -446,7 +446,7 @@ if(DoneLogic&&TPL.done){
     const unknown=items.filter(item=>!item.code);
     busy=true;notice=L('جارٍ تجهيز نافذة التأكيد…','Preparing the confirmation…');view.update();
     const labItems=items.filter(item=>B.requiresLab&&B.requiresLab(item));
-    const lab=labItems.length?{name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow}:null;
+    const lab=labItems.length?{work:labUi.work,name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow}:null;
     const result=await B.prefillCompletion(current.patientId,items.filter(item=>item.code),lab);
     busy=false;
     const missing=[...unknown.map(item=>item.name),...(result.missing||[])];
@@ -467,7 +467,7 @@ if(DoneLogic&&TPL.done){
   }
   const view=ENGINE.mount(bodyNode,TPL.done,values);
   /* طلب المعمل السريع: يظهر تلقائيًا عند تحديد تاج أو أي إجراء معملي، ويعبّئ نموذج المعمل بعد تأكيد الدفع */
-  const labUi={name:'',custom:'',material:'',shade:'',sentNow:false};
+  const labUi={name:'',custom:'',work:'',material:'',shade:'',sentNow:false};
   const MATERIALS=['زركون','E-max','PFM','مؤقت'];
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const chip=(attr,value,label,on)=>`<button type="button" class="v2-chip${on?' on':''}" ${attr}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
@@ -476,18 +476,21 @@ if(DoneLogic&&TPL.done){
     const items=current?todayItems().filter(item=>B.requiresLab&&B.requiresLab(item)):[];
     if(!items.length){slot.innerHTML='';slot.hidden=true;return}
     slot.hidden=false;
-    const {labs=[]}=B.labOptions?B.labOptions():{};
+    const opts=B.labOptions?B.labOptions():{},labs=opts.labs||[],works=opts.works||[];
+    if(!labUi.work&&opts.suggest)labUi.work=opts.suggest(items)||'';
     const units=items.reduce((n,item)=>n+Math.max(1,Number(item.quantity||1)),0),teeth=[...new Set(items.flatMap(item=>item.teeth||[]))];
     slot.innerHTML=`<div class="v2-donelab" role="group" aria-label="${esc(L('طلب المعمل','Lab order'))}">
 <div class="v2-donelab-head">🧪 ${esc(L('طلب المعمل','Lab order'))} · ${esc(items.map(item=>item.name).join('، '))} · ${units} ${esc(L('وحدة','unit(s)'))}${teeth.length?` · ${esc(L('الأسنان','Teeth'))} ${esc(teeth.join(', '))}`:''}</div>
+<div class="v2-donelab-row"><span>${esc(L('نوع العمل','Work'))}</span><div class="v2-chips">${works.map(w=>chip('data-work',w.value,w.label,labUi.work===w.value)).join('')}</div></div>
 <div class="v2-donelab-row"><span>${esc(L('المعمل','Lab'))}</span><div class="v2-chips">${labs.map(name=>chip('data-lab',name,name,labUi.name===name)).join('')}${chip('data-lab','other',L('معمل آخر','Other lab'),labUi.name==='other')}${labUi.name==='other'?`<input data-lab-custom maxlength="100" value="${esc(labUi.custom)}" placeholder="${esc(L('اسم المعمل','Lab name'))}">`:''}</div></div>
 <div class="v2-donelab-row"><span>${esc(L('المادة','Material'))}</span><div class="v2-chips">${MATERIALS.map(m=>chip('data-mat',m,m,labUi.material===m)).join('')}<input data-lab-shade maxlength="50" value="${esc(labUi.shade)}" placeholder="${esc(L('اللون (اختياري)','Shade (optional)'))}"></div></div>
 <div class="v2-donelab-row"><span>${esc(L('الحالة','Status'))}</span><div class="v2-chips">${chip('data-sent','0',L('⏳ بانتظار التسليم','⏳ Awaiting handoff'),!labUi.sentNow)}${chip('data-sent','1',L('📦 سُلّم للمعمل الآن','📦 Handed to lab now'),labUi.sentNow)}</div></div>
 <small class="v2-donelab-note">${esc(L('بعد تأكيد أمر الدفع يُفتح نموذج المعمل معبّأً بهذه البيانات — راجعه واضغط حفظ.','After confirming the payment order, the lab form opens pre-filled — review it and press save.'))}</small></div>`;
   }
   bodyNode.addEventListener('click',event=>{
-    const t=event.target.closest('[data-lab],[data-mat],[data-sent]');if(!t||!bodyNode.querySelector('#v2DoneLab')?.contains(t))return;
+    const t=event.target.closest('[data-lab],[data-mat],[data-sent],[data-work]');if(!t||!bodyNode.querySelector('#v2DoneLab')?.contains(t))return;
     if(t.dataset.lab!==undefined)labUi.name=labUi.name===t.dataset.lab?'':t.dataset.lab;
+    if(t.dataset.work!==undefined)labUi.work=t.dataset.work;
     if(t.dataset.mat!==undefined)labUi.material=labUi.material===t.dataset.mat?'':t.dataset.mat;
     if(t.dataset.sent!==undefined)labUi.sentNow=t.dataset.sent==='1';
     renderLab();if(labUi.name==='other')bodyNode.querySelector('[data-lab-custom]')?.focus();
@@ -499,7 +502,7 @@ if(DoneLogic&&TPL.done){
   window.BestCareDone=async patientId=>{
     current={patientId:String(patientId),loading:true,name:'',file:'',doctor:'',plan:null,history:[],errors:[]};notice='';
     logic.state={lang:en()?'en':'ar',mode:'done',lines:[],sel:[],st:{},sent:false};
-    Object.assign(labUi,{name:(B.labOptions?B.labOptions().last:'')||'',custom:'',material:'',shade:'',sentNow:false});
+    Object.assign(labUi,{name:(B.labOptions?B.labOptions().last:'')||'',custom:'',work:'',material:'',shade:'',sentNow:false});
     if(labUi.name&&B.labOptions&&!B.labOptions().labs.includes(labUi.name)){labUi.custom=labUi.name;labUi.name='other'}
     host.hidden=false;body.classList.add('v2-done-open');view.update();host.scrollTop=0;
     const ctx=await B.completionContext(patientId);

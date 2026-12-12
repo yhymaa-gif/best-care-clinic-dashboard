@@ -237,7 +237,7 @@ test('مكتمل: طلب المعمل السريع يظهر للإجراءات �
   assert.match(T.done,/<div id="v2DoneLab" data-keep="1"><\/div>/);
   assert.match(ui,/const items=current\?todayItems\(\)\.filter\(item=>B\.requiresLab&&B\.requiresLab\(item\)\):\[\];/);
   assert.match(ui,/B\.prefillCompletion\(current\.patientId,items\.filter\(item=>item\.code\),lab\)/);
-  assert.match(dash,/applyLabPrefill\(patient\.id\);\n  openModal\('labCaseModal'\);/);
+  assert.match(dash,/applyLabPrefill\(patient\.id\);\n  renderLabWorkChips\(\);\n  openModal\('labCaseModal'\);/);
   assert.match(dash,/const fill=pendingLabPrefill;pendingLabPrefill=null;if\(!fill\|\|fill\.patientId!==String\(patientId\)\)return;/);
   assert.doesNotMatch(dash.slice(dash.indexOf('function applyLabPrefill'),dash.indexOf('function renderLabTeethLine')),/saveLabCase\(|createLabCase\(/);
 });
@@ -259,4 +259,24 @@ test('الاستقبال: زر «مريض جديد» للإضافة السريع
   assert.match(dash,/const requireComplete=VIEW_MODE==='admin'&&!editingId&&!quickAddMode;/);
   assert.match(dash,/quickAddPatient\(\)\{openQuickAddPatient\(\)\}/);
   assert.match(css,/body\.ui-v2\.desk-reception \.v2-quickadd-btn\{display:inline-flex/);
+});
+
+test('المعمل: أنواع إضافية (طقوم، ابتسامة، جسر، واقي ليلي) وأزرار سريعة مرتبة بالأكثر استخدامًا',async()=>{
+  const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
+  assert.match(dash,/\['جسر','طقم كامل','طقم جزئي','تصميم ابتسامة','واقي ليلي'\]/);
+  assert.match(dash,/sort\(\(a,b\)=>b\.n-a\.n\|\|a\.i-b\.i\)/);assert.match(dash,/bumpLabWorkUsage\(\$\('labWorkType'\)\.value\);/);
+  assert.match(dash,/\|طقم\|واقي\\s\*ليلي\)\/i\.test\(value\)/);
+  assert.match(ui,/chip\('data-work',w\.value,w\.label,labUi\.work===w\.value\)/);
+});
+
+test('المعمل: الطبيب يحدد تذكير المتابعة، ويُحفظ في الخادم، ويظهر للممرضة في شاشة الخطة السريعة',async()=>{
+  const [server,dash,fu,html,sw]=await Promise.all([read('netlify/functions/lab-cases.mjs'),read('dashboard.js'),read('lab-followups.js'),read('quick-plan.html'),read('service-worker.js')]);
+  assert.match(server,/followUpAt: cleanTime\(value\?\.followUpAt \?\? fallback\.followUpAt\)/);
+  assert.match(server,/followUpDoneAt: cleanTime\(value\?\.followUpDoneAt \?\? fallback\.followUpDoneAt\)/);
+  assert.match(server,/n > 0 && n < Date\.now\(\) \+ 400 \* 86400000 \? n : 0/);
+  assert.match(dash,/\.\.\.\(followUpAt\?\{followUpAt\}:\{\}\)/);assert.match(dash,/\[\[0,en\?'No reminder':'بدون'\],\[3,/);
+  assert.match(fu,/!\(Number\(item\.followUpDoneAt\) >= Number\(item\.followUpAt\)\)/);
+  assert.match(fu,/body: JSON\.stringify\(\{ clinicId, id: button\.dataset\.fuDone, followUpDoneAt: Date\.now\(\) \}\)/);
+  assert.doesNotMatch(fu,/setInterval/);
+  assert.match(html,/lab-followups\.js/);assert.match(sw,/'\.\/lab-followups\.js'/);
 });

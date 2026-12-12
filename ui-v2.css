@@ -162,3 +162,12 @@ body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-head-actions{display:non
 body.ui-v2 .quick-add-note{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:#e8f6ee;color:#176344;font-size:13px;font-weight:700}
 @media(max-width:480px){body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid{grid-template-columns:1fr!important}body.ui-v2.desk-reception .v2-quickadd-btn{width:100%;justify-content:center}}
 body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:has(#fNationalId),body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:has(#fPhoneRelationship),body.ui-v2.v2-quickadd-open #appointmentDateField,body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:has(#fStatus),body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-head>div>p{display:none!important}
+/* أزرار سريعة لنوع العمل المعملي — الأكثر استخدامًا أولًا */
+.lab-work-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.lab-work-chip{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #d5dfda;background:#fff;color:#173d30;font:700 14px inherit;font-family:inherit;cursor:pointer}
+.lab-work-chip.on{background:#176344;border-color:#176344;color:#fff}
+.lab-work-chip:first-child:not(.on){border-color:#176344}
+#labCaseModal label[hidden]{display:none!important}
+.lab-followup-row{display:grid;gap:6px;margin:10px 0 0;padding:10px;border-radius:14px;background:#f1f8f4;border:1px dashed #9fd3c3}
+.lab-followup-label{font-size:13px;font-weight:800;color:#176344}
+.lab-followup-row input[type=date]{min-height:44px;padding:0 10px;border:1px solid #d5dfda;border-radius:12px;font-family:inherit}
