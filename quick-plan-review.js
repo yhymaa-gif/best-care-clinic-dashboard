@@ -77,7 +77,8 @@ function groupedPlan(language='en'){
   (active?.items||[]).forEach(item=>{
     const label=String(language==='ar'?procedureDisplayLabel(item,'ar'):procedureLabel(item)||'').trim();if(!label)return;
     const phase=treatmentPhase(item.category),key=`${phase}|${label}`;
-    if(!groups.has(key))groups.set(key,{phase,label,labelEn:String(procedureLabel(item)||'').trim(),teeth:[]});
+    if(!groups.has(key))groups.set(key,{phase,label,labelEn:String(procedureLabel(item)||'').trim(),teeth:[],count:0});
+    groups.get(key).count+=1;
     const tooth=String(item.toothNumber||'').trim();if(tooth&&!groups.get(key).teeth.includes(tooth))groups.get(key).teeth.push(tooth);
   });
   return [...groups.values()].sort((a,b)=>PHASE_ORDER.indexOf(a.phase)-PHASE_ORDER.indexOf(b.phase));
@@ -94,7 +95,7 @@ function shortMedicalNote(){
   groupsEn.forEach((group,index)=>{
     const teeth=sortTeeth(group.teeth).map(toothText).filter(Boolean),numbers=teeth.filter(t=>t.startsWith('#'));
     const where=!teeth.length?'':numbers.length===teeth.length?` on ${teeth.length>1?'teeth':'tooth'} ${listJoin(teeth)}`:` (${listJoin(teeth)})`;
-    en.push(`${index+1}. ${group.label}${where}.`);
+    en.push(`${index+1}. ${group.label} ×${group.count}${where}.`);
   });
   if(data.chiefComplaint)en.push(`Chief complaint: ${data.chiefComplaint}`);
   if(data.diagnosis)en.push(`Diagnosis: ${data.diagnosis}`);
@@ -107,7 +108,7 @@ function shortMedicalNote(){
   groupsAr.forEach((group,index)=>{
     const teeth=sortTeeth(group.teeth),numeric=teeth.every(t=>/^\d{2}$/.test(t));
     const where=!teeth.length?'':numeric?` ${teeth.length>1?'للأسنان':'للسن'} ${arJoin(teeth)}`:` (${arJoin(teeth)})`;
-    ar.push(`${index+1}. ${group.label}${where}.`);
+    ar.push(`${index+1}. ${group.label} ×${group.count}${where}.`);
   });
   if(data.chiefComplaint)ar.push(`الشكوى الرئيسية: ${data.chiefComplaint}`);
   if(data.diagnosis)ar.push(`التشخيص: ${data.diagnosis}`);
@@ -125,7 +126,7 @@ $('shareImage').addEventListener('click',async event=>{
   if(!active)return;const button=event.currentTarget,previous=button.textContent;button.disabled=true;button.textContent='…';
   try{
     const clinic=clinics.find(item=>item.id===active.clinicId);
-    const groups=TREATMENT_PHASES.map(phase=>({phase:phase.id,title:`${treatmentPhaseLabel(phase.id,'ar')} · ${treatmentPhaseLabel(phase.id,'en')}`,rows:groupedPlan('ar').filter(group=>group.phase===phase.id).map(group=>{const enLabel=group.labelEn;return{label:enLabel&&enLabel!==group.label?`${group.label} (${enLabel})`:group.label,teeth:group.teeth.length?`الأسنان ${[...group.teeth].sort((x,y)=>(Number(x)||999)-(Number(y)||999)).join('، ')}`:''}})})).filter(group=>group.rows.length);
+    const groups=TREATMENT_PHASES.map(phase=>({phase:phase.id,title:`${treatmentPhaseLabel(phase.id,'ar')} · ${treatmentPhaseLabel(phase.id,'en')}`,rows:groupedPlan('ar').filter(group=>group.phase===phase.id).map(group=>{const enLabel=group.labelEn;return{label:`${group.label} × ${group.count}${enLabel&&enLabel!==group.label?` (${enLabel})`:''}`,teeth:group.teeth.length?`الأسنان: ${[...group.teeth].sort((x,y)=>(Number(x)||999)-(Number(y)||999)).join('، ')}`:''}})})).filter(group=>group.rows.length);
     const result=await sharePlanImage({patientName:active.patientName||'',date:new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-latn'),doctor:clinic?.doctorName?(/^(د\.|dr)/i.test(clinic.doctorName.trim())?clinic.doctorName:`د. ${clinic.doctorName}`):'',groups,draft:active.status!=='approved'});
     button.textContent=result==='downloaded'?'✓ Image saved':result==='shared'?'✓ Shared':previous;
   }catch(error){setError('reviewError',error.message||'Could not create the image')}

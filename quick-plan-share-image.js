@@ -22,7 +22,7 @@ export async function renderPlanImage({ patientName = '', date = '', doctor = ''
   for (const group of groups) {
     h += 78;
     measure.font = font(700, 34);
-    for (const row of group.rows) h += 26 + 46 * wrap(measure, `${row.label}${row.teeth ? ` — ${row.teeth}` : ''}`, inner - 80).length;
+    for (const row of group.rows) h += 26 + 46 * wrap(measure, row.label, inner - 80).length + (row.teeth ? 42 : 0);
     h += 18;
   }
   h += draft ? 230 : 180;
@@ -49,10 +49,11 @@ export async function renderPlanImage({ patientName = '', date = '', doctor = ''
     y += 30;
     for (const row of group.rows) {
       ctx.font = font(700, 34);
-      const lines = wrap(ctx, `${row.label}${row.teeth ? ` — ${row.teeth}` : ''}`, inner - 80), boxH = 20 + lines.length * 46;
+      const lines = wrap(ctx, row.label, inner - 80), boxH = 20 + lines.length * 46 + (row.teeth ? 42 : 0);
       ctx.fillStyle = '#ffffff'; ctx.strokeStyle = BRAND.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(PAD, y, inner, boxH, 18); ctx.fill(); ctx.stroke();
       ctx.fillStyle = color; ctx.beginPath(); ctx.arc(W - PAD - 30, y + 36, 8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = BRAND.ink; lines.forEach((line, i) => ctx.fillText(line, W - PAD - 54, y + 48 + i * 46));
+      if (row.teeth) { ctx.font = font(400, 28); ctx.fillStyle = BRAND.muted; ctx.fillText(`🦷 ${row.teeth}`, W - PAD - 54, y + 48 + lines.length * 46 + 2); }
       y += boxH + 6;
     }
     y += 48;
