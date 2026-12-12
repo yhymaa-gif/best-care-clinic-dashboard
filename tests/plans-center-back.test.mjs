@@ -18,3 +18,16 @@ test('plans center: «العودة للداشبورد» returns to the dashboard
   assert.equal(run('').backTarget(), './?view=admin&lang=ar');
   assert.match(js, /event\.preventDefault\(\);location\.assign\(backTarget\(\)\)/);
 });
+
+test('service worker: extension-less pretty URLs are cached under their own page, never as index.html', async () => {
+  const sw = await read('service-worker.js');
+  const a = sw.indexOf('function shellPageFor('), b = sw.indexOf("self.addEventListener('fetch'");
+  const shellPageFor = new Function(`${sw.slice(a, b)}; return shellPageFor;`)();
+  assert.equal(shellPageFor('/'), './index.html');
+  assert.equal(shellPageFor('/index.html'), './index.html');
+  assert.equal(shellPageFor('/treatment-plans'), './treatment-plans.html');
+  assert.equal(shellPageFor('/treatment-plans.html'), './treatment-plans.html');
+  assert.equal(shellPageFor('/quick-plan'), './quick-plan.html');
+  assert.equal(shellPageFor('/nurse'), './nurse.html');
+  assert.match(sw, /const shellPage=shellPageFor\(url\.pathname\);/);
+});

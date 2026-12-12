@@ -1,4 +1,4 @@
-const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back';
+const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix';
 const APP_SHELL=[
   './',
   './index.html',
@@ -115,12 +115,22 @@ self.addEventListener('message',event=>{
 const SHELL_FRESH_MS=5*60*1000;
 let shellFetchedAt=0;
 const shellFresh=()=>Date.now()-shellFetchedAt<SHELL_FRESH_MS;
+// استجابة وصلت بعد تحويل (redirect) يرفضها المتصفح عند التنقل من الذاكرة، فتُنسخ نظيفة قبل التخزين والعرض
+const cleanResponse=async response=>response&&response.redirected?new Response(await response.blob(),{status:response.status,statusText:response.statusText,headers:response.headers}):response;
 const fromCacheOrNetwork=async(request,cacheKey=request)=>{
-  if(shellFresh()){const cached=await caches.match(cacheKey);if(cached)return cached}
-  const response=await fetch(request);
+  if(shellFresh()){const cached=await caches.match(cacheKey);if(cached)return cleanResponse(cached)}
+  const response=await cleanResponse(await fetch(request));
   if(response.ok){shellFetchedAt=Date.now();const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(cacheKey,copy))}
   return response;
 };
+
+function shellPageFor(pathname){
+  const page=String(pathname||'').split('/').pop()||'';
+  if(!page||page==='index.html'||page==='index')return './index.html';
+  if(/^[a-z0-9-]+\.html$/i.test(page))return `./${page}`;
+  if(/^[a-z0-9-]+$/i.test(page))return `./${page}.html`;
+  return './index.html';
+}
 
 self.addEventListener('fetch',event=>{
   const request=event.request;
@@ -135,12 +145,9 @@ self.addEventListener('fetch',event=>{
   if(request.mode==='navigate'){
     // كل صفحة تُخزَّن وتُخدم بمسارها هي. سابقًا كانت أي صفحة غير مدرجة (nurse.html، waiting-display.html…)
     // تُخزَّن تحت ./index.html فتظهر مكان الشاشة الرئيسية أو تعيد المستخدم لـ«اختر مهمتك».
-    const page=url.pathname.split('/').pop()||'';
-    const shellPage=url.pathname==='/quick-plan'
-      ?'./quick-plan.html'
-      :/^[a-z0-9-]+\.html$/i.test(page)
-        ?`./${page}`
-        :'./index.html';
+    // إصلاح 2026-12-12: Netlify يحوّل ‎/x.html إلى ‎/x (عناوين بلا امتداد)، فكانت ‎/treatment-plans تُخزَّن تحت ./index.html
+    // ثم يفتح «العودة للداشبورد» مركز الخطط بدل اللوحة. كل مسار بلا امتداد يُخزَّن الآن تحت صفحته .html.
+    const shellPage=shellPageFor(url.pathname);
     event.respondWith(
       fromCacheOrNetwork(request,shellPage)
         .catch(()=>caches.match(shellPage).then(response=>response||caches.match('./offline.html')))

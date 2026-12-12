@@ -147,7 +147,7 @@ test('treatment-plan center surfaces nurse submissions without altering legacy p
   assert.match(html,/إضافة خطة سريعة/);
   assert.match(center,/status===\'pending_review\'/);
   assert.match(center,/api\/quick-treatment-plans/);
-  assert.match(worker,/url\.pathname===\'\/quick-plan\'/);
+  assert.match(worker,/if\(\/\^\[a-z0-9-\]\+\$\/i\.test\(page\)\)return `\.\/\$\{page\}\.html`;/);
   assert.match(worker,/url\.pathname\.startsWith\('\/api\/'\)/);
   assert.match(worker,/procedure-catalog-defaults\.js/);
 });

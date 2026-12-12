@@ -85,8 +85,8 @@ test('اتجاه القوالب يتبع اللغة: لا dir="rtl" ثابت إ�
 
 test('عامل الخدمة يخزّن كل صفحة بمسارها: صفحة الممرضة وشاشة العيادة لا تحلّان محل الرئيسية',async()=>{
   const sw=await read('service-worker.js');
-  const start=sw.indexOf("    const page=url.pathname.split('/').pop()||'';"),end=sw.indexOf("    event.respondWith(",start);
-  const pick=new Function('url',`${sw.slice(start,end)};return shellPage`);
+  const start=sw.indexOf('function shellPageFor('),end=sw.indexOf("self.addEventListener('fetch'",start);
+  const pick=new Function('url',`${sw.slice(start,end)};return shellPageFor(url.pathname)`);
   const at=path=>pick(new URL(path,'https://x.test'));
   assert.equal(at('/nurse.html?clinic=clinic-1'),'./nurse.html');
   assert.equal(at('/waiting-display.html'),'./waiting-display.html');
