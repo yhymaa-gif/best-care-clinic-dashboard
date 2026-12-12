@@ -285,7 +285,8 @@ export default async request => {
     if (String(body.originalInput ?? '').length > 6000) return reply({ error: 'Original entry is too long' }, 400);
     const originalInput = clean(body.originalInput, 6000);
     if (!originalInput) return reply({ error: 'Original nurse entry required' }, 400);
-    if (countQuickEntries(originalInput) > MAX_QUICK_PLAN_ITEMS) return reply(tooManyItems(), 400);
+    // QA4: the limit is on validated items; raw lines may also carry the (max 20) optional lines
+    if (countQuickEntries(originalInput) > MAX_QUICK_PLAN_ITEMS + 20) return reply(tooManyItems(), 400);
     const fingerprint = sha(JSON.stringify([
       clinicId, patientMrn, numberingSystem, originalInput, validated.items,
       ...(optional.items.length ? [optional.items] : []),
@@ -309,7 +310,7 @@ export default async request => {
     const claim = await claimPatientDay({ blobStore, clinicId, patientMrn, id, now });
     if (!claim.ok) {
       const reviewUrl = `/quick-plan-review.html?${new URLSearchParams({ clinic: clinicId, id: claim.existingPlanId || '' })}`;
-      return reply({ error: `${bilingual(MESSAGES.duplicateDay)} — ${reviewUrl}`, errorAr: MESSAGES.duplicateDay[1], code: 'DUPLICATE_SAME_DAY', existingPlanId: claim.existingPlanId || '', reviewUrl, costPlan: claim.plan?.costPlan || null }, 409);
+      return reply({ error: `${bilingual(MESSAGES.duplicateDay)} — ${reviewUrl}`, errorAr: MESSAGES.duplicateDay[1], code: 'DUPLICATE_SAME_DAY', existingPlanId: claim.existingPlanId || '', existingStatus: String(claim.plan?.status || ''), reviewUrl, costPlan: claim.plan?.costPlan || null }, 409);
     }
     const plan = {
       id, clinicId, patientMrn, patientId: patientRef.canonical,
