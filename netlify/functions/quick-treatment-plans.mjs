@@ -216,6 +216,53 @@ async function listPlans(clinicId, blobStore = store()) {
   return records.filter(record => record && !record.deletedAt).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+// Light per-MRN index kept in the same store (no new Blobs store): clinics/{c}/by-mrn/{sha(normalizedMrn)} → { ids, complete }.
+// Written on creation (onlyIfNew / onlyIfMatch); a missing or incomplete index (plans created before it existed)
+// falls back to ONE full scan, after which the index is marked complete so later lookups read only this patient's plans.
+const mrnIndexKey = (clinicId, mrn) => `clinics/${clinicId}/by-mrn/${sha(mrn)}`;
+const MAX_INDEXED_PLANS = 200;
+async function addPlanToMrnIndex(blobStore, clinicId, mrn, id) {
+  if (!mrn || !id) return false;
+  const key = mrnIndexKey(clinicId, mrn);
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    if (attempt) await new Promise(resolve => setTimeout(resolve, Math.floor(Math.random() * 15 * attempt)));
+    const snapshot = await blobStore.getWithMetadata(key, { type: 'json', consistency: 'strong' });
+    const current = snapshot?.data;
+    if (!current) {
+      const created = await blobStore.setJSON(key, { mrn, ids: [id], complete: false, updatedAt: Date.now() }, { onlyIfNew: true });
+      if (created?.modified) return true;
+      continue;
+    }
+    if (Array.isArray(current.ids) && current.ids.includes(id)) return true;
+    if (!snapshot.etag) return false;
+    const next = { ...current, ids: [...new Set([...(Array.isArray(current.ids) ? current.ids : []), id])].slice(-MAX_INDEXED_PLANS), updatedAt: Date.now() };
+    const write = await blobStore.setJSON(key, next, { onlyIfMatch: snapshot.etag });
+    if (write?.modified) return true;
+  }
+  // Still contended: mark the index incomplete (unconditional) so the next lookup rescans — an id can never stay hidden.
+  const latest = await blobStore.get(key, { type: 'json', consistency: 'strong' }).catch(() => null);
+  await blobStore.setJSON(key, { mrn, ids: [...new Set([...(Array.isArray(latest?.ids) ? latest.ids : []), id])].slice(-MAX_INDEXED_PLANS), complete: false, updatedAt: Date.now() });
+  return false;
+}
+// Plans of ONE patient (exact, non-zero normalized MRN — red line 6), newest first, deleted plans excluded.
+export async function plansForMrn(clinicId, mrn, blobStore = store()) {
+  if (!mrn) return [];
+  const key = mrnIndexKey(clinicId, mrn);
+  const snapshot = await blobStore.getWithMetadata(key, { type: 'json', consistency: 'strong' }).catch(() => null);
+  const index = snapshot?.data;
+  let ids = Array.isArray(index?.ids) ? index.ids.filter(id => /^[a-f0-9]{64}$/.test(String(id))) : [];
+  if (!index?.complete) {
+    const scanned = (await listPlans(clinicId, blobStore)).filter(plan => normalizePatientFile(plan.patientMrn) === mrn).map(plan => String(plan.id));
+    ids = [...new Set([...ids, ...scanned])].slice(-MAX_INDEXED_PLANS);
+    const value = { mrn, ids, complete: true, updatedAt: Date.now() };
+    // A concurrent creation changes the etag: the write then loses and the next lookup scans again (never drops an id).
+    await (index && snapshot?.etag ? blobStore.setJSON(key, value, { onlyIfMatch: snapshot.etag }) : index ? null : blobStore.setJSON(key, value, { onlyIfNew: true })).catch(() => null);
+  }
+  const records = await Promise.all(ids.map(id => blobStore.get(planKey(clinicId, id), { type: 'json', consistency: 'strong' }).catch(() => null)));
+  return records.filter(plan => plan && !plan.deletedAt && normalizePatientFile(plan.patientMrn) === mrn)
+    .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+}
+
 const canDeletePlan = (user, clinicId) => user?.role === 'admin' && canAccessClinic(user, clinicId);
 const tombstonePlan = (existing, user, now) => ({
   ...existing,
@@ -297,6 +344,11 @@ export default async request => {
       const plan = await blobStore.get(planKey(clinicId, id), { type: 'json', consistency: 'strong' });
       return plan && !plan.deletedAt ? reply({ ok: true, plan }) : reply({ error: 'Plan not found' }, 404);
     }
+    // ?mrn= returns this patient's plans only (exact normalized MRN; empty/zero → none) without reading every plan.
+    if (url.searchParams.has('mrn')) {
+      const mrn = normalizePatientFile(url.searchParams.get('mrn'));
+      return reply({ ok: true, plans: mrn ? await plansForMrn(clinicId, mrn, blobStore) : [] });
+    }
     return reply({ ok: true, plans: await listPlans(clinicId) });
   }
 
@@ -372,6 +424,8 @@ export default async request => {
     Object.assign(plan, generated(plan));
     const write = await blobStore.setJSON(key, plan, { onlyIfNew: true });
     if (write.modified) {
+      // Best effort: a failed index write only means the next ?mrn= lookup falls back to a scan.
+      await addPlanToMrnIndex(blobStore, clinicId, patientMrn, id).catch(() => false);
       try {
         const linked = await linkCostedTreatmentPlan({ blobStore, key, quickPlan: plan, catalog, patientRecord: patientRef.patient, user });
         if (!linked) return reply({ error: bilingual(MESSAGES.deletedKey), errorAr: MESSAGES.deletedKey[1], code: 'IDEMPOTENCY_DELETED' }, 409);
@@ -489,4 +543,4 @@ export default async request => {
   return reply({ ok: true, plan });
 };
 
-export const __test = { MAX_QUICK_PLAN_ITEMS, pruneOrphanOptionalItems, claimPatientDay, patientDayKey, MESSAGES, validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, isVerifiedClinicNurse, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };
+export const __test = { mrnIndexKey, addPlanToMrnIndex, plansForMrn, MAX_QUICK_PLAN_ITEMS, pruneOrphanOptionalItems, claimPatientDay, patientDayKey, MESSAGES, validateItems, clinicianData, generated, cleanOutputOverrides, sourceDataChanged, isVerifiedTreatingDentist, isVerifiedClinicNurse, canDeletePlan, tombstonePlan, deletePlan, listPlans, linkCostedTreatmentPlan };
