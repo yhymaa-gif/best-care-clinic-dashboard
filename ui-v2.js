@@ -444,6 +444,7 @@ if(DoneLogic&&TPL.done){
     const items=todayItems();
     if(!items.length){notice=L('حدد المنجز اليوم أولًا: اضغط السن ثم الإجراء','Mark today’s work first: tap the tooth, then the procedure');view.update();return}
     const unknown=items.filter(item=>!item.code);
+    keepDone();
     busy=true;notice=L('جارٍ تجهيز نافذة التأكيد…','Preparing the confirmation…');view.update();
     const labItems=items.filter(item=>B.requiresLab&&B.requiresLab(item));
     const lab=labItems.length?{work:labUi.work,name:labUi.name==='other'?labUi.custom.trim():labUi.name,material:labUi.material.trim(),shade:labUi.shade.trim(),sentNow:labUi.sentNow}:null;
@@ -455,14 +456,14 @@ if(DoneLogic&&TPL.done){
   }
   function values(){
     const vals=logic.renderVals(),ctx=current;
-    const state=ctx?(ctx.loading?L(' · جارٍ تحميل الخطة والزيارات السابقة…',' · loading plan and previous visits…'):ctx.errors?.length?L(' · تعذّر تحميل جزء من الخطة أو الزيارات السابقة — ما يظهر قد يكون ناقصًا',' · part of the plan or previous visits could not be loaded'):!ctx.plan?L(' · لا خطة محفوظة لهذا المريض — ما تختاره يصبح خطة مرتبطة بأمر الدفع',' · no saved plan — what you pick becomes a payment-linked plan'):''):'';
+    const state=ctx?(ctx.loading?L(' · جارٍ تحميل الخطة والزيارات السابقة…',' · loading plan and previous visits…'):ctx.errors?.length?L(' · تعذّر تحميل جزء من الخطة أو الزيارات السابقة — ما يظهر قد يكون ناقصًا',' · part of the plan or previous visits could not be loaded'):!ctx.plan?L(' · لا خطة محفوظة لهذا المريض — ما تختاره يصبح خطة مرتبطة بأمر الدفع',' · no saved plan — what you pick becomes a payment-linked plan'):ctx.plan.source==='quick'?L(' · الأسنان المميزة من الخطة السريعة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth come from the quick plan: tap the tooth, then the procedure to mark it done'):L(' · الأسنان المميزة لها خطة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth have planned work: tap the tooth, then the procedure to mark it done')):'';
     return {...vals,
       idFields:[{label:L('المريض','Patient'),value:ctx?`${ctx.name}${ctx.file?` · ${L('ملف','File')} ${ctx.file}`:''}`:''},{label:L('الطبيب','Dentist'),value:ctx?.doctor||'—'},{label:L('ترقيم الأسنان','Tooth numbering'),value:'FDI (11–48)'}],
       selText:notice?'⚠ '+notice:vals.selText,
       tHint:vals.tHint+state,
       modePlan:()=>{if(current){const id=current.patientId;close();B.openQuickPlan(id)}},modeDone:()=>{},
       toggleLang:()=>doc.getElementById('langBtn')?.click(),
-      tText:L('النافذة الكاملة بدون مخطط','Full window without the chart'),openText:()=>{if(current){const id=current.patientId;close();B.openPayment(id)}},
+      tText:L('النافذة الكاملة بدون مخطط','Full window without the chart'),openText:()=>{if(!current)return;keepDone();if(todayItems().length){send();return}const id=current.patientId;close();B.openPayment(id)},
       send,sendLabel:busy?L('جارٍ التجهيز…','Preparing…'):vals.sendLabel};
   }
   const view=ENGINE.mount(bodyNode,TPL.done,values);
@@ -499,6 +500,9 @@ if(DoneLogic&&TPL.done){
   logic.onChange=()=>{notice='';view.update();renderLab()};
   new MutationObserver(()=>{logic.state.lang=en()?'en':'ar';closeBtn.setAttribute('aria-label',L('إغلاق','Close'));view.update();renderLab()}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   closeBtn.setAttribute('aria-label',L('إغلاق','Close'));
+  /* حفظ ما حُدد في رسم الأسنان عند الانتقال للنافذة الكاملة، ليعود كما هو عند الرجوع للمخطط لنفس المريض */
+  let kept=null;
+  function keepDone(){if(current&&!current.loading)kept={patientId:current.patientId,lines:logic.state.lines,st:{...(logic.state.st||{})},fr:{...(logic.state.fr||{})},at:Date.now()}}
   window.BestCareDone=async patientId=>{
     current={patientId:String(patientId),loading:true,name:'',file:'',doctor:'',plan:null,history:[],errors:[]};notice='';
     logic.state={lang:en()?'en':'ar',mode:'done',lines:[],sel:[],st:{},sent:false};
@@ -511,6 +515,7 @@ if(DoneLogic&&TPL.done){
     current={...ctx,loading:false};
     const built=linesFrom(ctx);
     logic.state={...logic.state,lines:built.lines,st:built.st};
+    if(kept&&kept.patientId===String(patientId)&&Date.now()-kept.at<60*60*1000&&kept.lines?.length)logic.state={...logic.state,lines:kept.lines,st:{...built.st,...kept.st},fr:kept.fr};
     view.update();
   };
 }

@@ -175,3 +175,7 @@ body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:has(#fNationalI
 .done-chart-btn{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:10px 0 14px;padding:10px 14px;border-radius:16px;border:2px solid #176344;background:linear-gradient(135deg,#e8f6ee,#f6fbf8);color:#173d30;text-align:start;font-family:inherit;cursor:pointer}
 .done-chart-btn>span:first-child{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:12px;background:#176344;color:#fff;font-size:22px}
 .done-chart-btn strong{display:block;font-size:16px}.done-chart-btn small{display:block;font-size:12px;color:#55695f;margin-top:2px}
+#v2Done .v2-done-modes{display:none!important}
+/* نافذة «ما المنجز اليوم؟» على الجوال: تظهر كاملة أسفل الشاشة بدل خروجها عن الحافة */
+@media (max-width:600px){.v2-root div:has(> .askp){position:fixed!important;left:8px!important;right:8px;bottom:12px!important;top:auto!important;transform:none!important;z-index:2147483000!important}.v2-root .askp{white-space:normal!important}.v2-root .askp>div:last-child{flex-wrap:wrap}}
+body.v2-done-open .floating-lab-btn{display:none!important}

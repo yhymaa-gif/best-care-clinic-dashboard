@@ -294,3 +294,24 @@ test('اكتمال العلاج: زر يفتح رسم الأسنان بخطة ا
   assert.match(dash,/function finishPatient\(id\)\{\n  const p=patientById\(id\);if\(!p\)return;\n  pendingCompletionId=String\(id\);\n  ensureDoneChartButton\(\);/);
   assert.match(dash,/closeModal\('paymentModal'\);window\.BestCareDone\(id\)/);
 });
+
+test('مكتمل: «النافذة الكاملة» لا تُضيّع ما حُدد في رسم الأسنان، ويعود كما هو عند الرجوع للمخطط',async()=>{
+  const ui=await read('ui-v2.js');
+  assert.match(ui,/openText:\(\)=>\{if\(!current\)return;keepDone\(\);if\(todayItems\(\)\.length\)\{send\(\);return\}/);
+  assert.match(ui,/if\(kept&&kept\.patientId===String\(patientId\)&&Date\.now\(\)-kept\.at<60\*60\*1000/);
+});
+
+test('مكتمل: لا تظهر تبويبات «الممرضة/الطبيب» في شاشة المنجز وأمر الدفع',async()=>{
+  const [src,css]=await Promise.all([read('ui-v2-templates.js'),read('ui-v2.css')]);
+  const T=JSON.parse(src.slice(src.indexOf('(')+1,src.lastIndexOf(')')));
+  assert.match(T.done,/<div class="v2-done-modes"/);assert.doesNotMatch(T.quickplan,/v2-done-modes/);
+  assert.match(css,/#v2Done \.v2-done-modes\{display:none!important\}/);
+});
+
+test('مكتمل: عند غياب الخطة المسعّرة تُعرض آخر خطة سريعة للمريض (برقم الملف) لتظهر الأسنان المخططة تلقائيًا',async()=>{
+  const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
+  assert.match(dash,/if\(!result\.plan&&result\.file\)\{/);
+  assert.match(dash,/same\(item\.patientMrn\)&&same\(item\.patientMrn\)===same\(result\.file\)/);
+  assert.match(dash,/result\.plan=\{status:String\(plan\.status\|\|''\),planNo:'',source:'quick'/);
+  assert.match(ui,/ctx\.plan\.source==='quick'\?L\(/);
+});

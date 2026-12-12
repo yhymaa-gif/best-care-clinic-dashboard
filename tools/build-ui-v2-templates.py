@@ -175,6 +175,8 @@ h=must(h,'width: 820px; height: 1820px; box-sizing: border-box; padding: 20px;',
 h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
 # خانة طلب المعمل السريع (تظهر عند اختيار تاج أو أي إجراء معملي) قبل زر الإرسال
 h=must(h,'<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">','<div id="v2DoneLab" data-keep="1"></div>\n<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">')
+# شاشة «مكتمل» خاصة بالمنجز وأمر الدفع: لا داعي لتبويبَي «الممرضة/الطبيب» فيها (المنجز الجديد يُضاف للخطة السريعة تلقائيًا)
+h=must(h,'<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1.5px solid #173d30;','<div class="v2-done-modes" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1.5px solid #173d30;')
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)

@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261212-ui-v2l';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2o';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5219,6 +5219,24 @@ window.BestCareBridge=Object.freeze({
       result.history=(Array.isArray(data.appointments)?data.appointments:[]).filter(item=>String(item.id)!==String(patient.id)||item.date!==selectedDate).flatMap(item=>(Array.isArray(item.paymentItems)?item.paymentItems:[]).map(entry=>({date:String(item.date||''),code:String(entry.code||''),teeth:Array.isArray(entry.teeth)?entry.teeth.map(String):[]})));
     })().catch(()=>result.errors.push('history')));
     await Promise.all(tasks);
+    // لا توجد خطة مسعّرة مرتبطة؟ نعرض آخر خطة سريعة للمريض (برقم الملف فقط) لتظهر أسنانها المخططة تلقائيًا على الرسم
+    if(!result.plan&&result.file){
+      try{
+        const response=await request(`/api/quick-treatment-plans?${new URLSearchParams({clinic:ACTIVE_CLINIC_ID}).toString()}`,{},20000),data=await response.json().catch(()=>({}));
+        const same=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,'');
+        const plan=response.ok?(Array.isArray(data.plans)?data.plans:[]).filter(item=>!item.deletedAt&&item.status!=='rejected'&&same(item.patientMrn)&&same(item.patientMrn)===same(result.file)).sort((a,b)=>Number(b.updatedAt||b.createdAt||0)-Number(a.updatedAt||a.createdAt||0))[0]:null;
+        if(plan){
+          const grouped=new Map();
+          (plan.items||[]).forEach(item=>{
+            const code=String(item.procedureCode||item.procedureId||''),kind=String(item.category||'initial'),key=`${code}|${kind}`;if(!code)return;
+            if(!grouped.has(key))grouped.set(key,{code,service:String(item.officialName||item.officialNameEn||''),teeth:[],kind});
+            const tooth=String(item.toothNumber||'').trim();if(/^\d{2}$/.test(tooth)&&!grouped.get(key).teeth.includes(tooth))grouped.get(key).teeth.push(tooth);
+          });
+          result.plan={status:String(plan.status||''),planNo:'',source:'quick',items:[...grouped.values()]};
+          result.errors=result.errors.filter(error=>error!=='plan');
+        }
+      }catch{ /* تبقى الشاشة بلا خطة كما كانت */ }
+    }
     return result;
   },
   /* يملأ نافذة «مكتمل» الحالية بما اختاره الطبيب ويتركها مفتوحة للمراجعة والتأكيد: الحفظ والخطة والملحق والمعمل وتعليمات العصب كلها بالمسار القائم */
