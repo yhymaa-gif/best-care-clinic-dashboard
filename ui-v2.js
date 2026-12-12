@@ -257,6 +257,12 @@ function deskValues(){
 view=ENGINE.mount(root,DESK?TPL.reception:TPL.main,DESK?deskValues:mainValues);
 /* يوم العرض في الاستقبال: السابق/التالي/اليوم واختيار تاريخ، عبر setDate القائم */
 if(DESK){
+  /* زر واضح لإضافة مريض جديد بسرعة من الاستقبال (الاسم والوقت فقط إلزاميان) */
+  const quick=doc.createElement('button');quick.type='button';quick.id='v2QuickAddBtn';quick.className='v2-quickadd-btn';
+  const quickLabel=()=>{quick.innerHTML=`<span aria-hidden="true">＋</span><span>${T('مريض جديد','New patient')}</span><small>${T('الاسم والوقت فقط','Name and time only')}</small>`};
+  quickLabel();new MutationObserver(quickLabel).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  quick.addEventListener('click',()=>B.quickAddPatient&&B.quickAddPatient());
+  root.insertAdjacentElement('beforebegin',quick);
   const slot=doc.getElementById('v2DeskDay');
   if(slot){
     const pad=v=>String(v).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;

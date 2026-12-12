@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261212-ui-v2h';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261212-ui-v2i';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5130,6 +5130,7 @@ window.BestCareBridge=Object.freeze({
   openQuickPlan(id){openQuickPlanForPatient(id)},
   openPrescription(id){openPrescription(id)},
   openLab(id){openLabCaseEditor(id)},
+  quickAddPatient(){openQuickAddPatient()},
   openAftercare(id){openRootCanalAftercare(id)},
   // يعمل من الإدارة والطبيب معًا؛ الدالة نفسها تنبّه إن لم يكتمل علاج المريض أو كان الطلب مسجلًا
   requestUrgent(id,button){return requestEarliestAppointment(id,button)},
@@ -5499,13 +5500,29 @@ async function autofillPatientFromRecord(){
 function updatePatientFormReadiness(){
   const button=$('savePatientBtn');if(!button)return;
   if(editingId){button.classList.remove('patient-form-ready');button.textContent=tr('saveChanges');return}
+  if(quickAddMode){const ok=cleanDirectoryName($('fName').value).length>=2&&Boolean($('fStart').value);button.classList.toggle('patient-form-ready',ok);button.textContent=lang==='en'?'＋ Add to today’s list':'＋ إضافة إلى قائمة اليوم';return}
   const name=cleanDirectoryName($('fName').value),file=normalizeDirectoryFile($('fFile').value),phone=normalizeDirectoryPhone($('fPhone').value);
   const national=normalizeDirectoryNationalId($('fNationalId').value);
   const ready=name.split(/\s+/).filter(Boolean).length>=2&&Boolean(file||national)&&Boolean(/^05\d{8}$/.test(phone)||(!phone&&national));
   button.classList.toggle('patient-form-ready',ready);
   button.textContent=ready?(lang==='en'?'📅 Add to appointment list':'📅 إضافة إلى قائمة المواعيد'):tr('saveAdd');
 }
+// إضافة سريعة من الاستقبال: الاسم ووقت الموعد فقط إلزاميان، وباقي البيانات (الملف، الجوال، الهوية) اختيارية تُكمل لاحقًا
+let quickAddMode=false;
+function closeQuickAdd(){if(quickAddMode&&$('cancelEditBtn'))$('cancelEditBtn').textContent=tr('cancelEdit');quickAddMode=false;document.body.classList.remove('v2-quickadd-open');const note=$('quickAddNote');if(note)note.hidden=true}
+function openQuickAddPatient(){
+  if(VIEW_MODE!=='admin')return;
+  resetPatientForm(false);quickAddMode=true;
+  const card=$('patientFormCard');card.open=true;document.body.classList.add('v2-quickadd-open');
+  $('patientFormTitle').textContent=lang==='en'?'Quick add patient':'إضافة مريض سريعة';
+  let note=$('quickAddNote');
+  if(!note){note=document.createElement('p');note.id='quickAddNote';note.className='quick-add-note';$('patientFormTitle').insertAdjacentElement('afterend',note)}
+  note.textContent=lang==='en'?'Only the name and appointment time are required. File, mobile and ID are optional and can be completed later.':'الاسم ووقت الموعد فقط إلزاميان. الملف والجوال والهوية اختيارية ويمكن إكمالها لاحقًا.';note.hidden=false;
+  const close=$('cancelEditBtn');close.hidden=false;close.textContent=lang==='en'?'Close':'إغلاق';
+  setTimeout(()=>$('fName').focus(),60);
+}
 function resetPatientForm(focusName=false){
+  if(!focusName||quickAddMode)closeQuickAdd();
   editingId=null;
   patientAutofillGeneration+=1;setPatientFormNote('');
   const suggested=suggestedTimes();
@@ -5711,13 +5728,14 @@ function queuePatientDirectoryCorrection(existing,item){
   return true;
 }
 async function savePatient(){
+  if(quickAddMode&&$('fStart').value&&!$('fEnd').value){const [h,m]=$('fStart').value.split(':').map(Number),t=Math.min(23*60+59,h*60+m+30);$('fEnd').value=`${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`}
   const rawName=$('fName').value.trim();
   const normalizedName=tidyPatientName(rawName);
   const fileNumber=toLatinDigits($('fFile').value).replace(/\D/g,'').slice(0,40);
   const phoneDigits=normalizeSearchPhone($('fPhone').value);
   const nationalDigits=toLatinDigits($('fNationalId').value).replace(/\D/g,'');
   if(nationalDigits&&!/^\d{10}$/.test(nationalDigits)){toast(lang==='en'?'Invalid national ID':'رقم الهوية غير صحيح',lang==='en'?'Enter all 10 digits.':'أدخل 10 أرقام كاملة.');$('fNationalId').focus();return}
-  const requireComplete=VIEW_MODE==='admin'&&!editingId;
+  const requireComplete=VIEW_MODE==='admin'&&!editingId&&!quickAddMode;
   const start=$('fStart').value,end=$('fEnd').value;
   if(!normalizedName||(requireComplete&&normalizedName.split(' ').filter(Boolean).length<2)){toast(lang==='en'?'Full name required':'الاسم الكامل مطلوب',lang==='en'?'Enter at least the patient’s two-part full name.':'اكتب اسم المريض كاملًا من كلمتين على الأقل.');$('fName').focus();return}
   if(requireComplete&&(!fileNumber||isZeroFileNumber(fileNumber))&&!nationalDigits){toast(lang==='en'?'File number or national ID required':'الملف أو الهوية مطلوب',lang==='en'?'Enter a file number or national ID. Mobile numbers are never used to merge patients.':'أدخل رقم ملف أو هوية لتمييز المريض، ولا يُستخدم الجوال للدمج.');$('fNationalId').focus();return}
@@ -6858,7 +6876,7 @@ $('addBtn').addEventListener('click',()=>openPatient());
 $('patientFormDirectorySearchBtn')?.addEventListener('click',openPatientIdentitySearch);
 $('patientIdentitySearchBtn').addEventListener('click',openPatientIdentitySearch);
 $('savePatientBtn').addEventListener('click',savePatient);
-$('resetPatientBtn').addEventListener('click',()=>resetPatientForm(true));
+$('resetPatientBtn').addEventListener('click',()=>{if(quickAddMode){openQuickAddPatient();return}resetPatientForm(true)});
 $('cancelEditBtn').addEventListener('click',()=>resetPatientForm(false));
 $('patientFormCard').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName!=='SELECT'){event.preventDefault();savePatient()}});
 [$('fName'),$('fFile'),$('fPhone'),$('fNationalId')].forEach(input=>input?.addEventListener('input',updatePatientFormReadiness));

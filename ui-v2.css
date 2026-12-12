@@ -148,3 +148,17 @@ body.ui-v2 #v2DoneLab .v2-chip.on{background:#176344;border-color:#176344;color:
 body.ui-v2 #v2DoneLab input{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #d5dfda;font:600 14px inherit;font-family:inherit;min-width:0;flex:1 1 140px}
 body.ui-v2 #v2DoneLab .v2-donelab-note{font-size:12px;color:#7a6a4a}
 @media (max-width:480px){body.ui-v2 #v2DoneLab .v2-donelab-row{grid-template-columns:minmax(0,1fr)}body.ui-v2 #v2DoneLab .v2-donelab-row>span{padding-top:0}}
+/* زر «مريض جديد» في الاستقبال + نافذة الإضافة السريعة */
+body.ui-v2 .v2-quickadd-btn{display:none}
+body.ui-v2.desk-reception .v2-quickadd-btn{display:inline-flex;align-items:center;gap:10px;min-height:56px;margin:0 0 12px;padding:0 22px;border:0;border-radius:16px;background:linear-gradient(135deg,#176344,#1f9d63);color:#fff;font:800 18px inherit;font-family:inherit;box-shadow:0 10px 24px rgba(23,99,68,.28);cursor:pointer}
+body.ui-v2.desk-reception .v2-quickadd-btn>span:first-child{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);font-size:24px;line-height:1}
+body.ui-v2.desk-reception .v2-quickadd-btn small{font-size:12px;font-weight:600;opacity:.85}
+body.ui-v2.v2-quickadd-open #patientFormCard{position:fixed!important;z-index:9000;inset:auto 50% 50% auto;transform:translate(50%,50%);width:min(560px,calc(100vw - 20px));max-height:calc(100vh - 30px);overflow:auto;display:block!important;margin:0!important;box-shadow:0 30px 80px rgba(0,0,0,.35)!important;border-radius:20px!important;background:#fff!important}
+body.ui-v2.v2-quickadd-open::before{content:'';position:fixed;inset:0;z-index:8999;background:rgba(10,25,18,.45)}
+body.ui-v2.v2-quickadd-open #patientFormCard>summary{display:none}
+body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid{grid-template-columns:1fr 1fr!important}
+body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:first-child{grid-column:1/-1}
+body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-head-actions{display:none}
+body.ui-v2 .quick-add-note{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:#e8f6ee;color:#176344;font-size:13px;font-weight:700}
+@media(max-width:480px){body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid{grid-template-columns:1fr!important}body.ui-v2.desk-reception .v2-quickadd-btn{width:100%;justify-content:center}}
+body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:has(#fNationalId),body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:has(#fPhoneRelationship),body.ui-v2.v2-quickadd-open #appointmentDateField,body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-grid>div:has(#fStatus),body.ui-v2.v2-quickadd-open #patientFormCard .quick-add-head>div>p{display:none!important}

@@ -252,3 +252,11 @@ test('مراجعة الخطة السريعة: أقسام قابلة للطي، �
   assert.match(img,/navigator\.canShare\?\.\(\{ files: \[file\] \}\)/);assert.doesNotMatch(img,/fetch\(|price|phone|mrn/i);
   assert.match(sw,/'\.\/quick-plan-share-image\.js'/);
 });
+
+test('الاستقبال: زر «مريض جديد» للإضافة السريعة — الاسم والوقت فقط إلزاميان',async()=>{
+  const [dash,ui,css]=await Promise.all([read('dashboard.js'),read('ui-v2.js'),read('ui-v2.css')]);
+  assert.match(ui,/quick\.id='v2QuickAddBtn'/);assert.match(ui,/B\.quickAddPatient&&B\.quickAddPatient\(\)/);
+  assert.match(dash,/const requireComplete=VIEW_MODE==='admin'&&!editingId&&!quickAddMode;/);
+  assert.match(dash,/quickAddPatient\(\)\{openQuickAddPatient\(\)\}/);
+  assert.match(css,/body\.ui-v2\.desk-reception \.v2-quickadd-btn\{display:inline-flex/);
+});
