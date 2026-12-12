@@ -229,3 +229,17 @@ body.qp-v2 #qpV2 .askp>div,body.qp-v2 #qpV2 .askp>span{flex-wrap:wrap}
 @media(max-width:600px){body.qp-v2 #qpV2 div[style*="position: absolute"]:has(> .askp){position:fixed!important;left:12px!important;right:12px;bottom:12px!important;top:auto!important;transform:none!important;z-index:1000!important;max-width:calc(100vw - 24px)}}
 /* بطاقات الجراحة والأطقم والقوالب: عمودان تحت 480px بدل أربعة حتى لا يُقص النص */
 @media(max-width:480px){body.qp-v2 #qpV2 div[style*="grid-template-columns: repeat(4, minmax(0, 1fr))"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}body.qp-v2 #qpV2 div[style*="grid-template-columns: repeat(4, minmax(0, 1fr))"] button{white-space:normal;overflow-wrap:anywhere}}
+/* QA3 (2026-12-12): قائمة «كل الإجراءات» تحت زرها لا فوقه (تُغلق بـEsc والنقر خارجها من ui-v2-quickplan.js) */
+body.qp-v2 #qpV2 .qp-menu{top:calc(100% + 6px)!important;bottom:auto!important}
+@media(max-width:600px){
+body.qp-v2 #qpV2 .qp-menu{inset-inline:0!important;width:auto!important;max-height:min(60vh,360px)!important}
+/* صف البند بعمود واحد: اسم الإجراء ثم شرائح الأسنان والوسوم وأزرار الحذف داخل حدود البطاقة */
+body.qp-v2 #qpV2 .qp-line-row{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;padding:8px 10px!important}
+body.qp-v2 #qpV2 .qp-line-row>*{min-width:0;max-width:100%}
+body.qp-v2 #qpV2 .qp-line-row button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}
+/* رسمة الأسنان: كل فك في صفين (ربع في كل صف، 8 أسنان) بنفس الترتيب السريري، وفاصل منقّط بين الربعين؛ أهداف لمس ≈44px على 375 */
+body.qp-v2 #qpV2 .qp-jaws{margin-inline:-8px;padding-inline:3px!important}
+body.qp-v2 #qpV2 .qp-jaw{grid-template-columns:repeat(8,minmax(0,1fr))!important;column-gap:0!important;row-gap:14px!important}
+body.qp-v2 #qpV2 .qp-jaw>button{position:relative}
+body.qp-v2 #qpV2 .qp-jaw>button:nth-child(n+9)::before{content:"";position:absolute;top:-9px;left:3px;right:3px;border-top:2px dashed #9fb3a9;pointer-events:none}
+}

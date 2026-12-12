@@ -21,7 +21,7 @@ const SCOPE_TEXT={UPPER:'علوي / Upper',LOWER:'سفلي / Lower',FULL:'الف
 const logic=new Logic();
 logic.state={lang:doc.documentElement.lang==='en'?'en':'ar',mode:'plan',lines:[],sel:[]};
 const en=()=>logic.state.lang==='en',L=(ar,e)=>en()?e:ar,tr=name=>en()?EN[name]||name:name;
-let notice='',info='',busy=false,submitSeen=false,textOpen=false,lastMirror=null,lastShownError='',planState=bridge?bridge.state():{};
+let notice='',info='',infoSticky=false,busy=false,submitSeen=false,textOpen=false,lastMirror=null,lastShownError='',planState=bridge?bridge.state():{};
 function planLines(){return (logic.state.lines||[]).filter(line=>!line.opt)}
 function optionalLines(){return (logic.state.lines||[]).filter(line=>line.opt)}
 function lineScopes(line){
@@ -59,11 +59,14 @@ function lookup(value){
 }
 function show(){view.update()}
 function send(){
-  notice='';info='';
+  notice='';if(!infoSticky)info='';
   if(busy)return;
   if(logic.state.mode==='done'){notice=L('إثبات المنجز وأمر الدفع يُسجَّلان من زر «مكتمل» في الشاشة الرئيسية؛ هذا التبويب غير مربوط بالحفظ بعد.','Completed work and the payment order are recorded from “Complete” on the main screen; this tab is not connected to saving yet.');show();return}
   const lines=planLines();
   if(!lines.length){notice=L('أضف بندًا واحدًا على الأقل قبل الإرسال','Add at least one item first');show();return}
+  /* QA3: حد بنود الخطة في الخادم (60) يُتحقق منه قبل الإرسال برسالة واضحة بدل رفض 400 عام */
+  const max=Number(bridge&&bridge.maxItems)||60,count=chartRows().length;
+  if(count>max){notice=()=>L(`الخطة فيها ${count} بندًا والحد الأقصى ${max} — قسّمها إلى خطتين أو احذف بعض البنود قبل الإرسال`,`The plan has ${count} items; the maximum is ${max} — split it into two plans or remove some items before sending`);show();return}
   if(!$('patientMrn').value.trim()||!planState.patientFound){notice=L('اكتب رقم الملف وتحقق من المريض أولًا','Enter the file number and verify the patient first');show();return}
   const ids=catalogIds();
   if(!ids.size){notice=L('قائمة إجراءات العيادة لم تُحمَّل بعد — انتظر لحظة ثم أعد المحاولة','The clinic procedure list has not loaded yet — wait a moment and retry');show();return}
@@ -71,7 +74,7 @@ function send(){
   const missing=[...new Set(lines.filter(line=>!CODES[line.proc]||!ids.has(CODES[line.proc])).map(line=>tr(line.proc)))];
   if(missing.length){notice=L(`غير موجود أو موقوف في قائمة إجراءات العيادة: ${missing.join('، ')} — احذفه من الخطة أو اطلب من الإدارة تفعيله`,`Not in (or inactive in) the clinic procedure list: ${missing.join(', ')} — remove it from the plan or ask administration to enable it`);show();return}
   const skipped=[...new Set(optionalLines().filter(line=>!CODES[line.proc]||!ids.has(CODES[line.proc])).map(line=>tr(line.proc)))];
-  if(skipped.length)info=L(`سيُرسل دون البند المحتمل: ${skipped.join('، ')} (غير مفعّل في قائمة العيادة)`,`Sending without the possible item: ${skipped.join(', ')} (inactive in the clinic list)`);
+  if(skipped.length){infoSticky=false;info=L(`سيُرسل دون البند المحتمل: ${skipped.join('، ')} (غير مفعّل في قائمة العيادة)`,`Sending without the possible item: ${skipped.join(', ')} (inactive in the clinic list)`)}
   ensureNumbering();syncEntry(true);
   busy=true;submitSeen=false;show();
   setTimeout(()=>{
@@ -80,7 +83,8 @@ function send(){
     setTimeout(()=>{if(busy&&!submitSeen&&!(bridge&&bridge.state().submitting)){busy=false;show()}},1500);
   },0);
 }
-function currentError(){return notice||(planState.error||'')}
+const textOf=value=>typeof value==='function'?value():value||'';
+function currentError(){return textOf(notice)||(planState.error||'')}
 function values(){
   const vals=logic.renderVals(),state=$('patientLookupState'),stateText=(state.textContent||'').trim();
   const optional=optionalLines().length,dm=logic.state.mode==='done';
@@ -105,17 +109,21 @@ function placeSlots(){
   if(sendSlot&&slots.alert.parentElement!==sendSlot)sendSlot.append(slots.alert,slots.note,slots.mirror);
   if(pendingSlot&&slots.pending.parentElement!==pendingSlot)pendingSlot.append(slots.pending);
 }
+let menuWasOpen=false;
 function postRender(){
   placeSlots();
+  const menuOpen=Boolean(logic.state.menuOpen);
+  if(menuOpen&&!menuWasOpen)requestAnimationFrame(()=>root.querySelector('#qpAllMenu')?.scrollIntoView({block:'nearest'}));
+  menuWasOpen=menuOpen;
   const sendButton=root.querySelector('#qpSend');
   if(sendButton){sendButton.disabled=busy;sendButton.setAttribute('aria-busy',busy?'true':'false')}
   root.classList.toggle('qp-busy',busy);
   root.querySelectorAll('[data-qp="mrn"],[data-qp="clinic"]').forEach(node=>{node.disabled=busy});
-  const error=logic.state.mode==='done'?notice:currentError();
+  const error=logic.state.mode==='done'?textOf(notice):currentError(),infoText=textOf(info);
   slots.alert.hidden=!error;slots.alert.textContent=error?`⚠ ${error}`:'';
   if(error&&error!==lastShownError)requestAnimationFrame(()=>slots.alert.scrollIntoView({block:'center',behavior:'smooth'}));
   lastShownError=error;
-  slots.note.hidden=!info;slots.note.textContent=info?`ℹ ${info}`:'';
+  slots.note.hidden=!infoText;slots.note.textContent=infoText?`ℹ ${infoText}`:'';
   slots.mirror.hidden=!textOpen||logic.state.mode==='done';
   slots.mirror.setAttribute('aria-label',L('نص الخطة (للقراءة فقط)','Plan text (read-only)'));
   slots.mirrorTitle.textContent=L('نص الخطة كما سيُرسل — للقراءة فقط؛ التعديل من المخطط','Plan text exactly as it will be sent — read-only; edit on the chart');
@@ -128,40 +136,76 @@ const engineView=ENGINE.mount(root,TPL.quickplan,values);
 const view={update(){engineView.update();postRender()}};
 /* أثناء الإرسال يُقفل المخطط حتى لا تضيع تعديلات بصمت أثناء الطلب */
 doc.addEventListener('click',event=>{if(!busy||!root.contains(event.target)||event.target.closest('#qpSendSlot a'))return;event.preventDefault();event.stopPropagation()},true);
-/* مسودة الجلسة: البنود ومفتاح منع التكرار فقط (بلا أسماء)، مفتاحها العيادة|رقم الملف؛ تُستعاد لنفس الملف بعد إعادة التحميل وتُمسح بعد الإرسال الناجح */
-const DRAFT_PREFIX='bestcare_qp_draft:';
+/* مسودة الجلسة: البنود ومفتاح منع التكرار فقط (بلا أسماء)، مفتاحها العيادة|رقم الملف؛ تُستعاد لنفس الملف بعد إعادة التحميل وتُمسح بعد الإرسال الناجح.
+   QA3: البنود على المخطط «ملك» ملف واحد (draftKey). تغيير رقم الملف لا ينقلها أبدًا لمريض آخر: تُحفظ مسودة باسم الملف السابق، ويُفرَّغ المخطط،
+   ثم تُستعاد مسودة الملف الجديد إن وُجدت. ولكل ملف مفتاح منع تكرار خاص به، ولا يُستعاد مفتاح استُخدم في إرسال ناجح. */
+const DRAFT_PREFIX='bestcare_qp_draft:',USED_KEYS='bestcare_qp_used_keys';
 let draftKey='';
 const draftStore=()=>{try{return window.sessionStorage}catch{return null}};
 const cleanLine=line=>Object.fromEntries(Object.entries({id:line.id,proc:line.proc,teeth:line.teeth,ph:line.ph,ref:line.ref,link:line.link,opt:line.opt,jaw:line.jaw,tag:line.tag,tagEn:line.tagEn}).filter(([,value])=>value!==undefined));
 const validLine=line=>line&&typeof line==='object'&&Object.prototype.hasOwnProperty.call(CODES,line.proc)&&Number.isFinite(Number(line.id))&&Array.isArray(line.teeth)&&line.teeth.every(tooth=>Number.isInteger(tooth)&&tooth>=11&&tooth<=48)&&[1,2,3,4].includes(line.ph);
+function usedKeys(){const storage=draftStore();try{const list=JSON.parse(storage?.getItem(USED_KEYS)||'[]');return Array.isArray(list)?list.map(String):[]}catch{return[]}}
+function markKeyUsed(key){const storage=draftStore();if(!storage||!key)return;try{storage.setItem(USED_KEYS,JSON.stringify([...usedKeys().filter(item=>item!==key),String(key)].slice(-50)))}catch{}}
+function freshKey(){if(bridge&&typeof bridge.newIdempotencyKey==='function')bridge.newIdempotencyKey()}
 function saveDraft(){
   const storage=draftStore();if(!storage||!draftKey||logic.state.mode==='done'||planState.sent)return;
   const lines=logic.state.lines||[];
   try{if(!lines.length)storage.removeItem(DRAFT_PREFIX+draftKey);else storage.setItem(DRAFT_PREFIX+draftKey,JSON.stringify({items:lines.map(cleanLine),idempotencyKey:bridge?bridge.getIdempotencyKey():''}))}catch{ /* التخزين ممتلئ أو ممنوع: تبقى الخطة على الشاشة */ }
 }
-function restoreDraft(key){
-  const storage=draftStore();if(!storage)return;
+function readDraft(key){
+  const storage=draftStore();if(!storage||!key)return null;
   let draft=null;try{draft=JSON.parse(storage.getItem(DRAFT_PREFIX+key)||'null')}catch{draft=null}
   const items=Array.isArray(draft?.items)?draft.items.filter(validLine):[];
-  if(!items.length)return;
-  if(bridge&&draft.idempotencyKey)bridge.setIdempotencyKey(draft.idempotencyKey);
-  info=L('استُعيدت مسودة غير مرسلة لهذا الملف','Restored an unsent draft for this file');
-  logic.setState({lines:items,sel:[],more:[],ask:[]});
+  return items.length?{items,idempotencyKey:String(draft.idempotencyKey||'')}:null;
 }
 function clearDraft(key){const storage=draftStore();if(storage&&key)try{storage.removeItem(DRAFT_PREFIX+key)}catch{}}
+/* استعادة مسودة الملف وحده (مع مفتاحه إن لم يُستخدم في إرسال ناجح)، وإلا مفتاح جديد لهذا الملف */
+let movedPlan=false,switching=false;
+function restoreDraft(key){
+  const draft=readDraft(key);
+  if(draft&&draft.idempotencyKey&&!usedKeys().includes(draft.idempotencyKey)&&bridge)bridge.setIdempotencyKey(draft.idempotencyKey);else freshKey();
+  info=movedPlan?(draft?()=>L('حُفظت خطة الملف السابق مسودةً باسمه، واستُعيدت مسودة غير مرسلة لهذا الملف','The previous file’s plan was saved as its own draft, and an unsent draft for this file was restored'):()=>L('حُفظت خطة الملف السابق مسودةً باسمه — المخطط الآن فارغ لهذا الملف','The previous file’s plan was saved as its own draft — the chart is now empty for this file')):draft?()=>L('استُعيدت مسودة غير مرسلة لهذا الملف','Restored an unsent draft for this file'):'';
+  infoSticky=Boolean(info);
+  if(draft)logic.setState({lines:draft.items,sel:[],more:[],ask:[],menuOpen:false});
+}
+/* المخطط ينتقل لملف آخر: لا تُنقل البنود أبدًا؛ تُحفظ مسودة باسم الملف السابق ويُفرَّغ المخطط، ثم تُستعاد مسودة الملف الجديد إن وُجدت */
+function switchOwner(nextKey){
+  const previousKey=draftKey,hadLines=(logic.state.lines||[]).length>0;
+  /* بنود رُسمت قبل التحقق من أي ملف: تُنسب لأول ملف يُتحقق منه (لا نقل من مريض لآخر)، بمفتاح جديد */
+  if(hadLines&&!previousKey){
+    const replaced=readDraft(nextKey);
+    draftKey=nextKey;freshKey();saveDraft();
+    if(replaced){infoSticky=true;info=()=>L('حلّت الخطة المعروضة محل مسودة سابقة غير مرسلة لهذا الملف','The plan on screen replaced an earlier unsent draft for this file')}
+    return;
+  }
+  if(hadLines&&previousKey===nextKey)return;
+  movedPlan=hadLines;
+  /* المالك فارغ أثناء التفريغ حتى لا يمسح تفريغ المخطط مسودة أي ملف */
+  if(hadLines){saveDraft();draftKey='';switching=true;try{logic.setState({lines:[],sel:[],more:[],ask:[],menuOpen:false})}finally{switching=false}}
+  draftKey=nextKey;
+  if(!(logic.state.lines||[]).length)restoreDraft(draftKey);
+  movedPlan=false;
+}
 window.addEventListener('beforeunload',event=>{
   if(logic.state.mode==='done'||planState.sent||doc.body.classList.contains('qp-v2-sent'))return;
   if((logic.state.lines||[]).length){event.preventDefault();event.returnValue=''}
 });
+let usageSignature='';
+function applyUsage(usage){
+  const signature=JSON.stringify(usage||{});if(signature===usageSignature)return;usageSignature=signature;
+  /* استخدام فعلي من قائمة العيادة (بالرمز) ← أسماء إجراءات المخطط؛ بلا بيانات فعلية لا تُعرض أي أعداد */
+  logic.state.usage=Object.fromEntries(Object.entries(CODES).map(([name,code])=>[name,Math.max(0,Math.round(Number((usage||{})[code])||0))]));
+}
 doc.addEventListener('bestcare:quickplan-state',event=>{
   const previous=planState;planState=event.detail||{};
   if(planState.submitting)submitSeen=true;
   if(busy&&submitSeen&&!planState.submitting)busy=false;
-  if(planState.sent&&!previous.sent){clearDraft(draftKey||planState.patientKey);draftKey=''}
-  if(planState.patientFound&&planState.patientKey!==draftKey){
-    draftKey=planState.patientKey;
-    if(!(logic.state.lines||[]).length)restoreDraft(draftKey);else saveDraft();
-  }else if(!planState.patientFound&&!planState.sent)draftKey='';
+  applyUsage(planState.usage);
+  if(planState.sent&&!previous.sent){clearDraft(draftKey||planState.patientKey);if(bridge)markKeyUsed(bridge.getIdempotencyKey());draftKey='';info='';infoSticky=false}
+  /* أثناء التبديل نفسه قد يصل حدث متداخل (تفريغ المخطط يعيد التحليل)؛ لا تبديل ثانٍ داخله */
+  if(switching){view.update();return}
+  if(planState.patientFound&&planState.patientKey!==draftKey&&!planState.sent)switchOwner(planState.patientKey);
+  else if(!planState.sent&&(logic.state.lines||[]).length)saveDraft();
   view.update();
 });
 /* مشاركة صورة مسودة الخطة بالواتساب: تُرسم على الجهاز (quick-plan-share-image.js) وتُشارك من قائمة المشاركة في الجوال */
@@ -213,17 +257,32 @@ function syncControls(){
     if(select.value!==clinic.value)select.value=clinic.value;
   }
 }
-logic.onChange=()=>{notice='';if(!/استُعيدت|Restored/.test(info))info='';view.update();syncControls();syncEntry();saveDraft();mountShare()};
+let seenLines=null,seenSel=null;
+logic.onChange=()=>{
+  const lines=logic.state.lines||[];
+  /* رسائل التنبيه تبقى عند تبديل اللغة وحده، وتُمسح عند تغيير الخطة نفسها */
+  if(lines!==seenLines||logic.state.sel!==seenSel){notice='';if(!infoSticky)info=''}
+  if(lines!==seenLines&&!switching){
+    /* مالك البنود: الملف المعروض عند أول بند؛ إذا فُرّغ المخطط يُحذف مسودته ويعود المالك للملف الحالي إن وُجد */
+    if(!lines.length){saveDraft();draftKey=planState.patientFound&&!planState.sent?planState.patientKey:''}
+    else if(!draftKey&&planState.patientFound&&!planState.sent)draftKey=planState.patientKey;
+  }
+  seenLines=lines;seenSel=logic.state.sel;
+  view.update();syncControls();syncEntry();if(!switching)saveDraft();mountShare();
+};
 root.addEventListener('change',event=>{
   const target=event.target;
   if(target.matches('[data-qp="mrn"]'))lookup(target.value);
   if(target.matches('[data-qp="clinic"]')){const clinic=$('clinicId');clinic.value=target.value;clinic.dispatchEvent(new Event('change',{bubbles:true}))}
 });
 root.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('[data-qp="mrn"]')){event.preventDefault();lookup(event.target.value)}});
+/* QA3: قائمة «كل الإجراءات» تُغلق بـEsc أو بالنقر خارجها (وليس باختيار إجراء فقط)، ويعود التركيز لزرها */
+doc.addEventListener('keydown',event=>{if(event.key!=='Escape'||!logic.state.menuOpen)return;event.preventDefault();logic.setState({menuOpen:false});root.querySelector('#qpAllBtn')?.focus()});
+doc.addEventListener('pointerdown',event=>{if(!logic.state.menuOpen)return;const target=event.target;if(target&&target.closest&&(target.closest('#qpAllMenu')||target.closest('#qpAllBtn')))return;logic.setState({menuOpen:false})},true);
 const refresh=()=>{view.update();syncControls()};
 ['patientLookupState','formError','clinicId','successCard','quickPlanForm'].forEach(id=>{const node=$(id);if(node)new MutationObserver(()=>{
   if(id==='successCard'&&!node.hidden)doc.body.classList.add('qp-v2-sent');
-  if(id==='quickPlanForm'&&!node.hidden&&doc.body.classList.contains('qp-v2-sent')){doc.body.classList.remove('qp-v2-sent');lastMirror=null;notice='';info='';textOpen=false;logic.setState({lines:[],sel:[],sent:false})}
+  if(id==='quickPlanForm'&&!node.hidden&&doc.body.classList.contains('qp-v2-sent')){doc.body.classList.remove('qp-v2-sent');lastMirror=null;notice='';info='';infoSticky=false;textOpen=false;logic.setState({lines:[],sel:[],sent:false})}
   refresh();
 }).observe(node,{childList:true,subtree:true,characterData:true,attributes:true})});
 new MutationObserver(()=>{const next=doc.documentElement.lang==='en'?'en':'ar';if(logic.state.lang!==next)logic.setState({lang:next})}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
