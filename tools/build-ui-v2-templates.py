@@ -41,6 +41,8 @@ h=must(h,'عيادة 1 · مرضى اليوم','{{clinicLine}}')
 h=must(h,'تراجع عن الإلغاء</button>','{{t.undoCancel}}</button>')
 h=must(h,'إلغاء</button>','{{t.cancel}}</button>')
 h=must(h,'مكتمل</span>','{{t.done}}</span>')
+# QA2: شارة «خطة بانتظار اعتماد الإدارة وموافقة المريض» تحت بيانات المريض في الصف
+h=must(h,'<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>','<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>\n<sc-if value="{{ p.approvalBadge }}" hint-placeholder-val="{{ false }}"><span class="v2-approval-badge" role="status">⏳ {{p.approvalBadge}}</span></sc-if>')
 out['main']=h
 # ---- الاستقبال ----
 css,h=parts('Reception');styles.append(css)
@@ -185,6 +187,11 @@ h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700
 h=must(h,'<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">','<div id="v2DoneLab" data-keep="1"></div>\n<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px">')
 # شاشة «مكتمل» خاصة بالمنجز وأمر الدفع: لا داعي لتبويبَي «الممرضة/الطبيب» فيها (المنجز الجديد يُضاف للخطة السريعة تلقائيًا)
 h=must(h,'<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1.5px solid #173d30;','<div class="v2-done-modes" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1.5px solid #173d30;')
+# QA2 (2026-12-12): نافذة السن تتبع لغة الواجهة (dir وaria-label)، و✕ بارتفاع 44px، وصف الخطة بعمود واحد على الجوال (فئة v2-done-row)
+h=must(h,'<div dir="rtl" style="position: absolute; left: {{mo.left}};','<div dir="{{popDir}}" style="position: absolute; left: {{mo.left}};',0)
+h=must(h,'aria-label="إغلاق" style="width: 44px; height: 32px;','aria-label="{{closeAria}}" style="width: 44px; height: 44px;',0)
+h=must(h,'<div style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;','<div class="v2-done-row" style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px;')
+assert 'dir="rtl" style="position: absolute' not in h and 'إغلاق' not in h
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
 css='\n'.join(styles)
