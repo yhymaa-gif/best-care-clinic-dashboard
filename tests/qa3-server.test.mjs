@@ -161,3 +161,34 @@ test('R4: deleting the Quick Plan removes its costed plan from the queue and mar
   assert.equal(refused.data.code, 'SOURCE_DELETED');
   assert.match(refused.data.errorAr, arabic);
 });
+
+// ---------------------------------------------------------------- R5
+test('R5: a second submission for the same patient/clinic/day is refused whatever the first status; no override flag', async () => {
+  await seed();
+  const first = await submitAndApprove({ key: 'first-plan-1' });
+  for (const [who, extra] of [['nurse', {}], ['admin', { allowSameDayDuplicate: true }], ['doctor', { allowSameDayDuplicate: true }]]) {
+    const second = await submit({ key: `second-${who}`, who, extra });
+    assert.equal(second.status, 409, `${who}: ${JSON.stringify(second.data)}`);
+    assert.equal(second.data.code, 'DUPLICATE_SAME_DAY');
+    assert.equal(second.data.existingPlanId, first.id);
+    assert.match(second.data.reviewUrl, new RegExp(`quick-plan-review\\.html\\?clinic=clinic-1&id=${first.id}`));
+    assert.match(second.data.errorAr, arabic);
+    assert.equal(second.data.costPlan?.planNo, first.costPlan.planNo, 'the first costed plan is returned for linking');
+  }
+  assert.doesNotMatch(String(quickPlansModule.default), /allowSameDayDuplicate/, 'the override flag is gone from the handler');
+  // A deleted first plan frees the day.
+  const deleted = await quickAction('admin', first, 'delete');
+  assert.equal(deleted.status, 200);
+  assert.equal((await submit({ key: 'after-delete' })).status, 201);
+});
+
+test('R5: a cancelled costed plan frees the day; another patient is unaffected', async () => {
+  await seed();
+  const first = (await submit({ mrn: PATIENTS[1], key: 'cancel-first' })).data.plan;
+  assert.equal((await submit({ mrn: PATIENTS[2], key: 'other-patient' })).status, 201);
+  assert.equal((await submit({ mrn: PATIENTS[1], key: 'cancel-second' })).status, 409);
+  const loaded = await editorLoad(first.costPlan);
+  Object.assign(loaded.plan.meta, { status: 'cancelled', cancelledAt: Date.now(), cancelledBy: USERS.admin.displayName, cancellationReason: 'إلغاء تجريبي' });
+  assert.equal((await editorSave(first.costPlan, loaded.plan)).status, 200);
+  assert.equal((await submit({ mrn: PATIENTS[1], key: 'cancel-third' })).status, 201);
+});

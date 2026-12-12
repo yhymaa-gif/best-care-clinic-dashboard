@@ -23,7 +23,7 @@ const MESSAGES = Object.freeze({
   deletedKey: ['Submission was deleted; idempotency key cannot be reused', 'حُذف هذا الإرسال؛ لا يمكن إعادة استخدام مفتاح الإرسال نفسه. ابدأ خطة جديدة.'],
   differentKey: ['Idempotency key already used for a different submission', 'مفتاح الإرسال مستخدم لإرسال مختلف. حدّث الصفحة وأعد الإرسال.'],
   concurrentSubmit: ['Concurrent submission conflict', 'تعارض في إرسالين متزامنين. حدّث الصفحة وتحقق من قائمة المراجعة.'],
-  duplicateDay: ['A pending Quick Plan already exists for this patient today; open it in Quick Plan Review instead of creating a second costed plan', 'توجد خطة سريعة بانتظار المراجعة لهذا المريض اليوم؛ افتحها من «مراجعة الخطط السريعة» وعدّلها بدل إنشاء خطة مسعّرة ثانية.']
+  duplicateDay: ['A Quick Plan was already submitted for this patient today; open the first plan instead of creating a second costed plan', 'أُرسلت خطة سريعة لهذا المريض اليوم؛ افتح الخطة الأولى من الرابط بدل إنشاء خطة مسعّرة ثانية.']
 });
 const bilingual = ([en, ar]) => `${en} / ${ar}`;
 const fields = ['chiefComplaint', 'diagnosis', 'clinicalFindings', 'radiographicFindings', 'clinicalNotes', 'specialConsiderations'];
@@ -142,7 +142,18 @@ const generated = plan => ({
   }, 'en')
 });
 
-async function claimPatientDay({ blobStore, clinicId, patientMrn, id, now, allowDuplicate = false }) {
+// A costed plan cancelled by administration frees the day for a new submission (QA3 R5).
+async function linkedCostPlanCancelled(quickPlan) {
+  const costPlan = quickPlan?.costPlan;
+  if (!costPlan?.planNo || !costPlan?.clinicId || !costPlan?.date || !costPlan?.patientId) return false;
+  const record = await getStore({ name: 'clinic-treatment-plans', consistency: 'strong' })
+    .get(versionedPlanKey(costPlan.clinicId, costPlan.date, costPlan.patientId, costPlan.planNo), { type: 'json', consistency: 'strong' }).catch(() => null);
+  return record?.plan?.meta?.status === 'cancelled';
+}
+
+// One submission per patient/clinic/day whatever its status (owner decision, QA3 R5): only a
+// deleted Quick Plan or a cancelled costed plan frees the day. No override flag exists.
+async function claimPatientDay({ blobStore, clinicId, patientMrn, id, now }) {
   const key = patientDayKey(clinicId, patientMrn, riyadhDate(now));
   const mine = { planId: id, claimedAt: now };
   for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -155,8 +166,8 @@ async function claimPatientDay({ blobStore, clinicId, patientMrn, id, now, allow
     const other = await blobStore.get(planKey(clinicId, holder.planId), { type: 'json', consistency: 'strong' });
     // A claim whose plan was never written (crashed request) expires after one minute.
     const inFlight = !other && now - Number(holder.claimedAt || 0) < 60_000;
-    const blocking = inFlight || Boolean(other && !other.deletedAt && other.status === 'pending_review');
-    if (blocking && !allowDuplicate) return { ok: false, existingPlanId: holder.planId, plan: other };
+    const blocking = inFlight || Boolean(other && !other.deletedAt && !await linkedCostPlanCancelled(other));
+    if (blocking) return { ok: false, existingPlanId: holder.planId, plan: other };
     const takeOver = await blobStore.setJSON(key, mine, { onlyIfMatch: snapshot.etag });
     if (takeOver.modified) return { ok: true };
   }
@@ -271,7 +282,7 @@ export default async request => {
       }
     }
     const now = Date.now();
-    const claim = await claimPatientDay({ blobStore, clinicId, patientMrn, id, now, allowDuplicate: body.allowSameDayDuplicate === true });
+    const claim = await claimPatientDay({ blobStore, clinicId, patientMrn, id, now });
     if (!claim.ok) {
       const reviewUrl = `/quick-plan-review.html?${new URLSearchParams({ clinic: clinicId, id: claim.existingPlanId || '' })}`;
       return reply({ error: `${bilingual(MESSAGES.duplicateDay)} — ${reviewUrl}`, errorAr: MESSAGES.duplicateDay[1], code: 'DUPLICATE_SAME_DAY', existingPlanId: claim.existingPlanId || '', reviewUrl, costPlan: claim.plan?.costPlan || null }, 409);
