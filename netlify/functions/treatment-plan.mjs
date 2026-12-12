@@ -4,7 +4,7 @@ import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './l
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
 import { lazyStore } from './lib/lazy-store.mjs';
 import { writePlanPointer } from './lib/plan-pointer.mjs';
-import { consentBlockedByAdminApproval, adminApprovalRequiredBody, sourceQuickPlanDeleted, sourceDeletedBody } from './lib/admin-approval-gate.mjs';
+import { consentBlockedByAdminApproval, adminApprovalRequiredBody, sourceQuickPlanDeleted, sourceDeletedBody, readSourceQuickPlanState } from './lib/admin-approval-gate.mjs';
 
 const headers = apiHeaders('GET,PUT,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -180,6 +180,23 @@ export const cleanPlan = plan => {
   });
 };
 
+
+// QA6 P2: حالة الخطة السريعة المصدر تُرجَع مع GET (حقول مضافة فقط، للعرض وقفل الأزرار في الواجهة).
+// المرجع هو الخطة السريعة نفسها (قراءة واحدة لخطط quick_plan فقط)، ثم مرآة الفهرس إن تعذرت.
+// The source Quick Plan state is returned with GET (added fields only); never stored with the plan.
+export async function sourceQuickPlanFields(record, requestClinicId, readState = readSourceQuickPlanState) {
+  const meta = record?.plan?.meta || {};
+  if (meta.sourceType !== 'quick_plan' || !meta.sourceQuickPlanId) return {};
+  const owningClinic = validClinic(record?.clinicId) ? record.clinicId : requestClinicId;
+  let status = await readState(owningClinic, meta.sourceQuickPlanId).catch(() => 'missing');
+  if (status === 'missing' && meta.planNo) {
+    const registry = await registryStore.get('registry/global', { type: 'json', consistency: 'strong' }).catch(() => null);
+    const mirrored = Object.values(registry?.records || {}).find(entry => entry?.planNo === meta.planNo && entry?.clinicId === owningClinic);
+    status = mirrored?.sourceDeleted === true ? 'deleted' : cleanText(mirrored?.sourceQuickPlanStatus, 30) || 'missing';
+  }
+  if (status === 'missing') return {};
+  return { sourceQuickPlanStatus: cleanText(status, 30), sourceDeleted: status === 'deleted' };
+}
 
 const RETRY = Symbol('retry');
 const PUT_ATTEMPTS = 4;
@@ -357,7 +374,7 @@ export default async request => {
       }
     }
     return record
-      ? reply({ exists: true, ...record, carriedForward, appointment: { patientId, date, clinicId } })
+      ? reply({ exists: true, ...record, carriedForward, appointment: { patientId, date, clinicId }, ...await sourceQuickPlanFields(record, clinicId) })
       : reply({ exists: false, plan: null, updatedAt: 0, carriedForward: false });
   }
   if (request.method === 'PUT') {
