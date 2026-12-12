@@ -1,3 +1,4 @@
+import { sharePlanImage } from './quick-plan-share-image.js';
 import { normalizeToothNumber, normalizeToothOrScope, procedureDisplayLabel, generateTreatmentPlanText, generateClinicalNote, generateWhatsAppText, TREATMENT_PHASES, treatmentPhase, treatmentPhaseLabel } from './quick-plan-core.js';
 
 const $=id=>document.getElementById(id),esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -48,7 +49,7 @@ function outputsFromActive(){const items=active?.items||[],clinicianData=collect
 function regenerate(){if(!active)return;const output=outputsFromActive();$('generatedPlan').value=output.treatmentPlanText;$('generatedNote').value=output.clinicalNote;$('generatedWhatsApp').value=output.whatsappText}
 function invalidateDiscussionConfirmation(){if(!active)return;active.documentationConfirmations={...(active.documentationConfirmations||{}),discussion:false};$('reviewConfirmDiscussion').checked=false}
 function verifiedClinicDoctor(){const clinic=clinics.find(item=>item.id===active?.clinicId),normalize=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();return Boolean(sessionUser?.role==='clinic'&&sessionUser?.clinicId===active?.clinicId&&normalize(sessionUser?.displayName)&&normalize(sessionUser.displayName)===normalize(clinic?.doctorName))}
-function openPlan(plan){active=structuredClone(plan);updateQuickPlanLink();$('reviewEmpty').hidden=true;$('reviewEditor').hidden=false;$('reviewStatusLabel').textContent=String(active.status||'').replaceAll('_',' ').toUpperCase();$('reviewPatient').textContent=active.patientName||`MRN ${active.patientMrn}`;$('reviewMeta').textContent=`MRN ${active.patientMrn}${active.patientAge?` · Age ${active.patientAge}`:''} · ${clinicLabel(active.clinicId)} · ${active.numberingSystem?.toUpperCase()||'NUMBERING NOT RECORDED'} · Submitted by ${active.submittedBy||'—'} · ${new Date(active.createdAt).toLocaleString('en-GB')}`;$('originalEntry').textContent=active.originalInput||'';document.querySelectorAll('[data-clinical]').forEach(node=>{node.value=active.clinicianData?.[node.dataset.clinical]||'';node.disabled=active.status!=='pending_review'||sessionUser?.role!=='clinic'});renderItems();$('generatedPlan').value=active.outputOverrides?.treatmentPlanText||active.treatmentPlanText||generateTreatmentPlanText(active.items,active.numberingSystem);$('generatedNote').value=active.outputOverrides?.clinicalNote||active.clinicalNote||generateClinicalNote(active.items,active.clinicianData,active.numberingSystem,{name:active.patientName,age:active.patientAge,mrn:active.patientMrn});$('generatedWhatsApp').value=active.outputOverrides?.whatsappText||active.whatsappText||generateWhatsAppText(active.items,active.numberingSystem);const pending=active.status==='pending_review',clinicianEditable=pending&&sessionUser?.role==='clinic',canApprove=pending&&(verifiedClinicDoctor()||(sessionUser?.role==='clinic'&&sessionUser?.clinicId===active?.clinicId&&sessionUser?.jobTitle==='nurse'));$('reviewConfirmExamination').checked=active.documentationConfirmations?.examination===true;$('reviewConfirmDiscussion').checked=active.documentationConfirmations?.discussion===true;$('reviewConfirmExamination').disabled=!pending;$('reviewConfirmDiscussion').disabled=!pending;document.querySelectorAll('.generated-output textarea').forEach(node=>{node.readOnly=!clinicianEditable});$('saveReview').disabled=!pending;$('regenerateNote').disabled=!clinicianEditable;$('addReviewItem').disabled=!pending;$('approvePlan').disabled=!canApprove;$('approvePlan').title=canApprove?'':'Approval requires the clinic doctor account, or a nurse account assigned to this clinic.';$('sharePlan').disabled=active.status!=='approved';$('printPlan').disabled=active.status!=='approved';renderQueue();window.scrollTo({top:0,behavior:'smooth'})}
+function openPlan(plan){active=structuredClone(plan);shortNoteTouched=false;queueMicrotask(()=>refreshShortNote(true));updateQuickPlanLink();$('reviewEmpty').hidden=true;$('reviewEditor').hidden=false;$('reviewStatusLabel').textContent=String(active.status||'').replaceAll('_',' ').toUpperCase();$('reviewPatient').textContent=active.patientName||`MRN ${active.patientMrn}`;$('reviewMeta').textContent=`MRN ${active.patientMrn}${active.patientAge?` · Age ${active.patientAge}`:''} · ${clinicLabel(active.clinicId)} · ${active.numberingSystem?.toUpperCase()||'NUMBERING NOT RECORDED'} · Submitted by ${active.submittedBy||'—'} · ${new Date(active.createdAt).toLocaleString('en-GB')}`;$('originalEntry').textContent=active.originalInput||'';document.querySelectorAll('[data-clinical]').forEach(node=>{node.value=active.clinicianData?.[node.dataset.clinical]||'';node.disabled=active.status!=='pending_review'||sessionUser?.role!=='clinic'});renderItems();$('generatedPlan').value=active.outputOverrides?.treatmentPlanText||active.treatmentPlanText||generateTreatmentPlanText(active.items,active.numberingSystem);$('generatedNote').value=active.outputOverrides?.clinicalNote||active.clinicalNote||generateClinicalNote(active.items,active.clinicianData,active.numberingSystem,{name:active.patientName,age:active.patientAge,mrn:active.patientMrn});$('generatedWhatsApp').value=active.outputOverrides?.whatsappText||active.whatsappText||generateWhatsAppText(active.items,active.numberingSystem);const pending=active.status==='pending_review',clinicianEditable=pending&&sessionUser?.role==='clinic',canApprove=pending&&(verifiedClinicDoctor()||(sessionUser?.role==='clinic'&&sessionUser?.clinicId===active?.clinicId&&sessionUser?.jobTitle==='nurse'));$('reviewConfirmExamination').checked=active.documentationConfirmations?.examination===true;$('reviewConfirmDiscussion').checked=active.documentationConfirmations?.discussion===true;$('reviewConfirmExamination').disabled=!pending;$('reviewConfirmDiscussion').disabled=!pending;document.querySelectorAll('.generated-output textarea').forEach(node=>{node.readOnly=!clinicianEditable});$('saveReview').disabled=!pending;$('regenerateNote').disabled=!clinicianEditable;$('addReviewItem').disabled=!pending;$('approvePlan').disabled=!canApprove;$('approvePlan').title=canApprove?'':'Approval requires the clinic doctor account, or a nurse account assigned to this clinic.';$('sharePlan').disabled=active.status!=='approved';$('printPlan').disabled=active.status!=='approved';renderQueue();window.scrollTo({top:0,behavior:'smooth'})}
 function closePlan(){active=null;updateQuickPlanLink();$('reviewEditor').hidden=true;$('reviewEmpty').hidden=false;renderQueue()}
 function normalizedItems(){return(active.items||[]).map(item=>{const procedure=catalog.find(entry=>entry.id===item.procedureId),tooth=normalizeToothOrScope(item.toothNumber,active.numberingSystem,procedure?.id);if(!tooth||!procedure)throw new Error('Every item requires a valid tooth and official procedure.');return{...item,toothNumber:tooth,procedureId:procedure.id,procedureCode:procedure.code||procedure.id,officialName:procedure.name||'',officialNameEn:procedure.nameEn||'',category:treatmentPhase(procedure.category),matchState:item.matchState||'manual'}})}
 function outputOverrides(){return{treatmentPlanText:$('generatedPlan').value.trim(),clinicalNote:$('generatedNote').value.trim(),whatsappText:$('generatedWhatsApp').value.trim()}}
@@ -65,3 +66,68 @@ quickPlanChannel?.addEventListener('message',event=>{if(['submitted','deleted'].
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadPlans().catch(error=>setError('queueError',error.message))});window.addEventListener('focus',()=>loadPlans().catch(error=>setError('queueError',error.message)));setInterval(()=>{if(!document.hidden&&navigator.onLine)loadPlans().catch(error=>setError('queueError',error.message))},15000);
 
 (async()=>{try{await loadSession();await loadClinics();await loadCatalog();await loadPlans()}catch(error){setError('queueError',error.message)}})();
+
+// ===== ملاحظة طبية مختصرة جاهزة للنسخ + صورة ملخص الخطة للمشاركة =====
+let shortNoteTouched=false;
+const PHASE_ORDER=TREATMENT_PHASES.map(phase=>phase.id);
+const listJoin=values=>values.length<=1?values.join(''):`${values.slice(0,-1).join(', ')} and ${values[values.length-1]}`;
+const toothText=value=>{const v=String(value||'').trim();if(!v)return'';return /^\d{2}$/.test(v)?`#${v}`:v.toLowerCase()};
+function groupedPlan(language='en'){
+  const groups=new Map();
+  (active?.items||[]).forEach(item=>{
+    const label=String(language==='ar'?procedureDisplayLabel(item,'ar'):procedureLabel(item)||'').trim();if(!label)return;
+    const phase=treatmentPhase(item.category),key=`${phase}|${label}`;
+    if(!groups.has(key))groups.set(key,{phase,label,labelEn:String(procedureLabel(item)||'').trim(),teeth:[]});
+    const tooth=String(item.toothNumber||'').trim();if(tooth&&!groups.get(key).teeth.includes(tooth))groups.get(key).teeth.push(tooth);
+  });
+  return [...groups.values()].sort((a,b)=>PHASE_ORDER.indexOf(a.phase)-PHASE_ORDER.indexOf(b.phase));
+}
+function shortMedicalNote(){
+  if(!active)return'';
+  const exam=$('reviewConfirmExamination')?.checked,discussed=$('reviewConfirmDiscussion')?.checked,clinic=clinics.find(item=>item.id===active.clinicId),data=collectClinicianData();
+  const doctor=String(clinic?.doctorName||active.treatingDentist||'').trim(),date=new Date().toLocaleDateString('en-GB');
+  const sortTeeth=teeth=>[...teeth].sort((x,y)=>(Number(x)||999)-(Number(y)||999));
+  const en=[],ar=[],groupsEn=groupedPlan('en'),groupsAr=groupedPlan('ar');
+  // English
+  en.push(`Patient: ${active.patientName||'—'}${active.patientMrn?` · MRN ${active.patientMrn}`:''}${active.patientAge?` · Age ${active.patientAge}`:''}`);
+  en.push(`After clinical examination of the patient and completion of the appropriate diagnostic procedures${exam?', including periapical and panoramic radiographs':''}, the following treatment plan was proposed, which includes:`);
+  groupsEn.forEach((group,index)=>{
+    const teeth=sortTeeth(group.teeth).map(toothText).filter(Boolean),numbers=teeth.filter(t=>t.startsWith('#'));
+    const where=!teeth.length?'':numbers.length===teeth.length?` on ${teeth.length>1?'teeth':'tooth'} ${listJoin(teeth)}`:` (${listJoin(teeth)})`;
+    en.push(`${index+1}. ${group.label}${where}.`);
+  });
+  if(data.chiefComplaint)en.push(`Chief complaint: ${data.chiefComplaint}`);
+  if(data.diagnosis)en.push(`Diagnosis: ${data.diagnosis}`);
+  if(discussed)en.push('The proposed treatment plan and its alternatives were discussed with the patient.');
+  en.push(`${doctor?(/^(dr\.?|د\.)/i.test(doctor)?doctor:`Dr. ${doctor}`)+' — ':''}${date}`);
+  // العربية
+  const arJoin=values=>values.length<=1?values.join(''):`${values.slice(0,-1).join('، ')} و${values[values.length-1]}`;
+  ar.push(`المريض: ${active.patientName||'—'}${active.patientMrn?` · رقم الملف ${active.patientMrn}`:''}${active.patientAge?` · العمر ${active.patientAge}`:''}`);
+  ar.push(`بعد الكشف السريري على المريض وإجراء الفحوصات التشخيصية الطبية المعتبرة${exam?' (بما فيها الأشعة الذروية والبانورامية)':''}، تم اقتراح الخطة العلاجية التالية والتي تشمل:`);
+  groupsAr.forEach((group,index)=>{
+    const teeth=sortTeeth(group.teeth),numeric=teeth.every(t=>/^\d{2}$/.test(t));
+    const where=!teeth.length?'':numeric?` ${teeth.length>1?'للأسنان':'للسن'} ${arJoin(teeth)}`:` (${arJoin(teeth)})`;
+    ar.push(`${index+1}. ${group.label}${where}.`);
+  });
+  if(data.chiefComplaint)ar.push(`الشكوى الرئيسية: ${data.chiefComplaint}`);
+  if(data.diagnosis)ar.push(`التشخيص: ${data.diagnosis}`);
+  if(discussed)ar.push('تمت مناقشة الخطة العلاجية المقترحة وبدائلها مع المريض.');
+  ar.push(`${doctor?(/^(د\.|dr)/i.test(doctor)?doctor:`د. ${doctor}`)+' — ':''}${date}`);
+  return `${en.join('\n')}\n\n— — —\n\n${ar.join('\n')}`;
+}
+function refreshShortNote(force=false){if(!active||(shortNoteTouched&&!force))return;$('shortNote').value=shortMedicalNote()}
+$('reviewEditor').addEventListener('input',event=>{if(event.target.id==='shortNote'){shortNoteTouched=true;return}refreshShortNote()});
+$('reviewEditor').addEventListener('change',event=>{if(event.target.id!=='shortNote')refreshShortNote()});
+$('reviewItems').addEventListener('click',()=>setTimeout(()=>refreshShortNote(),0));
+$('addReviewItem').addEventListener('click',()=>setTimeout(()=>refreshShortNote(),0));
+$('copyShortNote').addEventListener('click',event=>copyValue($('shortNote').value,event.currentTarget).catch(()=>{$('shortNote').select()}));
+$('shareImage').addEventListener('click',async event=>{
+  if(!active)return;const button=event.currentTarget,previous=button.textContent;button.disabled=true;button.textContent='…';
+  try{
+    const clinic=clinics.find(item=>item.id===active.clinicId);
+    const groups=TREATMENT_PHASES.map(phase=>({phase:phase.id,title:`${treatmentPhaseLabel(phase.id,'ar')} · ${treatmentPhaseLabel(phase.id,'en')}`,rows:groupedPlan('ar').filter(group=>group.phase===phase.id).map(group=>{const enLabel=group.labelEn;return{label:enLabel&&enLabel!==group.label?`${group.label} (${enLabel})`:group.label,teeth:group.teeth.length?`الأسنان ${[...group.teeth].sort((x,y)=>(Number(x)||999)-(Number(y)||999)).join('، ')}`:''}})})).filter(group=>group.rows.length);
+    const result=await sharePlanImage({patientName:active.patientName||'',date:new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-latn'),doctor:clinic?.doctorName?(/^(د\.|dr)/i.test(clinic.doctorName.trim())?clinic.doctorName:`د. ${clinic.doctorName}`):'',groups,draft:active.status!=='approved'});
+    button.textContent=result==='downloaded'?'✓ Image saved':result==='shared'?'✓ Shared':previous;
+  }catch(error){setError('reviewError',error.message||'Could not create the image')}
+  finally{button.disabled=false;setTimeout(()=>{button.textContent=previous},1600)}
+});

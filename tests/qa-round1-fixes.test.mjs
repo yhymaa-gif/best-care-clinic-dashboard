@@ -241,3 +241,14 @@ test('مكتمل: طلب المعمل السريع يظهر للإجراءات �
   assert.match(dash,/const fill=pendingLabPrefill;pendingLabPrefill=null;if\(!fill\|\|fill\.patientId!==String\(patientId\)\)return;/);
   assert.doesNotMatch(dash.slice(dash.indexOf('function applyLabPrefill'),dash.indexOf('function renderLabTeethLine')),/saveLabCase\(|createLabCase\(/);
 });
+
+test('مراجعة الخطة السريعة: أقسام قابلة للطي، ملاحظة طبية مختصرة تبدأ بصيغة الكشف وتحمل أرقام الأسنان، وصورة مشاركة واتساب محلية',async()=>{
+  const [html,js,img,sw]=await Promise.all([read('quick-plan-review.html'),read('quick-plan-review.js'),read('quick-plan-share-image.js'),read('service-worker.js')]);
+  assert.match(html,/<details class="original-entry review-fold">/);assert.match(html,/<details class="clinical-fields review-fold">/);
+  assert.match(html,/id="shortNote"/);assert.match(html,/id="copyShortNote"/);assert.match(html,/id="shareImage"/);
+  assert.match(js,/After clinical examination of the patient and completion of the appropriate diagnostic procedures/);
+  assert.match(js,/on \$\{teeth\.length>1\?'teeth':'tooth'\} \$\{listJoin\(teeth\)\}/);
+  assert.match(js,/بعد الكشف السريري على المريض وإجراء الفحوصات التشخيصية الطبية المعتبرة/);assert.match(js,/teeth\.length>1\?'للأسنان':'للسن'/);
+  assert.match(img,/navigator\.canShare\?\.\(\{ files: \[file\] \}\)/);assert.doesNotMatch(img,/fetch\(|price|phone|mrn/i);
+  assert.match(sw,/'\.\/quick-plan-share-image\.js'/);
+});
