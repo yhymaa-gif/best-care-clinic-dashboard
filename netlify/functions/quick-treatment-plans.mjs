@@ -66,6 +66,10 @@ const ITEM_MESSAGES = Object.freeze({
   tooMany: [`Too many procedures: a Quick Plan holds at most ${MAX_QUICK_PLAN_ITEMS}`, `عدد الإجراءات أكبر من الحد: الخطة السريعة تتسع لـ ${MAX_QUICK_PLAN_ITEMS} إجراءً كحد أقصى. قسّمها أو احذف المكرر.`],
   invalid: ['Invalid tooth or procedure; resolve all entries before submission', 'سن أو إجراء غير صالح؛ عالج كل البنود قبل الإرسال.']
 });
+// QA4 Q4: possible (optional) items — one limit and one refusal for POST and PATCH (no silent truncation).
+export const MAX_QUICK_PLAN_OPTIONAL_ITEMS = 20;
+const OPTIONAL_LIMIT_MESSAGE = [`Too many possible items: a Quick Plan holds at most ${MAX_QUICK_PLAN_OPTIONAL_ITEMS}`, `عدد البنود المحتملة أكبر من الحد: الخطة السريعة تتسع لـ ${MAX_QUICK_PLAN_OPTIONAL_ITEMS} بندًا محتملًا كحد أقصى.`];
+const tooManyOptionalItems = () => ({ error: bilingual(OPTIONAL_LIMIT_MESSAGE), errorAr: OPTIONAL_LIMIT_MESSAGE[1], code: 'TOO_MANY_OPTIONAL_ITEMS', limit: MAX_QUICK_PLAN_OPTIONAL_ITEMS });
 const tooManyItems = () => ({ error: bilingual(ITEM_MESSAGES.tooMany), errorAr: ITEM_MESSAGES.tooMany[1], code: 'TOO_MANY_ITEMS', limit: MAX_QUICK_PLAN_ITEMS });
 // Legacy English text stays first in `error` (existing callers match on it); code/errorAr are additive.
 const itemErrorBody = result => Object.fromEntries(Object.entries({ error: result.error, errorAr: result.errorAr, code: result.code, limit: result.limit }).filter(([, value]) => value !== undefined));
@@ -278,7 +282,8 @@ export default async request => {
     const validated = validateItems(body.items, catalog, numberingSystem);
     if (validated.error) return reply(itemErrorBody(validated), 400);
     // Possible items (bone graft, sinus lift…) go to coordination for confirmation; they are not part of the confirmed plan.
-    const optionalSource = Array.isArray(body.optionalItems) ? body.optionalItems.slice(0, 20) : [];
+    if (Array.isArray(body.optionalItems) && body.optionalItems.length > MAX_QUICK_PLAN_OPTIONAL_ITEMS) return reply(tooManyOptionalItems(), 400);
+    const optionalSource = Array.isArray(body.optionalItems) ? body.optionalItems : [];
     const optional = optionalSource.length ? validateItems(optionalSource, catalog, numberingSystem) : { items: [] };
     if (optional.error) return reply(itemErrorBody(optional), 400);
     optional.items = pruneOrphanOptionalItems(validated.items, optional.items);
@@ -388,7 +393,8 @@ export default async request => {
     // optionalItems (possible items) are accepted on update (QA2 #23). Omitted → unchanged (legacy callers).
     let nextOptional = Array.isArray(existing.optionalItems) ? existing.optionalItems : [];
     if (Object.hasOwn(body, 'optionalItems')) {
-      if (!Array.isArray(body.optionalItems) || body.optionalItems.length > 20) return reply({ error: 'Invalid optional items / البنود المحتملة غير صالحة' }, 400);
+      if (!Array.isArray(body.optionalItems)) return reply({ error: 'Invalid optional items / البنود المحتملة غير صالحة' }, 400);
+      if (body.optionalItems.length > MAX_QUICK_PLAN_OPTIONAL_ITEMS) return reply(tooManyOptionalItems(), 400);
       const optional = body.optionalItems.length ? validateItems(body.optionalItems, catalog, existing.numberingSystem) : { items: [] };
       if (optional.error) return reply(itemErrorBody(optional), 400);
       nextOptional = optional.items;
