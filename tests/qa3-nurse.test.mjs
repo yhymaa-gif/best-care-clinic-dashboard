@@ -114,8 +114,9 @@ test('4) TOO_MANY_ITEMS وIDEMPOTENCY_MISMATCH برسائل ثنائية الل�
   const ar = await errorHarness('ar'), en = await errorHarness('en');
   assert.match(ar.friendlyError({ code: 'TOO_MANY_ITEMS', limit: 60 }), /الحد الأقصى \(60 بندًا\)/);
   assert.match(en.friendlyError({ code: 'TOO_MANY_ITEMS', limit: 45 }), /maximum of 45 items/);
-  assert.match(ar.friendlyError({ code: 'IDEMPOTENCY_MISMATCH', message: 'Idempotency key already used' }), /جُهّز إرسال جديد/);
-  assert.match(en.friendlyError({ code: 'IDEMPOTENCY_MISMATCH' }), /fresh send has been prepared/);
+  // QA4: MISMATCH يعني أن محاولة سابقة أنشأت خطة (ضاع ردها) — لا «جُهّز إرسال جديد»
+  assert.match(ar.friendlyError({ code: 'IDEMPOTENCY_MISMATCH', message: 'Idempotency key already used' }), /قد تكون الخطة أُرسلت/);
+  assert.match(en.friendlyError({ code: 'IDEMPOTENCY_MISMATCH' }), /may already have been sent/);
   // خطأ بلا رمز يبقى على الترجمة النصية القديمة
   assert.match(en.friendlyError({ message: 'Failed to fetch' }), /Could not reach the server/);
   assert.equal(ar.QUICK_PLAN_MAX_ITEMS, 60);

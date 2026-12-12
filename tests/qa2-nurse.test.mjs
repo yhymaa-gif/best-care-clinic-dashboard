@@ -274,7 +274,8 @@ test('14) لا بحث مكرر لنفس رقم الملف ولا إزاحة لل
   const script = await read('quick-plan.js');
   assert.match(script, /if\(mrn&&key===lookupInFlight\)return;\n  if\(mrn&&patient&&patientLookupKey===key\)return;/);
   const css = await read('quick-plan-runtime.css');
-  assert.match(css, /\[data-qp="mrn"\]\+span\{display:block;min-height:1\.6em;white-space:nowrap/);
+  // QA4: الارتفاع الأدنى محجوز (لا إزاحة عند ظهور النتيجة)، والاسم يلتف بدل القص بنقاط
+  assert.match(css, /\[data-qp="mrn"\]\+span\{display:block;min-height:1\.6em;white-space:normal/);
 });
 
 test('15 و16) زر الإرسال «إرسال للطبيب للمراجعة» واللغة الافتراضية لجهاز جديد عربية', async () => {

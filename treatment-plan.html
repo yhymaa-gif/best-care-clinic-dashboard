@@ -220,6 +220,10 @@
     .missing-banner{display:none;margin-bottom:3mm;padding:2mm 3mm;border:1px solid #efc3b8;background:#fff7f4;color:#9b4937;border-radius:3mm;font-size:8pt}.missing-banner.show{display:block}
     .toast-wrap{position:fixed;left:18px;bottom:18px;z-index:200;display:grid;gap:8px}.toast{max-width:330px;padding:12px 15px;border-radius:14px;background:var(--ink);color:#fff;box-shadow:0 15px 40px rgba(24,50,46,.24);animation:toast-in .25s ease}
     @keyframes toast-in{from{opacity:0;transform:translateY(8px)}}
+    /* QA4: الرسائل المنبثقة فوق أزرار واتساب/PDF العائمة: طبقة أعلى منها، وعلى الشاشات الواسعة بجانبها، وعلى الجوال فوقها */
+    .toast-wrap{z-index:2147483600}
+    body:has(#floatingPlanActions .floating-plan-action:not([hidden]):not(:disabled)) .toast-wrap{left:max(136px,calc(env(safe-area-inset-left) + 130px))}
+    @media(max-width:700px){body:has(#floatingPlanActions .floating-plan-action:not([hidden]):not(:disabled)) .toast-wrap{left:12px;right:12px;bottom:calc(max(92px,calc(env(safe-area-inset-bottom) + 72px)) + 216px)}.toast-wrap .toast{max-width:none}}
     @media(max-width:1050px){.workspace{grid-template-columns:1fr}.editor-panel{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.paper-wrap{overflow:auto;padding-bottom:10px}}
     @media(max-width:700px){.topbar{align-items:flex-start}.topbar,.topbar-group{gap:6px}.topbar .brand span{display:none}.topbar button{padding:8px 10px;font-size:12px}.workspace{width:100%;margin-top:12px}.editor-panel{grid-template-columns:1fr;padding:0 12px}.workspace-hero{min-height:180px}.hero-copy{width:calc(100% - 26px)}.hero-metrics{display:grid;grid-template-columns:1fr 1fr}.paper{transform-origin:top right}.paper-wrap{padding-inline:10px}.two-col,.diagnosis-grid,.financial-layout{grid-template-columns:1fr}.consent-list{columns:1}.floating-plan-actions{inset:auto auto max(92px,calc(env(safe-area-inset-bottom) + 72px)) max(18px,env(safe-area-inset-left))!important;gap:20px}.floating-plan-action{width:88px;height:88px;min-width:88px;min-height:88px;padding:0;border-radius:50%}.floating-plan-action .action-icon{width:65px;height:65px}.floating-plan-action.whatsapp .action-icon svg{width:52px;height:52px}.floating-plan-action.pdf .action-icon svg{width:47px;height:47px}.floating-plan-action .action-label{right:-7px;bottom:-10px;min-width:54px;padding:5px 9px;font-size:10px}.floating-plan-action::after{display:none}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
@@ -258,6 +262,10 @@
     .approval-chips,.approval-actions{display:flex;flex-wrap:wrap;gap:8px}
     .approval-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:900;background:#fff;border:1px solid #e9cf8f}
     .approval-chip.done{background:#e8f7ef;border-color:#9fd5b5;color:#176a47}
+    .admin-approval-banner.is-admin-approved{border-color:#7cc39c;background:#effaf3;color:#14503a}
+    .admin-approval-banner.is-deleted{border-color:#c2554c;background:#fdecea;color:#7d1f17}
+    .admin-approval-banner .approval-reason{font-size:12px;font-weight:800;opacity:1;line-height:1.6}
+    .approval-actions button{min-height:44px}.approval-actions button:disabled,#patientAcceptedBtn.is-gated:disabled{cursor:not-allowed;opacity:.6;animation:none}
     .approval-actions button{min-height:44px;padding:0 16px;border:1px solid #8a5a12;border-radius:12px;background:#8a5a12;color:#fff;font-weight:950;cursor:pointer}
     .approval-actions button:disabled{opacity:.5;cursor:not-allowed}
     /* QA3: الوضع الداكن — بطاقات الإحصاء وشارة الحفظ والزر الأساسي بتباين ≥4.5 (theme.css يفتّح متغيرات النص فقط) */
@@ -275,6 +283,8 @@
     html[data-theme="dark"] .admin-approval-banner{background:#2d2412;color:#f3d9a4;border-color:#a8792a}
     html[data-theme="dark"] .approval-chip{background:#1d1a12;border-color:#79652d}
     html[data-theme="dark"] .approval-chip.done{background:#14271f;color:#a8e3c4}
+    html[data-theme="dark"] .admin-approval-banner.is-admin-approved{background:#14271f;color:#bfe9d1;border-color:#3f7d5d}
+    html[data-theme="dark"] .admin-approval-banner.is-deleted{background:#2a181c;color:#f1b3ab;border-color:#8a3a33}
     /* QA2 #20: الورقة على الجوال قابلة للقراءة والتمرير، والأزرار العائمة لا تغطي المحتوى */
     @media screen and (max-width:820px){
       .paper-wrap{min-width:0;max-width:100%}

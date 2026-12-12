@@ -8,12 +8,14 @@ const root=doc.getElementById('qpV2'),$=id=>doc.getElementById(id);
 if(!ENGINE||!TPL||!Logic||!root||!$('quickPlanForm'))return;
 const bridge=window.BestCareQuickPlanBridge||null;
 doc.body.classList.add('qp-v2');
+/* QA4: شاشة الممرضة لا تدعم الوضع الداكن: تُثبَّت فاتحة صراحةً (theme.css الداكن لا ينطبق، ومعه أزرار النموذج) */
+doc.documentElement.dataset.theme='light';doc.documentElement.style.colorScheme='light';
 const style=doc.createElement('style');
 style.textContent=TPL.css.split('\n').map(rule=>rule.startsWith('@')?rule:rule.split(',').map(sel=>`.v2-root ${sel.trim()}`).join(',')).join('\n');
 doc.head.append(style);
 /* أسماء إجراءات المسودة ← رموز قائمة إجراءات العيادة. ما لا مقابل له (أو موقوف في قائمة العيادة) يمنع الإرسال برسالة تسمّيه بدل التخمين. */
 const CODES={'حشوة تجميلية':'cosmetic-filling','حشوة بعد علاج العصب':'post-rct-filling','علاج عصب':'root-canal','إعادة علاج عصب':'root-canal-retreatment','تركيب تاج سيراميك':'ceramic-crown','تاج سيراميك فوق الزرعة':'implant-crown','تركيب مؤقت':'temporary','فينير سيراميك':'ceramic-veneer','إزالة تاج':'remove-crown','تركيب وتد':'place-post','إزالة وتد':'remove-post','خلع':'extraction','زراعة — الجزء الجراحي':'implant-surgery','دعامة زراعة':'implant-prosthetic-abutment','تطعيم عظمي':'bone-graft','رفع جيب أنفي':'sinus-lift','علاج لثة':'periodontal-treatment','تحويل: تنظيف GBT':'cleaning-gbt','تحويل: تقويم':'ortho-referral','طقم متحرك':'removable-denture','قالب تبييض':'whitening-trays','قالب حماية العضة':'night-guard','تصميم ابتسامة':'smile-design','تركيبة على زرعة قديمة':'prosthesis-old-implant','إزالة زرعة':'implant-removal','حل مشكلة إجراء سابق':'fix-previous-procedure'};
-const EN={'حشوة تجميلية':'Composite filling','حشوة بعد علاج العصب':'Post-RCT filling','علاج عصب':'Root canal','إعادة علاج عصب':'Root canal retreatment','تركيب تاج سيراميك':'Ceramic crown','تاج سيراميك فوق الزرعة':'Ceramic crown on implant','تركيب مؤقت':'Temporary crown','فينير سيراميك':'Ceramic veneer','إزالة تاج':'Crown removal','تركيب وتد':'Post placement','إزالة وتد':'Post removal','خلع':'Extraction','زراعة — الجزء الجراحي':'Implant — surgical part','دعامة زراعة':'Implant abutment','تطعيم عظمي':'Bone graft','رفع جيب أنفي':'Sinus lift','علاج لثة':'Periodontal treatment','تحويل: تنظيف GBT':'Referral: GBT cleaning','تحويل: تقويم':'Referral: orthodontics','طقم متحرك':'Removable denture','قالب تبييض':'Whitening trays','قالب حماية العضة':'Night guard','تصميم ابتسامة':'Smile design','تركيبة على زرعة قديمة':'Prosthesis on existing implant','إزالة زرعة':'Implant removal','حل مشكلة إجراء سابق':'Fix a previous procedure'};
+const EN={'حشوة تجميلية':'Cosmetic filling','حشوة بعد علاج العصب':'Post-RCT filling','علاج عصب':'Root canal','إعادة علاج عصب':'Root canal retreatment','تركيب تاج سيراميك':'Ceramic crown','تاج سيراميك فوق الزرعة':'Ceramic crown on implant','تركيب مؤقت':'Temporary crown','فينير سيراميك':'Ceramic veneer','إزالة تاج':'Crown removal','تركيب وتد':'Post placement','إزالة وتد':'Post removal','خلع':'Extraction','زراعة — الجزء الجراحي':'Implant — surgical part','دعامة زراعة':'Implant abutment','تطعيم عظمي':'Bone graft','رفع جيب أنفي':'Sinus lift','علاج لثة':'Periodontal treatment','تحويل: تنظيف GBT':'Referral: GBT cleaning','تحويل: تقويم':'Referral: orthodontics','طقم متحرك':'Removable denture','قالب تبييض':'Whitening trays','قالب حماية العضة':'Night guard','تصميم ابتسامة':'Smile design','تركيبة على زرعة قديمة':'Prosthesis on existing implant','إزالة زرعة':'Implant removal','حل مشكلة إجراء سابق':'Fix a previous procedure'};
 /* بلا سن: الفك المختار يُحفظ كنطاق فك (UPPER/LOWER/FULL). قالب التبييض «فوق وتحت» وحدة واحدة (FULL)،
    أما قالب حماية العضة «الكل» فقالبان: واحد لكل فك، فيبقى الفك محفوظًا في كل بند. */
 const SCOPE={u:'UPPER',l:'LOWER',b:'FULL'},PER_JAW=new Set(['قالب حماية العضة']);
@@ -67,6 +69,10 @@ function send(){
   /* QA3: حد بنود الخطة في الخادم (60) يُتحقق منه قبل الإرسال برسالة واضحة بدل رفض 400 عام */
   const max=Number(bridge&&bridge.maxItems)||60,count=chartRows().length;
   if(count>max){notice=()=>L(`الخطة فيها ${count} بندًا والحد الأقصى ${max} — قسّمها إلى خطتين أو احذف بعض البنود قبل الإرسال`,`The plan has ${count} items; the maximum is ${max} — split it into two plans or remove some items before sending`);show();return}
+  if(planState.duplicateBlocked){notice=L('الإرسال مقفل لهذا الملف: توجد له خطة اليوم — افتحها من «فتح وتعديل» وعدّلها، أو غيّر رقم الملف','Sending is locked for this file: it already has a plan today — open it via “Open and edit” and edit it, or change the file number');show();return}
+  /* QA4: حد البنود المحتملة في الخادم (20، TOO_MANY_OPTIONAL_ITEMS) يُفحص قبل الإرسال برسالة ثنائية اللغة */
+  const maxOptional=Number(bridge&&bridge.maxOptionalItems)||20,optionalCount=window.BestCareQuickPlanOptional().length;
+  if(optionalCount>maxOptional){notice=()=>L(`البنود المحتملة ${optionalCount} والحد الأقصى ${maxOptional} — احذف بعضها قبل الإرسال`,`There are ${optionalCount} possible items; the maximum is ${maxOptional} — remove some before sending`);show();return}
   if(!$('patientMrn').value.trim()||!planState.patientFound){notice=L('اكتب رقم الملف وتحقق من المريض أولًا','Enter the file number and verify the patient first');show();return}
   const ids=catalogIds();
   if(!ids.size){notice=L('قائمة إجراءات العيادة لم تُحمَّل بعد — انتظر لحظة ثم أعد المحاولة','The clinic procedure list has not loaded yet — wait a moment and retry');show();return}
@@ -100,13 +106,13 @@ function values(){
 /* مواضع ثابتة في القالب (data-keep) لا يمسها تحديث المحرك: شريط الخطأ ونص الخطة بجانب زر الإرسال، وتنبيه الخطة المعلّقة تحت الحقول */
 const slots=(()=>{
   const make=(tag,cls,attrs={})=>{const node=doc.createElement(tag);node.className=cls;Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,v));node.hidden=true;return node};
-  const alert=make('div','qp-send-alert',{role:'alert'}),note=make('div','qp-send-note',{role:'status'}),mirror=make('div','qp-mirror',{role:'region'}),pending=make('a','qp-pending');
+  const alert=make('div','qp-send-alert',{role:'alert'}),note=make('div','qp-send-note',{role:'status'}),reason=make('div','qp-send-reason',{role:'status',id:'qpSendReason'}),mirror=make('div','qp-mirror',{role:'region'}),pending=make('a','qp-pending');
   const mirrorTitle=doc.createElement('strong'),mirrorBody=doc.createElement('div');mirrorBody.className='qp-mirror-text';mirror.append(mirrorTitle,mirrorBody);
-  return {alert,note,mirror,mirrorTitle,mirrorBody,pending};
+  return {alert,note,reason,mirror,mirrorTitle,mirrorBody,pending};
 })();
 function placeSlots(){
   const sendSlot=root.querySelector('#qpSendSlot'),pendingSlot=root.querySelector('#qpPendingSlot');
-  if(sendSlot&&slots.alert.parentElement!==sendSlot)sendSlot.append(slots.alert,slots.note,slots.mirror);
+  if(sendSlot&&slots.alert.parentElement!==sendSlot)sendSlot.append(slots.reason,slots.alert,slots.note,slots.mirror);
   if(pendingSlot&&slots.pending.parentElement!==pendingSlot)pendingSlot.append(slots.pending);
 }
 let menuWasOpen=false;
@@ -116,7 +122,10 @@ function postRender(){
   if(menuOpen&&!menuWasOpen)requestAnimationFrame(()=>root.querySelector('#qpAllMenu')?.scrollIntoView({block:'nearest'}));
   menuWasOpen=menuOpen;
   const sendButton=root.querySelector('#qpSend');
-  if(sendButton){sendButton.disabled=busy;sendButton.setAttribute('aria-busy',busy?'true':'false')}
+  /* QA4: خطة اليوم موجودة لهذا الملف (لافتة «فتح وتعديل» ظاهرة): الإرسال معطّل مع سطر السبب حتى يتغير الملف أو تبدأ خطة جديدة */
+  const locked=logic.state.mode!=='done'&&Boolean(planState.duplicateBlocked&&planState.pendingPlan);
+  if(sendButton){sendButton.disabled=busy;sendButton.setAttribute('aria-busy',busy?'true':'false');if(locked)sendButton.disabled=true;sendButton.classList.toggle('qp-locked',locked);if(locked)sendButton.setAttribute('aria-describedby','qpSendReason');else sendButton.removeAttribute('aria-describedby')}
+  slots.reason.hidden=!locked;slots.reason.textContent=locked?L('🔒 الإرسال مقفل: لهذا الملف خطة اليوم — افتحها من «فتح وتعديل» أعلاه، أو غيّر رقم الملف','🔒 Sending is locked: this file already has a plan today — open it via “Open and edit” above, or change the file number'):'';
   root.classList.toggle('qp-busy',busy);
   root.querySelectorAll('[data-qp="mrn"],[data-qp="clinic"]').forEach(node=>{node.disabled=busy});
   const error=logic.state.mode==='done'?textOf(notice):currentError(),infoText=textOf(info);

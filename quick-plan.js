@@ -257,7 +257,9 @@ const ERROR_TEXT=[
 const ERROR_CODES={
   DUPLICATE_SAME_DAY:error=>error?.existingStatus&&error.existingStatus!=='pending_review'?['اعتُمدت خطة سريعة لهذا المريض اليوم — لإضافة بنود راجع الطبيب لتعديلها من صفحة المراجعة.','A quick plan for this patient was already approved today — ask the dentist to edit it from the review page to add items.']:['توجد خطة لهذا المريض اليوم بانتظار المراجعة — افتحها من «فتح وتعديل» أعلى الصفحة وعدّلها بدل إرسال خطة ثانية.','This patient already has a plan pending review today — open it from “Open and edit” at the top and edit it instead of sending a second plan.'],
   TOO_MANY_ITEMS:error=>{const limit=Number(error?.limit)||QUICK_PLAN_MAX_ITEMS;return[`الخطة تتجاوز الحد الأقصى (${limit} بندًا) — قسّمها إلى خطتين أو احذف بعض البنود.`,`The plan exceeds the maximum of ${limit} items — split it into two plans or remove some items.`]},
-  IDEMPOTENCY_MISMATCH:()=>['تغيّرت الخطة بعد محاولة إرسال سابقة — جُهّز إرسال جديد. راجع البنود ثم اضغط «إرسال» مرة أخرى.','The plan changed after an earlier send attempt — a fresh send has been prepared. Check the items, then press Send again.'],
+  IDEMPOTENCY_MISMATCH:()=>['قد تكون الخطة أُرسلت بالفعل في محاولة سابقة (ضاع الرد) — افتح قائمة المراجعة وتحقق منها قبل الإرسال مرة أخرى.','The plan may already have been sent in an earlier attempt (the reply was lost) — open the review list and check it before sending again.'],
+  SENT_EARLIER_KNOWN:()=>['يبدو أن الخطة أُرسلت لهذا الملف اليوم (ضاع الرد) — افتحها من «فتح وتعديل» أعلى الصفحة وعدّلها بدل إرسال خطة جديدة.','It looks like a plan was already sent for this file today (the reply was lost) — open it from “Open and edit” at the top and edit it instead of sending a new plan.'],
+  TOO_MANY_OPTIONAL_ITEMS:error=>{const limit=Number(error?.limit)||QUICK_PLAN_MAX_OPTIONAL;return[`البنود المحتملة تتجاوز الحد الأقصى (${limit} بندًا) — احذف بعضها قبل الإرسال.`,`Possible items exceed the maximum of ${limit} — remove some before sending.`]},
   IDEMPOTENCY_DELETED:()=>['حُذفت الخطة المرسلة سابقًا بهذا الإرسال — جُهّز إرسال جديد. راجع البنود ثم اضغط «إرسال» مرة أخرى.','The plan sent earlier with this submission was deleted — a fresh send has been prepared. Check the items, then press Send again.'],
   IDEMPOTENCY_CONFLICT:()=>['أُرسلت خطة أخرى في اللحظة نفسها — تحقق من قائمة المراجعة قبل الإرسال مرة أخرى.','Another plan was sent at the same moment — check the review list before sending again.']
 };
@@ -274,6 +276,9 @@ function friendlyError(raw,names=[]){
 const errorFrom=(error,names=[])=>()=>friendlyError(error&&typeof error==='object'&&ERROR_CODES[error.code]?error:(error?.message??error),names);
 /* الحد الأقصى لبنود الخطة كما يفرضه الخادم (validateItems)؛ يُتحقق منه في الواجهة قبل الإرسال */
 const QUICK_PLAN_MAX_ITEMS=60;
+/* QA4: حد البنود المحتملة كما يفرضه الخادم (TOO_MANY_OPTIONAL_ITEMS) */
+const QUICK_PLAN_MAX_OPTIONAL=20;
+const optionalPayloadCount=()=>(typeof window.BestCareQuickPlanOptional==='function'?window.BestCareQuickPlanOptional():[]).filter(item=>catalog.some(procedure=>procedure.id===item.procedureId)&&normalizeToothOrScope(item.toothNumber,$('numberingSystem').value,item.procedureId)).length;
 const newIdempotencyKey=()=>crypto.randomUUID();
 /* رابط مراجعة آمن يُبنى محليًا من معرّف الخطة (لا يُتبع رابط من الرد كما هو) */
 function reviewHref(clinicId,planId){return `./quick-plan-review.html?${new URLSearchParams({clinic:clinicId,id:planId})}`}
@@ -289,18 +294,22 @@ function setLookup(message,state=''){lookupMessage=message;lookupClass=state;ren
 function itemReady(item){return Boolean(normalizeToothOrScope(item.toothNumber,$('numberingSystem').value,item.procedureId)&&catalog.some(procedure=>procedure.id===item.procedureId)&&['exact','manual'].includes(item.matchState))}
 function updateReady(){
   const ready=Boolean(patient&&patientLookupKey===currentPatientKey()&&$('patientMrn').value.trim()&&items.length&&items.every(itemReady));
-  $('submitPlan').disabled=submitting||!ready;$('readyState').textContent=ready?(language==='ar'?'جاهزة للإرسال':'Ready to submit'):t('notReady');
+  $('submitPlan').disabled=submitting||!ready||duplicateBlocked();$('readyState').textContent=ready?(language==='ar'?'جاهزة للإرسال':'Ready to submit'):t('notReady');
   $('parseSummary').textContent=language==='ar'?`${items.length} إجراء · ${items.filter(itemReady).length} جاهز`:`${items.length} item${items.length===1?'':'s'} · ${items.filter(itemReady).length} ready`;
   emitQuickPlanState();
 }
 /* جسر واجهة المخطط (ui-v2-quickplan.js): الخطة المرسلة تُبنى من المخطط نفسه بندًا بندًا، لا من تحليل نص حر؛
    فما يُرسل هو ما يظهر في المخطط تمامًا، وحقل النص مرآة للقراءة فقط. */
 let chartSource=null,pendingPlan=null,pendingPlanKey='',lastPlanState='';
+/* QA4: بعد رفض DUPLICATE_SAME_DAY (أو IDEMPOTENCY_MISMATCH مع خطة معروفة لهذا الملف اليوم) يُقفل الإرسال لهذا الملف وحده
+   حتى يتغير الملف أو تبدأ خطة جديدة؛ اللافتة «فتح وتعديل» هي الطريق */
+let duplicateBlockKey='';
+const duplicateBlocked=()=>Boolean(duplicateBlockKey&&duplicateBlockKey===patientLookupKey&&pendingPlan&&!submittedPlan);
 function chartItems(){
   const rows=(()=>{try{return chartSource()||[]}catch{return[]}})();
   return rows.map((row,index)=>{const procedure=catalog.find(option=>option.id===row.procedureId);return{toothNumber:String(row.toothNumber||''),procedureId:procedure?.id||'',procedureCode:procedure?.code||procedure?.id||'',officialName:procedure?.name||'',officialNameEn:procedure?.nameEn||'',category:treatmentPhase(procedure?.category),originalInput:String(row.label||row.procedureId||'').slice(0,200),matchState:procedure?'manual':'unmatched',sourceKey:'',manualId:`chart-${index}`,chartCode:row.procedureId}})
 }
-function quickPlanState(){return{submitting,ready:!$('submitPlan').disabled,error:typeof errorMessage==='function'?errorMessage():errorMessage?friendlyError(errorMessage):'',patientFound:Boolean(patient&&patientLookupKey===currentPatientKey()),patientKey:patientLookupKey,pendingPlan,sent:Boolean(submittedPlan),usage:catalogProfile.usage||{}}}
+function quickPlanState(){return{submitting,ready:!$('submitPlan').disabled,error:typeof errorMessage==='function'?errorMessage():errorMessage?friendlyError(errorMessage):'',patientFound:Boolean(patient&&patientLookupKey===currentPatientKey()),patientKey:patientLookupKey,pendingPlan,duplicateBlocked:duplicateBlocked(),sent:Boolean(submittedPlan),usage:catalogProfile.usage||{}}}
 function emitQuickPlanState(){
   const state=quickPlanState(),signature=JSON.stringify(state);if(signature===lastPlanState)return;lastPlanState=signature;
   document.dispatchEvent(new CustomEvent('bestcare:quickplan-state',{detail:state}));
@@ -314,6 +323,7 @@ window.BestCareQuickPlanBridge=Object.freeze({
   getIdempotencyKey:()=>idempotencyKey,
   newIdempotencyKey(){idempotencyKey=newIdempotencyKey();return idempotencyKey},
   maxItems:QUICK_PLAN_MAX_ITEMS,
+  maxOptionalItems:QUICK_PLAN_MAX_OPTIONAL,
   usage:()=>({...(catalogProfile.usage||{})}),
   setIdempotencyKey(value){if(/^[a-zA-Z0-9._:-]{8,100}$/.test(String(value||'')))idempotencyKey=String(value)},
   patientName:()=>$('patientName').value.trim(),
@@ -337,7 +347,7 @@ function render(){
 }
 function parse(){if(chartSource){items=chartItems();render();return}const next=parseQuickEntry($('quickEntry').value,catalog,$('numberingSystem').value),reconciled=reconcileQuickPlanItems(items,next,deletedSourceKeys);items=reconciled.items;deletedSourceKeys=new Set(reconciled.deletedSourceKeys);render()}
 function scheduleParse(){clearTimeout(parseTimer);parseTimer=setTimeout(parse,100)}
-function invalidatePatient(){lookupGeneration+=1;patient=null;patientLookupKey='';pendingPlan=null;pendingPlanKey='';$('patientName').value='';$('patientAge').value='';$('confirmExamination').checked=false;$('confirmDiscussion').checked=false;setLookup(()=>t('mrnHelp'));updateFileSummary();updateReady()}
+function invalidatePatient(){lookupGeneration+=1;patient=null;patientLookupKey='';pendingPlan=null;pendingPlanKey='';duplicateBlockKey='';$('patientName').value='';$('patientAge').value='';$('confirmExamination').checked=false;$('confirmDiscussion').checked=false;setLookup(()=>t('mrnHelp'));updateFileSummary();updateReady()}
 async function loadCatalog(){
   const clinicId=$('clinicId').value;if(!clinicId)return;const generation=++catalogGeneration;
   const doctor=$('treatingDentist').value.trim(),selectionContext=`${clinicId}|${doctor}`;
@@ -419,16 +429,18 @@ async function submit(event){
   const notReady=items.filter(item=>!itemReady(item)).map(item=>procedureDisplayLabel(item,language)||item.originalInput||item.chartCode||item.procedureId).filter(Boolean);
   if(!patient||!items.length||notReady.length){setError(()=>!patient?(language==='ar'?'تحقق من رقم الملف أولًا.':'Verify the MRN first.'):notReady.length?friendlyError('Unknown procedure',[...new Set(notReady)]):(language==='ar'?'أضف بندًا واحدًا على الأقل.':'Add at least one item.'));return}
   if(items.length>QUICK_PLAN_MAX_ITEMS){setError(()=>friendlyError({code:'TOO_MANY_ITEMS',limit:QUICK_PLAN_MAX_ITEMS}));return}
+  if(optionalPayloadCount()>QUICK_PLAN_MAX_OPTIONAL){setError(()=>friendlyError({code:'TOO_MANY_OPTIONAL_ITEMS',limit:QUICK_PLAN_MAX_OPTIONAL}));return}
   if(previewMode){setError(()=>language==='ar'?'هذه معاينة محلية فقط ولا تحفظ بيانات المرضى.':'This local preview does not save patient data.');return}
   if(!window.confirm(language==='ar'?`إرسال خطة ${$('patientName').value||'المريض'}، ملف ${$('patientMrn').value} إلى الطبيب للمراجعة؟\nعدد الإجراءات: ${items.length}. ستظهر كمسودة مستقلة بانتظار المراجعة والاعتماد.`:`Send the plan for ${$('patientName').value||'this patient'}, MRN ${$('patientMrn').value}, for dentist review?\n${items.length} procedure(s). It will appear as a separate draft pending review and approval.`))return;
   $('submitPlan').disabled=true;
   try{if(patientLookupKey!==currentPatientKey())throw new Error(language==='ar'?'أعد التحقق من رقم الملف قبل الإرسال.':'Verify the current MRN before submission.');const body={clinicId:$('clinicId').value,patientMrn:$('patientMrn').value.trim(),patientName:$('patientName').value.trim(),patientAge:$('patientAge').value,treatingDentist:$('treatingDentist').value.trim(),numberingSystem:$('numberingSystem').value,originalInput:$('quickEntry').value.trim(),items:resolvedItems(),optionalItems:(typeof window.BestCareQuickPlanOptional==='function'?window.BestCareQuickPlanOptional():[]).filter(item=>catalog.some(procedure=>procedure.id===item.procedureId)).map(item=>({toothNumber:normalizeToothOrScope(item.toothNumber,$('numberingSystem').value,item.procedureId),procedureId:item.procedureId,matchState:'manual',originalInput:item.originalInput||'optional'})).filter(item=>item.toothNumber),examinationConfirmed:$('confirmExamination').checked,discussionConfirmed:$('confirmDiscussion').checked,idempotencyKey};const response=await request('/api/quick-treatment-plans',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),data=await response.json().catch(()=>({}));if(!response.ok){const failure=new Error(data.error||`Could not submit plan (${response.status})`);failure.code=String(data.code||'');failure.limit=data.limit;failure.planId=planIdFromReply(data);failure.existingStatus=String(data.existingStatus||'');throw failure}const quantities=Object.entries(body.items.reduce((result,item)=>(result[item.procedureId]=(result[item.procedureId]||0)+1,result),{})).map(([code,quantity])=>({code,quantity}));request(`/api/treatment-catalog?clinic=${encodeURIComponent(body.clinicId)}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({action:'usage',doctorKey:body.treatingDentist,items:quantities})}).catch(()=>{});showSubmissionReceipt(data.plan,data.costPlan);quickPlanChannel?.postMessage({type:'submitted',clinicId:body.clinicId,id:data.plan.id,costPlanNo:submittedPlan.costPlan?.planNo||'',at:Date.now()});emitQuickPlanState();}catch(error){
     /* رفض الخادم لإجراء: تُعاد قراءة قائمة العيادة لتسمية البند الذي لم يعد فيها */
     /* QA3: خطة اليوم موجودة: تتحول لافتة «فتح وتعديل» إليها، بلا إعادة محاولة تلقائية */
-    if(error.code==='DUPLICATE_SAME_DAY'){if(error.planId){pendingPlan={id:error.planId,clinicId:$('clinicId').value,href:reviewHref($('clinicId').value,error.planId)};pendingPlanKey=patientLookupKey}setError(errorFrom(error))}
-    /* مفتاح الإرسال لا يصلح لهذه الخطة بعد الآن: مفتاح جديد ورسالة واضحة بدل التعليق على 409 */
-    else if(/^IDEMPOTENCY_(MISMATCH|DELETED)$/.test(error.code||'')){idempotencyKey=newIdempotencyKey();setError(errorFrom(error))}
-    else if(error.code==='TOO_MANY_ITEMS'||error.code==='IDEMPOTENCY_CONFLICT')setError(errorFrom(error));
+    if(error.code==='DUPLICATE_SAME_DAY'){if(error.planId){pendingPlan={id:error.planId,clinicId:$('clinicId').value,href:reviewHref($('clinicId').value,error.planId)};pendingPlanKey=patientLookupKey;duplicateBlockKey=patientLookupKey}setError(errorFrom(error))}
+    /* مفتاح الإرسال لا يصلح لهذه الخطة بعد الآن: مفتاح جديد ورسالة واضحة بدل التعليق على 409.
+       QA4: MISMATCH يعني أن محاولة سابقة بهذا المفتاح أنشأت خطة (ضاع ردها): إن عُرفت خطة اليوم لهذا الملف (من الرد أو من قائمة المعلّقة المحمّلة) تظهر لافتة «فتح وتعديل» ويُقفل الإرسال، وإلا رسالة تطلب فتح قائمة المراجعة — بلا طلب جديد */
+    else if(/^IDEMPOTENCY_(MISMATCH|DELETED)$/.test(error.code||'')){idempotencyKey=newIdempotencyKey();if(error.code==='IDEMPOTENCY_MISMATCH'){if(error.planId){pendingPlan={id:error.planId,clinicId:$('clinicId').value,href:reviewHref($('clinicId').value,error.planId)};pendingPlanKey=patientLookupKey}const known=Boolean(pendingPlan&&pendingPlanKey===patientLookupKey);if(known)duplicateBlockKey=patientLookupKey;setError(errorFrom({code:known?'SENT_EARLIER_KNOWN':'IDEMPOTENCY_MISMATCH'}))}else setError(errorFrom(error))}
+    else if(error.code==='TOO_MANY_ITEMS'||error.code==='TOO_MANY_OPTIONAL_ITEMS'||error.code==='IDEMPOTENCY_CONFLICT')setError(errorFrom(error));
     else if(/procedure/i.test(error.message||'')){try{await loadCatalog()}catch{}const bad=[...new Set(items.filter(item=>!catalog.some(procedure=>procedure.id===item.procedureId)).map(item=>item.originalInput||item.chartCode||item.procedureId).filter(Boolean))];setError(bad.length?()=>friendlyError(error.message,bad):error.message)}
     else setError(error.message);
     $('submitPlan').disabled=false}
@@ -459,7 +471,7 @@ $('closeFileSummary').addEventListener('click',()=>{$('fileSummaryPanel').hidden
 $('copyFileSummary').addEventListener('click',async()=>{updateFileSummary();const button=$('copyFileSummary');await navigator.clipboard.writeText($('fileSummaryText').value);const previous=button.textContent;button.textContent=language==='ar'?'تم النسخ':'COPIED';setTimeout(()=>{button.textContent=previous},1200)});
 $('patientName').addEventListener('input',updateFileSummary);$('patientAge').addEventListener('input',updateFileSummary);$('patientMrn').addEventListener('input',updateFileSummary);
 $('confirmExamination').addEventListener('change',updateFileSummary);$('confirmDiscussion').addEventListener('change',updateFileSummary);
-$('newPlan').addEventListener('click',()=>{lookupGeneration+=1;patient=null;patientLookupKey='';items=[];selectedTooth='';deletedSourceKeys=new Set();manualOrder=0;idempotencyKey=newIdempotencyKey();$('patientMrn').value='';$('patientName').value='';$('patientAge').value='';$('quickEntry').value='';$('confirmExamination').checked=false;$('confirmDiscussion').checked=false;$('openSubmittedPlan').hidden=true;$('successCard').hidden=true;$('quickPlanForm').hidden=false;pendingPlan=null;pendingPlanKey='';setError();setLookup(()=>t('mrnHelp'));renderToothPicker();render()});
+$('newPlan').addEventListener('click',()=>{lookupGeneration+=1;patient=null;patientLookupKey='';items=[];selectedTooth='';deletedSourceKeys=new Set();manualOrder=0;idempotencyKey=newIdempotencyKey();$('patientMrn').value='';$('patientName').value='';$('patientAge').value='';$('quickEntry').value='';$('confirmExamination').checked=false;$('confirmDiscussion').checked=false;$('openSubmittedPlan').hidden=true;$('successCard').hidden=true;$('quickPlanForm').hidden=false;pendingPlan=null;pendingPlanKey='';duplicateBlockKey='';setError();setLookup(()=>t('mrnHelp'));renderToothPicker();render()});
 
 async function startQuickPlanPage(){
   const receiptMode=Boolean(new URLSearchParams(location.search).get('sentPlan'));
