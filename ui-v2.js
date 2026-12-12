@@ -456,7 +456,7 @@ if(DoneLogic&&TPL.done){
   }
   function values(){
     const vals=logic.renderVals(),ctx=current;
-    const state=ctx?(ctx.loading?L(' · جارٍ تحميل الخطة والزيارات السابقة…',' · loading plan and previous visits…'):ctx.errors?.length?L(' · تعذّر تحميل جزء من الخطة أو الزيارات السابقة — ما يظهر قد يكون ناقصًا',' · part of the plan or previous visits could not be loaded'):!ctx.plan?L(' · لا خطة محفوظة لهذا المريض — ما تختاره يصبح خطة مرتبطة بأمر الدفع',' · no saved plan — what you pick becomes a payment-linked plan'):''):'';
+    const state=ctx?(ctx.loading?L(' · جارٍ تحميل الخطة والزيارات السابقة…',' · loading plan and previous visits…'):ctx.errors?.length?L(' · تعذّر تحميل جزء من الخطة أو الزيارات السابقة — ما يظهر قد يكون ناقصًا',' · part of the plan or previous visits could not be loaded'):!ctx.plan?L(' · لا خطة محفوظة لهذا المريض — ما تختاره يصبح خطة مرتبطة بأمر الدفع',' · no saved plan — what you pick becomes a payment-linked plan'):ctx.plan.source==='quick'?L(' · الأسنان المميزة من الخطة السريعة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth come from the quick plan: tap the tooth, then the procedure to mark it done'):L(' · الأسنان المميزة لها خطة: اضغط السن ثم الإجراء لتسجيله منجزًا',' · Highlighted teeth have planned work: tap the tooth, then the procedure to mark it done')):'';
     return {...vals,
       idFields:[{label:L('المريض','Patient'),value:ctx?`${ctx.name}${ctx.file?` · ${L('ملف','File')} ${ctx.file}`:''}`:''},{label:L('الطبيب','Dentist'),value:ctx?.doctor||'—'},{label:L('ترقيم الأسنان','Tooth numbering'),value:'FDI (11–48)'}],
       selText:notice?'⚠ '+notice:vals.selText,

@@ -307,3 +307,11 @@ test('مكتمل: لا تظهر تبويبات «الممرضة/الطبيب» �
   assert.match(T.done,/<div class="v2-done-modes"/);assert.doesNotMatch(T.quickplan,/v2-done-modes/);
   assert.match(css,/#v2Done \.v2-done-modes\{display:none!important\}/);
 });
+
+test('مكتمل: عند غياب الخطة المسعّرة تُعرض آخر خطة سريعة للمريض (برقم الملف) لتظهر الأسنان المخططة تلقائيًا',async()=>{
+  const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
+  assert.match(dash,/if\(!result\.plan&&result\.file\)\{/);
+  assert.match(dash,/same\(item\.patientMrn\)&&same\(item\.patientMrn\)===same\(result\.file\)/);
+  assert.match(dash,/result\.plan=\{status:String\(plan\.status\|\|''\),planNo:'',source:'quick'/);
+  assert.match(ui,/ctx\.plan\.source==='quick'\?L\(/);
+});
