@@ -202,10 +202,30 @@ body.qp-v2{background:#ffffff!important}
 body.qp-v2 .v2-root{display:block;font-family:"Best Care Arabic","IBM Plex Sans Arabic",Tahoma,sans-serif}
 body.qp-v2 .v2-root button{font-family:inherit;cursor:pointer}
 body.qp-v2 .quick-shell>.quick-header,body.qp-v2 .quick-shell>.draft-notice,body.qp-v2 #quickPlanForm,body.qp-v2 #fileSummaryBtn,body.qp-v2 .floating-file-summary{display:none!important}
-body.qp-v2.qp-v2-legacy #quickPlanForm{display:block!important}
 body.qp-v2.qp-v2-sent #qpV2{display:none!important}
 @media(max-width:640px){body.qp-v2 .v2-root>div{padding:12px!important}}
 /* زر مشاركة صورة مسودة الخطة بالواتساب */
 .qp-share-image{min-height:48px;padding:0 16px;border-radius:12px;border:1px solid #1fb457;background:#25d366;color:#fff;font:700 14px inherit;font-family:inherit;cursor:pointer;margin-inline-start:8px}
 .qp-share-image:disabled{opacity:.7}
 .v2-root div:has(> #qpShareSlot){flex-wrap:wrap}@media(max-width:600px){.qp-share-image{margin-inline-start:0;flex:1 1 100%;order:3}}
+
+/* الخطة السريعة (جولة QA 2): شريط الخطأ بجانب زر الإرسال، نص الخطة للقراءة فقط، تنبيه خطة معلّقة، قفل أثناء الإرسال */
+body.qp-v2 #qpSendSlot{display:flex;flex-direction:column;gap:8px;order:2!important}
+body.qp-v2 #qpSendSlot:empty{display:none}
+body.qp-v2 .qp-send-alert{padding:12px 14px;border:2px solid #b3261e;border-radius:14px;background:#fdecea;color:#8f2418;font-size:14px;font-weight:700;line-height:1.6;overflow-wrap:anywhere;scroll-margin:90px}
+body.qp-v2 .qp-send-note{padding:10px 14px;border:1.5px dashed #d98a00;border-radius:14px;background:#fff8ea;color:#7a4b06;font-size:13px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+body.qp-v2 .qp-mirror{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid #d5dfda;border-radius:14px;background:#f7faf8;color:#173d30}
+body.qp-v2 .qp-mirror strong{font-size:12px;color:#55695f}
+body.qp-v2 .qp-mirror-text{white-space:pre-line;unicode-bidi:plaintext;text-align:start;font-size:14px;line-height:1.7;overflow-wrap:anywhere;user-select:text}
+body.qp-v2 .qp-send-alert[hidden],body.qp-v2 .qp-send-note[hidden],body.qp-v2 .qp-mirror[hidden],body.qp-v2 .qp-pending[hidden]{display:none!important}
+body.qp-v2 .qp-pending{display:flex;align-items:center;min-height:48px;padding:10px 14px;border:2px solid #d98a00;border-radius:14px;background:#fff4df;color:#7a4b06;font-size:14px;font-weight:700;text-decoration:underline;overflow-wrap:anywhere}
+body.qp-v2 #qpSend:disabled{opacity:.85;cursor:progress}
+body.qp-v2 #qpV2.qp-busy [data-act]:not(#qpSend),body.qp-v2 #qpV2.qp-busy input,body.qp-v2 #qpV2.qp-busy select{pointer-events:none;opacity:.6}
+/* حالة البحث تحت رقم الملف في سطر واحد ثابت الارتفاع: ظهورها لا يزيح المخطط فلا يضيع أول ضغط على سن */
+body.qp-v2 #qpV2 [data-qp="mrn"]+span{display:block;min-height:1.6em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* نوافذ «يحتاج أيضًا؟» لا تتجاوز الشاشة، والأزرار تلتف */
+body.qp-v2 #qpV2 .askp{max-width:calc(100vw - 24px);box-sizing:border-box;white-space:normal!important;flex-wrap:wrap}
+body.qp-v2 #qpV2 .askp>div,body.qp-v2 #qpV2 .askp>span{flex-wrap:wrap}
+@media(max-width:600px){body.qp-v2 #qpV2 div[style*="position: absolute"]:has(> .askp){position:fixed!important;left:12px!important;right:12px;bottom:12px!important;top:auto!important;transform:none!important;z-index:1000!important;max-width:calc(100vw - 24px)}}
+/* بطاقات الجراحة والأطقم والقوالب: عمودان تحت 480px بدل أربعة حتى لا يُقص النص */
+@media(max-width:480px){body.qp-v2 #qpV2 div[style*="grid-template-columns: repeat(4, minmax(0, 1fr))"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}body.qp-v2 #qpV2 div[style*="grid-template-columns: repeat(4, minmax(0, 1fr))"] button{white-space:normal;overflow-wrap:anywhere}}

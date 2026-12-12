@@ -27,7 +27,13 @@ export const QUICK_ALIASES = Object.freeze({
   'implant-crown': ['Implant Crown', 'Final Implant Crown', 'Implant Restoration'],
   temporary: ['Temporary', 'Temp', 'Temp Crown', 'Temporary Crown', 'Provisional'],
   'smile-design': ['Smile Design', 'DSD', 'Digital Smile Design'],
-  'whitening-trays': ['Whitening Trays', 'Bleaching Trays', 'Home Bleaching']
+  'whitening-trays': ['Whitening Trays', 'Bleaching Trays', 'Home Bleaching'],
+  'removable-denture': ['Denture', 'Removable Denture', 'RPD', 'Partial Denture', 'Complete Denture'],
+  'night-guard': ['Night Guard', 'Occlusal Guard', 'Bite Guard'],
+  'ortho-referral': ['Ortho', 'Ortho Referral', 'Orthodontic Referral'],
+  'prosthesis-old-implant': ['Old Implant Crown', 'Prosthesis on Existing Implant', 'Existing Implant Crown'],
+  'implant-removal': ['Implant Removal', 'Remove Implant', 'Explant'],
+  'fix-previous-procedure': ['Fix Previous', 'Previous Procedure Fix']
 });
 
 export const ENGLISH_NAMES = Object.freeze({
@@ -42,7 +48,9 @@ export const ENGLISH_NAMES = Object.freeze({
   'ceramic-veneer': 'Ceramic veneer', 'implant-impression': 'Implant impression or digital scan',
   'implant-temporary': 'Temporary implant restoration', 'implant-prosthetic-abutment': 'Implant prosthetic abutment',
   'implant-crown': 'Final implant restoration', temporary: 'Temporary restoration',
-  'smile-design': 'Smile design', 'whitening-trays': 'Whitening trays', other: 'Other procedure'
+  'smile-design': 'Smile design', 'whitening-trays': 'Whitening trays', 'removable-denture': 'Removable denture',
+  'night-guard': 'Night guard', 'ortho-referral': 'Orthodontic referral', 'prosthesis-old-implant': 'Prosthesis on an existing implant',
+  'implant-removal': 'Implant removal', 'fix-previous-procedure': 'Fix a previous procedure', other: 'Other procedure'
 });
 
 const DEFAULT_ROWS = [
@@ -74,17 +82,36 @@ const DEFAULT_ROWS = [
   ['implant-crown', 'تركيبة زراعة نهائية', 'prosthetic'],
   ['temporary', 'تركيب مؤقت', 'prosthetic'],
   ['smile-design', 'تصميم ابتسامة', 'initial'],
-  ['whitening-trays', 'قوالب تبييض', 'prosthetic'],
+  // قالب التبييض «فوق وتحت» وحدة واحدة: 1000 قبل الخصم و600 بعده (السعر الافتراضي فقط؛ القوائم المحفوظة لا تتغير)
+  ['whitening-trays', 'قوالب تبييض', 'prosthetic', 1000, 600],
+  // إجراءات تعرضها شاشة الممرضة؛ بلا سعر افتراضي حتى تحدده الإدارة
+  ['removable-denture', 'طقم متحرك', 'prosthetic'],
+  ['night-guard', 'قالب حماية العضة', 'prosthetic'],
+  ['ortho-referral', 'تحويل للتقويم', 'initial'],
+  ['prosthesis-old-implant', 'تركيبة على زرعة قديمة', 'prosthetic'],
+  ['implant-removal', 'إزالة زرعة', 'implant'],
+  ['fix-previous-procedure', 'حل مشكلة إجراء سابق', 'initial'],
   ['other', 'إجراء آخر', 'all']
 ];
 
-export const DEFAULT_CATALOG_ITEMS = Object.freeze(DEFAULT_ROWS.map(([id, name, category]) => Object.freeze({
+// رموز تستخدمها شاشة الخطة السريعة؛ تُضاف لأي قائمة عيادة محفوظة تفتقدها (دون تغيير بنودها أو أسعارها)
+export const QUICK_PLAN_REQUIRED_IDS = Object.freeze(['removable-denture', 'night-guard', 'ortho-referral', 'prosthesis-old-implant', 'implant-removal', 'fix-previous-procedure']);
+
+export const DEFAULT_CATALOG_ITEMS = Object.freeze(DEFAULT_ROWS.map(([id, name, category, beforePrice = '', afterPrice = '']) => Object.freeze({
   id,
   name,
   nameEn: ENGLISH_NAMES[id] || '',
   category,
   status: 'active',
-  beforePrice: '',
-  afterPrice: '',
+  beforePrice,
+  afterPrice,
   aliases: Object.freeze([...(QUICK_ALIASES[id] || [])])
 })));
+
+// يضيف البنود المطلوبة الناقصة فقط إلى نهاية قائمة محفوظة؛ البند الموجود (ولو كان موقوفًا) يبقى كما هو بسعره.
+export function withRequiredCatalogItems(items) {
+  const list = Array.isArray(items) ? items : [];
+  const have = new Set(list.map(item => String(item?.id || '').toLowerCase()));
+  const missing = DEFAULT_CATALOG_ITEMS.filter(item => QUICK_PLAN_REQUIRED_IDS.includes(item.id) && !have.has(item.id));
+  return missing.length ? [...list, ...missing.map(item => ({ ...item, aliases: [...item.aliases] }))] : list;
+}

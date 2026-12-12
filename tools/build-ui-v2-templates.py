@@ -116,12 +116,20 @@ h=h[:i]+f'<label style="{lab}">{{{{f.mrnLabel}}}}<input data-qp="mrn" type="text
 h=must(h,'background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700">{{tText}}</button>','background: #ffffff; color: #55695f; font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>')
 # زر مشاركة صورة مسودة الخطة بالواتساب بجانب «إدخال نصي سريع»
 h=must(h,'font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button>','font-size: 14px; font-weight: 700" onClick="{{ openText }}">{{tText}}</button><span id="qpShareSlot" data-keep="1" style="display: contents"></span>')
+# مواضع ثابتة (data-keep) تملؤها ui-v2-quickplan.js: تنبيه خطة بانتظار المراجعة تحت الحقول، وشريط الخطأ ونص الخطة بجانب زر الإرسال
+h=must(h,'FDI (11–48)</span></label>\n</div>','FDI (11–48)</span></label>\n</div>\n<div id="qpPendingSlot" data-keep="1" style="display: contents"></div>')
+h=must(h,'<button type="button" class="tb" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #d5dfda;','<button type="button" class="tb" id="qpTextToggle" aria-expanded="{{textOpen}}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #d5dfda;')
+h=must(h,'<button type="button" class="tb" onClick="{{ send }}" style="','<button type="button" class="tb" id="qpSend" aria-busy="{{sendBusy}}" onClick="{{ send }}" style="')
+h=must(h,'{{sendLabel}}</button>','{{sendLabel}}</button><div id="qpSendSlot" data-keep="1" style="flex: 1 1 100%; order: 9; min-width: 0"></div>')
 out['quickplan']=h
 s_full=(SRC/'QuickPlan.dc.html').read_text(encoding='utf8')
 logic=s_full[s_full.find('<script',s_full.find('</helmet>')):];logic=logic[logic.find('>')+1:logic.rfind('</script>')]
 a=logic.find('lines = s.lines || [');b=logic.find('];',a)+1;assert a>0
 logic=logic[:a]+'lines = s.lines || []'+logic[b:]
 old="st = s.st || { '1:36': 'done', '4:48': 'done' }";assert old in logic;logic=logic.replace(old,'st = s.st || {}')
+# حذف الزراعة يحذف دعامتها وتاجها وبنودها المحتملة (تطعيم/رفع جيب) فقط، ويُبقي الخلع المرتبط بها (يُفك ربطه)
+old="lines: lines.map((x) => ((x.id === l.id || x.link === l.id) && x.teeth.includes(t) ? { ...x, teeth: x.teeth.filter((n) => n !== t), gone: x.teeth.length <= 1 } : x)).filter((x) => !x.gone) });";assert old in logic
+logic=logic.replace(old,"lines: lines.map((x) => (x.link === l.id && x.ref === 'ext' ? (x.teeth.includes(t) ? { ...x, link: undefined } : x) : (x.id === l.id || x.link === l.id) && x.teeth.includes(t) ? { ...x, teeth: x.teeth.filter((n) => n !== t), gone: x.teeth.length <= 1 } : x)).filter((x) => !x.gone) });")
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)
