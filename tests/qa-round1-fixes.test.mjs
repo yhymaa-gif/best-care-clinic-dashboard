@@ -315,3 +315,12 @@ test('مكتمل: عند غياب الخطة المسعّرة تُعرض آخر 
   assert.match(dash,/result\.plan=\{status:String\(plan\.status\|\|''\),planNo:'',source:'quick'/);
   assert.match(ui,/ctx\.plan\.source==='quick'\?L\(/);
 });
+
+test('مكتمل: الخطة السريعة تُطابق برقم الملف مطابقة تامة (A90002 و090002 و0 لا تطابق 90002)',async()=>{
+  const dash=await read('dashboard.js');
+  assert.match(dash,/const same=v=>normalizedPlanFile\(toLatinDigits\(v\)\);/);
+  const fn=new Function(`${dash.slice(dash.indexOf('function toLatinDigits'),dash.indexOf('\n',dash.indexOf('function toLatinDigits')))}\n${dash.slice(dash.indexOf('function normalizedPlanFile'),dash.indexOf('function isZeroFileNumber'))}\nreturn v=>normalizedPlanFile(toLatinDigits(v));`)();
+  const match=(a,b)=>Boolean(fn(a))&&fn(a)===fn(b);
+  assert.equal(match('90002','90002'),true);assert.equal(match('٩٠٠٠٢','90002'),true);
+  for(const other of ['A90002','090002','0','','00'])assert.equal(match(other,'90002'),false,other);
+});
