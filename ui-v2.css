@@ -325,3 +325,8 @@ body.ui-v2.v2-tools-open .app>header.header #patientIdentitySearchBtn strong{whi
 html[data-theme="dark"] body.ui-v2.v2-tools-open .app>header.header::before{color:#e6f0eb}
 html[data-theme="dark"] body.ui-v2.v2-tools-open .app>header.header :is(.toolbar>:not(#treatmentPlanCenterBtn):not(.settings):not(.appointment-request-center),#alertBtn,#appointmentRequestButton,#settingsBtn){background:#1d2b26!important;color:#e6f0eb!important;border-color:#30423a!important;box-shadow:none!important}
 html[data-theme="dark"] body.ui-v2.v2-tools-open .app>header.header :is(.toolbar>:not(#treatmentPlanCenterBtn),#alertBtn) :is(strong,small,span,em,b){color:inherit!important}
+/* زر «عرض الكمبيوتر / عرض الجوال» عائم أسفل يسار الشاشة فوق زر الوضع الداكن (طلب المالك 2026-12-13) */
+body.ui-v2 #v2ViewModeBtn.v2-viewmode-float{position:fixed!important;left:16px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:60;min-height:44px;padding:0 14px!important;border-radius:999px!important;border:1px solid #d5dfda!important;background:#ffffff!important;color:#173d30!important;font:700 13px/1 inherit;box-shadow:0 6px 18px rgba(23,61,48,.18)!important;display:inline-flex;align-items:center;gap:6px;cursor:pointer;width:auto!important;flex:none!important}
+html[data-theme="dark"] body.ui-v2 #v2ViewModeBtn.v2-viewmode-float{background:#1d2b26!important;color:#e6f0eb!important;border-color:#30423a!important}
+body.ui-v2.auth-locked #v2ViewModeBtn.v2-viewmode-float{display:none!important}
+@media print{#v2ViewModeBtn{display:none!important}}

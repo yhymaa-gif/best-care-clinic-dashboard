@@ -367,7 +367,10 @@ if(switcher){
     viewBtn.setAttribute('aria-pressed',String(Boolean(mode)));
   };
   viewBtn.addEventListener('click',()=>{const current=readMode(),desktop=current==='desktop'||(!current&&!narrow()),next=desktop?'mobile':'desktop';B.setViewMode?.(next);applyMode(next)});
+  /* زر التبديل عائم دائمًا (طلب المالك 2026-12-13) حتى لا يضيع في عرض الجوال على الكمبيوتر */
+  viewBtn.classList.add('v2-viewmode-float');doc.body.append(viewBtn);
   applyMode(readMode());new MutationObserver(()=>applyMode(readMode())).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  window.addEventListener('bestcare:viewmode',()=>applyMode(readMode()));
   // شريط المهام أعلى الصفحة لا بعد قائمة المرضى
   if(switcher.parentElement===app&&root.parentElement===app)app.insertBefore(switcher,root);
   tasks();window.addEventListener('bestcare:render',tasks);new MutationObserver(tasks).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
