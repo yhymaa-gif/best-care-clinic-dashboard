@@ -173,3 +173,16 @@ html[data-theme="dark"] .edit-plan-btn{color:#ffffff!important}
 #itemsFold>summary{border:1.5px solid #2a9d8f;border-radius:12px;background:#eef8f5;color:#173d30;font-weight:800}
 html[data-theme="dark"] #itemsFold>summary{background:#16302a;color:#e6f0eb}
 .edit-plan-btn{white-space:nowrap}
+/* تعديل أسهل (طلب المالك 2026-12-13): عناوين للحقول، زر حذف واضح، إخفاء رقم الترتيب المربك، وشريط الحفظ ثابت أسفل الشاشة */
+.review-editor .field-cap{display:flex;flex-direction:column;gap:4px;margin:0}
+.review-editor .field-cap>span,.review-editor .field-cap-text{font-size:11px;font-weight:800;color:#5d7268;line-height:1.2}
+.review-editor .field-cap-text{display:block;margin-bottom:4px}
+.review-editor .card-actions .move-select{display:none!important}
+.review-editor .card-actions button.item-delete{width:auto!important;min-width:76px!important;padding:0 12px;border-radius:10px;border:1px solid #f1c4b8;background:#fff5f1;color:#9a3412;font-weight:800;font-size:13px;opacity:1}
+.review-editor .card-actions button.item-delete:disabled{opacity:.45}
+html[data-theme="dark"] .review-editor .card-actions button.item-delete{background:#3a1f17;color:#ffd7c9;border-color:#6b3424}
+html[data-theme="dark"] .review-editor .field-cap>span,html[data-theme="dark"] .review-editor .field-cap-text{color:#a9bdb4}
+.review-editor .editor-actions{position:sticky;bottom:0;z-index:5;background:#ffffff;box-shadow:0 -6px 16px rgba(23,61,48,.08);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+html[data-theme="dark"] .review-editor .editor-actions{background:#14211d}
+@media(max-width:640px){.review-editor .procedure-card .field-cap{grid-row:span 1}}
+.review-editor .add-item-btn{min-height:44px;font-weight:800;border:1.5px dashed #2a9d8f!important;color:#176344!important;background:#f3fbf8!important}html[data-theme="dark"] .review-editor .add-item-btn{background:#16302a!important;color:#bfe9de!important}

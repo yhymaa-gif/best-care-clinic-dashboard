@@ -1,5 +1,5 @@
-// شاشة العيادة (عرض الدور) بقالب المسودة المعتمد. لا تتصل بالخادم إطلاقًا: لوحة العيادة المفتوحة في المتصفح نفسه
-// ترسل لقطة مختصرة (الاسم الأول، الوقت، الحالة) عبر BroadcastChannel. لا أرقام ملفات ولا جوالات ولا هويات.
+// شاشة العيادة (عرض الدور) بقالب المسودة المعتمد. المصدر الأساسي: لوحة العيادة المفتوحة في المتصفح نفسه
+// ترسل لقطة مختصرة (الاسم الأول، الوقت، الحالة) عبر BroadcastChannel. احتياطًا تقرأ الشاشة اليوم بنفسها (GET) وتُبقي الحقول نفسها فقط.
 (() => {
   'use strict';
   const ENGINE = window.BestCareEngine, TPL = window.BestCareTemplates, root = document.getElementById('wdRoot');
@@ -12,7 +12,20 @@
     back.href = `./index.html?${new URLSearchParams({ view: 'admin', ...(clinic ? { clinic } : {}) }).toString()}`;
     back.addEventListener('click', event => { if (window.opener && !window.opener.closed) { event.preventDefault(); window.close(); } });
   }
-  let snapshot = null, lastAt = 0;
+  let snapshot = null, lastAt = 0, channelAt = Date.now() - 15000; // مهلة أولى 60 ث للوحة قبل القراءة الاحتياطية
+  const riyadhToday = () => new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+  const firstName = value => { const parts = String(value || 'مريض').trim().split(/\s+/); return /^(عبد|عبدال|أبو|ابو|أم|ام)$/.test(parts[0] || '') && parts[1] ? `${parts[0]} ${parts[1]}` : parts[0]; };
+  // نفس تحويل اللوحة (waitingDisplaySnapshot): الاسم الأول والوقت والحالة والتوقيتات فقط
+  function displayItemsFromState(state, day) {
+    const list = Array.isArray(state?.patients) ? state.patients : [], now = Date.now();
+    const endOf = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return Date.parse(`${day}T${String(h || 0).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}:00+03:00`); };
+    return list.filter(Boolean).map(p => {
+      let status = String(p.status || '');
+      if (status === 'waiting' && now > endOf(p.end)) status = 'late';
+      const arrivedRaw = Number(p.arrivedAt || 0) || Number(p.actualStartedAt || 0), completedAt = Number(p.completedAt || 0);
+      return { first: String(firstName(p.name)).slice(0, 30), time: String(p.start || '').slice(0, 5), status, startedAt: status === 'active' ? Number(p.actualStartedAt || p.arrivedAt || 0) : 0, arrivedAt: ['done', 'cancel', 'left'].includes(status) ? 0 : arrivedRaw, visitMinutes: status === 'done' && arrivedRaw && completedAt >= arrivedRaw ? Math.max(1, Math.round((completedAt - arrivedRaw) / 60000)) : 0 };
+    }).sort((a, b) => a.time.localeCompare(b.time)).slice(0, 60);
+  }
   const style = document.createElement('style');
   style.textContent = TPL.css.split('\n').map(rule => rule.startsWith('@') ? rule : rule.split(',').map(sel => `.v2-root ${sel.trim()}`).join(',')).join('\n');
   document.head.append(style);
@@ -187,11 +200,36 @@
   channel?.addEventListener('message', event => {
     const data = event.data;
     if (data?.type !== 'snapshot' || !Array.isArray(data.items) || (clinic && data.clinicId !== clinic)) return;
+    // شاشة العيادة تعرض اليوم فقط: لوحة تتصفح تاريخًا آخر لا تغيّرها (كانت تتجمد أو تعرض يومًا آخر)
+    if (String(data.date || '').slice(0, 10) !== riyadhToday()) return;
+    channelAt = Date.now();
     snapshot = { lang: data.lang === 'en' ? 'en' : 'ar', date: String(data.date || '').slice(0, 10), clinicName: String(data.clinicName || '').slice(0, 80), items: data.items.slice(0, 60).map(item => ({ first: String(item.first || '').slice(0, 30), time: String(item.time || '').slice(0, 5), status: String(item.status || ''), startedAt: Number(item.startedAt || 0), arrivedAt: Number(item.arrivedAt || 0), visitMinutes: Number(item.visitMinutes || 0) })) };
     noteArrivals(snapshot.items);
     lastAt = Date.now(); view.update();
   });
   channel?.postMessage({ type: 'hello', clinicId: clinic });
+  // احتياط (طلب المالك 2026-12-13 «شاشة العيادة لا تتحدث»): إذا لم تصل لقطة من لوحة مفتوحة على اليوم نفسه خلال 75 ث
+  // (اللوحة مغلقة، أو على عيادة/تاريخ آخر، أو الشاشة على جهاز آخر) تقرأ الشاشة اليوم بنفسها كل 60 ث بجلسة المتصفح نفسها،
+  // وتحوّله إلى الاسم الأول والوقت والحالة فقط. تتوقف القراءة تلقائيًا ما دامت اللوحة ترسل.
+  let fetching = false, fetchBlocked = false;
+  const pullToday = async () => {
+    if (fetching || fetchBlocked || Date.now() - channelAt < 75000) return;
+    fetching = true;
+    try {
+      const day = riyadhToday();
+      const res = await fetch(`/api/state?date=${day}&clinic=${encodeURIComponent(clinic || 'clinic-1')}&_=${Date.now()}`, { credentials: 'same-origin', cache: 'no-store' });
+      if (res.status === 401 || res.status === 403) { fetchBlocked = true; return; }
+      if (!res.ok) return;
+      const state = await res.json();
+      if (Date.now() - channelAt < 75000) return;
+      const items = displayItemsFromState(state, day);
+      snapshot = { lang: snapshot?.lang || (document.documentElement.lang === 'en' ? 'en' : 'ar'), date: day, clinicName: snapshot?.clinicName || String([state?.clinic?.doctorName, state?.clinic?.name].filter(Boolean).join(' · ')).slice(0, 80), items };
+      noteArrivals(snapshot.items);
+      lastAt = Date.now(); view.update();
+    } catch { /* انقطاع مؤقت: المحاولة التالية بعد دقيقة */ } finally { fetching = false; }
+  };
+  setInterval(pullToday, 60000);
+  channel?.addEventListener('message', event => { if (event.data?.type === 'snapshot') fetchBlocked = false; });
   document.addEventListener('fullscreenchange', () => view.update());
   // نبضة محلية كل 30 ثانية (داخل المتصفح فقط، بلا أي اتصال بالخادم) لتتأكد الشاشة أن لوحة العيادة ما زالت مفتوحة
   let beat = 0;
