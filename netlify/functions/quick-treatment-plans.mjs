@@ -459,7 +459,9 @@ export default async request => {
   if (Number(body.expectedRevision) !== existing.revision) return reply({ error: MESSAGES.revisionConflict[0], errorAr: MESSAGES.revisionConflict[1], code: 'REVISION_CONFLICT', revision: existing.revision, latestRevision: existing.revision }, 409);
   if (action === 'approve' && !await verifyTreatingDentist(user, clinicId)) return reply({ error: 'Verified treating dentist or clinic dental assistant account required for approval / يلزم حساب طبيب العيادة أو مساعدة الطبيب المسجلة على العيادة' }, 403);
   if (action === 'complete' && user.role !== 'admin') return reply({ error: 'Admin access required to complete' }, 403);
-  if (action === 'update' && existing.status !== 'pending_review') return reply({ error: 'Approved plans cannot be silently edited' }, 409);
+  // طلب المالك 2026-12-13: الخطة المعتمدة قابلة للتعديل (مثل تعديل إجراء)؛ التعديل يعيدها «مرسلة ومعتمدة للتسعير» مع سجل تدقيق.
+  // المكتملة أو الملغاة لا تُعدَّل.
+  if (action === 'update' && !['pending_review', 'approved'].includes(existing.status)) return reply({ error: 'Completed plans cannot be edited / لا يمكن تعديل خطة مكتملة' }, 409);
   if (action === 'update' && body.clinicianData && user.role !== 'clinic') return reply({ error: 'Clinical note fields require a clinic clinician account' }, 403);
   if (action === 'update' && body.outputOverrides && user.role !== 'clinic') return reply({ error: 'Output editing requires a clinic clinician account' }, 403);
   if (action === 'approve' && existing.status !== 'pending_review') return reply({ error: 'Plan is not pending review' }, 409);
@@ -468,6 +470,10 @@ export default async request => {
   let linkedContentChanged = false;
   const plan = { ...existing, revision: existing.revision + 1, updatedAt: now, modifiedBy: actorName(user), audit: [...(existing.audit || [])] };
   if (action === 'update') {
+    if (existing.status === 'approved') {
+      plan.status = 'pending_review';
+      plan.audit.push({ action: 'reopened_for_edit', at: now, by: actorName(user), userId: actorId(user), previousStatus: 'approved', previousRevision: existing.revision });
+    }
     const catalog = await loadCatalog(clinicId);
     if (!catalog) return reply({ error: 'Procedure catalog unavailable' }, 503);
     const validated = validateItems(body.items, catalog, existing.numberingSystem);
