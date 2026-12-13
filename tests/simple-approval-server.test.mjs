@@ -81,15 +81,28 @@ test('final flow: NOT_APPLICABLE only for plans that do not come from a Quick Pl
   assert.equal((await adminList()).data.pending.length, 0, 'deleted sources are not listed');
 });
 
-test('simple flow: after administration approval the Quick Plan is locked for edits and an optional clinic approval is no longer needed', async () => {
+test('قرار المالك 2026-12-13: الخطة المعتمدة تبقى قابلة للتعديل (مثل تعديل إجراء) وتعود «معتمدة للتسعير» بسجل تدقيق؛ المكتملة لا تُعدَّل', async () => {
   await seed();
   const quick = (await submit({ mrn: '900003' })).data.plan;
   assert.equal((await approve(quick.costPlan)).status, 200);
   const latest = await quickPlanRecord(quick);
+  assert.equal(latest.status, 'approved');
   const edit = await qp('nurse', 'PATCH', { clinicId: 'clinic-1', id: quick.id, expectedRevision: latest.revision, action: 'update', items: [{ toothNumber: '16', procedureId: 'root-canal', matchState: 'exact', originalInput: 'x' }] });
-  assert.equal(edit.status, 409, 'approved plans cannot be silently edited');
-  const clinicApprove = await qp('doctor', 'PATCH', { clinicId: 'clinic-1', id: quick.id, expectedRevision: latest.revision, action: 'approve' });
-  assert.equal(clinicApprove.status, 409, 'already approved');
-  const view = await call(treatmentPlan, 'doctor', 'GET', `/api/treatment-plan?${new URLSearchParams({ patientId: quick.costPlan.patientId, date: quick.costPlan.date, planNo: quick.costPlan.planNo, clinic: 'clinic-1' })}`);
-  assert.equal(view.data.sourceQuickPlanStatus, 'approved');
+  assert.equal(edit.status, 200, JSON.stringify(edit.data));
+  const reopened = await quickPlanRecord(quick);
+  assert.equal(reopened.status, 'pending_review');
+  assert.deepEqual(reopened.items.map(item => [item.toothNumber, item.procedureId]), [['16', 'root-canal']]);
+  const audit = reopened.audit.find(entry => entry.action === 'reopened_for_edit');
+  assert.equal(audit?.previousStatus, 'approved');
+  assert.equal(audit?.previousRevision, latest.revision);
+  // اعتماد ثم إكمال من الإدارة: المكتملة مغلقة أمام التعديل
+  const again = await qp('doctor', 'PATCH', { clinicId: 'clinic-1', id: quick.id, expectedRevision: reopened.revision, action: 'approve' });
+  assert.equal(again.status, 200, JSON.stringify(again.data));
+  const approvedAgain = await quickPlanRecord(quick);
+  const complete = await qp('admin', 'PATCH', { clinicId: 'clinic-1', id: quick.id, expectedRevision: approvedAgain.revision, action: 'complete' });
+  assert.equal(complete.status, 200, JSON.stringify(complete.data));
+  const done = await quickPlanRecord(quick);
+  const locked = await qp('nurse', 'PATCH', { clinicId: 'clinic-1', id: quick.id, expectedRevision: done.revision, action: 'update', items: [{ toothNumber: '17', procedureId: 'root-canal', matchState: 'exact', originalInput: 'x' }] });
+  assert.equal(locked.status, 409);
+  assert.match(locked.data.error, /لا يمكن تعديل خطة مكتملة/);
 });

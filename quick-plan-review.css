@@ -161,3 +161,15 @@ html[data-theme="dark"] body.review-page .items-fold>summary small{color:#55695f
   .print-sheet .pp-phase{break-inside:avoid}
 }
 @media print{.print-chart .pp-chart-card>div[style*="min-height: 40px"]{display:none!important}.print-chart .pp-chart-card>div:first-child>span:last-child{display:none}}
+/* زر تعديل الخطة بجانب إغلاق (طلب المالك 2026-12-13) */
+.editor-head-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.edit-plan-btn{min-height:44px;font-weight:800;border-color:#2a9d8f!important;color:#176344!important}
+html[data-theme="dark"] .edit-plan-btn{color:#bfe9de!important}
+/* التعديل بأيقونة واضحة (طلب المالك 2026-12-13): زر ممتلئ تركوازي، وعنوان قسم التعديل بارز */
+.edit-plan-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #2a9d8f!important;background:#2a9d8f!important;color:#ffffff!important;font-weight:800;font-size:14px;cursor:pointer}
+.edit-plan-btn:hover{filter:brightness(1.05)}
+.edit-plan-btn[hidden]{display:none!important}
+html[data-theme="dark"] .edit-plan-btn{color:#ffffff!important}
+#itemsFold>summary{border:1.5px solid #2a9d8f;border-radius:12px;background:#eef8f5;color:#173d30;font-weight:800}
+html[data-theme="dark"] #itemsFold>summary{background:#16302a;color:#e6f0eb}
+.edit-plan-btn{white-space:nowrap}
