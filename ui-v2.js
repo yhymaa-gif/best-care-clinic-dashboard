@@ -187,12 +187,14 @@ function mainValues(){
   /* عدد مرضى اليوم: اليوم المعروض من البيانات الحية، وبقية الأيام من قراءة الشهر */
   const countOn=dt=>{const v=iso(dt);if(v===snapshot.date)return liveCount;const days=daysFor(clinicId,ym(dt));return days?Number(days[v]||0):0};
   const isWorkDay=dt=>countOn(dt)>0;
+  /* طلب المالك 2026-12-13: عداد الحلقة = أيام العمل المتبقية في الشهر (أيام حضوره الأحد–الأربعاء، واليوم منها إن كان يوم عمل)؛
+     أما «الموعد القادم» وألوان الشريط فمن الأيام التي فيها مواعيد */
   let workLeft=0,next=null;const perDay=[0,0,0,0,0,0,0];
-  for(let d=today+1;d<=last;d++){const dt=new Date(y,mo,d);if(isWorkDay(dt)){workLeft++;perDay[dt.getDay()]++;if(!next)next=dt}}
-  if(isWorkDay(now)){workLeft++;perDay[now.getDay()]++}
+  for(let d=today;d<=last;d++){const dt=new Date(y,mo,d);if(isWork(dt)){workLeft++;perDay[dt.getDay()]++}}
+  for(let d=today+1;d<=last&&!next;d++){const dt=new Date(y,mo,d);if(isWorkDay(dt))next=dt}
   /* الشهر التالي يُقرأ فقط إذا لم يبقَ موعد في الشهر الحالي بعد تحميله */
   if(!next&&daysFor(clinicId,ym(now))){for(let d=1;d<=31&&!next;d++){const dt=new Date(y,mo+1,d);if(isWorkDay(dt))next=dt}}
-  const totalWork=Array.from({length:last},(_,i)=>new Date(y,mo,i+1)).filter(isWorkDay).length,frac=totalWork?workLeft/totalWork:0,C=2*Math.PI*36;
+  const totalWork=Array.from({length:last},(_,i)=>new Date(y,mo,i+1)).filter(isWork).length,frac=totalWork?workLeft/totalWork:0,C=2*Math.PI*36;
   const sunday=new Date(selected.getFullYear(),selected.getMonth(),selected.getDate()-selected.getDay());
   const week=DAYS_AR.map((_,i)=>{const dt=new Date(sunday.getFullYear(),sunday.getMonth(),sunday.getDate()+i),n=countOn(dt),w=n>0,value=iso(dt),t=value===iso(now),sel=value===snapshot.date&&!t;
     return {label:en()?SHORT_EN[i]:DAYS_AR[i],num:dt.getDate(),bg:sel?'#173d30':w?'#e8f6ee':'#f4f7f5',fg:sel?'#ffffff':w?'#125c3b':'#5d7268',bd:t?'#173d30':sel?'#173d30':(w?'#e8f6ee':'#f4f7f5'),aria:`${dayName(i)} ${dt.getDate()} · ${n?T(`${n} مواعيد`,`${n} appointments`):T('لا مواعيد','No appointments')}`,pick:()=>B.setDate(value)}});
@@ -200,8 +202,8 @@ function mainValues(){
   const head={dayName:dayName(selected.getDay()),dateText:`${selected.getDate()} ${monthName(selected.getMonth())} ${selected.getFullYear()}`,
     todayTag:isToday?(workSelected?T('يوم فيه مواعيد','Clinic day'):T('لا مواعيد اليوم','No appointments today')):(snapshot.date<iso(now)?T('يوم سابق','Past day'):T('يوم قادم','Upcoming day')),todayBg:isToday&&workSelected?'#7be0ae':'#ffffff',todayFg:'#173d30',
     pickDate:()=>pickDateDialog(snapshot.date),nextText:next?`${T('الموعد القادم','Next clinic day')}: ${dayName(next.getDay())} ${next.getDate()} ${monthName(next.getMonth())}`:'',week,
-    ringValue:String(workLeft),ringTitle:T('أيام فيها مواعيد حتى نهاية الشهر','Clinic days left this month'),
-    ringHint:perDay.map((n,i)=>n?`${en()?SHORT_EN[i]:DAYS_AR[i]} ${n}`:'').filter(Boolean).join(' · ')||T('لا مواعيد مسجلة بعد','No appointments booked yet'),
+    ringValue:String(workLeft),ringTitle:T('أيام العمل المتبقية هذا الشهر','Working days left this month'),
+    ringHint:perDay.map((n,i)=>n?`${en()?SHORT_EN[i]:DAYS_AR[i]} ${n}`:'').filter(Boolean).join(' · ')||T('لا أيام عمل متبقية','No working days left'),
     ringColor:workLeft?'#176344':'#9aa9a2',ringDash:(C*frac).toFixed(1)+' '+C.toFixed(1),
     clinicLine:`${snapshot.clinicContext||snapshot.clinicName} · ${T('مرضى اليوم','today’s patients')}`};
   const total=list.length||1,filter=ui.filter;
@@ -363,7 +365,8 @@ if(switcher){
     const desktop=mode==='desktop'||(!mode&&!narrow());
     if(meta)meta.setAttribute('content',mode==='desktop'&&narrow()?'width=1100':'width=device-width, initial-scale=1');
     body.classList.toggle('v2-mobile-view',mode==='mobile'&&!narrow());
-    viewBtn.textContent=desktop?T('📱 عرض الجوال','📱 Phone view'):T('🖥️ عرض الكمبيوتر','🖥️ Desktop view');
+    const vmLabel=desktop?T('عرض الجوال','Phone view'):T('عرض الكمبيوتر','Desktop view');
+    viewBtn.innerHTML=`<span aria-hidden="true">${desktop?'📱':'🖥️'}</span><span class="v2-vm-label">${vmLabel}</span>`;viewBtn.setAttribute('aria-label',vmLabel);viewBtn.title=vmLabel;
     viewBtn.setAttribute('aria-pressed',String(Boolean(mode)));
   };
   viewBtn.addEventListener('click',()=>{const current=readMode(),desktop=current==='desktop'||(!current&&!narrow()),next=desktop?'mobile':'desktop';B.setViewMode?.(next);applyMode(next)});
@@ -371,6 +374,20 @@ if(switcher){
   viewBtn.classList.add('v2-viewmode-float');doc.body.append(viewBtn);
   applyMode(readMode());new MutationObserver(()=>applyMode(readMode())).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   window.addEventListener('bestcare:viewmode',()=>applyMode(readMode()));
+  /* أيقونة طلبات المواعيد عائمة فوق زر العرض (طلب المالك 2026-12-13): تظهر لمن يرى مركز الطلبات فقط، والعدد من العداد القائم بلا طلبات إضافية */
+  const reqCenter=doc.getElementById('appointmentRequestCenter'),reqCount=doc.getElementById('appointmentRequestCount');
+  if(reqCenter&&reqCount){
+    const reqBtn=doc.createElement('a');reqBtn.id='v2ReqFloat';reqBtn.className='v2-req-float';reqBtn.href='./appointment-requests.html';
+    reqBtn.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span class="v2-req-label"></span><b class="v2-req-count"></b>';
+    const syncReq=()=>{const n=Number(reqCount.textContent)||0;reqBtn.hidden=reqCenter.hidden;reqBtn.classList.toggle('has-new',n>0);
+      reqBtn.querySelector('.v2-req-label').textContent=T('طلبات المواعيد','Appointment requests');
+      const c=reqBtn.querySelector('.v2-req-count');c.textContent=String(n);c.hidden=!n;
+      const label=n?T(`طلبات المواعيد: ${n} طلب جديد`,`Appointment requests: ${n} new`):T('طلبات المواعيد: لا توجد طلبات جديدة','Appointment requests: no new requests');reqBtn.setAttribute('aria-label',label);reqBtn.title=label};
+    doc.body.append(reqBtn);syncReq();
+    new MutationObserver(syncReq).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});
+    new MutationObserver(syncReq).observe(reqCount,{childList:true,characterData:true,subtree:true});
+    new MutationObserver(syncReq).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  }
   // شريط المهام أعلى الصفحة لا بعد قائمة المرضى
   if(switcher.parentElement===app&&root.parentElement===app)app.insertBefore(switcher,root);
   tasks();window.addEventListener('bestcare:render',tasks);new MutationObserver(tasks).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});

@@ -330,3 +330,18 @@ body.ui-v2 #v2ViewModeBtn.v2-viewmode-float{position:fixed!important;left:16px;b
 html[data-theme="dark"] body.ui-v2 #v2ViewModeBtn.v2-viewmode-float{background:#1d2b26!important;color:#e6f0eb!important;border-color:#30423a!important}
 body.ui-v2.auth-locked #v2ViewModeBtn.v2-viewmode-float{display:none!important}
 @media print{#v2ViewModeBtn{display:none!important}}
+/* أيقونة طلبات المواعيد العائمة فوق زر العرض (طلب المالك 2026-12-13) */
+body.ui-v2 #v2ReqFloat{position:fixed;left:16px;bottom:calc(204px + env(safe-area-inset-bottom,0px));z-index:60;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #d5dfda;background:#ffffff;color:#173d30;font:700 13px/1 inherit;text-decoration:none;box-shadow:0 6px 18px rgba(23,61,48,.18);display:inline-flex;align-items:center;gap:6px}
+body.ui-v2 #v2ReqFloat[hidden]{display:none!important}
+body.ui-v2 #v2ReqFloat.has-new{border-color:#e76f51;color:#9a3412}
+body.ui-v2 #v2ReqFloat .v2-req-count{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#e76f51;color:#ffffff;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+body.ui-v2 #v2ReqFloat .v2-req-count[hidden]{display:none}
+html[data-theme="dark"] body.ui-v2 #v2ReqFloat{background:#1d2b26;color:#e6f0eb;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2ReqFloat.has-new{border-color:#e76f51;color:#ffd7c9}
+body.ui-v2.auth-locked #v2ReqFloat{display:none!important}
+@media print{#v2ReqFloat{display:none!important}}
+@media(max-width:640px){body.ui-v2 #v2ReqFloat .v2-req-label{display:none}}
+/* الزران العائمان دائرتان صغيرتان (أيقونة فقط، والاسم في التلميح) في عمود واحد مع زر الوضع الداكن، حتى لا يغطيا المحتوى */
+body.ui-v2 #v2ViewModeBtn.v2-viewmode-float{bottom:calc(132px + env(safe-area-inset-bottom,0px));width:44px!important;min-width:44px;padding:0!important;justify-content:center}
+body.ui-v2 #v2ViewModeBtn.v2-viewmode-float .v2-vm-label,body.ui-v2 #v2ReqFloat .v2-req-label{display:none}
+body.ui-v2 #v2ReqFloat{bottom:calc(184px + env(safe-area-inset-bottom,0px));min-width:44px;padding:0 10px;justify-content:center}
