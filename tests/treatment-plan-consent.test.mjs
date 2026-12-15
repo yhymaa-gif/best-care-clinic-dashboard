@@ -184,3 +184,12 @@ test('administration may confirm an externally signed plan only with explicit au
   assert.match(planEndpoint, /consentVerificationNote/);
   assert.match(planEndpoint, /Verified patient signature evidence is required/);
 });
+
+test('a missing signing link tells the patient to contact the clinic, in both languages, without logging the token', async () => {
+  const [endpoint, i18n] = await Promise.all([read('netlify/functions/treatment-plan-consent.mjs'), read('treatment-plan-i18n.js')]);
+  const message = 'هذا الرابط لم يعد صالحًا. تواصل مع العيادة ليرسلوا لك رابط التوقيع الجديد.';
+  assert.ok(endpoint.includes(`error: '${message}', status: 404`));
+  assert.ok(i18n.includes(`['${message}','This link is no longer valid. Please contact the clinic to send you the new signing link.']`));
+  assert.match(endpoint, /consent link not found: \$\{tokenHash\.slice\(0, 12\)\}/);
+  assert.doesNotMatch(endpoint, /console\.\w+\([^)]*\$\{token\}/);
+});

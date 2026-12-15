@@ -12,6 +12,17 @@ test('treatment-plan functions never keep a Blobs store (and its token) from mod
   }
 });
 
+test('no Netlify function keeps a Blobs store from module load', async () => {
+  const { readdir } = await import('node:fs/promises');
+  const dirs = ['../netlify/functions/', '../netlify/functions/lib/'];
+  for (const dir of dirs) {
+    for (const file of (await readdir(new URL(dir, import.meta.url))).filter(name => name.endsWith('.mjs'))) {
+      const source = await readFile(new URL(`${dir}${file}`, import.meta.url), 'utf8');
+      assert.doesNotMatch(source, /^const\s+\w+\s*=\s*getStore\s*\(/m, `${file} creates a store at module load`);
+    }
+  }
+});
+
 test('lazy store resolves a fresh store on every use', async () => {
   const source = await readFile(new URL('../netlify/functions/lib/lazy-store.mjs', import.meta.url), 'utf8');
   const calls = [];

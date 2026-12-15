@@ -329,10 +329,16 @@ export default async request => {
   const daysStore = store('clinic-dashboard-days');
   const labsStore = store('clinic-lab-cases');
   const plansStore = store('clinic-treatment-plans');
-  let registry = await registryStore.get('registry/global', { type: 'json', consistency: 'strong' }) || { records: {}, aliases: {} };
-  const communicationRegistry = await communicationsStore.get('registry/global', { type: 'json', consistency: 'strong' }) || { records: {}, aliases: {} };
-  const prescriptionRegistry = await prescriptionsStore.get('registry/global', { type: 'json', consistency: 'strong' }) || { records: {}, aliases: {} };
-  const directoryRegistry = await getPatientDirectory();
+  // The four indexes are independent, so read them together instead of one after another.
+  const [storedRegistry, storedCommunications, storedPrescriptions, directoryRegistry] = await Promise.all([
+    registryStore.get('registry/global', { type: 'json', consistency: 'strong' }),
+    communicationsStore.get('registry/global', { type: 'json', consistency: 'strong' }),
+    prescriptionsStore.get('registry/global', { type: 'json', consistency: 'strong' }),
+    getPatientDirectory()
+  ]);
+  let registry = storedRegistry || { records: {}, aliases: {} };
+  const communicationRegistry = storedCommunications || { records: {}, aliases: {} };
+  const prescriptionRegistry = storedPrescriptions || { records: {}, aliases: {} };
   const directoryCanonical = directoryRegistry.aliases?.[lookupAlias(type, normalized)];
   const directoryRecord = directoryCanonical ? directoryRegistry.records?.[directoryCanonical] : null;
   // The central plan index may predate the versioned plan archive. Hydrate only

@@ -92,7 +92,7 @@
     ['صفة الموقّع','Signer role'],['المريض نفسه','Patient'],['ولي الأمر أو الوصي','Parent or guardian'],['الاسم الكامل للموقّع','Signer full name'],
     ['اكتب الاسم الكامل','Enter the full name'],['صلة القرابة أو الصفة','Relationship or capacity'],['مثال: الأب، الأم، الوصي','Example: father, mother, guardian'],
     ['وقّع داخل المربع بإصبعك أو القلم','Sign inside the box using your finger or stylus'],['مساحة توقيع المريض','Patient signature area'],
-    ['لم يتم إدخال التوقيع بعد','No signature entered yet'],['مسح التوقيع','Clear signature'],['تأكيد الموافقة وإرسال التوقيع','Confirm consent and submit signature'],
+    ['لم يتم إدخال التوقيع بعد','No signature entered yet'],['هذا الرابط لم يعد صالحًا. تواصل مع العيادة ليرسلوا لك رابط التوقيع الجديد.','This link is no longer valid. Please contact the clinic to send you the new signing link.'],['مسح التوقيع','Clear signature'],['تأكيد الموافقة وإرسال التوقيع','Confirm consent and submit signature'],
     ['عند الإرسال تُربط الموافقة بهذه النسخة تحديدًا ويُسجل وقت التوقيع في ملف الخطة. لا تشارك هذا الرابط مع أي شخص.','On submission, consent is linked to this exact copy and the signing time is recorded in the plan. Do not share this link with anyone.'],
     ['هذا العرض ساري لمدة','This estimate is valid for'],['يومًا من تاريخ الإصدار، وتخضع الأسعار للتحديث بعد انتهاء مدة الصلاحية.','days from the issue date, and prices may be updated after it expires.'],
     ['قبل الخصم:','Before discount:'],['بعد الخصم:','After discount:'],['اختر النوع','Select type'],['بتحضير','With preparation'],['بدون تحضير','Without preparation'],['اكتب الإجراء','Enter procedure']
