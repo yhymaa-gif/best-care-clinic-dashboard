@@ -670,7 +670,7 @@ const LAB_IN_DONE=false;
     const ctx=current;if(!ctx){statusBar.hidden=true;statusBar.innerHTML='';return}
     const planTeeth=(logic.state.lines||[]).filter(line=>!line.opt&&line.teeth.length).map(line=>`${line.proc} ${line.teeth.join(L('، ',', '))}`);
     let html='';
-    if(ctx.plan&&planTeeth.length)html+=`<span class="v2-done-fromplan">🦷 ${esc(L('من الخطة','From the plan'))}: ${esc(planTeeth.join(' · '))}${ctx.plan.signed?'':` <small>${esc(L('(بلا أسعار حتى توقيع المريض)','(no prices until the patient signs)'))}</small>`}</span>`;
+    if(ctx.plan&&planTeeth.length)html+=`<span class="v2-done-fromplan">🦷 ${esc(L('من الخطة','From the plan'))}: ${esc(planTeeth.join(' · '))}</span>`;
     if(ctx.loading)html+=`<span class="v2-done-loading">${esc(ctx.plan?L('جارٍ تحميل الزيارات السابقة…','Loading previous visits…'):L('جارٍ تحميل الخطة…','Loading the plan…'))}</span>`;
     else if(ctx.errors?.length)html+=`<span class="v2-done-error">⚠ ${esc(ctx.errors.includes('plan')?L('تعذّر تحميل الخطة','Could not load the plan'):L('تعذّر تحميل الزيارات السابقة','Could not load previous visits'))}</span><button type="button" class="v2-done-retry" data-done-retry>${esc(L('↻ إعادة المحاولة','↻ Retry'))}</button>`;
     statusBar.innerHTML=html;statusBar.hidden=!html;

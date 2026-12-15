@@ -90,7 +90,8 @@ test('donefix: «مكتمل» UI draws each part on arrival, keeps the doctor’
   assert.doesNotMatch(load, /setInterval|setTimeout/);
   const status = between(ui, '  function renderStatus(){', 'statusBar.addEventListener(');
   assert.match(status, /L\('من الخطة','From the plan'\)/);
-  assert.match(status, /L\('\(بلا أسعار حتى توقيع المريض\)','\(no prices until the patient signs\)'\)/);
+  // Owner decision 2026-12-15: plan items are priced before signature, so the «no prices until signed» note is gone.
+  assert.doesNotMatch(status, /بلا أسعار حتى توقيع المريض/);
   assert.match(status, /data-done-retry>\$\{esc\(L\('↻ إعادة المحاولة','↻ Retry'\)\)\}/);
   assert.match(css, /\.v2-done-retry\{min-height:44px/);
   assert.match(css, /html\[data-theme="dark"\] body\.ui-v2 #v2Done \.v2-done-status/);
@@ -102,14 +103,14 @@ test('donefix: «مكتمل» UI draws each part on arrival, keeps the doctor’
 test('donefix: cache versions bumped for every changed asset', async () => {
   const [sw, qpHtml, reviewHtml, planHtml] = await Promise.all([read('service-worker.js'), read('quick-plan.html'), read('quick-plan-review.html'), read('treatment-plan.html')]);
   assert.match(sw, /const CACHE_NAME='[^']*-donefix[^']*';/);
-  for (const name of ['patient-summary', 'costed-approval-rule', 'dashboard']) assert.match(indexHtml, new RegExp(`${name}\\.js\\?v=2026121[23](df|lb|pp|wk|vm|rq)`));
-  assert.match(dash, /const V='2026121[23]-(donefix|ui-v2-lab|ui-v2-progress|ui-v2-weekdays|ui-v2-viewfloat|ui-v2-reqfloat)';/, 'ui-v2.css / ui-v2.js bundle version');
+  for (const name of ['patient-summary', 'costed-approval-rule', 'dashboard']) assert.match(indexHtml, new RegExp(`${name}\\.js\\?v=2026121[235](df|lb|pp|wk|vm|rq|pr)`));
+  assert.match(dash, /const V='2026121[235]-(donefix|ui-v2-lab|ui-v2-progress|ui-v2-weekdays|ui-v2-viewfloat|ui-v2-reqfloat|ui-v2-planprice)';/, 'ui-v2.css / ui-v2.js bundle version');
   assert.match(qpHtml, /quick-plan\.js\?v=20261212-donefix/); assert.match(qpHtml, /ui-v2-quickplan\.js\?v=20261212-donefix/);
   assert.match(reviewHtml, /quick-plan-review\.js\?v=2026121[23]-(?:donefix|progress|editappr|easyedit)/);
   assert.match(planHtml, /costed-approval-rule\.js\?v=20261212-donefix/); assert.match(planHtml, /treatment-plan\.js\?v=20261212-(?:donefix|progress)/);
 });
 
-test('donefix: plan items are «from the plan»; prices only when the plan is approved AND signed by the patient', () => {
+test('donefix: plan items are «from the plan» and priced from the plan, else the price list', () => {
   const ctx = vm.createContext({ Number, String, Boolean, Map, Set, Math, Array, pendingCompletionId: 'p1', paymentPlanPrices: { prices: new Map([['root-canal', { before: 900, after: 800, included: false }]]) }, $: () => null });
   vm.runInContext([fnSource('planPriceMapFromPlan'), between(dash, 'let completionPlanPricing=', 'function paymentPriceFor('), fnSource('paymentPriceFor')].join('\n'), ctx);
   const plan = (meta = {}) => ({ meta: { status: 'approved_signed', consentMethod: 'admin_verified', consentEvidenceId: 'ev', patientAcceptedAt: 5, ...meta }, phases: [{ items: [{ code: 'root-canal', unitPriceBefore: 500, unitPriceAfter: 400 }] }] });
@@ -117,8 +118,13 @@ test('donefix: plan items are «from the plan»; prices only when the plan is ap
   for (const missing of [{ status: 'approved' }, { consentMethod: '' }, { consentEvidenceId: '' }, { patientAcceptedAt: 0 }]) assert.equal(ctx.costedPlanSigned(plan(missing).meta), false, JSON.stringify(missing));
   ctx.setCompletionPlanPricing('p1', { planNo: 'TP-1', codes: ['root-canal'], plan: plan() });
   assert.deepEqual({ ...ctx.paymentPriceFor({ id: 'root-canal', afterPrice: 300 }, false) }, { beforePrice: 500, afterPrice: 400, unitPrice: 400, priceSource: 'plan', fromPlan: true });
+  // Owner decision 2026-12-15: an unsigned plan approved for pricing gives its price; otherwise the price list.
+  ctx.setCompletionPlanPricing('p1', { planNo: 'TP-1', codes: ['root-canal'], plan: plan({ status: 'draft', adminApprovalStatus: 'approved' }) });
+  assert.deepEqual({ ...ctx.paymentPriceFor({ id: 'root-canal', afterPrice: 300 }, false) }, { beforePrice: 500, afterPrice: 400, unitPrice: 400, priceSource: 'plan', fromPlan: true }, 'unsigned plan approved for pricing');
   ctx.setCompletionPlanPricing('p1', { planNo: 'TP-1', codes: ['root-canal'], plan: plan({ status: 'submitted' }) });
-  assert.deepEqual({ ...ctx.paymentPriceFor({ id: 'root-canal', afterPrice: 300 }, false) }, { beforePrice: '', afterPrice: '', unitPrice: '', priceSource: 'plan_unpriced', fromPlan: true }, 'no catalog or approved-plan fallback for a plan item');
+  assert.deepEqual({ ...ctx.paymentPriceFor({ id: 'root-canal', beforePrice: 350, afterPrice: 300 }, false) }, { beforePrice: 350, afterPrice: 300, unitPrice: 300, priceSource: 'catalog', fromPlan: true }, 'plan not approved for pricing: price-list price');
+  ctx.setCompletionPlanPricing('p1', { planNo: 'TP-1', codes: ['root-canal'], plan: plan({ status: 'cancelled' }) });
+  assert.deepEqual({ ...ctx.paymentPriceFor({ id: 'root-canal', afterPrice: '' }, false) }, { beforePrice: '', afterPrice: '', unitPrice: '', priceSource: 'plan_unpriced', fromPlan: true }, 'no plan price and no list price');
   assert.equal(ctx.paymentPriceFor({ id: 'cosmetic-filling', beforePrice: 300, afterPrice: 250 }, false).priceSource, 'catalog', 'items outside the plan unchanged');
   vm.runInContext("pendingCompletionId='p2'", ctx);
   assert.equal(ctx.paymentPriceFor({ id: 'root-canal', afterPrice: 300 }, false).priceSource, 'plan', 'another patient is not affected');
@@ -141,7 +147,7 @@ test('donefix: editable review price — numbers ≥0 with up to 2 decimals, emp
   assert.match(markup, /inputmode="decimal"/); assert.match(markup, /'سعر معدّل'/); assert.match(markup, /'الإجمالي المُدخل'/);
   const rows = between(dash, 'function completionReviewRows(', 'function reviewCompletionChoices(');
   assert.match(rows, /const canPrice=VIEW_MODE==='clinic'\|\|authUser\?\.role==='admin';/);
-  assert.match(rows, /price:item\.priceSource==='plan'&&/, 'the field is prefilled only with the signed-plan price');
+  assert.match(rows, /price:\(item\.priceSource==='plan'\|\|\(item\.fromPlan&&item\.priceSource==='catalog'\)\)&&/, 'the field is prefilled with the plan price, or the list price for a plan item');
   const confirm = between(dash, 'async function confirmPatientCompletion(){', 'mutate(()=>{');
   assert.match(confirm, /priceSource:'manual',priceEdited:true/);
 });
