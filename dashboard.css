@@ -1373,3 +1373,6 @@ html[data-theme="dark"] .completion-choice.is-suggested{border-color:#b8921d;bac
 html[data-theme="dark"] .plan-price-badge{background:#3a3112;color:#f3d77a}
 html[data-theme="dark"] .payment-amount{background:#10261b;border-color:#2f4a40}
 html[data-theme="dark"] .payment-amount strong{color:#9fe0c4}
+
+/* مريض جديد بلا رقم ملف */
+.new-patient-no-file{grid-column:1/-1;display:grid;grid-template-columns:24px 1fr;align-items:start;gap:10px;min-height:44px;margin:0;padding:12px 14px;border:1px dashed #d9a441;border-radius:14px;background:#fffaf0;cursor:pointer}.new-patient-no-file input{width:22px;height:22px;margin-top:2px;accent-color:#c27c0e}.new-patient-no-file strong,.new-patient-no-file small{display:block}.new-patient-no-file strong{color:#7a4b06;font-size:14px}.new-patient-no-file small{margin-top:4px;color:var(--muted);font-size:12px;line-height:1.5}.new-patient-no-file:has(input:checked){border-style:solid;border-color:#c27c0e;box-shadow:0 0 0 3px rgba(194,124,14,.13)}html[data-theme="dark"] .new-patient-no-file{background:#2a2414;border-color:#8a6a2a}html[data-theme="dark"] .new-patient-no-file strong{color:#f3cf86}
