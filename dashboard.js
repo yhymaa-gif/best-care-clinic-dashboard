@@ -1509,7 +1509,7 @@ function adminPatientReasons(patient,clinicId=ACTIVE_CLINIC_ID){
       late:['warning','الموعد متأخر',1]
     };
   if(statusCopy[status])add(...statusCopy[status]);
-  if(isZeroFileNumber(patient?.file)&&['arrived','early_arrival','active'].includes(status))add('identity','يلزم تحديث رقم الملف عند وصول المريض',0);
+  if(patientNeedsIdentityUpdate(patient)&&['arrived','early_arrival','active'].includes(status))add('identity',lang==='en'?'Reception: update the patient file number and details on arrival':'الاستقبال: يلزم تحديث رقم الملف وبيانات المريض عند وصوله',0);
   if(treatmentPlanNeeded(patient))add('plan_needed',lang==='en'?'Doctor flagged: patient needs a treatment plan':'حدد الطبيب: المريض يحتاج خطة علاجية',1);
   const hasOpenAction=reasons.some(reason=>reason.type==='payment'||reason.type.startsWith('plan'));
   if(paymentMissingAfterCompletion(patient)){
@@ -1689,7 +1689,7 @@ function renderAdminPatientHub(){
       ${patientStatusWatermarkMarkup(status)}
       <div class="admin-patient-main">
         <strong>${escapeHtml(String(patient.name||'').trim()||'—')}</strong>
-        <small>${lang==='en'?'File':'ملف'} ${escapeHtml(patient.file||'—')}${patient.phone?` · ${escapeHtml(patient.phone)}`:''}</small>${isZeroFileNumber(patient.file)?`<span class="file-zero-warning">⚠ ${lang==='en'?'Update file number on arrival':'تحديث رقم الملف عند الوصول'}</span>`:''}
+        <small>${lang==='en'?'File':'ملف'} ${escapeHtml(patient.file||'—')}${patient.phone?` · ${escapeHtml(patient.phone)}`:''}</small>${patientNeedsIdentityUpdate(patient)?`<span class="file-zero-warning">⚠ ${lang==='en'?'Update file number on arrival':'تحديث رقم الملف عند الوصول'}</span>`:''}
       </div>
       <div class="admin-patient-clinic" style="--clinic-hue:${clinicHue}">
         <span class="admin-clinic-number"><small>${lang==='en'?'CLINIC':'عيادة'}</small><b>${escapeHtml(item.clinic.roomNumber||clinicNumber(item.clinic.id))}</b></span>
@@ -2705,6 +2705,8 @@ function normalizedPlanFile(value){
   return file&&!/^0+$/.test(file)?file:'';
 }
 function isZeroFileNumber(value){return /^0+$/.test(String(value??'').trim())}
+// مريض بلا رقم ملف صالح ولا هوية (ملف 0 أو فارغ): يُنبَّه الاستقبال لتحديث بياناته عند وصوله
+function patientNeedsIdentityUpdate(patient){const file=String(patient?.file??'').trim();return isZeroFileNumber(file)||(!file&&!/^\d{10}$/.test(String(patient?.nationalId||'').replace(/\D/g,'')))}
 function planRegistryNationalId(value){const digits=String(value||'').replace(/\D/g,'').slice(0,10);return digits.length===10?digits:''}
 function planRegistryIdentityKeys(patient={}){
   const file=normalizedPlanFile(patient.file??patient.fileNo);
@@ -3742,7 +3744,7 @@ function renderTable(){
     ? visible.map((p,i)=>{const displayStatus=derivedStatus(p),displayPatient=patientWithDirectoryIdentity(p),recentlyAdded=Number(p.addedAt||0)>0&&Date.now()-Number(p.addedAt)<2*60*60*1000,queueGroup=VIEW_MODE==='admin'?adminQueueGroup(p):'',queueTiming=VIEW_MODE==='admin'?adminQueueTiming(p,queueClock):null;let groupHeading='';if(VIEW_MODE==='admin'&&queueGroup!==previousAdminGroup){previousAdminGroup=queueGroup;groupHeading=`<tr class="admin-table-group-divider ${queueGroup}"><td colspan="8"><span><strong>${queueGroup==='completed'?(lang==='en'?'Completed':'تم إنجازه'):(lang==='en'?'Waiting and in progress':'في الانتظار والمتابعة')}</strong><small>${queueGroup==='completed'?(lang==='en'?'Completed patients':'المرضى المنجزون'):(lang==='en'?'Due appointments are shown first':'من حان موعده يظهر أولًا')}</small></span></td></tr>`;}return`${groupHeading}<tr class="row-status-${escapeHtml(displayStatus)}${['cancel','left'].includes(displayStatus)?' cancelled':''}${VIEW_MODE==='admin'&&queueTiming?` admin-queue-row queue-state-${escapeHtml(queueTiming.state)}`:''}">
         <td>${patientStatusWatermarkMarkup(displayStatus)}<span class="patient-row-index">${i+1}</span></td>
         <td><span class="patient-name-stack">${visitTimerMarkup(p)}${recentlyAdded?`<small class="patient-new-badge" title="${lang==='en'?'Added to today’s list recently':'مضاف حديثًا'}">NEW · ${lang==='en'?'ADDED':'مضاف'}</small>`:''}${VIEW_MODE==='admin'&&authUser?.role==='admin'?`<button type="button" class="patient-summary-name" data-summary-toggle="${escapeHtml(p.id)}" aria-expanded="${patientSummaryOpen?.id===String(p.id)}" aria-controls="patientSummaryPanel">${escapeHtml(String(displayPatient.name||'').trim()||'—')}</button>`:`<strong>${escapeHtml(VIEW_MODE==='admin'?(String(displayPatient.name||'').trim()||'—'):firstName(displayPatient.name))}</strong>`}${p.dailyNote?`<small class="daily-patient-note" title="${escapeHtml(p.dailyNote)}"><span aria-hidden="true">📝</span>${escapeHtml(p.dailyNote)}</small>`:''}</span>${earliestAppointmentBadgeMarkup(p)}${patientSummaryButtonMarkup(p)}${dailyQuickActionsVisible()&&VIEW_MODE==='clinic'?clinicIconAction('💊',lang==='en'?'Open prescriptions':'فتح وصفات المريض',`data-prescription-id="${escapeHtml(p.id)}"`,'clinic-row-action prescription'):''}${treatmentPlanStatusControlMarkup(p)}${treatmentPlanComplianceBadgeMarkup(p)}${paymentBadgeMarkup(p)}${rootCanalAftercareButtonMarkup(p)}${paymentMissingBadgeMarkup(p)}${planNeededBadgeMarkup(p)}${patientNeedsLabCase(p)?`<span class="lab-required-badge"><span aria-hidden="true">!</span>${lang==='en'?'Laboratory case required':'يلزم إضافة حالة معمل'}</span>`:''}${labCaseBadgeMarkup(p)}</td>
-        <td>${escapeHtml(displayPatient.file)}${isZeroFileNumber(displayPatient.file)?`<span class="file-zero-warning">⚠ ${lang==='en'?'Update on arrival':'تحديثه عند الوصول'}</span>`:''}</td>
+        <td>${escapeHtml(displayPatient.file)}${patientNeedsIdentityUpdate(displayPatient)?`<span class="file-zero-warning">⚠ ${lang==='en'?'Update on arrival':'تحديثه عند الوصول'}</span>`:''}</td>
         <td>${escapeHtml(p.start)}${VIEW_MODE==='admin'?`<span class="admin-table-timing">${escapeHtml(adminQueueTimingCopy(p,queueTiming))}</span>`:''}</td>
         <td>${escapeHtml(p.end)}</td>
         <td>${escapeHtml(procedureDisplayName(p.procedure)||'—')}</td>
@@ -6097,7 +6099,7 @@ function updatePatientFormReadiness(){
   if(quickAddMode){const ok=cleanDirectoryName($('fName').value).length>=2&&Boolean($('fStart').value);button.classList.toggle('patient-form-ready',ok);button.textContent=lang==='en'?'＋ Add to today’s list':'＋ إضافة إلى قائمة اليوم';return}
   const name=cleanDirectoryName($('fName').value),file=normalizeDirectoryFile($('fFile').value),phone=normalizeDirectoryPhone($('fPhone').value);
   const national=normalizeDirectoryNationalId($('fNationalId').value);
-  const ready=name.split(/\s+/).filter(Boolean).length>=2&&Boolean(file||national)&&Boolean(/^05\d{8}$/.test(phone)||(!phone&&national));
+  const ready=name.split(/\s+/).filter(Boolean).length>=2&&Boolean(file||national||$('fNewPatientNoFile')?.checked)&&Boolean(/^05\d{8}$/.test(phone)||(!phone&&national));
   button.classList.toggle('patient-form-ready',ready);
   button.textContent=ready?(lang==='en'?'📅 Add to appointment list':'📅 إضافة إلى قائمة المواعيد'):tr('saveAdd');
 }
@@ -6130,6 +6132,7 @@ function resetPatientForm(focusName=false){
   $('fFile').value='';
   $('fPhone').value='';
   $('fNationalId').value='';
+  if($('fNewPatientNoFile'))$('fNewPatientNoFile').checked=false;
   $('fPhoneRelationship').value='';
   $('fStart').value=suggested.start;
   $('fEnd').value=suggested.end;
@@ -6172,7 +6175,7 @@ function openPatient(id=null){
 function applyAutomaticStatusAlert(p,status){
   const name=String(p.name||'').trim();
   p.adminUpdatedAt=Date.now();
-  const fileReminder=isZeroFileNumber(p.file)?' — يلزم تحديث رقم ملفه الآن':'';
+  const fileReminder=patientNeedsIdentityUpdate(p)?' — على الاستقبال تحديث رقم ملفه وبياناته الآن':'';
   const messages={
     arrived:`وصل المريض ${name} — بانتظار تأكيد بدء العلاج${fileReminder}`,
     early_arrival:`وصل المريض ${name} مبكرًا — بانتظار موعده${fileReminder}`,
@@ -6330,9 +6333,10 @@ async function savePatient(){
   const nationalDigits=toLatinDigits($('fNationalId').value).replace(/\D/g,'');
   if(nationalDigits&&!/^\d{10}$/.test(nationalDigits)){toast(lang==='en'?'Invalid national ID':'رقم الهوية غير صحيح',lang==='en'?'Enter all 10 digits.':'أدخل 10 أرقام كاملة.');$('fNationalId').focus();return}
   const requireComplete=VIEW_MODE==='admin'&&!editingId&&!quickAddMode;
+  const newPatientNoFile=requireComplete&&Boolean($('fNewPatientNoFile')?.checked)&&(!fileNumber||isZeroFileNumber(fileNumber))&&!nationalDigits;
   const start=$('fStart').value,end=$('fEnd').value;
   if(!normalizedName||(requireComplete&&normalizedName.split(' ').filter(Boolean).length<2)){toast(lang==='en'?'Full name required':'الاسم الكامل مطلوب',lang==='en'?'Enter at least the patient’s two-part full name.':'اكتب اسم المريض كاملًا من كلمتين على الأقل.');$('fName').focus();return}
-  if(requireComplete&&(!fileNumber||isZeroFileNumber(fileNumber))&&!nationalDigits){toast(lang==='en'?'File number or national ID required':'الملف أو الهوية مطلوب',lang==='en'?'Enter a file number or national ID. Mobile numbers are never used to merge patients.':'أدخل رقم ملف أو هوية لتمييز المريض، ولا يُستخدم الجوال للدمج.');$('fNationalId').focus();return}
+  if(requireComplete&&!newPatientNoFile&&(!fileNumber||isZeroFileNumber(fileNumber))&&!nationalDigits){toast(lang==='en'?'File number or national ID required':'الملف أو الهوية مطلوب',lang==='en'?'Enter a file number or national ID. Mobile numbers are never used to merge patients.':'أدخل رقم ملف أو هوية لتمييز المريض، ولا يُستخدم الجوال للدمج.');$('fNationalId').focus();return}
   if((phoneDigits||requireComplete&&!nationalDigits)&&!/^05\d{8}$/.test(phoneDigits)){toast(lang==='en'?'Invalid mobile number':'رقم الجوال غير صحيح',lang==='en'?'Enter a valid mobile number, or leave it blank when a national ID is recorded.':'أدخل جوالًا صحيحًا، أو اتركه فارغًا عند تسجيل الهوية.');$('fPhone').focus();return}
   if(!start||!end||mins(end)<=mins(start)){toast(lang==='en'?'Invalid appointment time':'وقت غير صحيح',lang==='en'?'The end time must be after the start time.':'يجب أن يكون وقت النهاية بعد وقت البداية');$('fStart').focus();return}
   const existing=editingId?patientById(editingId):null;
@@ -7206,7 +7210,7 @@ function applyLang(){
   setText('.upcoming-head h2',tr('upcomingPatients'));
   setText('.upcoming-head small',tr('upcomingHint'));
   setText('.quick-add-head p',tr('formIntro'));
-  setTexts('.quick-add-grid label',[tr('firstName'),lang==='en'?'File number (or national ID)':'رقم الملف (أو الهوية)',lang==='en'?'Mobile (optional with national ID)':'الجوال (اختياري مع الهوية)',lang==='en'?'National ID — replaces file and mobile':'الهوية — بديل الملف والجوال',lang==='en'?'Relationship to phone owner':'صلة القرابة لصاحب الجوال',tr('appointmentDate'),tr('startTime'),tr('endTime'),tr('procedure'),tr('status')]);
+  syncNewPatientNoFileText();setTexts('.quick-add-grid>div>label',[tr('firstName'),lang==='en'?'File number (or national ID)':'رقم الملف (أو الهوية)',lang==='en'?'Mobile (optional with national ID)':'الجوال (اختياري مع الهوية)',lang==='en'?'National ID — replaces file and mobile':'الهوية — بديل الملف والجوال',lang==='en'?'Relationship to phone owner':'صلة القرابة لصاحب الجوال',tr('appointmentDate'),tr('startTime'),tr('endTime'),tr('procedure'),tr('status')]);
   const relationships=lang==='en'?['Patient / unspecified','Father','Mother','Spouse','Sibling','Child','Guardian','Other relative']:['جوال المريض / غير محدد','الأب','الأم','الزوج / الزوجة','الأخ / الأخت','الابن / الابنة','ولي الأمر','قرابة أخرى'];
   Array.from($('fPhoneRelationship').options).forEach((option,index)=>{option.textContent=relationships[index]});
   setText('#fPhoneRelationship + small',lang==='en'?'A shared mobile never merges patient records.':'الجوال المشترك لا يدمج ملفات المرضى.');
@@ -7476,6 +7480,25 @@ $('savePatientBtn').addEventListener('click',savePatient);
 $('resetPatientBtn').addEventListener('click',()=>{if(quickAddMode){openQuickAddPatient();return}resetPatientForm(true)});
 $('cancelEditBtn').addEventListener('click',()=>resetPatientForm(false));
 $('patientFormCard').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName!=='SELECT'){event.preventDefault();savePatient()}});
+// خيار «مريض جديد بلا رقم ملف»: يُحقن بالسكربت احترامًا لميزانية حجم index.html
+function syncNewPatientNoFileText(){
+  const title=$('newPatientNoFileTitle'),help=$('newPatientNoFileHelp');if(!title||!help)return;
+  title.textContent=lang==='en'?'New patient without a file number':'مريض جديد بلا رقم ملف';
+  help.textContent=lang==='en'?'Saved with the mobile number only; reception is alerted to update the file number and details on arrival':'يُحفظ بالجوال فقط، ويُنبَّه الاستقبال لتحديث رقم الملف وبياناته عند تأكيد وصوله';
+}
+function ensureNewPatientNoFileChoice(){
+  let input=$('fNewPatientNoFile');
+  if(!input){
+    const anchor=$('fFile')?.parentElement;if(!anchor)return null;
+    const label=document.createElement('label');label.className='new-patient-no-file';label.id='newPatientNoFileChoice';
+    label.innerHTML='<input id="fNewPatientNoFile" type="checkbox"><span><strong id="newPatientNoFileTitle"></strong><small id="newPatientNoFileHelp"></small></span>';
+    anchor.after(label);input=$('fNewPatientNoFile');
+    input.addEventListener('change',updatePatientFormReadiness);
+  }
+  syncNewPatientNoFileText();
+  return input;
+}
+ensureNewPatientNoFileChoice();
 [$('fName'),$('fFile'),$('fPhone'),$('fNationalId')].forEach(input=>input?.addEventListener('input',updatePatientFormReadiness));
 ['fName','fFile','fPhone','fNationalId'].forEach(id=>$(id)?.addEventListener('blur',()=>{tidyPatientFormField(id);if(id==='fFile'||id==='fNationalId')autofillPatientFromRecord()}));
 $('patientIdentitySearchInput').addEventListener('input',()=>{patientIdentityDisplayLimit=120;renderPatientIdentitySearch();schedulePatientIdentityRemoteSearch()});
