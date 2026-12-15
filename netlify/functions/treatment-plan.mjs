@@ -117,6 +117,7 @@ export const cleanPlan = plan => {
     ...(plan?.meta?.sourceType === 'quick_plan' ? {
       sourceQuickPlanRevision: Math.max(0, Math.min(1_000_000, Math.round(Number(plan?.meta?.sourceQuickPlanRevision || 0)))),
       sourceQuickPlanSyncHash: cleanHash(plan?.meta?.sourceQuickPlanSyncHash),
+      sourceQuickPlanStructureHash: cleanHash(plan?.meta?.sourceQuickPlanStructureHash),
       sourceQuickPlanPreviousPlanHash: cleanHash(plan?.meta?.sourceQuickPlanPreviousPlanHash)
     } : {}),
     toothNumberingSystem: numberingSystem

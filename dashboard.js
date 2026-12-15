@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261213-ui-v2-reqfloat';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261215-ui-v2-planprice';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -4118,24 +4118,37 @@ async function paymentPlanPricesReady(){
   await Promise.race([task,new Promise(resolve=>setTimeout(resolve,10000))]);
   if(paymentPlanPrices.loading)paymentPlanPrices.failed=true;
 }
-/* «مكتمل» (قرار المالك 2026-12-12): بنود الخطة المرتبطة بالمريض تُعلَّم «من الخطة». سعرها يظهر ويُعبّأ فقط إذا كانت الخطة المسعّرة
-   معتمدة وموقّعة من المريض (approved_signed + إثبات الموافقة القائم)، وإلا تُرسل بلا سعر وتُسعّرها الإدارة كالمعتاد. */
-let completionPlanPricing={patientId:'',planNo:'',codes:new Set(),signed:false,prices:new Map()};
+/* «مكتمل» (قرار المالك 2026-12-15، يحل محل قرار 12 ديسمبر): بنود الخطة المرتبطة بالمريض تُعلَّم «من الخطة» وتأخذ سعرها تلقائيًا:
+   سعر الخطة المسعّرة إذا كانت معتمدة للتسعير (أو موقّعة)، وإلا سعر القائمة. السعر يبقى قابلًا للتعديل في المراجعة قبل الإرسال. */
+let completionPlanPricing={patientId:'',planNo:'',codes:new Set(),signed:false,priced:false,prices:new Map()};
 function costedPlanSigned(meta){return meta?.status==='approved_signed'&&Boolean(meta?.consentMethod)&&Boolean(meta?.consentEvidenceId)&&Number(meta?.patientAcceptedAt||0)>0}
+// الخطة المسعّرة صالحة للتسعير: موقّعة، أو معتمدة للتسعير (إرسال مساعدة الطبيب أو اعتماد الإدارة) وغير ملغاة أو مرفوضة
+function costedPlanPriced(plan){
+  const meta=plan?.meta||{},status=String(meta.status||'');
+  if(!plan||['cancelled','rejected'].includes(status))return false;
+  if(costedPlanSigned(meta))return true;
+  const rule=globalThis.BestCareCostedApproval;
+  return rule?Boolean(rule.adminApproved(meta)):(meta.adminApprovalStatus==='approved'||['approved','approved_signed'].includes(status));
+}
 function setCompletionPlanPricing(patientId,{planNo='',codes=[],plan=null}={}){
-  const signed=Boolean(plan&&costedPlanSigned(plan.meta));
-  completionPlanPricing={patientId:String(patientId||''),planNo:String(planNo||''),codes:new Set(codes.map(String).filter(code=>code&&code!=='other')),signed,prices:signed?planPriceMapFromPlan(plan):new Map()};
+  const signed=Boolean(plan&&costedPlanSigned(plan.meta)),priced=costedPlanPriced(plan);
+  completionPlanPricing={patientId:String(patientId||''),planNo:String(planNo||''),codes:new Set(codes.map(String).filter(code=>code&&code!=='other')),signed,priced,prices:priced?planPriceMapFromPlan(plan):new Map()};
   if($('paymentModal')?.classList.contains('open')&&String(pendingCompletionId)===completionPlanPricing.patientId)renderPaymentProcedureOptions(true);
 }
 function completionPlanEntry(code){
   const pricing=completionPlanPricing;
   if(!pricing.patientId||pricing.patientId!==String(pendingCompletionId||'')||!pricing.codes.has(String(code||'')))return null;
-  return{signed:pricing.signed,price:pricing.signed?pricing.prices.get(String(code))||null:null};
+  return{signed:pricing.signed,priced:pricing.priced,price:pricing.priced?pricing.prices.get(String(code))||null:null};
 }
 function paymentPriceFor(item,free){
   if(free)return{beforePrice:0,afterPrice:0,unitPrice:0,priceSource:'free'};
   const fromPlan=completionPlanEntry(item.id);
-  if(fromPlan)return fromPlan.price?{beforePrice:fromPlan.price.before,afterPrice:fromPlan.price.after,unitPrice:fromPlan.price.after,priceSource:fromPlan.price.included?'plan_included':'plan',fromPlan:true}:{beforePrice:'',afterPrice:'',unitPrice:'',priceSource:'plan_unpriced',fromPlan:true};
+  if(fromPlan?.price)return{beforePrice:fromPlan.price.before,afterPrice:fromPlan.price.after,unitPrice:fromPlan.price.after,priceSource:fromPlan.price.included?'plan_included':'plan',fromPlan:true};
+  if(fromPlan){
+    // بند من الخطة بلا سعر فيها: سعر القائمة، وإلا بلا سعر وتسعّره الإدارة
+    const listAfter=item.afterPrice,listReady=listAfter!==''&&listAfter!==undefined&&listAfter!==null&&Number.isFinite(Number(listAfter));
+    return listReady?{beforePrice:item.beforePrice,afterPrice:listAfter,unitPrice:Number(listAfter),priceSource:'catalog',fromPlan:true}:{beforePrice:'',afterPrice:'',unitPrice:'',priceSource:'plan_unpriced',fromPlan:true};
+  }
   const plan=paymentPlanPrices.prices.get(item.id);
   if(plan)return{beforePrice:plan.before,afterPrice:plan.after,unitPrice:plan.after,priceSource:plan.included?'plan_included':'plan'};
   const after=item.afterPrice,ready=after!==''&&after!==undefined&&Number.isFinite(Number(after));
@@ -4167,7 +4180,7 @@ function renderPaymentProcedureOptions(preserve=false){
     const state=saved.get(item.id)||{selected:false,quantity:1,free:false};
     const isFavorite=favorites.has(item.id),usage=Number(paymentCatalogProfile.usage?.[item.id]||0);
     const fromPlan=completionPlanEntry(item.id),planPrice=fromPlan?null:paymentPlanPrices.prices.get(item.id);
-    const badges=`${fromPlan?`<span class="lab-procedure-badge plan-price-badge">${fromPlan.price?(fromPlan.price.included?(lang==='en'?'From the plan — included, free':'من الخطة — مشمول مجانًا'):(lang==='en'?`From the plan — signed-plan price: ${Math.round(fromPlan.price.after).toLocaleString('en-US')} SAR per unit`:`من الخطة — بسعر الخطة الموقّعة: ${Math.round(fromPlan.price.after).toLocaleString('ar-SA-u-nu-latn')} ريال للوحدة`)):(lang==='en'?'From the plan — no price until the patient signs':'من الخطة — بلا تسعير حتى توقيع المريض')}</span>`:''}${planPrice?`<span class="lab-procedure-badge plan-price-badge">${planPrice.included?(lang==='en'?'Included in the approved plan — free':'مشمول في الخطة المعتمدة — مجاني'):(lang==='en'?`Approved-plan price: ${Math.round(planPrice.after).toLocaleString('en-US')} SAR per unit`:`بسعر الخطة المعتمدة: ${Math.round(planPrice.after).toLocaleString('ar-SA-u-nu-latn')} ريال للوحدة`)}</span>`:''}${isFavorite?`<span class="lab-procedure-badge">${lang==='en'?'★ Favorite':'★ مفضل'}</span>`:''}${usage?`<span class="lab-procedure-badge">${lang==='en'?`Used ${usage}`:`استخدم ${usage}`}</span>`:''}`;
+    const badges=`${fromPlan?`<span class="lab-procedure-badge plan-price-badge">${fromPlan.price?(fromPlan.price.included?(lang==='en'?'From the plan — included, free':'من الخطة — مشمول مجانًا'):(lang==='en'?`From the plan — plan price: ${Math.round(fromPlan.price.after).toLocaleString('en-US')} SAR per unit`:`من الخطة — بسعر الخطة: ${Math.round(fromPlan.price.after).toLocaleString('ar-SA-u-nu-latn')} ريال للوحدة`)):(lang==='en'?'From the plan — price-list price':'من الخطة — بسعر القائمة')}</span>`:''}${planPrice?`<span class="lab-procedure-badge plan-price-badge">${planPrice.included?(lang==='en'?'Included in the approved plan — free':'مشمول في الخطة المعتمدة — مجاني'):(lang==='en'?`Approved-plan price: ${Math.round(planPrice.after).toLocaleString('en-US')} SAR per unit`:`بسعر الخطة المعتمدة: ${Math.round(planPrice.after).toLocaleString('ar-SA-u-nu-latn')} ريال للوحدة`)}</span>`:''}${isFavorite?`<span class="lab-procedure-badge">${lang==='en'?'★ Favorite':'★ مفضل'}</span>`:''}${usage?`<span class="lab-procedure-badge">${lang==='en'?`Used ${usage}`:`استخدم ${usage}`}</span>`:''}`;
     return `<div class="payment-procedure-row${isFavorite?' is-favorite':''}" data-payment-row="${escapeHtml(item.id)}"><button class="payment-favorite-toggle${isFavorite?' is-favorite':''}" type="button" data-payment-favorite="${escapeHtml(item.id)}" aria-pressed="${isFavorite}" title="${isFavorite?(lang==='en'?'Remove favorite':'إزالة من المفضلة'):(lang==='en'?'Add to favorites':'إضافة إلى المفضلة')}">${isFavorite?'★':'☆'}</button><label class="payment-procedure-name"><input type="checkbox" data-payment-select="${escapeHtml(item.id)}" ${state.selected?'checked':''}><span class="payment-procedure-copy"><span>${escapeHtml(procedureDisplayName(item.name,item.id))}</span>${badges?`<small class="payment-procedure-meta">${badges}</small>`:''}</span></label><div class="payment-quantity"><small>${lang==='en'?'Quantity':'العدد'}</small><span class="payment-stepper"><button type="button" data-payment-step="decrease" data-payment-code="${escapeHtml(item.id)}" aria-label="${lang==='en'?'Decrease quantity':'إنقاص العدد'}">−</button><input type="text" inputmode="numeric" readonly value="${state.quantity}" data-payment-quantity="${escapeHtml(item.id)}" aria-label="${lang==='en'?'Procedure quantity':'عدد الإجراء'}"><button type="button" data-payment-step="increase" data-payment-code="${escapeHtml(item.id)}" aria-label="${lang==='en'?'Increase quantity':'زيادة العدد'}">+</button></span></div><label class="payment-free"><input type="checkbox" data-payment-free="${escapeHtml(item.id)}" ${state.free?'checked':''}><span>${lang==='en'?'Free':'مجاني'}</span></label></div>`;
   }).join(''):`<div class="payment-empty">${lang==='en'?'No services are available. Add them from Settings.':'لا توجد خدمات متاحة. أضفها من الإعدادات ← الإجراءات والخدمات والأسعار.'}</div>`;
   renderPaymentRowTeeth();
@@ -4773,8 +4786,8 @@ function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoP
   if(paymentRequired){
     const items=(selection.items||[]).map(item=>`${shown(item)}${Number(item.quantity)>1?` ×${item.quantity}`:''}${item.free?(en?' — free':' — مجاني'):''}`);
     const canPrice=VIEW_MODE==='clinic'||authUser?.role==='admin';
-    // الافتراضي في الحقل: سعر الخطة الموقّعة فقط (plan/plan_included)، وإلا فارغ — سعر القائمة لا يُعرض للطبيب
-    const procedures=(selection.items||[]).map((item,index)=>({name:shown(item),quantity:Math.max(1,Number(item.quantity)||1),free:Boolean(item.free),index,editable:canPrice,fromPlan:Boolean(item.fromPlan),price:item.priceSource==='plan'&&item.unitPrice!==''&&Number.isFinite(Number(item.unitPrice))?String(Number(item.unitPrice)):''}));
+    // الافتراضي في الحقل: سعر الخطة، أو سعر القائمة لبند من الخطة (قرار المالك 2026-12-15)؛ البند خارج الخطة يبقى فارغًا = سعر القائمة
+    const procedures=(selection.items||[]).map((item,index)=>({name:shown(item),quantity:Math.max(1,Number(item.quantity)||1),free:Boolean(item.free),index,editable:canPrice,fromPlan:Boolean(item.fromPlan),price:(item.priceSource==='plan'||(item.fromPlan&&item.priceSource==='catalog'))&&item.unitPrice!==''&&Number.isFinite(Number(item.unitPrice))?String(Number(item.unitPrice)):''}));
     const notes=[selection.note?`${en?'Note':'توجيه'}: ${selection.note}`:'',selection.discount?`${en?'Discount':'الخصم'}: ${selection.discount}`:''].filter(Boolean).join(' · ');
     rows.push({icon:'💳',title:items.length?(en?`Payment order to administration (${items.length})`:`أمر دفع للإدارة (${items.length} إجراء)`):(en?'Payment order to administration — note only':'أمر دفع للإدارة — بالملاحظة فقط'),items,procedures,note:notes,tone:'primary'});
   }else if(noPaymentRequired){
@@ -4788,7 +4801,8 @@ function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoP
     const conflicted=items.filter(item=>planPrices.conflicts?.has(item.code)).map(shown);
     if(planPrices.failed)rows.push({icon:'!',title:en?'Could not read the approved plan prices — price-list prices will be used':'تعذر قراءة أسعار الخطة المعتمدة — ستُستخدم أسعار القائمة',tone:'warning'});
     else if(conflicted.length)rows.push({icon:'!',title:en?`Different prices in the plan for: ${conflicted.join(', ')} — price-list price used; administration should check`:`سعر غير موحد في الخطة لـ: ${conflicted.join('، ')} — استُخدم سعر القائمة، وتراجعه الإدارة`,tone:'warning'});
-    if(fromPlan)rows.push({icon:'🧾',title:en?`${fromPlan} of ${items.length} procedure(s) priced from approved plan ${planPrices.planNo}`:`${fromPlan} من ${items.length} إجراء بسعر الخطة المعتمدة ${planPrices.planNo}`});
+    const shownPlanNo=planPrices.planNo||(typeof completionPlanPricing==='undefined'?'':completionPlanPricing.planNo)||'';
+    if(fromPlan)rows.push({icon:'🧾',title:en?`${fromPlan} of ${items.length} procedure(s) priced from plan ${shownPlanNo}`.trim():`${fromPlan} من ${items.length} إجراء بسعر الخطة ${shownPlanNo}`.trim()});
   }
   if(autoPaymentPlan)rows.push({icon:'🗂️',title:en?'A treatment plan will be created from the payment order':'تُنشأ خطة علاجية من أمر الدفع'});
   else if(manualPlanDraft)rows.push({icon:'🗂️',title:en?'Open a treatment plan draft':'فتح مسودة خطة علاجية'});

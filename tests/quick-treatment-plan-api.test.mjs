@@ -427,3 +427,25 @@ test('retrying an older quick plan never moves the patient alias away from the n
   assert.equal(document.aliases['file:18417'], newer.registryCanonical);
   assert.equal(document.aliases['national:1000000000'], newer.registryCanonical);
 });
+
+test('a repeated plan list reads only plans whose etag changed (warm-instance cache)', async () => {
+  const values = new Map(), etags = new Map();
+  let reads = 0, version = 0;
+  const put = (key, value) => { values.set(key, value); etags.set(key, `e${++version}`); };
+  const counted = {
+    async list({ prefix }) { return { blobs: [...values.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key, etag: etags.get(key) })) }; },
+    async get(key) { reads += 1; return structuredClone(values.get(key) ?? null); }
+  };
+  for (const n of [1, 2, 3]) put(`clinics/clinic-1/plans/${n}`, { id: String(n), updatedAt: n, status: 'pending_review' });
+  const cache = new Map();
+  assert.equal((await __test.listPlans('clinic-1', counted, cache)).length, 3);
+  assert.equal(reads, 3);
+  assert.equal((await __test.listPlans('clinic-1', counted, cache)).length, 3);
+  assert.equal(reads, 3, 'nothing changed: no plan is read again');
+  put('clinics/clinic-1/plans/2', { id: '2', updatedAt: 9, status: 'approved' });
+  values.delete('clinics/clinic-1/plans/3');
+  const listed = await __test.listPlans('clinic-1', counted, cache);
+  assert.equal(reads, 4, 'only the changed plan is read');
+  assert.deepEqual(listed.map(plan => [plan.id, plan.status]), [['2', 'approved'], ['1', 'pending_review']]);
+  assert.equal(cache.has('clinics/clinic-1/plans/3'), false, 'a removed plan leaves the cache');
+});

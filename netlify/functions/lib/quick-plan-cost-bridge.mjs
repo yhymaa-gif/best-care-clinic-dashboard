@@ -137,6 +137,7 @@ export function buildQuickPlanCostDraft({ quickPlan, catalog, patientRecord = {}
     signatures: { patientSignature: '', signerName: patient.fullName, guardianRelation: '', doctorName: doctor, doctorSignedAt: '', witnessName: '', witnessSignedAt: '' }
   };
   plan.meta.sourceQuickPlanSyncHash = phaseSyncHash(plan);
+  plan.meta.sourceQuickPlanStructureHash = phaseSyncHash(plan, { ignorePrices: true });
   return { clinicId: quickPlan.clinicId, patientId, date, plan, actor: clean(actor, 120), sourceQuickPlanStatus: clean(quickPlan.status, 30) };
 }
 
@@ -159,14 +160,34 @@ export const SYNC_MESSAGES = Object.freeze({
 // items take the current catalog price.
 const PRICE_FIELDS = ['unitPriceBefore', 'unitPriceAfter', 'beforePriceSource', 'afterPriceSource', 'priceSource'];
 const priceKey = item => `${item?.code || ''}|${item?.pendingConfirmation === true ? 'pending' : 'confirmed'}`;
+// An item stored without any price (the catalog had none at the time) is not a price to keep:
+// it takes the catalog price once the administration adds one.
+const hasStoredPrice = item => item?.type === 'included' || ['unitPriceBefore', 'unitPriceAfter'].some(field => item?.[field] !== '' && item?.[field] !== null && item?.[field] !== undefined);
 export function preserveStoredPrices(nextPlan, storedPlan) {
   const stored = new Map();
-  for (const phase of storedPlan?.phases || []) for (const item of phase?.items || []) if (!stored.has(priceKey(item))) stored.set(priceKey(item), item);
+  for (const phase of storedPlan?.phases || []) for (const item of phase?.items || []) if (hasStoredPrice(item) && !stored.has(priceKey(item))) stored.set(priceKey(item), item);
   for (const phase of nextPlan?.phases || []) for (const item of phase?.items || []) {
     const previous = stored.get(priceKey(item));
     if (previous) for (const field of PRICE_FIELDS) if (previous[field] !== undefined) item[field] = previous[field];
   }
   return nextPlan;
+}
+
+const catalogPrice = value => value === '' || value === null || value === undefined ? '' : Number(value);
+// True when every priced line carries the price list's current price and was not typed by hand.
+export function pricesFollowCatalog(plan, catalog) {
+  const byId = new Map((catalog || []).map(item => [item.id, item]));
+  for (const phase of plan?.phases || []) for (const item of phase?.items || []) {
+    if (item?.type === 'included') continue;
+    const before = item?.unitPriceBefore ?? '', after = item?.unitPriceAfter ?? '';
+    if (before === '' && after === '') continue;
+    const entry = byId.get(item?.code);
+    if (!entry) return false;
+    if ([item?.beforePriceSource, item?.afterPriceSource, item?.priceSource].includes('manual')) return false;
+    if (before !== '' && Number(before) !== catalogPrice(entry.beforePrice)) return false;
+    if (after !== '' && Number(after) !== catalogPrice(entry.afterPrice ?? entry.price)) return false;
+  }
+  return true;
 }
 
 export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
@@ -193,10 +214,15 @@ export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
   const previousQuickPlan = input.previousQuickPlan;
   const storedHash = String(current.plan.meta?.sourceQuickPlanSyncHash || '');
   const currentManagedHash = phaseSyncHash(current.plan);
-  if (storedHash && currentManagedHash !== storedHash) throw new Error(SYNC_MESSAGES.editedSeparately);
+  // Opening the costed plan refreshes its prices from the current price list. That alone is not a
+  // separate edit: the procedures and notes still match the last sync and every price is the catalog's own.
+  const catalogRepriced = Boolean(storedHash) && currentManagedHash !== storedHash
+    && pricesFollowCatalog(current.plan, input.catalog)
+    && String(current.plan.meta?.sourceQuickPlanStructureHash || '') === phaseSyncHash(current.plan, { ignorePrices: true });
+  if (storedHash && currentManagedHash !== storedHash && !catalogRepriced) throw new Error(SYNC_MESSAGES.editedSeparately);
   // The stored hash proves nobody edited the costed plan since the last sync, prices included.
   // Compare the sequence without prices so a catalog price change cannot block edits (QA2 #21).
-  const verifiedUnedited = Boolean(storedHash) && currentManagedHash === storedHash;
+  const verifiedUnedited = Boolean(storedHash) && (currentManagedHash === storedHash || catalogRepriced);
   const hashOptions = verifiedUnedited ? { ignorePrices: true } : undefined;
   let previousManagedHashes = null;
   if (previousQuickPlan) {
@@ -228,6 +254,7 @@ export async function synchronizeQuickPlanCostDraft(input, dependencies = {}) {
     }
   };
   nextPlan.meta.sourceQuickPlanSyncHash = phaseSyncHash(nextPlan);
+  nextPlan.meta.sourceQuickPlanStructureHash = phaseSyncHash(nextPlan, { ignorePrices: true });
   const nextRecord = { ...current, plan: nextPlan, revision: Number(current.revision || 0) + 1, updatedAt: Date.now(), updatedBy: draft.actor };
   const write = await targetStore.setJSON(key, nextRecord, { onlyIfMatch: snapshot.etag });
   if (!write.modified) throw new Error(SYNC_MESSAGES.writeConflict);

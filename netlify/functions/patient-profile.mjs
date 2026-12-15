@@ -79,23 +79,25 @@ async function dayRecords(scope) {
     .slice(0, 1800);
 }
 
+const DAY_READ_CONCURRENCY = 64;
 async function loadMatchedDays(scope, aliases) {
   const daysStore = store('clinic-dashboard-days');
   const days = await dayRecords(scope);
-  const matches = [];
-  for (let index = 0; index < days.length; index += 24) {
-    const chunk = days.slice(index, index + 24);
-    const states = await Promise.all(chunk.map(async item => ({
-      ...item,
-      state: await daysStore.get(item.key, { type: 'json', consistency: 'strong' })
-    })));
-    states.forEach(item => {
-      const patients = Array.isArray(item.state?.patients) ? item.state.patients : [];
+  // A steady pool of reads instead of waiting for each batch of 24 to finish: a clinic's full history
+  // (hundreds of days) was ~75 sequential rounds and made the profile take ~4 s.
+  const found = new Array(days.length).fill(null);
+  let next = 0;
+  const worker = async () => {
+    while (next < days.length) {
+      const index = next++, item = days[index];
+      const state = await daysStore.get(item.key, { type: 'json', consistency: 'strong' });
+      const patients = Array.isArray(state?.patients) ? state.patients : [];
       const patientMatches = patients.filter(patient => hasAlias(patient, aliases));
-      if (patientMatches.length) matches.push({ ...item, patients, matches: patientMatches });
-    });
-  }
-  return matches;
+      if (patientMatches.length) found[index] = { ...item, state, patients, matches: patientMatches };
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(DAY_READ_CONCURRENCY, days.length) }, worker));
+  return found.filter(Boolean);
 }
 
 function registryMatches(registry, aliases, scope) {
