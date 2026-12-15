@@ -58,6 +58,11 @@ const cleanSignature = value => {
   return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature) ? signature : '';
 };
 
+// Billable, confirmed procedures that have no price after discount.
+const unpricedServices = plan => [...new Set((plan?.phases || []).flatMap(phase => (phase?.items || [])
+  .filter(item => item?.type !== 'included' && item?.service && item?.pendingConfirmation !== true)
+  .filter(item => { const value = item?.unitPriceAfter; return value === '' || value === null || value === undefined || !Number.isFinite(Number(value)); })
+  .map(item => cleanText(item?.customService || item?.service, 80))))].filter(Boolean);
 const moneyTotals = plan => {
   let before = 0;
   let after = 0;
@@ -66,8 +71,10 @@ const moneyTotals = plan => {
   (plan?.phases || []).forEach(phase => (phase?.items || []).forEach(item => {
     if (item?.type === 'included' || !item?.service) return;
     const quantity = Math.max(1, Number(item?.qty || 1));
-    const beforeValue = Number(item?.unitPriceBefore);
-    const afterValue = Number(item?.unitPriceAfter);
+    // An empty price is missing, not zero (Number('') is 0).
+    const priceOf = value => value === '' || value === null || value === undefined ? NaN : Number(value);
+    const beforeValue = priceOf(item?.unitPriceBefore);
+    const afterValue = priceOf(item?.unitPriceAfter);
     if (Number.isFinite(beforeValue)) { before += beforeValue * quantity; hasBefore = true; }
     if (Number.isFinite(afterValue)) { after += afterValue * quantity; hasAfter = true; }
   }));
@@ -235,6 +242,12 @@ async function createConsentLink(request, body) {
   }
   if ((plan?.phases || []).some(phase => (phase?.items || []).some(item => item?.pendingConfirmation === true))) {
     return reply({ error: 'في الخطة بنود محتملة لم تُؤكَّد بعد. أكّدها أو احذفها قبل إنشاء رابط التوقيع.', code: 'PENDING_ITEMS' }, 409);
+  }
+  // A patient must not sign a total that silently leaves out procedures without a price.
+  const unpriced = unpricedServices(plan);
+  if (unpriced.length) {
+    const errorAr = `أكمل سعر هذه البنود قبل إرسال رابط التوقيع: ${unpriced.join('، ')}`;
+    return reply({ error: `Add a price for these procedures before sending the signature link: ${unpriced.join(', ')} / ${errorAr}`, errorAr, code: 'UNPRICED_ITEMS', items: unpriced }, 409);
   }
   if (consentBlockedByAdminApproval(plan?.meta)) return reply(adminApprovalRequiredBody(), 409);
   // QA4 Q2: no signature link for a costed plan whose source Quick Plan was deleted.
@@ -421,4 +434,4 @@ export default async request => {
   }
 };
 
-export const __test = { consentDigest, publicSummary, cleanSignature, validToken, moneyTotals, CONSENT_VERSION, LINK_VALIDITY_POLICY };
+export const __test = { consentDigest, publicSummary, cleanSignature, validToken, moneyTotals, unpricedServices, CONSENT_VERSION, LINK_VALIDITY_POLICY };

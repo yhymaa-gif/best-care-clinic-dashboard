@@ -353,3 +353,16 @@ test('a procedure saved without a price takes the list price once the administra
   assert.equal(rootCanal.unitPriceAfter, 400);
   assert.equal(rootCanal.afterPriceSource, 'catalog');
 });
+
+test('a signature link is refused while a confirmed procedure has no price, and an empty price is not counted as zero', async () => {
+  const { __test } = await import('../netlify/functions/treatment-plan-consent.mjs');
+  const plan = { phases: [{ items: [
+    { service: 'علاج عصب', qty: 1, unitPriceBefore: 500, unitPriceAfter: 400, type: 'billable' },
+    { service: 'تاج سيراميك', qty: 1, unitPriceBefore: '', unitPriceAfter: '', type: 'billable' },
+    { service: 'خلع', qty: 1, unitPriceAfter: '', type: 'billable', pendingConfirmation: true },
+    { service: 'كشف', qty: 1, unitPriceAfter: '', type: 'included' }
+  ] }] };
+  assert.deepEqual(__test.unpricedServices(plan), ['تاج سيراميك']);
+  assert.deepEqual(__test.moneyTotals(plan), { before: 500, after: 400 });
+  assert.deepEqual(__test.unpricedServices({ phases: [{ items: [plan.phases[0].items[0]] }] }), []);
+});
