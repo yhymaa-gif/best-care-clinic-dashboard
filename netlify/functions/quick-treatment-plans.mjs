@@ -201,18 +201,34 @@ async function claimPatientDay({ blobStore, clinicId, patientMrn, id, now }) {
   return { ok: false, existingPlanId: '' };
 }
 
-async function listPlans(clinicId, blobStore = store()) {
-  const keys = [];
+// A warm instance remembers each plan with the etag it was read at. The strong listing gives every
+// key's current etag, so a repeated list (the plan screens refresh it often) reads only plans that
+// changed instead of every plan of the clinic.
+const LIST_CACHE_LIMIT = 4000;
+const listCache = new Map();
+async function listPlans(clinicId, blobStore = store(), cache = null) {
+  const entries = [];
   let cursor;
   for (let pageNo = 0; pageNo < 20; pageNo++) {
     const page = await blobStore.list({ prefix: `clinics/${clinicId}/plans/`, ...(cursor ? { cursor } : {}) });
     const blobs = Array.isArray(page?.blobs) ? page.blobs : [];
-    keys.push(...blobs.map(entry => entry.key).filter(Boolean));
+    entries.push(...blobs.filter(entry => entry?.key));
     const next = page?.cursor || page?.nextCursor || '';
     if (!next || next === cursor || !blobs.length) break;
     cursor = next;
   }
-  const records = await Promise.all(keys.slice(0, 1000).map(key => blobStore.get(key, { type: 'json', consistency: 'strong' }).catch(() => null)));
+  const records = await Promise.all(entries.slice(0, 1000).map(async ({ key, etag }) => {
+    const cached = cache && etag ? cache.get(key) : null;
+    if (cached && cached.etag === etag) return structuredClone(cached.record);
+    const record = await blobStore.get(key, { type: 'json', consistency: 'strong' }).catch(() => null);
+    if (cache && etag && record) cache.set(key, { etag, record: structuredClone(record) });
+    return record;
+  }));
+  if (cache) {
+    const live = new Set(entries.map(entry => entry.key)), prefix = `clinics/${clinicId}/plans/`;
+    for (const key of cache.keys()) if (key.startsWith(prefix) && !live.has(key)) cache.delete(key);
+    while (cache.size > LIST_CACHE_LIMIT) cache.delete(cache.keys().next().value);
+  }
   return records.filter(record => record && !record.deletedAt).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
@@ -349,7 +365,7 @@ export default async request => {
       const mrn = normalizePatientFile(url.searchParams.get('mrn'));
       return reply({ ok: true, plans: mrn ? await plansForMrn(clinicId, mrn, blobStore) : [] });
     }
-    return reply({ ok: true, plans: await listPlans(clinicId) });
+    return reply({ ok: true, plans: await listPlans(clinicId, blobStore, listCache) });
   }
 
   if (request.method === 'POST') {
