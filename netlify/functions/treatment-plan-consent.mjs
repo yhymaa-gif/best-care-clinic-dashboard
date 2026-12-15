@@ -206,7 +206,11 @@ async function validateActiveLink(token) {
   if (!validToken(token)) return { error: 'رابط التوقيع غير صالح.', status: 400 };
   const tokenHash = hash(token);
   const link = await consentStore.get(tokenKey(tokenHash), { type: 'json', consistency: 'strong' });
-  if (!link) return { error: 'رابط التوقيع غير صالح أو تم استبداله.', status: 404 };
+  if (!link) {
+    // Only a short hash prefix is logged, never the token, so repeat opens of one dead link can be counted.
+    console.warn(`consent link not found: ${tokenHash.slice(0, 12)}`);
+    return { error: 'هذا الرابط لم يعد صالحًا. تواصل مع العيادة ليرسلوا لك رابط التوقيع الجديد.', status: 404 };
+  }
   const active = await consentStore.get(activeKey(link), { type: 'json', consistency: 'strong' });
   if (active?.tokenHash !== tokenHash) return { error: 'تم استبدال هذا الرابط برابط أحدث. اطلب من العيادة إعادة الإرسال.', status: 409 };
   return { link, tokenHash };

@@ -1,4 +1,4 @@
-import { getStore } from '@netlify/blobs';
+import { lazyStore } from './lib/lazy-store.mjs';
 import { createHash } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { patientIdentityKeys } from './lib/patient-identity.mjs';
@@ -6,7 +6,8 @@ import { generatePrescriptionPdf } from './lib/prescription-pdf.mjs';
 
 const headers=apiHeaders('GET,PUT,OPTIONS');
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
-const store=getStore({name:'clinic-prescriptions',consistency:'strong'});
+// Resolved per use: a store made at module load keeps an expiring Blobs token (502 "Token expired").
+const store=lazyStore({name:'clinic-prescriptions',consistency:'strong'});
 const hash=value=>createHash('sha256').update(String(value)).digest('hex');
 const text=(value,max=500)=>String(value??'').trim().slice(0,max);
 const validClinic=value=>/^clinic-([1-9]|1[0-5])$/.test(value||'');
