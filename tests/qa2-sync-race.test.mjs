@@ -311,3 +311,45 @@ test('confirm_consent reuses the existing admin_verified consent model and clear
   const list = await call(adminApproval, 'admin', 'GET', '/api/treatment-plan-admin-approval?clinic=clinic-1');
   assert.equal(list.data.pending.length, 0);
 });
+
+// 2026-12-15: opening the costed plan after a price-list change refreshes its prices from the list.
+// That alone must not lock the Quick Plan; a hand-typed price still does.
+test('a price-list refresh saved by the costed-plan editor does not block the next Quick Plan edit', async () => {
+  await seed();
+  const plan = (await submit()).data.plan;
+  await getStore({ name: 'clinic-treatment-catalog' }).setJSON('catalog/clinic-1', { items: PRICED.map(entry => entry.id === 'root-canal' ? { ...entry, beforePrice: 650, afterPrice: 550 } : entry) });
+  const loaded = await editorLoad(plan.costPlan);
+  for (const line of allItems(loaded.plan).filter(entry => entry.code === 'root-canal')) Object.assign(line, { unitPriceBefore: 650, unitPriceAfter: 550, beforePriceSource: 'catalog', afterPriceSource: 'catalog', priceSource: 'catalog' });
+  assert.equal((await editorSave(plan.costPlan, loaded.plan)).status, 200);
+  const edited = await update('doctor', plan, [item('16', 'root-canal'), item('15', 'cosmetic-filling')]);
+  assert.equal(edited.status, 200, JSON.stringify(edited.data));
+  const cost = versionRecord(plan.costPlan.planNo);
+  const rootCanal = allItems(cost.plan).find(entry => entry.code === 'root-canal');
+  assert.equal(rootCanal.unitPriceAfter, 550, 'the refreshed list price is kept');
+  assert.ok(allItems(cost.plan).some(entry => entry.code === 'cosmetic-filling'), 'the new procedure reached the costed plan');
+  assert.match(cost.plan.meta.sourceQuickPlanStructureHash || '', /^[a-f0-9]{64}$/);
+});
+
+test('a hand-typed price in the costed plan still blocks a Quick Plan edit', async () => {
+  await seed();
+  const plan = (await submit()).data.plan;
+  const loaded = await editorLoad(plan.costPlan);
+  Object.assign(allItems(loaded.plan)[0], { unitPriceAfter: 321, afterPriceSource: 'manual', priceSource: 'manual' });
+  assert.equal((await editorSave(plan.costPlan, loaded.plan)).status, 200);
+  const blocked = await update('doctor', plan, [item('16', 'root-canal'), item('15', 'cosmetic-filling')]);
+  assert.equal(blocked.status, 409);
+  assert.match(blocked.data.error, /edited separately/);
+});
+
+test('a procedure saved without a price takes the list price once the administration adds one', async () => {
+  await seed();
+  await getStore({ name: 'clinic-treatment-catalog' }).setJSON('catalog/clinic-1', { items: PRICED.map(entry => entry.id === 'root-canal' ? { ...entry, beforePrice: '', afterPrice: '' } : entry) });
+  const plan = (await submit()).data.plan;
+  assert.equal(allItems(versionRecord(plan.costPlan.planNo).plan).find(entry => entry.code === 'root-canal').unitPriceAfter, '');
+  await getStore({ name: 'clinic-treatment-catalog' }).setJSON('catalog/clinic-1', { items: PRICED });
+  const edited = await update('doctor', plan, [item('16', 'root-canal'), item('15', 'cosmetic-filling')]);
+  assert.equal(edited.status, 200, JSON.stringify(edited.data));
+  const rootCanal = allItems(versionRecord(plan.costPlan.planNo).plan).find(entry => entry.code === 'root-canal');
+  assert.equal(rootCanal.unitPriceAfter, 400);
+  assert.equal(rootCanal.afterPriceSource, 'catalog');
+});
