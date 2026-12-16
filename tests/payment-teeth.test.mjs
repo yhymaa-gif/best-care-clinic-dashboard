@@ -16,11 +16,12 @@ test('state keeps optional teeth on payment items and leaves old items unchanged
 test('payment editor attaches picked teeth, sets quantity from teeth, and sends FDI teeth to the linked plan', async () => {
   const script = await read('dashboard.js');
   assert.match(script, /const teeth=paymentTeethByProcedure\.get\(item\.id\)\|\|\[\];/);
-  assert.match(script, /\.\.\.\(teeth\.length\?\{teeth:\[\.\.\.teeth\]\}:\{\}\)/);
+  assert.match(script, /\.\.\.\(lineTeeth\.length\?\{teeth:\[\.\.\.lineTeeth\]\}:\{\}\)/);
+  assert.match(script, /return \[line\(quantity,teeth,/);
   assert.match(script, /if\(input\)input\.value=String\(Math\.min\(99,teeth\.length\)\)/);
   assert.match(script, /teeth:\(Array\.isArray\(item\?\.teeth\)\?item\.teeth:\[\]\)\.filter\(tooth=>\/\^\[1-4\]\[1-8\]\$\/\.test/);
   assert.match(script, /function resetPaymentProcedureEditor\(\)\{\n  ensurePaymentNoteField\(\);\n  resetPaymentTeeth\(\);/);
-  assert.match(script, /if\(select\.checked\)attachSelectedTeeth\(id\);else if\(paymentTeethByProcedure\.delete\(id\)\)/);
+  assert.match(script, /if\(select\.checked\)attachSelectedTeeth\(id\);else\{paymentFreeByProcedure\.delete\(id\);if\(paymentTeethByProcedure\.delete\(id\)\)/);
   assert.match(script, /الأسنان/);
   assert.match(script, /'Teeth'/);
 });
