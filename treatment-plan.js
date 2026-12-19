@@ -189,8 +189,13 @@
       toast('تم توقيع الخطة','اكتملت موافقة المريض وأصبحت الخطة معتمدة وموقعة وجاهزة للطباعة.');
       return true;
     }
+    const CONSENT_POLL_INTERVAL_MS=12000,CONSENT_POLL_WINDOW_MS=15*60*1000;
+    let consentPollDeadline=0;
+    function stopConsentPolling(){clearInterval(consentPollTimer);consentPollTimer=null}
+    function consentPollingWanted(){return Boolean(preparedConsentUrl)&&state.meta.status==='submitted'}
     async function pollConsentStatus(){
-      if(!preparedConsentUrl||state.meta.status!=='submitted')return;
+      // لا استطلاع في تبويب مخفي، ولا بعد انتهاء نافذة الاستطلاع؛ يُستأنف عند عودة المستخدم للتبويب.
+      if(!consentPollingWanted()||document.hidden||Date.now()>consentPollDeadline){stopConsentPolling();return}
       try{
         const token=new URL(preparedConsentUrl).searchParams.get('token')||'';
         if(!token)return;
@@ -200,10 +205,17 @@
       }catch{/* سيعاد الفحص تلقائيًا */}
     }
     function startConsentPolling(){
-      clearInterval(consentPollTimer);
-      if(!preparedConsentUrl||state.meta.status!=='submitted')return;
-      consentPollTimer=setInterval(pollConsentStatus,12000);
+      stopConsentPolling();
+      if(!consentPollingWanted()||document.hidden)return;
+      consentPollDeadline=Date.now()+CONSENT_POLL_WINDOW_MS;
+      consentPollTimer=setInterval(pollConsentStatus,CONSENT_POLL_INTERVAL_MS);
     }
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){stopConsentPolling();return}
+      if(!consentPollingWanted())return;
+      startConsentPolling();
+      void pollConsentStatus();
+    });
     const consentRetryWait=duration=>new Promise(resolve=>setTimeout(resolve,duration));
     async function readConsentApiResponse(response){
       const raw=await response.text().catch(()=>'');
