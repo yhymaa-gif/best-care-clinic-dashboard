@@ -345,3 +345,8 @@ body.ui-v2.auth-locked #v2ReqFloat{display:none!important}
 body.ui-v2 #v2ViewModeBtn.v2-viewmode-float{bottom:calc(132px + env(safe-area-inset-bottom,0px));width:44px!important;min-width:44px;padding:0!important;justify-content:center}
 body.ui-v2 #v2ViewModeBtn.v2-viewmode-float .v2-vm-label,body.ui-v2 #v2ReqFloat .v2-req-label{display:none}
 body.ui-v2 #v2ReqFloat{bottom:calc(184px + env(safe-area-inset-bottom,0px));min-width:44px;padding:0 10px;justify-content:center}
+/* أيقونة قاعدة بيانات المرضى في رأس متابعة الإدارة (2026-12-19) */
+#adminHubPatientsDb.admin-hub-db{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #2a9d8f;background:#2a9d8f;color:#fff;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap}
+#adminHubPatientsDb.admin-hub-db b{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#e76f51;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+#adminPatientHub .admin-hub-head #adminHubPatientsDb{flex:none;margin-inline-start:auto}
+@media(max-width:640px){#adminHubPatientsDb.admin-hub-db span:not([aria-hidden]){display:none}#adminHubPatientsDb.admin-hub-db{padding:0 10px}}

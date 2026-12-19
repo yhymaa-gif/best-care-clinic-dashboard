@@ -1,9 +1,9 @@
 import { getStore } from '@netlify/blobs';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
-import { getPatientDirectory, importPatientDirectory, reconcilePatientDirectoryNames, upsertPatientDirectory } from './lib/patient-directory.mjs';
-import { patientIdentityKeys } from './lib/patient-identity.mjs';
+import { correctDirectoryPatient, getPatientDirectory, importPatientDirectory, reconcilePatientDirectoryNames, upsertPatientDirectory } from './lib/patient-directory.mjs';
+import { normalizePatientPhone, patientIdentityKeys } from './lib/patient-identity.mjs';
 
-const headers = apiHeaders('GET,POST,OPTIONS');
+const headers = apiHeaders('GET,POST,PATCH,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const validClinic = value => /^clinic-([1-9]|1[0-5])$/.test(value || '');
 const store = name => getStore({ name, consistency: 'strong' });
@@ -135,6 +135,29 @@ export default async request => {
     return reply({ ok: true, ...summary });
   }
 
+  // قاعدة بيانات المرضى (الإدارة فقط): تصحيح أو إكمال سجل واحد بمعرّفه الداخلي
+  if (request.method === 'PATCH') {
+    if (auth.user?.role !== 'admin') return reply({ error: 'Admin role required' }, 403);
+    if (!sameOriginRequest(request)) return reply({ error: 'Origin mismatch' }, 403);
+    let body;
+    try { body = await request.json(); } catch { return reply({ error: 'Invalid JSON' }, 400); }
+    const canonical = String(body?.canonical || '').trim();
+    if (!/^[A-Za-z0-9:_-]{1,128}$/.test(canonical)) return reply({ error: 'Invalid patient record' }, 400);
+    const value = body?.patient && typeof body.patient === 'object' ? body.patient : {};
+    if (!String(value.fullName || '').trim()) return reply({ error: 'الاسم مطلوب / Name is required' }, 400);
+    if (value.mobile && !/^05\d{8}$/.test(normalizePatientPhone(value.mobile))) return reply({ error: 'رقم الجوال يجب أن يكون 05XXXXXXXX / Mobile must be 05XXXXXXXX' }, 400);
+    if (value.nationalId && !/^[12]\d{9}$/.test(String(value.nationalId).replace(/\D/g, ''))) return reply({ error: 'رقم الهوية 10 أرقام يبدأ بـ 1 أو 2 / ID must be 10 digits starting with 1 or 2' }, 400);
+    try {
+      const saved = await correctDirectoryPatient([], value, { canonical, actor: String(auth.user?.displayName || auth.user?.username || 'admin').slice(0, 120), correctionId: String(body?.correctionId || '').slice(0, 120) });
+      return reply({ ok: true, canonical: saved.canonical, record: { ...saved.record, canonical: saved.canonical, fullName: directoryDisplayName(saved.record) }, revision: saved.revision, duplicate: Boolean(saved.duplicate) });
+    } catch (error) {
+      const reason = String(error?.message || '');
+      if (reason === 'not_found') return reply({ error: 'السجل غير موجود / Record not found' }, 404);
+      if (reason === 'identity_conflict') return reply({ error: 'رقم الملف أو الهوية مسجل لمريض آخر / File or ID belongs to another patient' }, 409);
+      if (reason === 'Directory revision conflict') return reply({ error: 'تعارض حفظ؛ أعد المحاولة / Save conflict, retry' }, 409);
+      throw error;
+    }
+  }
   if (request.method !== 'GET') return reply({ error: 'Method not allowed' }, 405);
 
   let external = await externalPatients(false);

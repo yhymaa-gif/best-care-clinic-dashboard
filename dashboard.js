@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261216-ui-v2-partfree';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261219-ui-v2-patientsdb';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -1619,6 +1619,12 @@ function renderAdminPatientHub(){
   syncAdminHubClinicOptions();
   hub.classList.toggle('admin-hub-all-clinics',($('adminHubClinicFilter')?.value||'all')==='all');
   setText('#adminHubTitle',lang==='en'?'All-clinic patient follow-up':'متابعة مرضى جميع العيادات');
+  /* أيقونة «قاعدة بيانات المرضى» (طلب المالك 2026-12-19): تفتح القائمة الكاملة، والعدد من سجل الهويات المحمّل أصلًا بلا طلب إضافي */
+  let dbLink=$('adminHubPatientsDb');
+  if(!dbLink&&$('adminHubCount')){dbLink=document.createElement('a');dbLink.id='adminHubPatientsDb';dbLink.className='admin-hub-db';dbLink.href='./patients-db.html';dbLink.addEventListener('click',event=>event.stopPropagation());$('adminHubCount').before(dbLink)}
+  if(dbLink){const incomplete=Object.values(patientIdentityDirectory.records||{}).filter(record=>(record.dataQualityFlags||record.reviewFlags||[]).length).length;
+    dbLink.innerHTML=`<span aria-hidden="true">🗂️</span><span>${lang==='en'?'Patient database':'قاعدة بيانات المرضى'}</span>${incomplete?`<b>${incomplete}</b>`:''}`;
+    dbLink.title=dbLink.ariaLabel=lang==='en'?`Patient database${incomplete?` · ${incomplete} incomplete`:''}`:`قاعدة بيانات المرضى${incomplete?` · ${incomplete} ناقصة`:''}`}
   setText('#adminHubHelp',lang==='en'?'Patients who need an administration action appear first. Filter by clinic or display every appointment.':'تظهر أولًا الحالات التي تحتاج تدخل الإدارة. اختر عيادة محددة أو اعرض جميع مواعيد اليوم.');
   setText('#adminHubClinicLabel',lang==='en'?'Clinic':'العيادة');
   setText('#adminHubScopeLabel',lang==='en'?'Display':'العرض');
