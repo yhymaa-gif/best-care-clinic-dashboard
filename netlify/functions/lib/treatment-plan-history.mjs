@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { patientIdentityKeys } from './patient-identity.mjs';
+import { createReadCache, listEntries, readEntries } from './blob-read-cache.mjs';
 
 const hash = value => createHash('sha256').update(String(value)).digest('hex');
 const validClinic = value => /^clinic-([1-9]|1[0-5])$/.test(value || '');
@@ -9,19 +10,7 @@ const cleanText = (value, max = 500) => String(value ?? '').trim().slice(0, max)
 const statuses = new Set(['draft', 'submitted', 'patient_accepted', 'approved', 'approved_signed', 'rejected', 'cancelled']);
 const legacyPlanKey = (clinicId, date, patientId) => `clinics/${clinicId}/days/${date}/patients/${hash(patientId)}`;
 
-const listKeys = async (blobStore, prefix, maxPages = 60) => {
-  const keys = [];
-  let cursor = '';
-  for (let pageNo = 0; pageNo < maxPages; pageNo += 1) {
-    const page = await blobStore.list({ prefix, ...(cursor ? { cursor } : {}) });
-    const blobs = Array.isArray(page?.blobs) ? page.blobs : [];
-    keys.push(...blobs.map(blob => blob.key).filter(Boolean));
-    const next = page?.cursor || page?.nextCursor || '';
-    if (!next || next === cursor || !blobs.length) break;
-    cursor = next;
-  }
-  return keys;
-};
+const planReadCache = createReadCache();
 
 const sourceFromKey = (key, clinicId) => {
   const escapedClinic = clinicId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -141,15 +130,18 @@ export async function hydrateTreatmentPlanRegistry({ registryStore, planStore, c
 
   const prefixes = [`clinics/${clinicId}/days/`, `clinics/${clinicId}/versions/`];
   if (clinicId === 'clinic-1') prefixes.push('days/');
-  const listed = (await Promise.all(prefixes.map(prefix => listKeys(planStore, prefix)))).flat();
-  const keys = [...new Set(listed)].slice(0, 10000);
+  const listed = (await Promise.all(prefixes.map(prefix => listEntries(planStore, prefix)))).flat();
+  const seen = new Set(), entries = listed.filter(entry => !seen.has(entry.key) && seen.add(entry.key)).slice(0, 10000);
+  const keys = entries.map(entry => entry.key);
   const records = { ...(current.records || {}) };
   const aliases = { ...(current.aliases || {}) };
   let changed = false;
 
+  // One pooled read of every plan, reusing what this warm instance already read at the same etag.
+  const allStored = await readEntries(planStore, entries, planReadCache);
   for (let index = 0; index < keys.length; index += 32) {
     const chunk = keys.slice(index, index + 32);
-    const stored = await Promise.all(chunk.map(key => planStore.get(key, { type: 'json', consistency: 'strong' }).catch(() => null)));
+    const stored = allStored.slice(index, index + 32);
     stored.forEach((item, itemIndex) => {
       const candidate = candidateFromStored(item, chunk[itemIndex], clinicId);
       if (!candidate) return;
