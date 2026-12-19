@@ -1,0 +1,51 @@
+/* قاعدة بيانات المرضى — نفس لغة صفحات الإدارة المستقلة (خط BCArabic المحلي، أخضر أفضل عناية) */
+@font-face{font-family:BCArabic;src:url("./assets/fonts/IBMPlexSansArabic-Regular.woff2") format("woff2"),url("./assets/fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");font-display:swap}
+@font-face{font-family:BCArabic;font-weight:700 900;src:url("./assets/fonts/IBMPlexSansArabic-Bold.woff2") format("woff2"),url("./assets/fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");font-display:swap}
+:root{--green:#176344;--ink:#183d31;--muted:#5f7369;--line:#d7e6df;--soft:#f3f9f6;--red:#b61d39;--amber:#9a5b00;--card:#fff;--bg:#eef6f2}
+html[data-theme="dark"]{--ink:#e5efe9;--muted:#a9bdb4;--line:#34483f;--soft:#1a2a23;--card:#17241f;--bg:#0d1714;--green:#7fd1aa;--red:#ff9aa9;--amber:#ffc56b}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{background:var(--bg)}body{margin:0;min-width:320px;min-height:100vh;font-family:BCArabic,Tahoma,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+.shell{width:min(1280px,calc(100% - 24px));margin:0 auto;padding:16px 0 56px}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:12px 14px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:0 10px 28px rgba(25,70,52,.08)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}.brand img{width:50px;height:50px;padding:4px;border:1px solid var(--line);border-radius:14px;background:#fff;object-fit:contain}
+.brand h1{margin:0;font-size:clamp(19px,3vw,26px)}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--green);font-weight:800;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn.primary{background:#176344;border-color:#176344;color:#fff}.btn:disabled{opacity:.55;cursor:not-allowed}
+.summary{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stat{display:grid;gap:4px;min-height:64px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:start;cursor:pointer}
+.stat span{color:var(--muted);font-size:12px;font-weight:700}.stat strong{font-size:22px}
+.stat.active{border-color:#176344;box-shadow:inset 0 0 0 2px #176344}
+.stat-missing strong,.stat-file strong,.stat-national strong,.stat-phone strong,.stat-name strong{color:var(--red)}.stat-shared strong,.stat-note strong{color:var(--amber)}.stat-complete strong{color:var(--green)}
+.filters{display:grid;grid-template-columns:minmax(220px,2fr) minmax(150px,1fr) minmax(150px,1fr);gap:8px;margin-bottom:10px}
+.filters input,.filters select{width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.progress{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px;color:var(--muted);font-size:13px}.progress p{margin:0}
+.error{margin:0 0 10px;padding:10px 12px;border:1px solid #f0b5c0;border-radius:12px;background:#fff1f4;color:#9b1830;font-weight:700}
+html[data-theme="dark"] .error{background:#3a1720;border-color:#6b2a37;color:#ffb3c0}
+.list{display:grid;gap:8px}.empty{padding:24px;text-align:center;color:var(--muted)}
+.row{padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.row.has-missing{box-shadow:inset -4px 0 0 #e76f51}[dir="ltr"] .row.has-missing{box-shadow:inset 4px 0 0 #e76f51}
+.row.saved{outline:2px solid #2a9d8f;transition:outline-color .6s}
+.row-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row-head h2{margin:0;font-size:17px;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.flags{display:flex;gap:6px;flex-wrap:wrap}.flag{padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#fdecee;color:#9b1830}
+.flag-shared,.flag-note{background:#fff4df;color:#8a5200}.flag-ok{background:#e8f6ee;color:#176344}
+html[data-theme="dark"] .flag{background:#3a1720;color:#ffb3c0}html[data-theme="dark"] .flag-shared,html[data-theme="dark"] .flag-note{background:#3a2c12;color:#ffd38a}html[data-theme="dark"] .flag-ok{background:#16302a;color:#bfe9de}
+.btn.edit{background:#2a9d8f;border-color:#2a9d8f;color:#fff}
+.cells{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:10px}
+.cell{display:grid;gap:2px;padding:8px 10px;border-radius:10px;background:var(--soft);min-width:0}.cell span{color:var(--muted);font-size:11px}.cell b{font-size:14px;overflow-wrap:anywhere}
+.cell.is-missing{background:#fdecee}.cell.is-missing em{color:#9b1830;font-style:normal}
+html[data-theme="dark"] .cell.is-missing{background:#3a1720}html[data-theme="dark"] .cell.is-missing em{color:#ffb3c0}
+.more-row{display:flex;justify-content:center;margin-top:12px}
+.edit-dialog{width:min(640px,calc(100% - 20px));padding:0;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink)}
+.edit-dialog::backdrop{background:rgba(10,25,20,.45)}
+.edit-dialog form{display:grid;gap:10px;padding:18px}.edit-dialog h2{margin:0;font-size:19px}.hint{margin:0;color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid label{display:grid;gap:4px;font-size:12px;font-weight:800;color:var(--muted)}.grid .wide{grid-column:1/-1}
+.grid input,.grid select,.grid textarea{min-height:46px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:500;font-size:15px}
+.grid input.need{border-color:#e76f51;box-shadow:0 0 0 2px rgba(231,111,81,.2)}
+.grid .check{display:flex;align-items:center;gap:8px}.grid .check input{min-height:auto;width:20px;height:20px}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px}
+@media(max-width:1100px){.summary{grid-template-columns:repeat(5,minmax(0,1fr))}.cells{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.summary{grid-template-columns:repeat(3,minmax(0,1fr))}.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.cells{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.topbar{position:relative}.stat strong{font-size:19px}}
+.grid>*{min-width:0}.grid input,.grid select,.grid textarea{width:100%}
+.edit-dialog{max-height:calc(100dvh - 24px);overflow:auto}
