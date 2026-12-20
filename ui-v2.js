@@ -61,6 +61,10 @@ const DESK=query.get('view')==='admin'&&query.get('desk')==='reception';
 const PULSE=query.get('view')==='admin'&&query.get('pulse')==='1'&&!DESK;
 if(PULSE)body.classList.add('v2-pulse-page');
 body.classList.add('ui-v2');if(DESK)body.classList.add('desk-reception');
+/* الواجهة الإدارية «الحديثة» القديمة تخفي شريط المهام (صفحة الطبيب/الإدارة…) وقائمتها الجانبية مخفية في v2،
+   فمن اختارها سابقًا على الكمبيوتر يفقد التنقل تمامًا. v2 تعتمد شريط المهام دائمًا. */
+const dropModern=()=>{if(body.classList.contains('admin-layout-modern'))body.classList.remove('admin-layout-modern')};
+dropModern();new MutationObserver(dropModern).observe(body,{attributes:true,attributeFilter:['class']});
 
 const root=doc.createElement('section');root.id='v2Root';root.className='v2-root hide-screen';
 app.insertBefore(root,app.firstChild);
@@ -232,6 +236,9 @@ function mainValues(){
       svc[k+'_bg']=l[0];svc[k+'_bd']=l[1];svc[k+'_fg']=l[2];svc[k+'_cls']=v===3?'ib ur':'ib';
       svc[k+'_done']=v===1;svc[k+'_dot']=v>=2;svc[k+'_dotc']=v===3?'#b3261e':'#d98a00';svc[k+'_dotcls']=v===3?'pd':'';
       svc[k+'_aria']=names[k]+': '+(labels[k][v]||labels[k][0]);svc[k+'_next']=actions[k]});
+    /* «ملف المريض التفصيلي» (طلب د. يحيى 2026-12-20): يفتح ملف المريض القائم برقم الملف أو الهوية فقط — لا بالاسم أو الجوال */
+    svc.profile_aria=T('ملف المريض التفصيلي','Detailed patient file');
+    svc.profile_next=()=>{if(!B.openProfile||!B.openProfile(p.id))B.notify(T('ملف المريض','Patient file'),T('أكمل رقم الملف أو الهوية لفتح الملف التفصيلي.','Add a file number or national ID to open the detailed file.'))};
     Object.assign(svc,quickProgressRing(p.id));
     const planSummary=p.planStatus?`${T('الخطة','Plan')}: ${p.planLabel}`:'';
     const paySent=p.paymentRequired;
@@ -255,7 +262,7 @@ function mainValues(){
       payBd:paySent?'#9fd1b8':'#d98a00',payBtnBg:paySent?'#e8f6ee':'#fff4df',payBtnFg:paySent?'#125c3b':'#7a4b06',paySend:()=>B.openPayment(p.id),
       openName:()=>{if(open)ui.open.delete(p.id);else ui.open.add(p.id);refresh()},edit:()=>B.editPatient(p.id),remove:()=>B.deletePatient(p.id),review:()=>B.requestReview(p.id)};
   });
-  const t={stats:T('الإحصائيات','Statistics'),week:T('الأسبوع · الأخضر فيه مواعيد','Week · green days have appointments'),pickDate:T('فتح تاريخ آخر','Open another date'),pickDateShort:T('تاريخ','Date'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
+  const t={stats:T('الإحصائيات','Statistics'),week:T('الأسبوع · الأخضر فيه مواعيد','Week · green days have appointments'),pickDate:T('فتح تاريخ آخر','Open another date'),pickDateShort:T('تاريخ','Date'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),profile:T('ملف المريض','Patient file'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
   return {...head,...summaryValues(snapshot,list),t,statsOpen:ui.statsOpen,statsChev:ui.statsOpen?180:0,statsBadge:`${inClinic.length} ${T('في العيادة','in clinic')}`,toggleStats:()=>{ui.statsOpen=!ui.statsOpen;refresh()},items,tiles,
     clock:pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds()),speedLabel:T('عرض بالوقت الحقيقي','Real time'),toggleSpeed:()=>{},toggleRing:()=>{}};
 }

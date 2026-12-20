@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261219-ui-v2-patientsdb';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261220-ui-v2-profileibn';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5643,6 +5643,12 @@ window.BestCareBridge=Object.freeze({
   lastTask(){try{const value=localStorage.getItem('bestcare_last_task')||'';return ['rec','adm','nurse','view'].includes(value)?value:''}catch{return''}},
   rememberTask(key){try{if(['rec','adm','nurse','view'].includes(key))localStorage.setItem('bestcare_last_task',key)}catch{}},
   openPlan(id){openTreatmentPlan(id)},
+  /* ملف المريض التفصيلي من أيقونات الصف: البحث برقم ملف أو هوية غير صفريين فقط (BestCarePatientSummary.lookup)؛ لا ربط بالاسم أو الجوال */
+  openProfile(id){
+    const patient=patientById(id);if(!patient)return false;
+    const lookup=window.BestCarePatientSummary?.lookup(patientWithDirectoryIdentity(patient));if(!lookup)return false;
+    openModal('patientIdentitySearchModal');loadPatientProfile(lookup);return true;
+  },
   openQuickPlan(id){openQuickPlanForPatient(id)},
   /* «تقدم الخطة العلاجية» (طلب المالك 2026-12-12): أحدث خطة سريعة لهذا الملف (?mrn= بمطابقة تامة) + زيارات المريض برقم الملف.
      طلبان متوازيان عند فتح اللوحة فقط (لا استطلاع). لا ربط بالاسم أو الجوال: رقم ملف تام غير صفري فقط. */

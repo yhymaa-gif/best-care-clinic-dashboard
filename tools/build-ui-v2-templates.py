@@ -34,6 +34,11 @@ h=must(h,'onClick="{{ p.review }}">طلب تقييم</button>','onClick="{{ p.re
 for ar,key in [('الخطة','plan'),('سريعة','quick'),('الوصفة','rx'),('المعمل','lab'),('العصب','endo'),('تفاصيل','details')]:
     h=must(h,f'line-height: 1.2">{ar}</span>',f'line-height: 1.2">{{{{t.{key}}}}}</span>')
 h=must(h,'text-align: center">موعد عاجل</span>','text-align: center">{{t.urgent}}</span>')
+# «ملف المريض التفصيلي» بجانب أيقونات المريض (طلب د. يحيى 2026-12-20): زر بعد «موعد عاجل» يفتح ملف المريض القائم
+_i=h.find('{{t.urgent}}</span>');_j=h.find('</button>',_i)+len('</button>')
+assert _i>0 and _j>_i
+h=h[:_j]+'\n<button type="button" class="ib v2-profile-ib" onClick="{{ p.profile_next }}" aria-label="{{p.profile_aria}}" title="{{p.profile_aria}}" style="position: relative; width: 50px; height: 60px; border-radius: 14px; background: #eef4fb; border: 1px solid #c9dbee; color: #24527a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><circle cx="12.5" cy="11" r="2.2"/><path d="M8.8 17.5c.6-2 2-3 3.7-3s3.1 1 3.7 3"/></svg><span style="font-size: 11px; font-weight: 700; line-height: 1.15; text-align: center">{{t.profile}}</span></button>'+h[_j:]
+h=must(h,'grid-template-columns: 28px minmax(0, 1fr) 190px 150px 386px;','grid-template-columns: 28px minmax(0, 1fr) 190px 150px 442px;')
 h=must(h,'الإحصائيات<span','{{t.stats}}<span')
 h=must(h,'<span>هذا الأسبوع · أيام حضورك بالأخضر</span>','<span>{{t.week}}</span>')
 h=must(h,'font-weight: 700">مؤشرات اليوم</span>','font-weight: 700">{{t.today}}</span>')
