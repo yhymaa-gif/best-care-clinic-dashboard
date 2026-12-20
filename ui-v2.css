@@ -352,3 +352,4 @@ body.ui-v2 #v2ReqFloat{bottom:calc(184px + env(safe-area-inset-bottom,0px));min-
 @media(max-width:640px){#adminHubPatientsDb.admin-hub-db span:not([aria-hidden]){display:none}#adminHubPatientsDb.admin-hub-db{padding:0 10px}}
 
 body.ui-v2.admin-layout-modern>.app>.view-switch{display:flex!important}
+body.ui-v2 .patient-identity-loading[hidden]{display:none!important}
