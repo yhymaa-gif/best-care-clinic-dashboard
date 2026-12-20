@@ -397,6 +397,37 @@ if(switcher){
   }
   // شريط المهام أعلى الصفحة لا بعد قائمة المرضى
   if(switcher.parentElement===app&&root.parentElement===app)app.insertBefore(switcher,root);
+  /* «تنبيهات الإدارة» ظاهرة أعلى الصفحة بدل إخفائها في الأدوات (طلب د. يحيى 2026-12-20):
+     حجوزات تحتاج إجراء أولًا، و«تم الحجز» تبقى مخففة وقابلة للضغط حتى تُغلق. البيانات من الطلبات المحمّلة أصلًا. */
+  const alertsBox=doc.createElement('section');alertsBox.id='v2AdminAlerts';alertsBox.className='v2-admin-alerts hide-screen';alertsBox.hidden=true;
+  app.insertBefore(alertsBox,root);
+  const bookedSeen=new Set();let firstAlerts=true;
+  const ago=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));if(m<1)return T('الآن','just now');if(m<60)return T(`منذ ${m} د`,`${m} min ago`);const h=Math.round(m/60);if(h<48)return T(`منذ ${h} س`,`${h} h ago`);return T(`منذ ${Math.round(h/24)} يوم`,`${Math.round(h/24)} d ago`)};
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const renderAlerts=()=>{
+    const data=B.adminAlerts?B.adminAlerts():null;
+    if(!data||PULSE||(!data.items.length&&!data.labs)){alertsBox.hidden=true;alertsBox.innerHTML='';alertsBox.dataset.last='';return}
+    const rank=i=>i.status==='booked'?3:i.overdue?0:i.status==='new'?1:2;
+    const items=[...data.items].sort((a,b)=>rank(a)-rank(b)||b.createdAt-a.createdAt);
+    const need=items.filter(i=>i.status!=='booked').length,shown=items.slice(0,6);
+    const row=i=>{const fresh=i.status==='booked'&&!bookedSeen.has(i.id)&&!firstAlerts;
+      const acts=i.status==='booked'?`<button type="button" data-al-id="${esc(i.id)}" data-al-st="closed">${esc(T('إغلاق','Close'))}</button>`
+        :`${i.status==='new'?`<button type="button" data-al-id="${esc(i.id)}" data-al-st="contacted">${esc(T('📞 تم التواصل','📞 Contacted'))}</button>`:''}<button type="button" class="primary" data-al-id="${esc(i.id)}" data-al-st="booked">${esc(T('✓ تم الحجز','✓ Booked'))}</button>`;
+      return `<div class="v2-al-item st-${esc(i.status)}${i.overdue?' is-overdue':''}${i.urgentDoctor?' is-doctor':''}${fresh?' just-booked':''}"><a class="v2-al-main" href="./appointment-requests.html?focus=${encodeURIComponent(i.id)}"><strong>${esc(i.name||'—')}</strong><small>${i.urgentDoctor?esc(T('⚡ طلب عاجل من الطبيب','⚡ Urgent doctor request'))+' · ':''}${esc(i.service)} · ${esc(ago(i.createdAt))}</small></a><span class="v2-al-pill">${esc(i.overdue?T('متأخر','Overdue'):i.statusLabel)}</span><span class="v2-al-acts">${acts}</span></div>`};
+    const html=`<header><span class="v2-al-ic" aria-hidden="true">⚠</span><div><strong>${esc(T('تنبيهات الإدارة','Admin alerts'))}</strong><small>${esc(need?T(`حجوزات تحتاج إجراء: ${need}`,`Bookings needing action: ${need}`):T('لا حجوزات تحتاج إجراء','No bookings need action'))}</small></div><a class="v2-al-all" href="./admin-notifications.html">${esc(T('كل التنبيهات','All alerts'))}${data.total?` <b>${data.total}</b>`:''}</a></header>`
+      +(shown.length?`<div class="v2-al-list">${shown.map(row).join('')}</div>`:'')
+      +(items.length>shown.length?`<a class="v2-al-more" href="./appointment-requests.html">${esc(T(`و${items.length-shown.length} طلبات أخرى`,`+${items.length-shown.length} more requests`))}</a>`:'')
+      +(data.labs?`<a class="v2-al-lab" href="./admin-notifications.html">${esc(T(`🦷 حالات معمل تحتاج متابعة: ${data.labs}`,`🦷 Lab cases needing follow-up: ${data.labs}`))}</a>`:'');
+    if(html!==alertsBox.dataset.last){alertsBox.innerHTML=html;alertsBox.dataset.last=html}
+    alertsBox.classList.toggle('has-need',need>0);alertsBox.hidden=false;
+    items.forEach(i=>{if(i.status==='booked')bookedSeen.add(i.id)});firstAlerts=false;
+  };
+  alertsBox.addEventListener('click',event=>{const b=event.target.closest('button[data-al-id]');if(!b)return;
+    alertsBox.querySelectorAll('button[data-al-id]').forEach(x=>{if(x.dataset.alId===b.dataset.alId)x.disabled=true});
+    B.setAppointmentRequestStatus?.(b.dataset.alId,b.dataset.alSt,b)});
+  window.addEventListener('bestcare:alerts',renderAlerts);window.addEventListener('bestcare:render',renderAlerts);
+  new MutationObserver(renderAlerts).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  setInterval(()=>{if(!doc.hidden&&!alertsBox.hidden)renderAlerts()},60000);renderAlerts();
   tasks();window.addEventListener('bestcare:render',tasks);new MutationObserver(tasks).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
 }
 

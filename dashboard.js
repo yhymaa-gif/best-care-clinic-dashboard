@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261220-ui-v2-profileibn';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261220-ui-v2-adminalrt';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5643,6 +5643,14 @@ window.BestCareBridge=Object.freeze({
   lastTask(){try{const value=localStorage.getItem('bestcare_last_task')||'';return ['rec','adm','nurse','view'].includes(value)?value:''}catch{return''}},
   rememberTask(key){try{if(['rec','adm','nurse','view'].includes(key))localStorage.setItem('bestcare_last_task',key)}catch{}},
   openPlan(id){openTreatmentPlan(id)},
+  /* لوحة «تنبيهات الإدارة» في الواجهة (طلب د. يحيى 2026-12-20): من بيانات الطلبات المحمّلة أصلًا — بلا استطلاع إضافي */
+  adminAlerts(){
+    if(VIEW_MODE!=='admin'||authUser?.role!=='admin')return null;
+    const now=Date.now(),labStatuses=new Set(['needs_adjustment','returned_lab','received_clinic','delivered_coordination','ready_at_lab']);
+    const items=appointmentRequests.items.filter(item=>item.status!=='closed').map(item=>({id:String(item.id||''),name:String(item.name||''),status:String(item.status||'new'),statusLabel:appointmentStatusLabel(item.status||'new'),urgentDoctor:item.source==='doctor_earliest',service:appointmentServiceLabel(item),createdAt:Number(item.createdAt||0),overdue:now-Number(item.createdAt||0)>(item.service==='pain'?15*60*1000:30*60*1000)&&item.status!=='booked'}));
+    return {items,labs:labCasesState.cases.filter(item=>labStatuses.has(item.status)).length,total:adminInterventionCount()};
+  },
+  setAppointmentRequestStatus(id,status,button){if(!['new','contacted','booked','closed'].includes(status))return;return updateAppointmentRequestStatus(String(id),status,button||{})},
   /* ملف المريض التفصيلي من أيقونات الصف: البحث برقم ملف أو هوية غير صفريين فقط (BestCarePatientSummary.lookup)؛ لا ربط بالاسم أو الجوال */
   openProfile(id){
     const patient=patientById(id);if(!patient)return false;
@@ -7101,7 +7109,7 @@ function translateStaticArabicDom(){
   });
 }
 function adminInterventionCount(){
-  const overdue=appointmentRequests.items.filter(item=>item.status!=='closed'&&Date.now()-Number(item.createdAt||0)>(item.service==='pain'?15*60*1000:30*60*1000)).length;
+  const overdue=appointmentRequests.items.filter(item=>item.status!=='closed'&&item.status!=='booked'&&Date.now()-Number(item.createdAt||0)>(item.service==='pain'?15*60*1000:30*60*1000)).length;
   const fresh=appointmentRequests.items.filter(item=>item.status==='new').length;
   const labStatuses=new Set(['needs_adjustment','returned_lab','received_clinic','delivered_coordination','ready_at_lab']);
   const labs=labCasesState.cases.filter(item=>labStatuses.has(item.status)).length;
@@ -7431,6 +7439,7 @@ function renderAppointmentRequests(){
     return `<article class="appointment-request-item ${item.status==='new'?'is-new':''} ${item.source==='doctor_earliest'?'is-earliest':''}" data-appointment-request="${escapeHtml(item.id)}"><div><strong><a href="./appointment-requests.html?focus=${encodeURIComponent(item.id)}">${escapeHtml(item.name)} · ${escapeHtml(reference)}</a></strong><small>${item.file?`${lang==='en'?'File':'ملف'} ${escapeHtml(item.file)} · `:''}${identityLabel} ${escapeHtml(item.identity||'—')} · ${escapeHtml(service)}</small><small>${escapeHtml(created)} · ${source}${item.doctorName?` · ${escapeHtml(item.doctorName)}`:''}${item.note?` · ${escapeHtml(item.note)}`:''}</small><small class="last-action">${lastActionLabel}: ${escapeHtml(lastAction)}</small></div><select data-appointment-request-status="${escapeHtml(item.id)}" aria-label="${statusAria} ${escapeHtml(item.name)}">${appointmentStatusEntries().map(([value,label])=>`<option value="${value}" ${item.status===value?'selected':''}>${label}</option>`).join('')}</select></article>`;
   }).join(''):`<p class="appointment-request-empty">${lang==='en'?'No appointment requests recorded.':'لا توجد طلبات مواعيد مسجلة.'}</p>`;
   renderOperationsCenter();updateTreatmentPlanCenterTrigger();updateAdminInterventionBadge();
+  window.dispatchEvent(new CustomEvent('bestcare:alerts'));
 }
 async function refreshAppointmentRequests({notify=true}={}){
   if(VIEW_MODE!=='admin'||authUser?.role!=='admin'||appointmentRequests.busy)return;
