@@ -353,3 +353,52 @@ body.ui-v2 #v2ReqFloat{bottom:calc(184px + env(safe-area-inset-bottom,0px));min-
 
 body.ui-v2.admin-layout-modern>.app>.view-switch{display:flex!important}
 body.ui-v2 .patient-identity-loading[hidden]{display:none!important}
+
+/* «تنبيهات الإدارة» أعلى الصفحة (طلب د. يحيى 2026-12-20) */
+body.ui-v2 #v2AdminAlerts{margin:0 0 14px;padding:12px 14px;border-radius:18px;border:1px solid #e3ebe7;background:#ffffff;box-shadow:0 6px 18px rgba(23,61,48,.06)}
+body.ui-v2 #v2AdminAlerts[hidden]{display:none!important}
+body.ui-v2 #v2AdminAlerts.has-need{border-color:#f0b9ab;background:linear-gradient(180deg,#fff6f3,#ffffff 60%)}
+body.ui-v2 #v2AdminAlerts>header{display:flex;align-items:center;gap:10px;background:none!important;box-shadow:none!important;border:0!important;padding:0!important;margin:0!important;position:static!important}
+body.ui-v2 #v2AdminAlerts>header>div{flex:1;min-width:0;display:flex;flex-direction:column}
+body.ui-v2 #v2AdminAlerts>header strong{font-size:15px;color:#173d30}
+body.ui-v2 #v2AdminAlerts>header small{font-size:12px;color:#5d7268}
+body.ui-v2 #v2AdminAlerts.has-need>header small{color:#b3261e;font-weight:700}
+body.ui-v2 #v2AdminAlerts .v2-al-ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#e9f1ed;color:#176344;font-size:17px;flex:none}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-ic{background:#b3261e;color:#ffffff;animation:v2alPulse 2s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts .v2-al-all{min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:999px;background:#f1f5f3;color:#173d30;font-weight:700;font-size:13px;text-decoration:none;flex:none}
+body.ui-v2 #v2AdminAlerts .v2-al-all b{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#e76f51;color:#ffffff;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+body.ui-v2 #v2AdminAlerts .v2-al-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;margin-top:10px}
+body.ui-v2 #v2AdminAlerts .v2-al-item{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main pill" "acts acts";gap:6px 8px;align-items:center;padding:9px 11px;border-radius:14px;border:1px solid #e3ebe7;background:#f8fbf9;transition:opacity .25s ease,filter .25s ease,transform .15s ease}
+body.ui-v2 #v2AdminAlerts .v2-al-item.st-new{border-color:#f0c48c;background:#fff8ec}
+body.ui-v2 #v2AdminAlerts .v2-al-item.is-overdue{border-color:#e2867a;background:#fdeeeb}
+body.ui-v2 #v2AdminAlerts .v2-al-item.is-doctor{box-shadow:inset 3px 0 0 #e76f51}
+body.ui-v2 #v2AdminAlerts .v2-al-item.st-booked{opacity:.55;filter:saturate(.4)}
+body.ui-v2 #v2AdminAlerts .v2-al-item.st-booked:hover,body.ui-v2 #v2AdminAlerts .v2-al-item.st-booked:focus-within{opacity:1;filter:none}
+body.ui-v2 #v2AdminAlerts .v2-al-item.just-booked{animation:v2alBooked .9s ease-out both}
+body.ui-v2 #v2AdminAlerts .v2-al-main{grid-area:main;min-width:0;display:flex;flex-direction:column;text-decoration:none;color:#173d30;min-height:44px;justify-content:center}
+body.ui-v2 #v2AdminAlerts .v2-al-main strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-main small{font-size:12px;color:#5d7268;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-pill{grid-area:pill;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#e9f1ed;color:#176344;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .st-new .v2-al-pill{background:#ffe7c2;color:#7a4b06}
+body.ui-v2 #v2AdminAlerts .is-overdue .v2-al-pill{background:#b3261e;color:#ffffff}
+body.ui-v2 #v2AdminAlerts .v2-al-acts{grid-area:acts;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+body.ui-v2 #v2AdminAlerts .v2-al-acts button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #d5dfda;background:#ffffff;color:#173d30;font:700 13px/1 inherit;font-family:inherit;cursor:pointer}
+body.ui-v2 #v2AdminAlerts .v2-al-acts button.primary{background:#176344;border-color:#176344;color:#ffffff}
+body.ui-v2 #v2AdminAlerts .v2-al-acts button:disabled{opacity:.5;cursor:progress}
+body.ui-v2 #v2AdminAlerts .v2-al-more,body.ui-v2 #v2AdminAlerts .v2-al-lab{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;margin-inline-end:10px;font-size:13px;font-weight:700;color:#176344}
+@keyframes v2alPulse{0%,100%{box-shadow:0 0 0 0 rgba(179,38,30,.35)}50%{box-shadow:0 0 0 6px rgba(179,38,30,0)}}
+@keyframes v2alBooked{0%{opacity:1;filter:none;transform:scale(1.02)}100%{opacity:.55;filter:saturate(.4);transform:none}}
+@media (prefers-reduced-motion:reduce){body.ui-v2 #v2AdminAlerts .v2-al-ic,body.ui-v2 #v2AdminAlerts .v2-al-item.just-booked{animation:none}}
+@media (max-width:640px){body.ui-v2 #v2AdminAlerts .v2-al-list{grid-template-columns:1fr}body.ui-v2 #v2AdminAlerts .v2-al-all{padding:0 10px}}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts{background:#17231f;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts.has-need{background:linear-gradient(180deg,#2a1c19,#17231f 60%);border-color:#6b3a30}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts>header strong,html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-main{color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts>header small,html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-main small{color:#a9bdb4}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-item{background:#1d2b26;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-item.st-new{background:#2b2416;border-color:#6a5124}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-item.is-overdue{background:#2e1a17;border-color:#7a3a30}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-all,html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-acts button{background:#24342e;color:#e6f0eb;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-acts button.primary{background:#2a9d8f;border-color:#2a9d8f;color:#08221c}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-more,html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-lab{color:#7fd1c3}
+body.ui-v2.auth-locked #v2AdminAlerts{display:none!important}
+@media print{#v2AdminAlerts{display:none!important}}
