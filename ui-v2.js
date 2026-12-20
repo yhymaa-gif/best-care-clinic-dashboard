@@ -61,6 +61,10 @@ const DESK=query.get('view')==='admin'&&query.get('desk')==='reception';
 const PULSE=query.get('view')==='admin'&&query.get('pulse')==='1'&&!DESK;
 if(PULSE)body.classList.add('v2-pulse-page');
 body.classList.add('ui-v2');if(DESK)body.classList.add('desk-reception');
+/* الواجهة الإدارية «الحديثة» القديمة تخفي شريط المهام (صفحة الطبيب/الإدارة…) وقائمتها الجانبية مخفية في v2،
+   فمن اختارها سابقًا على الكمبيوتر يفقد التنقل تمامًا. v2 تعتمد شريط المهام دائمًا. */
+const dropModern=()=>{if(body.classList.contains('admin-layout-modern'))body.classList.remove('admin-layout-modern')};
+dropModern();new MutationObserver(dropModern).observe(body,{attributes:true,attributeFilter:['class']});
 
 const root=doc.createElement('section');root.id='v2Root';root.className='v2-root hide-screen';
 app.insertBefore(root,app.firstChild);
