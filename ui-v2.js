@@ -95,7 +95,7 @@ const mins=ms=>Math.max(1,Math.round(ms/60000));
 const tone=ms=>ms>=3600000?'#b3261e':ms>=1800000?'#b26a00':'#176344';
 const isWork=d=>d.getDay()<=3; /* أيام الحضور المعتمدة في المسودة: الأحد إلى الأربعاء */
 const WAITING=['waiting','late'],LIVE=['arrived','early_arrival','active','asks_delay'],CANCELLED=['cancel','left'];
-const ui={statsOpen:false,filter:'all',period:'week',open:new Set(),stats:{},statsState:{},deskFilter:'all',previous:new Map(),paidTouched:new Set()};
+const ui={sumOpen:false,statsOpen:false,filter:'all',period:'week',open:new Set(),stats:{},statsState:{},deskFilter:'all',previous:new Map(),paidTouched:new Set()};
 let view=null;
 const refresh=()=>{if(view)view.update()};
 
@@ -262,8 +262,14 @@ function mainValues(){
       payBd:paySent?'#9fd1b8':'#d98a00',payBtnBg:paySent?'#e8f6ee':'#fff4df',payBtnFg:paySent?'#125c3b':'#7a4b06',paySend:()=>B.openPayment(p.id),
       openName:()=>{if(open)ui.open.delete(p.id);else ui.open.add(p.id);refresh()},edit:()=>B.editPatient(p.id),remove:()=>B.deletePatient(p.id),review:()=>B.requestReview(p.id)};
   });
-  const t={stats:T('الإحصائيات','Statistics'),week:T('الأسبوع · الأخضر فيه مواعيد','Week · green days have appointments'),pickDate:T('فتح تاريخ آخر','Open another date'),pickDateShort:T('تاريخ','Date'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),profile:T('ملف المريض','Patient file'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
-  return {...head,...summaryValues(snapshot,list),t,statsOpen:ui.statsOpen,statsChev:ui.statsOpen?180:0,statsBadge:`${inClinic.length} ${T('في العيادة','in clinic')}`,toggleStats:()=>{ui.statsOpen=!ui.statsOpen;refresh()},items,tiles,
+  const t={workLeft:T('أيام عمل متبقية','working days left'),stats:T('الإحصائيات','Statistics'),week:T('الأسبوع · الأخضر فيه مواعيد','Week · green days have appointments'),pickDate:T('فتح تاريخ آخر','Open another date'),pickDateShort:T('تاريخ','Date'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),profile:T('ملف المريض','Patient file'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
+  /* «ملخص الفترة» مطوي افتراضيًا: سطر واحد بالأرقام، والتفاصيل عند الضغط (لا تخزين محلي في v2) */
+  const sum=summaryValues(snapshot,list);
+  const sumLine=sum.kpis.map(k=>`${k.label} ${k.value}`).join(' · ');
+  return {...head,...sum,sumOpen:ui.sumOpen,sumLine:ui.sumOpen?sum.sumHint:sumLine,sumToggleLabel:ui.sumOpen?T('إخفاء ▴','Hide ▴'):T('التفاصيل ▾','Details ▾'),
+    toggleSum:()=>{ui.sumOpen=!ui.sumOpen;refresh()},
+    ringChipBg:head.ringColor==='#176344'?'#e7f4ef':'#f1f5f3',ringChipFg:head.ringColor==='#176344'?'#125c3b':'#5f7068',
+    t,statsOpen:ui.statsOpen,statsChev:ui.statsOpen?180:0,statsBadge:`${inClinic.length} ${T('في العيادة','in clinic')}`,toggleStats:()=>{ui.statsOpen=!ui.statsOpen;refresh()},items,tiles,
     clock:pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds()),speedLabel:T('عرض بالوقت الحقيقي','Real time'),toggleSpeed:()=>{},toggleRing:()=>{}};
 }
 
@@ -380,7 +386,13 @@ if(switcher){
   };
   viewBtn.addEventListener('click',()=>{const current=readMode(),desktop=current==='desktop'||(!current&&!narrow()),next=desktop?'mobile':'desktop';B.setViewMode?.(next);applyMode(next)});
   /* زر التبديل عائم دائمًا (طلب المالك 2026-12-13) حتى لا يضيع في عرض الجوال على الكمبيوتر */
-  viewBtn.classList.add('v2-viewmode-float');doc.body.append(viewBtn);
+  /* زرا تبديل العرض والوضع الداكن في عمود عائم صغير واحد فوق زر المساعد (طلب د. يحيى 2026-12-22)؛
+     «طلبات المواعيد» انتقلت إلى شريط الصفحات بنص واضح */
+  const dock=doc.createElement('div');dock.id='v2Dock';dock.className='v2-dock';dock.setAttribute('role','toolbar');dock.setAttribute('aria-label',T('اختصارات','Shortcuts'));
+  viewBtn.classList.add('v2-viewmode-float');dock.append(viewBtn);doc.body.append(dock);body.classList.add('has-v2-dock');
+  const adoptTheme=()=>{const themeBtn=doc.querySelector('.theme-toggle');if(themeBtn&&themeBtn.parentElement!==dock){dock.append(themeBtn);return true}return Boolean(themeBtn)};
+  if(!adoptTheme()){const watchTheme=new MutationObserver(()=>{if(adoptTheme())watchTheme.disconnect()});watchTheme.observe(doc.body,{childList:true});setTimeout(()=>watchTheme.disconnect(),15000)}
+  new MutationObserver(()=>dock.setAttribute('aria-label',T('اختصارات','Shortcuts'))).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   applyMode(readMode());new MutationObserver(()=>applyMode(readMode())).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   window.addEventListener('bestcare:viewmode',()=>applyMode(readMode()));
   /* أيقونة طلبات المواعيد عائمة فوق زر العرض (طلب المالك 2026-12-13): تظهر لمن يرى مركز الطلبات فقط، والعدد من العداد القائم بلا طلبات إضافية */
@@ -389,10 +401,11 @@ if(switcher){
     const reqBtn=doc.createElement('a');reqBtn.id='v2ReqFloat';reqBtn.className='v2-req-float';reqBtn.href='./appointment-requests.html';
     reqBtn.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span class="v2-req-label"></span><b class="v2-req-count"></b>';
     const syncReq=()=>{const n=Number(reqCount.textContent)||0;reqBtn.hidden=reqCenter.hidden;reqBtn.classList.toggle('has-new',n>0);
-      reqBtn.querySelector('.v2-req-label').textContent=T('طلبات المواعيد','Appointment requests');
+      reqBtn.querySelector('.v2-req-label').textContent=n?T('طلبات مواعيد جديدة','New appointment requests'):T('طلبات المواعيد','Appointment requests');
       const c=reqBtn.querySelector('.v2-req-count');c.textContent=String(n);c.hidden=!n;
       const label=n?T(`طلبات المواعيد: ${n} طلب جديد`,`Appointment requests: ${n} new`):T('طلبات المواعيد: لا توجد طلبات جديدة','Appointment requests: no new requests');reqBtn.setAttribute('aria-label',label);reqBtn.title=label};
-    doc.body.append(reqBtn);syncReq();
+    /* «طلبات المواعيد» زر بنص وعدد في أول شريط الصفحات (طلب د. يحيى 2026-12-22): ظاهر دائمًا ولا يغطي البطاقات */
+    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);syncReq();
     new MutationObserver(syncReq).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});
     new MutationObserver(syncReq).observe(reqCount,{childList:true,characterData:true,subtree:true});
     new MutationObserver(syncReq).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
