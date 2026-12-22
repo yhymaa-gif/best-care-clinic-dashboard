@@ -75,6 +75,8 @@ for ar,key in [('✓ وصل','arrive'),('متأخر','late'),('↩ غادر','le
 # تحديث البيانات يفتح نموذج المريض الحالي بدل الحقول التجريبية في المسودة
 i=h.find('<sc-if value="{{ p.editing }}"');j=h.find('</sc-if>',h.find('حفظ</button>'))+len('</sc-if>')
 assert i>0 and j>i;h=h[:i]+h[j:]
+# «التحصيل حسب الخطة الموقعة من المريض» بارز في بطاقة أمر الدفع بالاستقبال (طلب د. يحيى 2026-12-22)
+h=must(h,'<span style="font-size: 12px; color: #55695f">{{r.note}}</span>','<sc-if value="{{ r.planSigned }}" hint-placeholder-val="{{ false }}"><span class="v2-plan-signed" style="display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 6px 10px; border-radius: 10px; background: #e7f4ef; border: 1px solid #2a9d8f; color: #125c3b; font-size: 13px; font-weight: 800">📋 {{r.planSignedText}}</span></sc-if>\n<span style="font-size: 12px; color: #55695f">{{r.note}}</span>')
 out['reception']=h
 # ---- شاشة العيادة: عرض الدور ----
 css,h=parts('Display');styles.append(css)

@@ -103,8 +103,8 @@ test('donefix: «مكتمل» UI draws each part on arrival, keeps the doctor’
 test('donefix: cache versions bumped for every changed asset', async () => {
   const [sw, qpHtml, reviewHtml, planHtml] = await Promise.all([read('service-worker.js'), read('quick-plan.html'), read('quick-plan-review.html'), read('treatment-plan.html')]);
   assert.match(sw, /const CACHE_NAME='[^']*-donefix[^']*';/);
-  for (const name of ['patient-summary', 'costed-approval-rule', 'dashboard']) assert.match(indexHtml, new RegExp(`${name}\\.js\\?v=20261(?:21[23569]|22[02])(df|lb|pp|wk|vm|rq|pr|pf|db|dn|pd)`));
-  assert.match(dash, /const V='20261(?:21[23569]|22[02])-(donefix|ui-v2-lab|ui-v2-progress|ui-v2-weekdays|ui-v2-viewfloat|ui-v2-reqfloat|ui-v2-planprice|ui-v2-partfree|ui-v2-patientsdb|ui-v2-desknavfix|ui-v2-profileibn|ui-v2-adminalrt|ui-v2-paydiscnt)';/, 'ui-v2.css / ui-v2.js bundle version');
+  for (const name of ['patient-summary', 'costed-approval-rule', 'dashboard']) assert.match(indexHtml, new RegExp(`${name}\\.js\\?v=20261(?:21[23569]|22[02])(df|lb|pp|wk|vm|rq|pr|pf|db|dn|pd|ps)`));
+  assert.match(dash, /const V='20261(?:21[23569]|22[02])-(donefix|ui-v2-lab|ui-v2-progress|ui-v2-weekdays|ui-v2-viewfloat|ui-v2-reqfloat|ui-v2-planprice|ui-v2-partfree|ui-v2-patientsdb|ui-v2-desknavfix|ui-v2-profileibn|ui-v2-adminalrt|ui-v2-paydiscnt|ui-v2-plansignd)';/, 'ui-v2.css / ui-v2.js bundle version');
   assert.match(qpHtml, /quick-plan\.js\?v=20261212-donefix/); assert.match(qpHtml, /ui-v2-quickplan\.js\?v=20261212-donefix/);
   assert.match(reviewHtml, /quick-plan-review\.js\?v=2026121[23]-(?:donefix|progress|editappr|easyedit)/);
   assert.match(planHtml, /costed-approval-rule\.js\?v=20261212-donefix/); assert.match(planHtml, /treatment-plan\.js\?v=20261212-(?:donefix|progress)/);

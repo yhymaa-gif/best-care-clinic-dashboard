@@ -432,3 +432,15 @@ html[data-theme="dark"] .completion-review-net b[data-review-net-value]{color:#7
 @keyframes completionSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.completion-prefill-spin{animation:none}}
 html[data-theme="dark"] .completion-prefill-busy>span:last-child{background:#17231f;color:#e6f0eb}
+/* خيار «السعر حسب الخطة الموقعة من المريض» وتنبيهه للاستقبال */
+.completion-review-plansigned{display:flex;align-items:flex-start;gap:10px;margin-top:10px;padding:10px 12px;min-height:44px;border-radius:14px;border:1px solid #2a9d8f;background:#eef8f5;cursor:pointer}
+.completion-review-plansigned input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:#2a9d8f}
+.completion-review-plansigned span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.completion-review-plansigned b{color:#125c3b;font-size:14px}
+.completion-review-plansigned small{color:#5d7268;font-size:12px}
+.payment-plan-signed-note{margin:6px 0;padding:6px 10px;border-radius:10px;border:1px solid #2a9d8f;background:#e7f4ef;color:#125c3b;font-weight:800}
+html[data-theme="dark"] .completion-review-plansigned{background:#16302a;border-color:#2a9d8f}
+html[data-theme="dark"] .completion-review-plansigned b{color:#7fd1c3}
+html[data-theme="dark"] .completion-review-plansigned small{color:#a9bdb4}
+html[data-theme="dark"] .payment-plan-signed-note,html[data-theme="dark"] body.ui-v2 .v2-plan-signed{background:#16302a!important;color:#7fd1c3!important}
+body.ui-v2 .v2-plan-signed{white-space:normal!important;max-width:100%;line-height:1.45;overflow-wrap:anywhere}
