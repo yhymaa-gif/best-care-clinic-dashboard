@@ -5,9 +5,6 @@ const read = name => readFile(new URL(`../${name}`, import.meta.url), 'utf8');
 
 test('price review offers "price as per plan" and an extra discount before sending to reception', async () => {
   const js = await read('dashboard.js');
-  assert.match(js, /data-review-planprice>📋 \$\{en\?'Price as per plan':'السعر حسب الخطة'\}/);
-  assert.match(js, /priced\.some\(item=>item\.price!==''\)\?/, 'plan button only when the plan gave prices');
-  assert.match(js, /if\(event\.target\.closest\('\[data-review-planprice\]'\)\)\{fields\(\)\.forEach\(input=>\{input\.value=input\.dataset\.default\|\|''\}\);refreshPrices\(\);return\}/);
   assert.match(js, /data-review-discount-on/);
   assert.match(js, /<option value="sar">.*<option value="pct">%<\/option>/);
   assert.match(js, /\(type==='pct'&&raw\.value>100\)\|\|\(type==='sar'&&total>0&&raw\.value>total\)/, 'percent ≤ 100 and amount ≤ total');
@@ -35,8 +32,8 @@ test('"price per the plan signed by the patient" is an option that alerts recept
   const v2 = await read('ui-v2.js');
   const tpl = await read('ui-v2-templates.js');
   const gen = await read('tools/build-ui-v2-templates.py');
-  assert.match(js, /signedPlan\.signed\?`<label class="completion-review-plansigned"><input type="checkbox" data-review-plansigned>/, 'option shown only for a signed, priced plan');
-  assert.match(js, /completionPlanPricing\.patientId===String\(pendingCompletionId\|\|''\)\?\{signed:Boolean\(completionPlanPricing\.signed&&completionPlanPricing\.priced\)/);
+  assert.match(js, /\$\{`<label class="completion-review-plansigned"><input type="checkbox" data-review-plansigned>/, 'option always shown when the order has a price to set');
+  assert.match(js, /completionPlanPricing\.signed\?\{planNo:String\(completionPlanPricing\.planNo\|\|''\)\}:\{planNo:''\}/, 'plan number only from a signed plan of this patient');
   assert.match(js, /if\(event\.target\.matches\('\[data-review-plansigned\]'\)&&event\.target\.checked\)\{fields\(\)\.forEach\(input=>\{input\.value=input\.dataset\.default\|\|''\}\)/, 'checking fills the plan prices');
   assert.match(js, /if\(toggle&&toggle\.checked&&event\.target\.value!==\(event\.target\.dataset\.default\|\|''\)\)toggle\.checked=false/, 'editing a price away from the plan clears the option');
   assert.match(js, /if\(paymentRequired&&reviewed\.planSigned\)\{const mark=`\$\{PLAN_SIGNED_MARK\}/);
