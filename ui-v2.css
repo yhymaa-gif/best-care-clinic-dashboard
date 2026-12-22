@@ -444,3 +444,45 @@ html[data-theme="dark"] .completion-review-plansigned b{color:#7fd1c3}
 html[data-theme="dark"] .completion-review-plansigned small{color:#a9bdb4}
 html[data-theme="dark"] .payment-plan-signed-note,html[data-theme="dark"] body.ui-v2 .v2-plan-signed{background:#16302a!important;color:#7fd1c3!important}
 body.ui-v2 .v2-plan-signed{white-space:normal!important;max-width:100%;line-height:1.45;overflow-wrap:anywhere}
+
+/* ===== تخفيف الازدحام (طلب د. يحيى 2026-12-22) ===== */
+/* الصف العلوي: البطاقة الخضراء + بطاقة الأسبوع (وفيها شارة أيام العمل) */
+body.ui-v2 .v2-root .v2g-ring{display:none!important}
+body.ui-v2 .v2-root .v2g-weekcard{justify-content:flex-start!important;gap:12px!important}
+body.ui-v2 .v2-root .v2g-weekcard .v2g-week{margin-top:auto}
+@media(max-width:1000px){body.ui-v2 .v2-root .v2g-hero{grid-template-columns:minmax(0,1fr)!important}body.ui-v2 .v2-root .v2g-hero>:first-child{grid-column:auto}}
+body.ui-v2.v2-mobile-view .v2-root .v2g-hero{grid-template-columns:minmax(0,1fr)!important}
+body.ui-v2 .v2-root .v2g-hero h1{line-height:1.1}
+@media(max-width:640px){body.ui-v2 .v2-root .v2g-hero h1{font-size:30px!important}body.ui-v2 .v2-root .v2g-hero>:first-child{padding:12px 14px!important;gap:4px!important}}
+/* ملخص الفترة المطوي */
+body.ui-v2 .v2-root .v2g-sum{padding:10px 14px!important;gap:10px!important}
+body.ui-v2 .v2-root .v2g-sumline{white-space:normal;line-height:1.5}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2g-sumtoggle>span:last-child{background:#24342e!important;color:#e6f0eb!important}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2g-ringchip{background:#16302a!important;color:#7fd1c3!important}
+/* شريط الصفحات: سطر واحد يُمرَّر أفقيًا على الجوال بدل خمسة أسطر */
+@media(max-width:640px){
+  body.ui-v2 .view-switch{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:6px!important;gap:6px!important;scroll-snap-type:x proximity}
+  body.ui-v2 .view-switch::-webkit-scrollbar{display:none}
+  body.ui-v2 .view-switch>a,body.ui-v2 .view-switch>button{flex:0 0 auto!important;white-space:nowrap;scroll-snap-align:start}
+  body.ui-v2 .view-switch>.v2-clinic-pick,body.ui-v2 .view-switch>label,body.ui-v2 .view-switch>select{flex:0 0 auto!important}
+}
+/* عمود عائم صغير: تبديل العرض + الوضع الداكن فوق زر المساعد */
+body.ui-v2 #v2Dock{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;flex-direction:column;align-items:center;gap:6px;padding:5px;border-radius:999px;border:1px solid #d5dfda;background:rgba(255,255,255,.94);box-shadow:0 8px 22px rgba(23,61,48,.16)}
+body.ui-v2 #v2Dock>*{position:static!important;inset:auto!important;margin:0!important;transform:none!important}
+body.ui-v2 #v2Dock #v2ViewModeBtn,body.ui-v2 #v2Dock .theme-toggle{width:44px!important;min-width:44px;height:44px!important;min-height:44px;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;border-radius:999px!important;border:1px solid #e3ebe7!important;background:#f6f9f7!important;box-shadow:none!important}
+body.ui-v2 #v2Dock #v2ViewModeBtn .v2-vm-label{display:none}
+html[data-theme="dark"] body.ui-v2 #v2Dock{background:rgba(23,35,31,.94);border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2Dock #v2ViewModeBtn,html[data-theme="dark"] body.ui-v2 #v2Dock .theme-toggle{background:#1d2b26!important;border-color:#30423a!important;color:#e6f0eb!important}
+body.ui-v2.auth-locked #v2Dock{display:none!important}
+body:has(.modal.open) #v2Dock,body.bc-dialog-open #v2Dock{display:none!important}
+@media print{#v2Dock{display:none!important}}
+/* «طلبات المواعيد» في أول شريط الصفحات: نص وعدد، مرجاني عند وجود جديد */
+body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top{position:static!important;inset:auto!important;order:-1;min-height:44px;display:inline-flex!important;align-items:center;gap:8px;padding:0 14px 0 12px!important;border-radius:999px!important;border:1px solid #9fcfbb!important;background:#eef8f3!important;color:#176344!important;font-weight:800!important;text-decoration:none;white-space:nowrap;box-shadow:none}
+body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top .v2-req-label{display:inline!important}
+body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top.has-new{background:#e76f51!important;border-color:#e76f51!important;color:#ffffff!important;animation:v2ReqPulse 2.2s ease-in-out infinite}
+body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top .v2-req-count{background:#ffffff;color:#b3261e;min-width:24px;height:24px;font-weight:900}
+body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top[hidden]{display:none!important}
+@keyframes v2ReqPulse{0%,100%{box-shadow:0 0 0 0 rgba(231,111,81,.45)}50%{box-shadow:0 0 0 6px rgba(231,111,81,0)}}
+@media(prefers-reduced-motion:reduce){body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top.has-new{animation:none}}
+html[data-theme="dark"] body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top:not(.has-new){background:#16302a!important;border-color:#2a9d8f!important;color:#7fd1c3!important}
+@media(max-width:640px){body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top{position:sticky!important;inset-inline-start:0!important;right:0;z-index:3;flex:0 0 auto!important;box-shadow:-8px 0 12px rgba(241,245,243,.95)!important}}

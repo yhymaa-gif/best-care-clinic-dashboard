@@ -270,6 +270,26 @@ pg=pg.replace('class="v2-done-jaw"','class="v2-done-jaw pp-jaw"')
 assert 'mc.act' not in pg and 'white-space: nowrap' not in pg
 out['progress']='<div dir="{{dir}}" class="pp-chart">'+g+pg+'</div>'
 # فتح أي تاريخ من شريط الأسبوع (طلب المالك 2026-12-12): زر تقويم بجانب «الموعد القادم»
+# تخفيف الازدحام أعلى صفحة الطبيب (طلب د. يحيى 2026-12-22):
+# 1) بطاقة «أيام العمل المتبقية» تُدمج في بطاقة الأسبوع كشارة؛ الصف العلوي عمودان بدل ثلاثة
+m=out['main']
+m=must(m,'<div class="v2g-hero" style="display: grid; grid-template-columns: minmax(0, 1fr) 400px 250px; gap: 14px; align-items: stretch">','<div class="v2g-hero" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: stretch">')
+m=must(m,'<div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; border: 1px solid #e3ebe7; background: #ffffff; color: #173d30; box-shadow: 0 10px 26px rgba(23,61,48,.12)">\n<span style="position: relative; width: 84px; height: 84px;','<div class="v2g-ring" hidden style="display: none">\n<span style="position: relative; width: 84px; height: 84px;')
+m=must(m,'<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #55695f"><span>{{t.week}}</span>','<div class="v2g-weekhead" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: #55695f"><span style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap"><span>{{t.week}}</span><span class="v2g-ringchip" title="{{ringHint}}" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: {{ringChipBg}}; color: {{ringChipFg}}; font-size: 12px; font-weight: 800"><b style="font-size: 15px; font-variant-numeric: tabular-nums">{{ringValue}}</b>{{t.workLeft}}</span></span>')
+# 2) الصف العلوي في البطاقة الخضراء: سطر العيادة كاملًا، ثم الإحصائيات والساعة (بدل التكسر على الشاشات المتوسطة)
+m=must(m,'<div style="display: flex; align-items: center; justify-content: space-between">\n<span style="font-size: 13px; font-weight: 600; color: #bfe6d2">{{clinicLine}}</span>','<div class="v2g-herotop" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px">\n<span class="v2g-clinicline" style="flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: #bfe6d2">{{clinicLine}}</span>')
+# 3) «ملخص الفترة» مطوي افتراضيًا في سطر واحد، ويُفتح بالضغط
+i=m.index('{{sumTitle}}');a=m.rfind('<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px;',0,i)
+assert a>0
+m=m[:a]+'<div class="v2g-sum" '+m[a+5:]
+m=must(m,'<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 700">{{sumTitle}}</span><span style="font-size: 12px; color: #55695f">{{sumHint}}</span></div>','<button type="button" class="ib v2g-sumtoggle" onClick="{{ toggleSum }}" aria-expanded="{{ sumOpen }}" style="display: flex; flex: 1; min-width: 0; min-height: 44px; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: inherit; text-align: start; cursor: pointer"><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 16px; font-weight: 700">{{sumTitle}}</span><span class="v2g-sumline" style="font-size: 12px; color: #55695f">{{sumLine}}</span></span><span aria-hidden="true" style="margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; background: #f1f5f3; color: #173d30; font-size: 12px; font-weight: 800; white-space: nowrap">{{sumToggleLabel}}</span></button>')
+j=m.index('<sc-for list="{{ periods }}"');k=m.rfind('<div style=',0,j)
+m=m[:k]+'<sc-if value="{{ sumOpen }}" hint-placeholder-val="{{ false }}">'+m[k:]
+e=m.index('</div>',m.index('</sc-for>',j))+len('</div>')
+m=m[:e]+'</sc-if>'+m[e:]
+g=m.index('<div class="v2g-four"',e);ge=m.index('</sc-for>\n</div>',g)+len('</sc-for>\n</div>')
+m=m[:g]+'<sc-if value="{{ sumOpen }}" hint-placeholder-val="{{ false }}">'+m[g:ge]+'</sc-if>'+m[ge:]
+out['main']=m
 out['main']=must(out['main'],'<span style="color: #125c3b">{{nextText}}</span></div>','<span style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end"><span style="color: #125c3b">{{nextText}}</span><button type="button" class="ib v2-pickdate" onClick="{{ pickDate }}" aria-label="{{t.pickDate}}" title="{{t.pickDate}}" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #d5dfda; background: #ffffff; color: #173d30; font-size: 13px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>{{t.pickDateShort}}</button></span></div>')
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}
