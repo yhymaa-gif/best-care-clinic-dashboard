@@ -402,3 +402,33 @@ html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-acts button.primary{bac
 html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-more,html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-lab{color:#7fd1c3}
 body.ui-v2.auth-locked #v2AdminAlerts{display:none!important}
 @media print{#v2AdminAlerts{display:none!important}}
+
+/* شاشة تأكيد الأسعار: «السعر حسب الخطة» و«خصم إضافي» (طلب د. يحيى 2026-12-22) */
+.completion-review-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.completion-review-tools small{color:#5d7268;font-size:12px}
+.completion-review-planprice{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #9fcfbb;background:#eef8f3;color:#176344;font:800 14px/1 inherit;font-family:inherit;cursor:pointer}
+.completion-review-discount{min-width:0;max-width:100%;margin-top:10px;padding:10px 12px;border-radius:14px;border:1px dashed #e6b8a6;background:#fff8f5}
+.completion-review-discount-toggle{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:800;color:#9c3b22;cursor:pointer}
+.completion-review-discount-toggle input{width:20px;height:20px;accent-color:#e76f51}
+.completion-review-discount-fields{display:flex;gap:8px;margin-top:6px}
+.completion-review-discount-fields[hidden],.completion-review-net[hidden]{display:none!important}
+.completion-review-discount-fields input{flex:1 1 0;width:0;min-width:0;max-width:none;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #d9c2b8;font:700 16px/1 inherit;font-family:inherit;background:#ffffff;color:#264653}
+.completion-review-discount-fields select{flex:none;width:auto;min-width:72px;max-width:110px;min-height:44px;padding:0 10px;border-radius:12px;border:1px solid #d9c2b8;background:#ffffff;font:700 15px/1 inherit;font-family:inherit;color:#264653}
+.completion-review-net{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-top:8px;font-size:14px}
+.completion-review-net b{text-align:end}
+.completion-review-net b[data-review-discount-amount]{color:#b3261e}
+.completion-review-net b[data-review-net-value]{color:#176344;font-size:16px}
+html[data-theme="dark"] .completion-review-planprice{background:#1d2b26;border-color:#30584a;color:#7fd1c3}
+html[data-theme="dark"] .completion-review-tools small{color:#a9bdb4}
+html[data-theme="dark"] .completion-review-discount{background:#2a1f1b;border-color:#6b3a30}
+html[data-theme="dark"] .completion-review-discount-toggle{color:#f0a58f}
+html[data-theme="dark"] .completion-review-discount-fields input,html[data-theme="dark"] .completion-review-discount-fields select{background:#1d2b26;border-color:#4a3a34;color:#e6f0eb}
+html[data-theme="dark"] .completion-review-net b[data-review-net-value]{color:#7fd1c3}
+/* نافذة «مكتمل» القديمة لا تومض أثناء التعبئة من شاشة المنجز */
+#paymentModal.is-prefilling{visibility:hidden!important;opacity:0!important}
+.completion-prefill-busy{position:fixed;inset:0;z-index:4000;display:flex;align-items:center;justify-content:center;gap:12px;background:rgba(15,35,28,.28);color:#173d30;font:800 16px/1.4 inherit;font-family:inherit}
+.completion-prefill-busy>span:last-child{padding:14px 20px;border-radius:16px;background:#ffffff;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+.completion-prefill-spin{width:34px;height:34px;border-radius:50%;border:4px solid rgba(255,255,255,.6);border-top-color:#2a9d8f;animation:completionSpin .8s linear infinite}
+@keyframes completionSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.completion-prefill-spin{animation:none}}
+html[data-theme="dark"] .completion-prefill-busy>span:last-child{background:#17231f;color:#e6f0eb}

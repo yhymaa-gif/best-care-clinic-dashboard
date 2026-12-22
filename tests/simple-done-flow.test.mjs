@@ -74,7 +74,7 @@ test('شاشة المنجز: زر واحد «إكمال أمر الدفع» أو
   assert.match(ui, /if\(mode==='record'\)\{busy=false;close\(\);await B\.recordDone\(patientId,items\.filter\(item=>item\.code\)\);return\}/);
   assert.match(ui, /const identity=\(B\.completionIdentity&&B\.completionIdentity\(patientId\)\)\|\|\{\};/);
   assert.match(ui, /let ctx=null;\n    try\{ctx=await B\.completionContext\(patientId,apply\)\}catch\{ctx=\{\.\.\.current,loading:false,errors:\['plan'\]\}\}/);
-  assert.match(dash, /if\(options\?\.complete\)await confirmPatientCompletion\(\);/);
+  assert.match(dash, /if\(options\?\.complete\)\{if\(quiet\)showCompletionPrefillBusy\('review'\);await confirmPatientCompletion\(\)\}/);
   // النافذة مفتوحة لهذا المريض: التعبئة لا تعيد تهيئتها
   assert.match(dash, /if\(!modalOpen\)\{if\(VIEW_MODE==='admin'&&paymentMissingAfterCompletion\(patient\)\)openMissingPaymentOrder\(id\);else finishPatient\(id\)\}/);
   // المنجز سابقًا = أوامر الدفع + doneItems
@@ -114,5 +114,5 @@ test('مراجعة الخطة السريعة: «أُنجز X من Y» و«✓ م
 
 test('index.html ضمن ميزانية الحجم بعد إضافة قاعدة الاعتماد المشتركة', () => {
   assert.ok(Buffer.byteLength(indexHtml, 'utf8') < 80_000);
-  assert.match(indexHtml, /<script src="\.\/costed-approval-rule\.js\?v=20261212df"><\/script>\n<script src="\.\/dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr|20261216pf|20261219db|20261220dn)"><\/script>/);
+  assert.match(indexHtml, /<script src="\.\/costed-approval-rule\.js\?v=20261212df"><\/script>\n<script src="\.\/dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr|20261216pf|20261219db|20261220dn|20261222pd)"><\/script>/);
 });

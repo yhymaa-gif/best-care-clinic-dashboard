@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261220-ui-v2-adminalrt';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261222-ui-v2-paydiscnt';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -4790,7 +4790,7 @@ function completionReviewProceduresMarkup(procedures){
   const en=lang==='en';
   const priced=procedures.filter(item=>item.editable&&!item.free);
   const priceField=item=>item.editable&&!item.free?`<span class="completion-review-price">${item.fromPlan?`<span class="completion-review-fromplan">${en?'From the plan':'من الخطة'}</span>`:''}<input type="text" inputmode="decimal" autocomplete="off" data-review-price="${item.index}" data-default="${escapeHtml(item.price)}" value="${escapeHtml(item.price)}" placeholder="${escapeHtml(item.fromPlan?(en?'No price':'بلا سعر'):(en?'Price list':'سعر القائمة'))}" aria-label="${escapeHtml(en?`Unit price for ${item.name} (SAR)`:`سعر الوحدة لـ ${item.name} (ريال)`)}"><span>${en?'SAR':'ريال'}</span><span class="completion-review-edited" data-review-edited="${item.index}" hidden>${en?'Edited price':'سعر معدّل'}</span></span>`:'';
-  return `<ol class="completion-review-procedures">${procedures.map(item=>`<li><span class="completion-review-procedure-name">${escapeHtml(item.name)}</span><span class="completion-review-qty">${en?'Qty':'العدد'} ${item.quantity}</span>${item.free?`<span class="completion-review-free">${en?'Free':'مجاني'}</span>`:''}${priceField(item)}</li>`).join('')}</ol>${priced.length?`<div class="completion-review-total" data-review-total><span>${en?'Total entered':'الإجمالي المُدخل'}</span><b data-review-total-value>—</b></div><small class="completion-review-price-error" data-review-price-error hidden>${en?'Enter a valid price (numbers only, 0 or more, up to 2 decimals) or leave it empty.':'أدخل سعرًا صحيحًا (أرقام فقط، 0 أو أكثر، حتى منزلتين عشريتين) أو اتركه فارغًا.'}</small>`:''}`;
+  return `<ol class="completion-review-procedures">${procedures.map(item=>`<li><span class="completion-review-procedure-name">${escapeHtml(item.name)}</span><span class="completion-review-qty">${en?'Qty':'العدد'} ${item.quantity}</span>${item.free?`<span class="completion-review-free">${en?'Free':'مجاني'}</span>`:''}${priceField(item)}</li>`).join('')}</ol>${priced.length?`${priced.some(item=>item.price!=='')?`<div class="completion-review-tools"><button type="button" class="completion-review-planprice" data-review-planprice>📋 ${en?'Price as per plan':'السعر حسب الخطة'}</button><small>${en?'Restores every price to the approved plan price.':'يعيد كل الأسعار إلى سعر الخطة المعتمدة.'}</small></div>`:''}<div class="completion-review-total" data-review-total><span>${en?'Total entered':'الإجمالي المُدخل'}</span><b data-review-total-value>—</b></div><div class="completion-review-discount"><label class="completion-review-discount-toggle"><input type="checkbox" data-review-discount-on> <span>➕ ${en?'Add an extra discount':'إضافة خصم إضافي'}</span></label><div class="completion-review-discount-fields" data-review-discount-fields hidden><input type="text" inputmode="decimal" autocomplete="off" size="6" data-review-discount-value placeholder="${en?'Amount':'القيمة'}" aria-label="${en?'Extra discount amount':'قيمة الخصم الإضافي'}"><select data-review-discount-type aria-label="${en?'Discount type':'نوع الخصم'}"><option value="sar">${en?'SAR':'ريال'}</option><option value="pct">%</option></select></div><div class="completion-review-net" data-review-net hidden><span>${en?'Discount':'الخصم'}</span><b data-review-discount-amount>—</b><span>${en?'Net after discount':'الصافي بعد الخصم'}</span><b data-review-net-value>—</b></div><small class="completion-review-price-error" data-review-discount-error hidden>${en?'Enter a discount above 0 (percent up to 100, amount up to the total).':'أدخل خصمًا أكبر من صفر (النسبة حتى 100، والمبلغ لا يتجاوز الإجمالي).'}</small></div><small class="completion-review-price-error" data-review-price-error hidden>${en?'Enter a valid price (numbers only, 0 or more, up to 2 decimals) or leave it empty.':'أدخل سعرًا صحيحًا (أرقام فقط، 0 أو أكثر، حتى منزلتين عشريتين) أو اتركه فارغًا.'}</small>`:''}`;
 }
 function completionReviewMarkup(rows){
   return rows.map(row=>row.procedures?.length?`<div class="completion-review-row is-primary is-procedures"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${completionReviewProceduresMarkup(row.procedures)}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`:`<div class="completion-review-row${row.tone?` is-${row.tone}`:''}"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${row.items?.length?`<ul>${row.items.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`:''}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`).join('');
@@ -4828,6 +4828,14 @@ function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoP
   if(openRecommendation)rows.push({icon:'🦷',title:en?'Root canal aftercare recommendation':'توصية العناية بعد علاج العصب'});
   return rows;
 }
+function showCompletionPrefillBusy(state){
+  const modal=$('paymentModal');let busy=document.getElementById('completionPrefillBusy');
+  if(state===false){modal?.classList.remove('is-prefilling');busy?.remove();return}
+  modal?.classList.add('is-prefilling');
+  if(state==='review'){busy?.remove();return}
+  if(!busy){busy=document.createElement('div');busy.id='completionPrefillBusy';busy.className='completion-prefill-busy';busy.setAttribute('role','status');busy.setAttribute('aria-live','polite');document.body.append(busy)}
+  busy.innerHTML=`<span class="completion-prefill-spin" aria-hidden="true"></span><span>${lang==='en'?'Preparing the confirmation…':'جارٍ تجهيز التأكيد…'}</span>`;
+}
 function reviewCompletionChoices(patient,rows,options={}){
   return new Promise(resolve=>{
     document.getElementById('completionReviewOverlay')?.remove();
@@ -4838,6 +4846,7 @@ function reviewCompletionChoices(patient,rows,options={}){
     const finish=value=>{document.removeEventListener('keydown',onKey,true);overlay.remove();resolve(value)};
     const onKey=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false)}};
     const fields=()=>[...overlay.querySelectorAll('[data-review-price]')];
+    let discount=null,discountInvalid=false;
     // الإجمالي يتحدث مباشرة؛ «سعر معدّل» يظهر عند الاختلاف عن الافتراضي
     const refreshPrices=()=>{
       let total=0,invalid=false;
@@ -4846,17 +4855,33 @@ function reviewCompletionChoices(patient,rows,options={}){
         if(!parsed.invalid&&parsed.value!==null)total+=parsed.value*quantity;
         const fallback=parseReviewPrice(input.dataset.default),edited=!parsed.invalid&&(parsed.value!==fallback.value);
         const tag=overlay.querySelector(`[data-review-edited="${CSS.escape(index)}"]`);if(tag)tag.hidden=!edited||parsed.empty===true});
-      const value=overlay.querySelector('[data-review-total-value]');if(value)value.textContent=`${(Math.round(total*100)/100).toLocaleString(en?'en-US':'ar-SA-u-nu-latn')} ${en?'SAR':'ريال'}`;
+      const money=n=>`${(Math.round(n*100)/100).toLocaleString(en?'en-US':'ar-SA-u-nu-latn')} ${en?'SAR':'ريال'}`;
+      const value=overlay.querySelector('[data-review-total-value]');if(value)value.textContent=money(total);
       const error=overlay.querySelector('[data-review-price-error]');if(error)error.hidden=!invalid;
+      // خصم إضافي (طلب د. يحيى 2026-12-22): ريال أو نسبة، يُحسب على الإجمالي المُدخل ويُرسل للاستقبال مع ملاحظة الخصم
+      const on=overlay.querySelector('[data-review-discount-on]')?.checked;
+      const box=overlay.querySelector('[data-review-discount-fields]'),net=overlay.querySelector('[data-review-net]'),dErr=overlay.querySelector('[data-review-discount-error]');
+      if(box)box.hidden=!on;discount=null;let dInvalid=false;
+      if(on){
+        const raw=parseReviewPrice(overlay.querySelector('[data-review-discount-value]')?.value||''),type=overlay.querySelector('[data-review-discount-type]')?.value==='pct'?'pct':'sar';
+        if(raw.empty||raw.invalid||raw.value===null||raw.value<=0||(type==='pct'&&raw.value>100)||(type==='sar'&&total>0&&raw.value>total))dInvalid=!raw.empty;
+        else{const amount=type==='pct'?Math.round(total*raw.value)/100:raw.value;discount={type,value:raw.value,amount,total,net:Math.max(0,Math.round((total-amount)*100)/100)}}
+      }
+      if(net){net.hidden=!discount;if(discount){net.querySelector('[data-review-discount-amount]').textContent=(discount.type==='pct'?`${discount.value}% = `:'')+money(discount.amount);net.querySelector('[data-review-net-value]').textContent=money(discount.net)}}
+      if(dErr)dErr.hidden=!dInvalid;
+      discountInvalid=dInvalid||Boolean(on&&!discount);
       return !invalid;
     };
-    overlay.addEventListener('input',event=>{if(event.target.matches('[data-review-price]'))refreshPrices()});
+    overlay.addEventListener('input',event=>{if(event.target.matches('[data-review-price],[data-review-discount-value]'))refreshPrices()});
+    overlay.addEventListener('change',event=>{if(event.target.matches('[data-review-discount-on],[data-review-discount-type]')){refreshPrices();if(event.target.matches('[data-review-discount-on]')&&event.target.checked)overlay.querySelector('[data-review-discount-value]')?.focus()}});
     overlay.addEventListener('click',event=>{
       const action=event.target.closest('[data-review]')?.dataset.review;
+      if(event.target.closest('[data-review-planprice]')){fields().forEach(input=>{input.value=input.dataset.default||''});refreshPrices();return}
       if(action==='confirm'){
         if(!refreshPrices()){overlay.querySelector('[aria-invalid="true"]')?.focus();return}
+        if(discountInvalid){const d=overlay.querySelector('[data-review-discount-error]');if(d)d.hidden=false;overlay.querySelector('[data-review-discount-value]')?.focus();return}
         const prices=new Map(fields().map(input=>[Number(input.dataset.reviewPrice),{value:parseReviewPrice(input.value).value,fallback:parseReviewPrice(input.dataset.default).value}]));
-        finish({confirmed:true,prices});
+        finish({confirmed:true,prices,discount});
       }
       else if(action)finish(false);
       else if(event.target===overlay)finish(false);
@@ -4980,6 +5005,10 @@ async function confirmPatientCompletion(){
     const edited=entry.value!==entry.fallback;
     return{...item,unitPrice:entry.value,afterPrice:entry.value,...(edited?{priceSource:'manual',priceEdited:true,beforePrice:entry.value}:{})};
   });
+  if(paymentRequired&&reviewed.discount){const d=reviewed.discount,fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+    // حقل الخصم في الخادم حتى 120 حرفًا: سطر الخصم الإضافي قصير ويُقدَّم على الملاحظة السابقة عند الضيق
+    const line=`خصم إضافي ${d.type==='pct'?`${fmt(d.value)}%${d.total>0?` = ${fmt(d.amount)} ريال`:''}`:`${fmt(d.amount)} ريال`}${d.total>0?` (الصافي ${fmt(d.net)})`:''}`;
+    selection.discount=selection.discount?`${line} · ${selection.discount}`.slice(0,120):line}
   // A sync may have replaced the patient object while the review was open.
   p=patientById(pendingCompletionId);if(!p)return;
   const confirmButton=$('confirmCompletionBtn');
@@ -5781,6 +5810,11 @@ window.BestCareBridge=Object.freeze({
     pendingLabPrefill=lab&&(lab.name||lab.work||lab.material||lab.shade||lab.sentNow||lab.followUpDays)?{patientId:String(id),...lab}:null;
     // نافذة الخيارات مفتوحة لهذا المريض (المسار الجديد): لا تُعاد تهيئتها فتبقى اختيارات الطبيب الأخرى (وصفة…)
     const modalOpen=$('paymentModal')?.classList.contains('open')&&String(pendingCompletionId)===String(id);
+    /* زر «مكتمل» من شاشة المنجز: نافذة الأسعار القديمة كانت تظهر ثوانيَ أثناء التعبئة ثم تغطيها المراجعة (طلب د. يحيى 2026-12-22).
+       تبقى مخفية مع مؤشر «جارٍ تجهيز التأكيد…» حتى تظهر المراجعة؛ وتعود ظاهرة عند «رجوع للتعديل» أو أي خطأ. */
+    const quiet=Boolean(options?.complete)&&!modalOpen;
+    if(quiet)showCompletionPrefillBusy(true);
+    try{
     // الإدارة تستكمل أمر دفع ناقص بنافذتها الخاصة؛ غير ذلك نافذة «مكتمل» المعتادة
     if(!modalOpen){if(VIEW_MODE==='admin'&&paymentMissingAfterCompletion(patient))openMissingPaymentOrder(id);else finishPatient(id)}
     pendingDoneRecord=null;completionDoctorRequest=null;hideDoneAsk();
@@ -5824,8 +5858,9 @@ window.BestCareBridge=Object.freeze({
     renderPaymentRowTeeth();renderPaymentToothBar();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement();
     const selection=collectPaymentItems().items||[];
     // زر واحد في شاشة المنجز: بعد التعبئة تُفتح مراجعة الإكمال مباشرة، والحفظ الآمن القائم (لا نجاح قبل قبول الخادم)
-    if(options?.complete)await confirmPatientCompletion();
+    if(options?.complete){if(quiet)showCompletionPrefillBusy('review');await confirmPatientCompletion()}
     return {ok:true,missing:[],mappedToOther:missing};
+    }finally{if(quiet)showCompletionPrefillBusy(false)}
   },
   /* المنجز بلا أمر دفع (لا توجد دفعة / خطة إضافية / يحتاج خطة): يُسجَّل مع الإكمال بالخيار نفسه */
   async recordDone(id,items){
