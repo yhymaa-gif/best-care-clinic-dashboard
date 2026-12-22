@@ -286,12 +286,14 @@ function deskValues(){
     const sum=Number(p.paymentTotal||0),paidAmt=Number(p.paymentPaid||0),touched=ui.paidTouched.has(p.id),shown=stage>=1&&!paidAmt&&!touched&&stage<2?sum:paidAmt,bal=paidAmt-sum;
     /* بعد أي ضغطة ± يُحترم المبلغ كما هو ولو صفرًا؛ قبلها يُقترح كامل المبلغ */
     const setPaid=value=>{ui.paidTouched.add(p.id);B.setPaid(p.id,Math.max(0,value))};
+    const signedNote=B.splitPlanSignedNote?B.splitPlanSignedNote(p.paymentNote):{signed:false,planNo:'',rest:p.paymentNote||''};
     return {payOpen:stage===1,paidText:money(shown),payFull:()=>setPaid(sum),minus100:()=>setPaid(shown-100),minus50:()=>setPaid(shown-50),plus50:()=>setPaid(shown+50),plus100:()=>setPaid(shown+100),
       hasBal:stage>=1&&(paidAmt>0||touched)&&bal!==0,balText:bal>0?`${T('رصيد للمريض','Patient credit')}: +${money(bal)} — ${T('يُسجَّل في أمر الدفع','recorded on this payment order')}`:`${T('متبقٍ على المريض','Remaining on patient')}: ${money(-bal)} — ${T('يُسجَّل في أمر الدفع','recorded on this payment order')}`,balBg:bal>0?'#e8f6ee':'#fdecea',balFg:bal>0?'#125c3b':'#8f2418',
       name:[p.name,p.fileMissing?'':`${T('ملف','File')} ${p.file}`].filter(Boolean).join(' · '),
       // donefix: الاستقبال يرى «من الخطة» و«سعر معدّل» على البند (طلب المالك 2026-12-12)
       lines:p.paymentItems.map(item=>({n:item.quantity,name:[item.name,item.teeth?.length?`(${item.teeth.join(T('، ',', '))})`:'',item.fromPlan?T('· من الخطة','· from the plan'):'',item.priceEdited?T('· سعر معدّل','· edited price'):''].filter(Boolean).join(' '),amount:item.free?T('مجاني','Free'):item.unitPrice!==null?money(item.quantity*item.unitPrice):'—',fg:item.free?'#7a4b06':'#173d30'})),
-      note:[p.paymentNote?`${T('من الطبيب','From the dentist')}: ${p.paymentNote}`:'',p.paymentDiscount?`${T('الخصم','Discount')}: ${p.paymentDiscount}`:''].filter(Boolean).join(' · '),
+      planSigned:signedNote.signed,planSignedText:T('التحصيل حسب الخطة الموقعة من المريض','Charge per the plan signed by the patient')+(signedNote.planNo?` — ${T('خطة','plan')} ${signedNote.planNo}`:''),
+      note:[signedNote.rest?`${T('من الطبيب','From the dentist')}: ${signedNote.rest}`:'',p.paymentDiscount?`${T('الخصم','Discount')}: ${p.paymentDiscount}`:''].filter(Boolean).join(' · '),
       total:money(sum),age:stage===2?T('اكتمل','Done'):`${T('منذ','')} ${pad(Math.floor(t/60))}:${pad(t%60)}`.trim(),ageFg:stage===2?'#125c3b':late?'#b3261e':'#7a4b06',
       stripe:['#d98a00','#2e7dd1','#176344'][stage],cardBg:['#fff8ea','#eef5fd','#eaf7ef'][stage],cardCls:stage===0?'pulse-a':'row-in',stageLabel:[T('● جديد — بانتظار الاستلام','● New — awaiting receipt'),T('◐ مستلم — بانتظار الدفع','◐ Received — awaiting payment'),T('✓ مدفوع','✓ Paid')][stage],hasAction:stage<2,paid:stage===2,
       btn:stage===0?T('تأكيد الاستلام','Confirm receipt'):`${T('تسجيل دفع','Record payment')} ${money(shown)}`,btnCls:stage===0?'tb pulse-a':'tb',btnBg:stage===0?'#fff4df':'#176344',btnFg:stage===0?'#7a4b06':'#ffffff',btnBd:stage===0?'#d98a00':'#176344',
