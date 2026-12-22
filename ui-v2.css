@@ -486,3 +486,41 @@ body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top.has-new{animation:none}}
 html[data-theme="dark"] body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top:not(.has-new){background:#16302a!important;border-color:#2a9d8f!important;color:#7fd1c3!important}
 @media(max-width:640px){body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top{position:sticky!important;inset-inline-start:0!important;right:0;z-index:3;flex:0 0 auto!important;box-shadow:-8px 0 12px rgba(241,245,243,.95)!important}}
+
+/* تنبيهات الإدارة: رأس لافت ومجموعات مرتبة (طلب د. يحيى 2026-12-22) */
+body.ui-v2 #v2AdminAlerts{padding:0!important;overflow:hidden}
+body.ui-v2 #v2AdminAlerts>header{padding:12px 14px!important;border-radius:0!important}
+body.ui-v2 #v2AdminAlerts.has-need>header{background:linear-gradient(135deg,#b3261e,#e76f51)!important}
+body.ui-v2 #v2AdminAlerts.has-need>header strong{color:#ffffff!important;font-size:17px}
+body.ui-v2 #v2AdminAlerts>header small{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+body.ui-v2 #v2AdminAlerts .v2-al-count{flex:none;min-width:48px;height:48px;padding:0 10px;border-radius:16px;display:grid;place-items:center;background:#e9f1ed;color:#176344;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-count{background:#ffffff;color:#b3261e;animation:v2alPulse 2s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts .v2-al-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.2);color:#ffffff;font-size:12px;font-weight:700;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-chip b{font-size:13px}
+body.ui-v2 #v2AdminAlerts .v2-al-chip.c-urgent{background:#ffffff;color:#b3261e}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-all{background:rgba(255,255,255,.18);color:#ffffff}
+body.ui-v2 #v2AdminAlerts .v2-al-group{padding:10px 14px 4px}
+body.ui-v2 #v2AdminAlerts .v2-al-group h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;font-weight:800;color:#173d30}
+body.ui-v2 #v2AdminAlerts .v2-al-group h4 b{min-width:22px;height:22px;padding:0 6px;border-radius:999px;display:inline-grid;place-items:center;background:#e9f1ed;color:#176344;font-size:12px}
+body.ui-v2 #v2AdminAlerts .v2-al-group .v2-al-list{margin-top:0}
+body.ui-v2 #v2AdminAlerts .g-urgent{background:#fff1ed}
+body.ui-v2 #v2AdminAlerts .g-urgent h4{color:#b3261e}
+body.ui-v2 #v2AdminAlerts .g-urgent h4 b{background:#b3261e;color:#ffffff}
+body.ui-v2 #v2AdminAlerts .g-urgent .v2-al-item{border:2px solid #e76f51;background:#ffffff;box-shadow:none}
+body.ui-v2 #v2AdminAlerts .g-recent .v2-al-item{background:#ffffff;border-color:#f0c48c}
+body.ui-v2 #v2AdminAlerts .g-recent .v2-al-item.is-overdue{border-color:#e2867a}
+body.ui-v2 #v2AdminAlerts .g-booked h4{color:#5d7268;font-weight:700}
+body.ui-v2 #v2AdminAlerts .v2-al-more{margin:4px 0 6px}
+body.ui-v2 #v2AdminAlerts .v2-al-old{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;margin:8px 14px;padding:8px 12px;border-radius:14px;border:1px dashed #c9d6cf;background:#f6f9f7;color:#173d30;text-decoration:none;font-size:14px;font-weight:800}
+body.ui-v2 #v2AdminAlerts .v2-al-old span{display:flex;flex-direction:column;gap:2px;min-width:0}
+body.ui-v2 #v2AdminAlerts .v2-al-old small{font-size:12px;font-weight:600;color:#5d7268}
+body.ui-v2 #v2AdminAlerts .v2-al-old>b{flex:none;padding:8px 12px;border-radius:999px;background:#173d30;color:#ffffff;font-size:12px;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-lab{margin:2px 14px 8px}
+@media (prefers-reduced-motion:reduce){body.ui-v2 #v2AdminAlerts .v2-al-count{animation:none}}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .g-urgent{background:#2a1c19}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .g-urgent .v2-al-item,html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .g-recent .v2-al-item{background:#1d2b26}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-group h4{color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .g-urgent h4{color:#f0a58f}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-old{background:#1d2b26;border-color:#30423a;color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-old small{color:#a9bdb4}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-old>b{background:#2a9d8f;color:#08221c}

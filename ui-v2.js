@@ -422,16 +422,24 @@ if(switcher){
   const renderAlerts=()=>{
     const data=B.adminAlerts?B.adminAlerts():null;
     if(!data||PULSE||(!data.items.length&&!data.labs)){alertsBox.hidden=true;alertsBox.innerHTML='';alertsBox.dataset.last='';return}
-    const rank=i=>i.status==='booked'?3:i.overdue?0:i.status==='new'?1:2;
-    const items=[...data.items].sort((a,b)=>rank(a)-rank(b)||b.createdAt-a.createdAt);
-    const need=items.filter(i=>i.status!=='booked').length,shown=items.slice(0,6);
+    /* ترتيب بالمجموعات (طلب د. يحيى 2026-12-22): عاجل من الطبيب ← حديثة (آخر 7 أيام) ← محجوزة مخففة؛
+       والطلبات الأقدم من 7 أيام تُطوى في سطر واحد حتى لا تغرق الجديد. الشارة تعرض عمر الطلب بدل «متأخر» المكررة. */
+    const WEEK=7*24*60*60*1000,now=Date.now(),byNew=(x,y)=>y.createdAt-x.createdAt;
+    const open=data.items.filter(i=>i.status!=='booked'),booked=data.items.filter(i=>i.status==='booked').sort(byNew);
+    const urgent=open.filter(i=>i.urgentDoctor).sort(byNew),recent=open.filter(i=>!i.urgentDoctor&&now-i.createdAt<=WEEK).sort(byNew),old=open.filter(i=>!i.urgentDoctor&&now-i.createdAt>WEEK).sort(byNew);
+    const need=open.length,items=data.items;
     const row=i=>{const fresh=i.status==='booked'&&!bookedSeen.has(i.id)&&!firstAlerts;
       const acts=i.status==='booked'?`<button type="button" data-al-id="${esc(i.id)}" data-al-st="closed">${esc(T('إغلاق','Close'))}</button>`
         :`${i.status==='new'?`<button type="button" data-al-id="${esc(i.id)}" data-al-st="contacted">${esc(T('📞 تم التواصل','📞 Contacted'))}</button>`:''}<button type="button" class="primary" data-al-id="${esc(i.id)}" data-al-st="booked">${esc(T('✓ تم الحجز','✓ Booked'))}</button>`;
-      return `<div class="v2-al-item st-${esc(i.status)}${i.overdue?' is-overdue':''}${i.urgentDoctor?' is-doctor':''}${fresh?' just-booked':''}"><a class="v2-al-main" href="./appointment-requests.html?focus=${encodeURIComponent(i.id)}"><strong>${esc(i.name||'—')}</strong><small>${i.urgentDoctor?esc(T('⚡ طلب عاجل من الطبيب','⚡ Urgent doctor request'))+' · ':''}${esc(i.service)} · ${esc(ago(i.createdAt))}</small></a><span class="v2-al-pill">${esc(i.overdue?T('متأخر','Overdue'):i.statusLabel)}</span><span class="v2-al-acts">${acts}</span></div>`};
-    const html=`<header><span class="v2-al-ic" aria-hidden="true">⚠</span><div><strong>${esc(T('تنبيهات الإدارة','Admin alerts'))}</strong><small>${esc(need?T(`حجوزات تحتاج إجراء: ${need}`,`Bookings needing action: ${need}`):T('لا حجوزات تحتاج إجراء','No bookings need action'))}</small></div><a class="v2-al-all" href="./admin-notifications.html">${esc(T('كل التنبيهات','All alerts'))}${data.total?` <b>${data.total}</b>`:''}</a></header>`
-      +(shown.length?`<div class="v2-al-list">${shown.map(row).join('')}</div>`:'')
-      +(items.length>shown.length?`<a class="v2-al-more" href="./appointment-requests.html">${esc(T(`و${items.length-shown.length} طلبات أخرى`,`+${items.length-shown.length} more requests`))}</a>`:'')
+      const pill=i.status==='booked'?i.statusLabel:i.overdue?`⏰ ${ago(i.createdAt)}`:i.statusLabel;
+      return `<div class="v2-al-item st-${esc(i.status)}${i.overdue?' is-overdue':''}${i.urgentDoctor?' is-doctor':''}${fresh?' just-booked':''}"><a class="v2-al-main" href="./appointment-requests.html?focus=${encodeURIComponent(i.id)}"><strong>${esc(i.name||'—')}</strong><small>${esc(i.service)}${i.status==='contacted'?' · '+esc(i.statusLabel):''}${i.overdue||i.status==='booked'?'':' · '+esc(ago(i.createdAt))}</small></a><span class="v2-al-pill">${esc(pill)}</span><span class="v2-al-acts">${acts}</span></div>`};
+    const group=(cls,title,list,max)=>list.length?`<section class="v2-al-group ${cls}"><h4><span>${esc(title)}</span><b>${list.length}</b></h4><div class="v2-al-list">${list.slice(0,max).map(row).join('')}</div>${list.length>max?`<a class="v2-al-more" href="./appointment-requests.html">${esc(T(`و${list.length-max} أخرى في هذه المجموعة`,`+${list.length-max} more in this group`))}</a>`:''}</section>`:'';
+    const chip=(cls,label,n)=>n?`<span class="v2-al-chip ${cls}">${esc(label)} <b>${n}</b></span>`:'';
+    const html=`<header><span class="v2-al-count" aria-hidden="true">${need||'✓'}</span><div><strong>${esc(need?T('حجوزات تحتاج إجراء','Bookings needing action'):T('تنبيهات الإدارة','Admin alerts'))}</strong><small>${need?chip('c-urgent',T('⚡ عاجل من الطبيب','⚡ Urgent from doctor'),urgent.length)+chip('c-recent',T('حديثة','Recent'),recent.length)+chip('c-old',T('قديمة','Old'),old.length):esc(T('لا حجوزات تحتاج إجراء','No bookings need action'))}</small></div><a class="v2-al-all" href="./admin-notifications.html">${esc(T('كل التنبيهات','All alerts'))}${data.total?` <b>${data.total}</b>`:''}</a></header>`
+      +group('g-urgent',T('⚡ عاجل من الطبيب','⚡ Urgent from doctor'),urgent,4)
+      +group('g-recent',T('🕒 حديثة — آخر 7 أيام','🕒 Recent — last 7 days'),recent,4)
+      +(old.length?`<a class="v2-al-old" href="./appointment-requests.html"><span>🗂️ ${esc(T(`طلبات قديمة (أكثر من 7 أيام): ${old.length}`,`Old requests (over 7 days): ${old.length}`))}<small>${esc(T(`أقدمها ${ago(old[old.length-1].createdAt)} — راجعها وأغلق ما انتهى`,`Oldest ${ago(old[old.length-1].createdAt)} — review and close what is done`))}</small></span><b>${esc(T('مراجعة ←','Review →'))}</b></a>`:'')
+      +group('g-booked',T('✓ تم حجزها — أغلقها بعد التأكد','✓ Booked — close once confirmed'),booked,2)
       +(data.labs?`<a class="v2-al-lab" href="./admin-notifications.html">${esc(T(`🦷 حالات معمل تحتاج متابعة: ${data.labs}`,`🦷 Lab cases needing follow-up: ${data.labs}`))}</a>`:'');
     if(html!==alertsBox.dataset.last){alertsBox.innerHTML=html;alertsBox.dataset.last=html}
     alertsBox.classList.toggle('has-need',need>0);alertsBox.hidden=false;

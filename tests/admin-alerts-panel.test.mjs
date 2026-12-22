@@ -30,3 +30,14 @@ test('booked requests are faded but stay interactive, and no longer count as ove
   assert.match(page, /is-booked/);
   assert.match(pageHtml, /\.alert-card\.is-booked\{opacity:\.6/);
 });
+
+test('alerts are grouped: urgent from doctor, recent (7 days), old collapsed to one line, booked faded', async () => {
+  const js = await read('ui-v2.js');
+  const css = await read('ui-v2.css');
+  assert.match(js, /const urgent=open\.filter\(i=>i\.urgentDoctor\)\.sort\(byNew\),recent=open\.filter\(i=>!i\.urgentDoctor&&now-i\.createdAt<=WEEK\)\.sort\(byNew\),old=open\.filter\(i=>!i\.urgentDoctor&&now-i\.createdAt>WEEK\)/);
+  assert.match(js, /group\('g-urgent',[^\n]+,urgent,4\)\n\s+\+group\('g-recent',[^\n]+,recent,4\)/);
+  assert.match(js, /class="v2-al-old" href="\.\/appointment-requests\.html"/, 'old requests are one link, not a wall of cards');
+  assert.match(js, /class="v2-al-count"/);
+  assert.match(css, /#v2AdminAlerts\.has-need>header\{background:linear-gradient\(135deg,#b3261e,#e76f51\)!important\}/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{body\.ui-v2 #v2AdminAlerts \.v2-al-count\{animation:none\}\}/);
+});
