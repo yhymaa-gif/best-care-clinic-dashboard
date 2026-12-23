@@ -524,3 +524,7 @@ html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .g-urgent h4{color:#f0a58f}
 html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-old{background:#1d2b26;border-color:#30423a;color:#e6f0eb}
 html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-old small{color:#a9bdb4}
 html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-old>b{background:#2a9d8f;color:#08221c}
+/* نافذة السن في «مكتمل»: أزرار الإضافة تلتف ولا تخرج عن الشاشة (طلب د. يحيى 2026-12-23) */
+body.ui-v2 .askp{white-space:normal!important;width:max-content;max-width:min(50vw,520px)}
+body.ui-v2 .askp>div:last-child{flex-wrap:wrap}
+body.ui-v2 .askp>div:last-child>*{white-space:nowrap}

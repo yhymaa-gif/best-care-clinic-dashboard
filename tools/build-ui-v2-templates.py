@@ -191,6 +191,21 @@ assert 'moreGroups' in logic
 assert "L(' بند'" not in logic and 'Composite filling' not in logic
 # مسمى «مساعدة الطبيب» بدل «الممرضة» في تبويب المسودة (كما في الملف المنشور)
 old="tModePlan: L('الممرضة: إدخال الخطة', 'Nurse: enter plan')";assert logic.count(old)==1;logic=logic.replace(old,"tModePlan: L('مساعدة الطبيب: إدخال الخطة', 'Dental assistant: enter plan')")
+# أكثر من إجراء لنفس السن في «مكتمل» (طلب د. يحيى 2026-12-23، عاجل): نافذة السن الذي له بند كانت تعرض بنوده فقط،
+# والضغط على البند الجديد يحذفه — فلا يمكن إضافة «حشوة بعد علاج العصب» مع «إعادة علاج عصب». الآن تُعرض أزرار «+ إضافة»
+# لبقية الإجراءات بجانب البنود، والبند الجديد يُعلَّم بـ ✕ ليتضح أن ضغطه يزيله.
+old="""chips: planFor.length ? planFor.map((l) => { const v = st[l.id + ':' + selT]; return { label: (v === 'done' ? '✓ ' : v === 'today' ? '● ' : '') + tr(l.proc) + (v === 'done' ? L(' · منجز', ' · done') : ''),"""
+assert logic.count(old)==1
+logic=logic.replace(old,"""chips: planFor.length ? [...planFor.map((l) => { const v = st[l.id + ':' + selT]; return { label: (v === 'done' ? '✓ ' : v === 'today' ? '● ' : '') + tr(l.proc) + (v === 'done' ? L(' · منجز', ' · done') : v === 'today' && l.isNew ? ' ✕' : ''),""")
+old=""", act: () => toggleToday(l, selT) }; })
+        : catalog.slice(0, 4)"""
+assert logic.count(old)==1
+logic=logic.replace(old,""", act: () => toggleToday(l, selT) }; }), ...(() => { const endo = planFor.some((l) => l.proc === 'علاج عصب' || l.proc === 'إعادة علاج عصب'), names = [...(endo ? ['حشوة بعد علاج العصب', 'تركيب وتد'] : []), ...catalog.map((c) => c[0])].filter((name, i, a) => a.indexOf(name) === i && !SURG.includes(name) && fresh(name, [selT]).ok.length).slice(0, 4);
+          return names.map((name) => ({ label: '+ ' + tr(name), bg: '#ffffff', fg: '#173d30', bd: '#9fb3a9', act: () => set({ sel: [], lines: [...lines, { id: nid(), proc: name, teeth: [selT], ph: (catalog0.find((c) => c[0] === name) || [0, 0, 1])[2] }] }) })); })()]
+        : catalog.slice(0, 4)""")
+old="L(' · في الخطة — ما المنجز اليوم؟', ' · in plan — done today?')"
+assert logic.count(old)==1
+logic=logic.replace(old,"L(' · حدد المنجز اليوم، أو أضف إجراء آخر لنفس السن', ' · mark done today, or add another procedure')")
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)

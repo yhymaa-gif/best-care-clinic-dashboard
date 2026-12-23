@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261222-ui-v2-alertsgrp';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261223-ui-v2-endoadmin';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -2137,7 +2137,9 @@ function paymentOrderExists(p){
 }
 function rootCanalAftercareRequired(items){return Array.isArray(items)&&items.some(item=>['root-canal','root-canal-retreatment'].includes(String(item?.code||'')))}
 function rootCanalAftercarePending(patient){return rootCanalAftercareRequired(patient?.paymentItems)&&Number(patient?.rootCanalAftercareRequiredAt||0)>0&&(Number(patient?.rootCanalAftercareSentOrderAt||0)!==Number(patient?.paymentRequestedAt||0)||Number(patient?.rootCanalAftercareRequiredAt||0)>Number(patient?.rootCanalAftercareSentAt||0))}
-function rootCanalAftercareMode(){return authUser?.role==='admin'&&VIEW_MODE==='admin'?'admin-general':'clinic'}
+/* حساب الإدارة يُصدر «الإرشادات العامة» من أي صفحة — ومنها صفحة الطبيب (بلاغ د. يحيى 2026-12-23: الأيقونة لا تعمل حين يفتح المالك صفحة الطبيب
+   بحساب الإدارة؛ كان الوضع «clinic» فيُرفض بصمت). الخادم يسمح للإدارة بوضع admin-general فقط، فلا تغيير في الصلاحيات. */
+function rootCanalAftercareMode(){return authUser?.role==='admin'?'admin-general':'clinic'}
 function rootCanalAftercareDocumentFields(mode){const prefix=mode==='admin-general'?'rootCanalAftercareGeneralDocument':'rootCanalAftercareClinicDocument';return{id:`${prefix}Id`,orderAt:`${prefix}OrderAt`,issuedAt:`${prefix}IssuedAt`}}
 function rootCanalAftercareReference(patient,mode){const fields=rootCanalAftercareDocumentFields(mode);if(mode==='clinic'&&!patient?.[fields.id])return{id:String(patient?.rootCanalAftercareDocumentId||''),orderAt:Number(patient?.rootCanalAftercareDocumentOrderAt||0),issuedAt:Number(patient?.rootCanalAftercareDocumentIssuedAt||0)};return{id:String(patient?.[fields.id]||''),orderAt:Number(patient?.[fields.orderAt]||0),issuedAt:Number(patient?.[fields.issuedAt]||0)}}
 function rootCanalAftercareButtonMarkup(patient){
@@ -2552,7 +2554,7 @@ async function loadExistingRootCanalAftercareDocument(id,orderAt,documentId,gene
 function openRootCanalAftercare(id){
   const patient=patientById(id);if(!patient||!rootCanalAftercareRequired(patient.paymentItems))return;
   const mode=rootCanalAftercareMode(),adminGeneral=mode==='admin-general';
-  if(!adminGeneral&&!(authUser?.role==='clinic'&&VIEW_MODE==='clinic'))return;
+  if(!adminGeneral&&!(authUser?.role==='clinic'&&VIEW_MODE==='clinic')){window.BestCareBridge?.notify?.(lang==='en'?'Root canal instructions':'تعليمات علاج العصب',lang==='en'?'Only the treating dentist or administration can issue these instructions.':'يُصدرها الطبيب المعالج أو الإدارة فقط.');return}
   pendingAftercareId=String(patient.id);aftercareLinkOrderAt=Number(patient.paymentRequestedAt||0);const loadGeneration=++aftercareLoadGeneration;clearRootCanalAftercareDraft();
   $('rootCanalAftercareModal').querySelector('.aftercare-medication-picker').hidden=adminGeneral;
   $('rootCanalAftercareGeneralAnalgesics').hidden=!adminGeneral;
