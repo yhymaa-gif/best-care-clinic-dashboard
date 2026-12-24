@@ -34,6 +34,11 @@ h=must(h,'onClick="{{ p.review }}">طلب تقييم</button>','onClick="{{ p.re
 for ar,key in [('الخطة','plan'),('سريعة','quick'),('الوصفة','rx'),('المعمل','lab'),('العصب','endo'),('تفاصيل','details')]:
     h=must(h,f'line-height: 1.2">{ar}</span>',f'line-height: 1.2">{{{{t.{key}}}}}</span>')
 h=must(h,'text-align: center">موعد عاجل</span>','text-align: center">{{t.urgent}}</span>')
+# «ملف المريض التفصيلي» بجانب أيقونات المريض (طلب د. يحيى 2026-12-20): زر بعد «موعد عاجل» يفتح ملف المريض القائم
+_i=h.find('{{t.urgent}}</span>');_j=h.find('</button>',_i)+len('</button>')
+assert _i>0 and _j>_i
+h=h[:_j]+'\n<button type="button" class="ib v2-profile-ib" onClick="{{ p.profile_next }}" aria-label="{{p.profile_aria}}" title="{{p.profile_aria}}" style="position: relative; width: 50px; height: 60px; border-radius: 14px; background: #eef4fb; border: 1px solid #c9dbee; color: #24527a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><circle cx="12.5" cy="11" r="2.2"/><path d="M8.8 17.5c.6-2 2-3 3.7-3s3.1 1 3.7 3"/></svg><span style="font-size: 11px; font-weight: 700; line-height: 1.15; text-align: center">{{t.profile}}</span></button>'+h[_j:]
+h=must(h,'grid-template-columns: 28px minmax(0, 1fr) 190px 150px 386px;','grid-template-columns: 28px minmax(0, 1fr) 190px 150px 442px;')
 h=must(h,'الإحصائيات<span','{{t.stats}}<span')
 h=must(h,'<span>هذا الأسبوع · أيام حضورك بالأخضر</span>','<span>{{t.week}}</span>')
 h=must(h,'font-weight: 700">مؤشرات اليوم</span>','font-weight: 700">{{t.today}}</span>')
@@ -70,6 +75,8 @@ for ar,key in [('✓ وصل','arrive'),('متأخر','late'),('↩ غادر','le
 # تحديث البيانات يفتح نموذج المريض الحالي بدل الحقول التجريبية في المسودة
 i=h.find('<sc-if value="{{ p.editing }}"');j=h.find('</sc-if>',h.find('حفظ</button>'))+len('</sc-if>')
 assert i>0 and j>i;h=h[:i]+h[j:]
+# «التحصيل حسب الخطة الموقعة من المريض» بارز في بطاقة أمر الدفع بالاستقبال (طلب د. يحيى 2026-12-22)
+h=must(h,'<span style="font-size: 12px; color: #55695f">{{r.note}}</span>','<sc-if value="{{ r.planSigned }}" hint-placeholder-val="{{ false }}"><span class="v2-plan-signed" style="display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 6px 10px; border-radius: 10px; background: #e7f4ef; border: 1px solid #2a9d8f; color: #125c3b; font-size: 13px; font-weight: 800">📋 {{r.planSignedText}}</span></sc-if>\n<span style="font-size: 12px; color: #55695f">{{r.note}}</span>')
 out['reception']=h
 # ---- شاشة العيادة: عرض الدور ----
 css,h=parts('Display');styles.append(css)
@@ -184,6 +191,21 @@ assert 'moreGroups' in logic
 assert "L(' بند'" not in logic and 'Composite filling' not in logic
 # مسمى «مساعدة الطبيب» بدل «الممرضة» في تبويب المسودة (كما في الملف المنشور)
 old="tModePlan: L('الممرضة: إدخال الخطة', 'Nurse: enter plan')";assert logic.count(old)==1;logic=logic.replace(old,"tModePlan: L('مساعدة الطبيب: إدخال الخطة', 'Dental assistant: enter plan')")
+# أكثر من إجراء لنفس السن في «مكتمل» (طلب د. يحيى 2026-12-23، عاجل): نافذة السن الذي له بند كانت تعرض بنوده فقط،
+# والضغط على البند الجديد يحذفه — فلا يمكن إضافة «حشوة بعد علاج العصب» مع «إعادة علاج عصب». الآن تُعرض أزرار «+ إضافة»
+# لبقية الإجراءات بجانب البنود، والبند الجديد يُعلَّم بـ ✕ ليتضح أن ضغطه يزيله.
+old="""chips: planFor.length ? planFor.map((l) => { const v = st[l.id + ':' + selT]; return { label: (v === 'done' ? '✓ ' : v === 'today' ? '● ' : '') + tr(l.proc) + (v === 'done' ? L(' · منجز', ' · done') : ''),"""
+assert logic.count(old)==1
+logic=logic.replace(old,"""chips: planFor.length ? [...planFor.map((l) => { const v = st[l.id + ':' + selT]; return { label: (v === 'done' ? '✓ ' : v === 'today' ? '● ' : '') + tr(l.proc) + (v === 'done' ? L(' · منجز', ' · done') : v === 'today' && l.isNew ? ' ✕' : ''),""")
+old=""", act: () => toggleToday(l, selT) }; })
+        : catalog.slice(0, 4)"""
+assert logic.count(old)==1
+logic=logic.replace(old,""", act: () => toggleToday(l, selT) }; }), ...(() => { const endo = planFor.some((l) => l.proc === 'علاج عصب' || l.proc === 'إعادة علاج عصب'), names = [...(endo ? ['حشوة بعد علاج العصب', 'تركيب وتد'] : []), ...catalog.map((c) => c[0])].filter((name, i, a) => a.indexOf(name) === i && !SURG.includes(name) && fresh(name, [selT]).ok.length).slice(0, 4);
+          return names.map((name) => ({ label: '+ ' + tr(name), bg: '#ffffff', fg: '#173d30', bd: '#9fb3a9', act: () => set({ sel: [], lines: [...lines, { id: nid(), proc: name, teeth: [selT], ph: (catalog0.find((c) => c[0] === name) || [0, 0, 1])[2] }] }) })); })()]
+        : catalog.slice(0, 4)""")
+old="L(' · في الخطة — ما المنجز اليوم؟', ' · in plan — done today?')"
+assert logic.count(old)==1
+logic=logic.replace(old,"L(' · حدد المنجز اليوم، أو أضف إجراء آخر لنفس السن', ' · mark done today, or add another procedure')")
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)
@@ -263,6 +285,26 @@ pg=pg.replace('class="v2-done-jaw"','class="v2-done-jaw pp-jaw"')
 assert 'mc.act' not in pg and 'white-space: nowrap' not in pg
 out['progress']='<div dir="{{dir}}" class="pp-chart">'+g+pg+'</div>'
 # فتح أي تاريخ من شريط الأسبوع (طلب المالك 2026-12-12): زر تقويم بجانب «الموعد القادم»
+# تخفيف الازدحام أعلى صفحة الطبيب (طلب د. يحيى 2026-12-22):
+# 1) بطاقة «أيام العمل المتبقية» تُدمج في بطاقة الأسبوع كشارة؛ الصف العلوي عمودان بدل ثلاثة
+m=out['main']
+m=must(m,'<div class="v2g-hero" style="display: grid; grid-template-columns: minmax(0, 1fr) 400px 250px; gap: 14px; align-items: stretch">','<div class="v2g-hero" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: stretch">')
+m=must(m,'<div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; border: 1px solid #e3ebe7; background: #ffffff; color: #173d30; box-shadow: 0 10px 26px rgba(23,61,48,.12)">\n<span style="position: relative; width: 84px; height: 84px;','<div class="v2g-ring" hidden style="display: none">\n<span style="position: relative; width: 84px; height: 84px;')
+m=must(m,'<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #55695f"><span>{{t.week}}</span>','<div class="v2g-weekhead" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: #55695f"><span style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap"><span>{{t.week}}</span><span class="v2g-ringchip" title="{{ringHint}}" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: {{ringChipBg}}; color: {{ringChipFg}}; font-size: 12px; font-weight: 800"><b style="font-size: 15px; font-variant-numeric: tabular-nums">{{ringValue}}</b>{{t.workLeft}}</span></span>')
+# 2) الصف العلوي في البطاقة الخضراء: سطر العيادة كاملًا، ثم الإحصائيات والساعة (بدل التكسر على الشاشات المتوسطة)
+m=must(m,'<div style="display: flex; align-items: center; justify-content: space-between">\n<span style="font-size: 13px; font-weight: 600; color: #bfe6d2">{{clinicLine}}</span>','<div class="v2g-herotop" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px">\n<span class="v2g-clinicline" style="flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: #bfe6d2">{{clinicLine}}</span>')
+# 3) «ملخص الفترة» مطوي افتراضيًا في سطر واحد، ويُفتح بالضغط
+i=m.index('{{sumTitle}}');a=m.rfind('<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px;',0,i)
+assert a>0
+m=m[:a]+'<div class="v2g-sum" '+m[a+5:]
+m=must(m,'<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 700">{{sumTitle}}</span><span style="font-size: 12px; color: #55695f">{{sumHint}}</span></div>','<button type="button" class="ib v2g-sumtoggle" onClick="{{ toggleSum }}" aria-expanded="{{ sumOpen }}" style="display: flex; flex: 1; min-width: 0; min-height: 44px; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: inherit; text-align: start; cursor: pointer"><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 16px; font-weight: 700">{{sumTitle}}</span><span class="v2g-sumline" style="font-size: 12px; color: #55695f">{{sumLine}}</span></span><span aria-hidden="true" style="margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; background: #f1f5f3; color: #173d30; font-size: 12px; font-weight: 800; white-space: nowrap">{{sumToggleLabel}}</span></button>')
+j=m.index('<sc-for list="{{ periods }}"');k=m.rfind('<div style=',0,j)
+m=m[:k]+'<sc-if value="{{ sumOpen }}" hint-placeholder-val="{{ false }}">'+m[k:]
+e=m.index('</div>',m.index('</sc-for>',j))+len('</div>')
+m=m[:e]+'</sc-if>'+m[e:]
+g=m.index('<div class="v2g-four"',e);ge=m.index('</sc-for>\n</div>',g)+len('</sc-for>\n</div>')
+m=m[:g]+'<sc-if value="{{ sumOpen }}" hint-placeholder-val="{{ false }}">'+m[g:ge]+'</sc-if>'+m[ge:]
+out['main']=m
 out['main']=must(out['main'],'<span style="color: #125c3b">{{nextText}}</span></div>','<span style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end"><span style="color: #125c3b">{{nextText}}</span><button type="button" class="ib v2-pickdate" onClick="{{ pickDate }}" aria-label="{{t.pickDate}}" title="{{t.pickDate}}" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #d5dfda; background: #ffffff; color: #173d30; font-size: 13px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>{{t.pickDateShort}}</button></span></div>')
 out['done']=h
 out={k:v.replace("font-family: 'IBM Plex Sans Arabic', sans-serif","font-family: 'Best Care Arabic', 'IBM Plex Sans Arabic', Tahoma, sans-serif") for k,v in out.items()}

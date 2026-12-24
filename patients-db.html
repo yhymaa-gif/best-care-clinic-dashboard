@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script src="./theme-boot.js"></script>
+  <meta name="theme-color" content="#174d3a">
+  <title>قاعدة بيانات المرضى | أفضل عناية</title>
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./patients-db.css?v=20261219-pdb">
+  <link rel="stylesheet" href="./theme.css">
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <div class="brand"><img src="./best-care-logo.webp" width="613" height="900" alt="شعار أفضل عناية"><div><h1 data-i18n="title">قاعدة بيانات المرضى</h1><p data-i18n="subtitle">كل المرضى في جميع العيادات، مع إكمال البيانات الناقصة وتصحيحها</p></div></div>
+    <div class="top-actions">
+      <button id="langBtn" class="btn" type="button">English</button>
+      <a class="btn" href="./?view=admin" data-i18n="back">العودة للداشبورد</a>
+      <button id="refreshBtn" class="btn primary" type="button" data-i18n="refresh">تحديث</button>
+    </div>
+  </header>
+
+  <section class="summary" id="summary" aria-label="ملخص قاعدة البيانات"></section>
+
+  <section class="filters" aria-label="البحث والتصفية">
+    <input id="searchInput" type="search" autocomplete="off">
+    <select id="clinicFilter" aria-label="العيادة"></select>
+    <select id="sortSelect" aria-label="الترتيب"></select>
+  </section>
+
+  <div class="progress"><p id="visibleLine"></p><time id="updatedAt"></time></div>
+  <p id="errorBox" class="error" role="alert" hidden></p>
+  <section id="list" class="list" aria-live="polite"></section>
+  <div class="more-row"><button id="moreBtn" class="btn" type="button" hidden></button></div>
+</main>
+
+<dialog id="editDialog" class="edit-dialog" aria-labelledby="editTitle">
+  <form id="editForm" method="dialog" novalidate>
+    <h2 id="editTitle"></h2>
+    <p id="editHint" class="hint"></p>
+    <div class="grid">
+      <label><span data-i18n="fullName">الاسم الكامل</span><input name="fullName" required maxlength="120" autocomplete="off"></label>
+      <label><span data-i18n="fileNo">رقم الملف</span><input name="fileNo" inputmode="numeric" maxlength="20" autocomplete="off"></label>
+      <label><span data-i18n="nationalId">رقم الهوية / الإقامة</span><input name="nationalId" inputmode="numeric" maxlength="10" autocomplete="off"></label>
+      <label><span data-i18n="mobile">الجوال</span><input name="mobile" inputmode="tel" maxlength="14" placeholder="05XXXXXXXX" autocomplete="off"></label>
+      <label><span data-i18n="relation">صاحب الجوال</span><select name="phoneRelationship"></select></label>
+      <label class="wide"><span data-i18n="notes">ملاحظات الإدارة</span><textarea name="adminNotes" rows="3" maxlength="1600"></textarea></label>
+      <label class="check wide"><input type="checkbox" name="notesReviewed"><span data-i18n="notesReviewed">راجعتُ الملاحظات (يزيل تنبيه «ملاحظة تحتاج مراجعة»)</span></label>
+    </div>
+    <p id="editError" class="error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" id="cancelEdit" class="btn" data-i18n="cancel">إلغاء</button>
+      <button type="submit" id="saveEdit" class="btn primary" data-i18n="save">حفظ التصحيح</button>
+    </div>
+  </form>
+</dialog>
+<script src="./patients-db.js?v=20261219-pdb"></script>
+<script src="./back-link.js?v=20261212a"></script>
+</body>
+</html>

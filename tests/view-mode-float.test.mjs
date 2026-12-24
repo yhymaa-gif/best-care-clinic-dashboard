@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 const read=n=>readFile(new URL(`../${n}`,import.meta.url),'utf8');
 test('زر التبديل عائم ومخفي عند القفل والطباعة',async()=>{
   const [ui,css]=await Promise.all([read('ui-v2.js'),read('ui-v2.css')]);
-  assert.match(ui,/viewBtn\.classList\.add\('v2-viewmode-float'\);doc\.body\.append\(viewBtn\);/);
+  assert.match(ui,/viewBtn\.classList\.add\('v2-viewmode-float'\);dock\.append\(viewBtn\);doc\.body\.append\(dock\);/);
   assert.match(ui,/window\.addEventListener\('bestcare:viewmode',\(\)=>applyMode\(readMode\(\)\)\);/);
   assert.match(css,/body\.ui-v2 #v2ViewModeBtn\.v2-viewmode-float\{position:fixed!important;left:16px;bottom:calc\(150px \+ env\(safe-area-inset-bottom,0px\)\);z-index:60;min-height:44px/);
   assert.match(css,/body\.ui-v2\.auth-locked #v2ViewModeBtn\.v2-viewmode-float\{display:none!important\}/);

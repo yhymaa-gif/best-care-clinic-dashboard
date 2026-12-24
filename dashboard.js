@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261215-ui-v2-planprice';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261223-ui-v2-endoadmin';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -1619,6 +1619,12 @@ function renderAdminPatientHub(){
   syncAdminHubClinicOptions();
   hub.classList.toggle('admin-hub-all-clinics',($('adminHubClinicFilter')?.value||'all')==='all');
   setText('#adminHubTitle',lang==='en'?'All-clinic patient follow-up':'متابعة مرضى جميع العيادات');
+  /* أيقونة «قاعدة بيانات المرضى» (طلب المالك 2026-12-19): تفتح القائمة الكاملة، والعدد من سجل الهويات المحمّل أصلًا بلا طلب إضافي */
+  let dbLink=$('adminHubPatientsDb');
+  if(!dbLink&&$('adminHubCount')){dbLink=document.createElement('a');dbLink.id='adminHubPatientsDb';dbLink.className='admin-hub-db';dbLink.href='./patients-db.html';dbLink.addEventListener('click',event=>event.stopPropagation());$('adminHubCount').before(dbLink)}
+  if(dbLink){const incomplete=Object.values(patientIdentityDirectory.records||{}).filter(record=>(record.dataQualityFlags||record.reviewFlags||[]).length).length;
+    dbLink.innerHTML=`<span aria-hidden="true">🗂️</span><span>${lang==='en'?'Patient database':'قاعدة بيانات المرضى'}</span>${incomplete?`<b>${incomplete}</b>`:''}`;
+    dbLink.title=dbLink.ariaLabel=lang==='en'?`Patient database${incomplete?` · ${incomplete} incomplete`:''}`:`قاعدة بيانات المرضى${incomplete?` · ${incomplete} ناقصة`:''}`}
   setText('#adminHubHelp',lang==='en'?'Patients who need an administration action appear first. Filter by clinic or display every appointment.':'تظهر أولًا الحالات التي تحتاج تدخل الإدارة. اختر عيادة محددة أو اعرض جميع مواعيد اليوم.');
   setText('#adminHubClinicLabel',lang==='en'?'Clinic':'العيادة');
   setText('#adminHubScopeLabel',lang==='en'?'Display':'العرض');
@@ -2131,7 +2137,9 @@ function paymentOrderExists(p){
 }
 function rootCanalAftercareRequired(items){return Array.isArray(items)&&items.some(item=>['root-canal','root-canal-retreatment'].includes(String(item?.code||'')))}
 function rootCanalAftercarePending(patient){return rootCanalAftercareRequired(patient?.paymentItems)&&Number(patient?.rootCanalAftercareRequiredAt||0)>0&&(Number(patient?.rootCanalAftercareSentOrderAt||0)!==Number(patient?.paymentRequestedAt||0)||Number(patient?.rootCanalAftercareRequiredAt||0)>Number(patient?.rootCanalAftercareSentAt||0))}
-function rootCanalAftercareMode(){return authUser?.role==='admin'&&VIEW_MODE==='admin'?'admin-general':'clinic'}
+/* حساب الإدارة يُصدر «الإرشادات العامة» من أي صفحة — ومنها صفحة الطبيب (بلاغ د. يحيى 2026-12-23: الأيقونة لا تعمل حين يفتح المالك صفحة الطبيب
+   بحساب الإدارة؛ كان الوضع «clinic» فيُرفض بصمت). الخادم يسمح للإدارة بوضع admin-general فقط، فلا تغيير في الصلاحيات. */
+function rootCanalAftercareMode(){return authUser?.role==='admin'?'admin-general':'clinic'}
 function rootCanalAftercareDocumentFields(mode){const prefix=mode==='admin-general'?'rootCanalAftercareGeneralDocument':'rootCanalAftercareClinicDocument';return{id:`${prefix}Id`,orderAt:`${prefix}OrderAt`,issuedAt:`${prefix}IssuedAt`}}
 function rootCanalAftercareReference(patient,mode){const fields=rootCanalAftercareDocumentFields(mode);if(mode==='clinic'&&!patient?.[fields.id])return{id:String(patient?.rootCanalAftercareDocumentId||''),orderAt:Number(patient?.rootCanalAftercareDocumentOrderAt||0),issuedAt:Number(patient?.rootCanalAftercareDocumentIssuedAt||0)};return{id:String(patient?.[fields.id]||''),orderAt:Number(patient?.[fields.orderAt]||0),issuedAt:Number(patient?.[fields.issuedAt]||0)}}
 function rootCanalAftercareButtonMarkup(patient){
@@ -2546,7 +2554,7 @@ async function loadExistingRootCanalAftercareDocument(id,orderAt,documentId,gene
 function openRootCanalAftercare(id){
   const patient=patientById(id);if(!patient||!rootCanalAftercareRequired(patient.paymentItems))return;
   const mode=rootCanalAftercareMode(),adminGeneral=mode==='admin-general';
-  if(!adminGeneral&&!(authUser?.role==='clinic'&&VIEW_MODE==='clinic'))return;
+  if(!adminGeneral&&!(authUser?.role==='clinic'&&VIEW_MODE==='clinic')){window.BestCareBridge?.notify?.(lang==='en'?'Root canal instructions':'تعليمات علاج العصب',lang==='en'?'Only the treating dentist or administration can issue these instructions.':'يُصدرها الطبيب المعالج أو الإدارة فقط.');return}
   pendingAftercareId=String(patient.id);aftercareLinkOrderAt=Number(patient.paymentRequestedAt||0);const loadGeneration=++aftercareLoadGeneration;clearRootCanalAftercareDraft();
   $('rootCanalAftercareModal').querySelector('.aftercare-medication-picker').hidden=adminGeneral;
   $('rootCanalAftercareGeneralAnalgesics').hidden=!adminGeneral;
@@ -4035,6 +4043,9 @@ function startActualTreatment(id){
 // the procedure: the teeth attach to it and set its quantity. Reception still
 // sees counts only; the teeth go to the linked treatment plan.
 let paymentTeethSelection=[];const paymentTeethByProcedure=new Map();
+/* خلل 2026-12-16: 3 حشوات منها 1 مجانية كانت تُحسب كلها مجانية لأن الدمج بالرمز جعل «مجاني» للسطر كله.
+   الآن يُحفظ عدد المجاني وأسنانه لكل إجراء، ويُقسم السطر عند الجمع إلى مدفوع ومجاني. */
+const paymentFreeByProcedure=new Map();
 const PAYMENT_TEETH_ROWS=[['18','17','16','15','14','13','12','11'],['21','22','23','24','25','26','27','28'],['48','47','46','45','44','43','42','41'],['31','32','33','34','35','36','37','38']];
 function paymentTeethLabel(teeth){return teeth.join(lang==='en'?', ':'، ')}
 function renderPaymentToothBar(){
@@ -4052,7 +4063,8 @@ function renderPaymentRowTeeth(){
     let node=row.querySelector('.payment-row-teeth');
     if(!teeth.length){node?.remove();return}
     if(!node){node=document.createElement('div');node.className='payment-row-teeth';row.appendChild(node)}
-    node.innerHTML=`<span>🦷 ${escapeHtml(paymentTeethLabel(teeth))}</span><button type="button" data-payment-teeth-remove="${escapeHtml(id)}" aria-label="${lang==='en'?'Remove teeth':'إزالة الأسنان'}">×</button>`;
+    const part=paymentFreeByProcedure.get(id),partText=part&&part.quantity?` · ${lang==='en'?`${part.quantity} free`:`منها ${part.quantity} مجاني`}${part.teeth.length?` (${escapeHtml(paymentTeethLabel(part.teeth))})`:''}`:'';
+    node.innerHTML=`<span>🦷 ${escapeHtml(paymentTeethLabel(teeth))}${partText}</span><button type="button" data-payment-teeth-remove="${escapeHtml(id)}" aria-label="${lang==='en'?'Remove teeth':'إزالة الأسنان'}">×</button>`;
   });
 }
 function attachSelectedTeeth(procedureId){
@@ -4062,7 +4074,7 @@ function attachSelectedTeeth(procedureId){
   const input=document.querySelector(`[data-payment-quantity="${CSS.escape(procedureId)}"]`);if(input)input.value=String(Math.min(99,teeth.length));
   renderPaymentToothBar();renderPaymentRowTeeth();return true;
 }
-function resetPaymentTeeth(){paymentTeethSelection=[];paymentTeethByProcedure.clear();renderPaymentToothBar()}
+function resetPaymentTeeth(){paymentTeethSelection=[];paymentTeethByProcedure.clear();paymentFreeByProcedure.clear();renderPaymentToothBar()}
 // Prices from the patient's approved plan. When "Completed" opens for a patient
 // whose plan is approved, each procedure in the plan is priced from the plan
 // (agreed price); anything not in the plan falls back to the price list.
@@ -4465,7 +4477,13 @@ function collectPaymentItems(){
     const free=Boolean(document.querySelector(`[data-payment-free="${item.id}"]`)?.checked);
     const teeth=paymentTeethByProcedure.get(item.id)||[];
     const price=paymentPriceFor(item,free);
-    return [{code:item.id,name:item.name,quantity,free:free||price.priceSource==='plan_included',beforePrice:price.beforePrice,afterPrice:price.afterPrice,unitPrice:price.unitPrice,priceSource:price.priceSource,...(price.fromPlan?{fromPlan:true}:{}),...(teeth.length?{teeth:[...teeth]}:{})}];
+    const line=(qty,lineTeeth,linePrice,lineFree)=>({code:item.id,name:item.name,quantity:qty,free:lineFree||linePrice.priceSource==='plan_included',beforePrice:linePrice.beforePrice,afterPrice:linePrice.afterPrice,unitPrice:linePrice.unitPrice,priceSource:linePrice.priceSource,...(linePrice.fromPlan?{fromPlan:true}:{}),...(lineTeeth.length?{teeth:[...lineTeeth]}:{})});
+    const part=free?null:paymentFreeByProcedure.get(item.id),freeQty=part?Math.min(quantity,Math.max(0,Number(part.quantity)||0)):0;
+    if(freeQty>0&&freeQty<quantity){
+      const freeTeeth=(part.teeth||[]).filter(tooth=>teeth.includes(tooth)),paidTeeth=teeth.filter(tooth=>!freeTeeth.includes(tooth));
+      return [line(quantity-freeQty,paidTeeth,price,false),line(freeQty,freeTeeth,paymentPriceFor(item,true),true)];
+    }
+    return [line(quantity,teeth,freeQty>=quantity&&freeQty>0?paymentPriceFor(item,true):price,free||(freeQty>=quantity&&freeQty>0))];
   });
   if($('paymentOtherCheck').checked){
     const name=$('paymentOtherInput').value.trim();
@@ -4772,9 +4790,11 @@ function parseReviewPrice(value){
 }
 function completionReviewProceduresMarkup(procedures){
   const en=lang==='en';
+  // «السعر حسب الخطة الموقعة» خيار ظاهر دائمًا لأمر دفع فيه سعر (طلب د. يحيى 2026-12-22)؛ رقم الخطة يُذكر إن كانت معروفة لهذا المريض
+  const signedPlan=typeof completionPlanPricing!=='undefined'&&completionPlanPricing.patientId===String(pendingCompletionId||'')&&completionPlanPricing.signed?{planNo:String(completionPlanPricing.planNo||'')}:{planNo:''};
   const priced=procedures.filter(item=>item.editable&&!item.free);
   const priceField=item=>item.editable&&!item.free?`<span class="completion-review-price">${item.fromPlan?`<span class="completion-review-fromplan">${en?'From the plan':'من الخطة'}</span>`:''}<input type="text" inputmode="decimal" autocomplete="off" data-review-price="${item.index}" data-default="${escapeHtml(item.price)}" value="${escapeHtml(item.price)}" placeholder="${escapeHtml(item.fromPlan?(en?'No price':'بلا سعر'):(en?'Price list':'سعر القائمة'))}" aria-label="${escapeHtml(en?`Unit price for ${item.name} (SAR)`:`سعر الوحدة لـ ${item.name} (ريال)`)}"><span>${en?'SAR':'ريال'}</span><span class="completion-review-edited" data-review-edited="${item.index}" hidden>${en?'Edited price':'سعر معدّل'}</span></span>`:'';
-  return `<ol class="completion-review-procedures">${procedures.map(item=>`<li><span class="completion-review-procedure-name">${escapeHtml(item.name)}</span><span class="completion-review-qty">${en?'Qty':'العدد'} ${item.quantity}</span>${item.free?`<span class="completion-review-free">${en?'Free':'مجاني'}</span>`:''}${priceField(item)}</li>`).join('')}</ol>${priced.length?`<div class="completion-review-total" data-review-total><span>${en?'Total entered':'الإجمالي المُدخل'}</span><b data-review-total-value>—</b></div><small class="completion-review-price-error" data-review-price-error hidden>${en?'Enter a valid price (numbers only, 0 or more, up to 2 decimals) or leave it empty.':'أدخل سعرًا صحيحًا (أرقام فقط، 0 أو أكثر، حتى منزلتين عشريتين) أو اتركه فارغًا.'}</small>`:''}`;
+  return `<ol class="completion-review-procedures">${procedures.map(item=>`<li><span class="completion-review-procedure-name">${escapeHtml(item.name)}</span><span class="completion-review-qty">${en?'Qty':'العدد'} ${item.quantity}</span>${item.free?`<span class="completion-review-free">${en?'Free':'مجاني'}</span>`:''}${priceField(item)}</li>`).join('')}</ol>${priced.length?`${`<label class="completion-review-plansigned"><input type="checkbox" data-review-plansigned><span><b>📋 ${en?'Price per the plan signed by the patient':'السعر حسب الخطة الموقعة من المريض'}${signedPlan.planNo?` (${en?'plan':'خطة'} ${escapeHtml(signedPlan.planNo)})`:''}</b><small>${priced.some(item=>item.price!=='')?(en?'Fills the plan prices and alerts reception to charge as per the signed plan.':'يملأ أسعار الخطة ويُنبَّه الاستقبال بالتحصيل حسب الخطة الموقعة.'):(en?'Alerts reception to charge as per the plan the patient signed.':'يُنبَّه الاستقبال بالتحصيل حسب الخطة التي وقّعها المريض.')}</small></span></label>`}<div class="completion-review-total" data-review-total><span>${en?'Total entered':'الإجمالي المُدخل'}</span><b data-review-total-value>—</b></div><div class="completion-review-discount"><label class="completion-review-discount-toggle"><input type="checkbox" data-review-discount-on> <span>➕ ${en?'Add an extra discount':'إضافة خصم إضافي'}</span></label><div class="completion-review-discount-fields" data-review-discount-fields hidden><input type="text" inputmode="decimal" autocomplete="off" size="6" data-review-discount-value placeholder="${en?'Amount':'القيمة'}" aria-label="${en?'Extra discount amount':'قيمة الخصم الإضافي'}"><select data-review-discount-type aria-label="${en?'Discount type':'نوع الخصم'}"><option value="sar">${en?'SAR':'ريال'}</option><option value="pct">%</option></select></div><div class="completion-review-net" data-review-net hidden><span>${en?'Discount':'الخصم'}</span><b data-review-discount-amount>—</b><span>${en?'Net after discount':'الصافي بعد الخصم'}</span><b data-review-net-value>—</b></div><small class="completion-review-price-error" data-review-discount-error hidden>${en?'Enter a discount above 0 (percent up to 100, amount up to the total).':'أدخل خصمًا أكبر من صفر (النسبة حتى 100، والمبلغ لا يتجاوز الإجمالي).'}</small></div><small class="completion-review-price-error" data-review-price-error hidden>${en?'Enter a valid price (numbers only, 0 or more, up to 2 decimals) or leave it empty.':'أدخل سعرًا صحيحًا (أرقام فقط، 0 أو أكثر، حتى منزلتين عشريتين) أو اتركه فارغًا.'}</small>`:''}`;
 }
 function completionReviewMarkup(rows){
   return rows.map(row=>row.procedures?.length?`<div class="completion-review-row is-primary is-procedures"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${completionReviewProceduresMarkup(row.procedures)}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`:`<div class="completion-review-row${row.tone?` is-${row.tone}`:''}"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${row.items?.length?`<ul>${row.items.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`:''}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`).join('');
@@ -4812,6 +4832,16 @@ function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoP
   if(openRecommendation)rows.push({icon:'🦷',title:en?'Root canal aftercare recommendation':'توصية العناية بعد علاج العصب'});
   return rows;
 }
+const PLAN_SIGNED_MARK='📋 حسب الخطة الموقعة';
+function splitPlanSignedNote(note){const m=String(note||'').match(/^📋 حسب الخطة الموقعة(?: رقم ([^·]+?))?\s*(?:·\s*|$)/);return m?{signed:true,planNo:(m[1]||'').trim(),rest:String(note).slice(m[0].length).trim()}:{signed:false,planNo:'',rest:String(note||'')}}
+function showCompletionPrefillBusy(state){
+  const modal=$('paymentModal');let busy=document.getElementById('completionPrefillBusy');
+  if(state===false){modal?.classList.remove('is-prefilling');busy?.remove();return}
+  modal?.classList.add('is-prefilling');
+  if(state==='review'){busy?.remove();return}
+  if(!busy){busy=document.createElement('div');busy.id='completionPrefillBusy';busy.className='completion-prefill-busy';busy.setAttribute('role','status');busy.setAttribute('aria-live','polite');document.body.append(busy)}
+  busy.innerHTML=`<span class="completion-prefill-spin" aria-hidden="true"></span><span>${lang==='en'?'Preparing the confirmation…':'جارٍ تجهيز التأكيد…'}</span>`;
+}
 function reviewCompletionChoices(patient,rows,options={}){
   return new Promise(resolve=>{
     document.getElementById('completionReviewOverlay')?.remove();
@@ -4822,6 +4852,7 @@ function reviewCompletionChoices(patient,rows,options={}){
     const finish=value=>{document.removeEventListener('keydown',onKey,true);overlay.remove();resolve(value)};
     const onKey=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false)}};
     const fields=()=>[...overlay.querySelectorAll('[data-review-price]')];
+    let discount=null,discountInvalid=false;
     // الإجمالي يتحدث مباشرة؛ «سعر معدّل» يظهر عند الاختلاف عن الافتراضي
     const refreshPrices=()=>{
       let total=0,invalid=false;
@@ -4830,17 +4861,32 @@ function reviewCompletionChoices(patient,rows,options={}){
         if(!parsed.invalid&&parsed.value!==null)total+=parsed.value*quantity;
         const fallback=parseReviewPrice(input.dataset.default),edited=!parsed.invalid&&(parsed.value!==fallback.value);
         const tag=overlay.querySelector(`[data-review-edited="${CSS.escape(index)}"]`);if(tag)tag.hidden=!edited||parsed.empty===true});
-      const value=overlay.querySelector('[data-review-total-value]');if(value)value.textContent=`${(Math.round(total*100)/100).toLocaleString(en?'en-US':'ar-SA-u-nu-latn')} ${en?'SAR':'ريال'}`;
+      const money=n=>`${(Math.round(n*100)/100).toLocaleString(en?'en-US':'ar-SA-u-nu-latn')} ${en?'SAR':'ريال'}`;
+      const value=overlay.querySelector('[data-review-total-value]');if(value)value.textContent=money(total);
       const error=overlay.querySelector('[data-review-price-error]');if(error)error.hidden=!invalid;
+      // خصم إضافي (طلب د. يحيى 2026-12-22): ريال أو نسبة، يُحسب على الإجمالي المُدخل ويُرسل للاستقبال مع ملاحظة الخصم
+      const on=overlay.querySelector('[data-review-discount-on]')?.checked;
+      const box=overlay.querySelector('[data-review-discount-fields]'),net=overlay.querySelector('[data-review-net]'),dErr=overlay.querySelector('[data-review-discount-error]');
+      if(box)box.hidden=!on;discount=null;let dInvalid=false;
+      if(on){
+        const raw=parseReviewPrice(overlay.querySelector('[data-review-discount-value]')?.value||''),type=overlay.querySelector('[data-review-discount-type]')?.value==='pct'?'pct':'sar';
+        if(raw.empty||raw.invalid||raw.value===null||raw.value<=0||(type==='pct'&&raw.value>100)||(type==='sar'&&total>0&&raw.value>total))dInvalid=!raw.empty;
+        else{const amount=type==='pct'?Math.round(total*raw.value)/100:raw.value;discount={type,value:raw.value,amount,total,net:Math.max(0,Math.round((total-amount)*100)/100)}}
+      }
+      if(net){net.hidden=!discount;if(discount){net.querySelector('[data-review-discount-amount]').textContent=(discount.type==='pct'?`${discount.value}% = `:'')+money(discount.amount);net.querySelector('[data-review-net-value]').textContent=money(discount.net)}}
+      if(dErr)dErr.hidden=!dInvalid;
+      discountInvalid=dInvalid||Boolean(on&&!discount);
       return !invalid;
     };
-    overlay.addEventListener('input',event=>{if(event.target.matches('[data-review-price]'))refreshPrices()});
+    overlay.addEventListener('input',event=>{if(event.target.matches('[data-review-price]')){const toggle=overlay.querySelector('[data-review-plansigned]');if(toggle&&toggle.checked&&event.target.value!==(event.target.dataset.default||''))toggle.checked=false}if(event.target.matches('[data-review-price],[data-review-discount-value]'))refreshPrices()});
+    overlay.addEventListener('change',event=>{if(event.target.matches('[data-review-plansigned]')&&event.target.checked){fields().forEach(input=>{input.value=input.dataset.default||''});refreshPrices();return}if(event.target.matches('[data-review-discount-on],[data-review-discount-type]')){refreshPrices();if(event.target.matches('[data-review-discount-on]')&&event.target.checked)overlay.querySelector('[data-review-discount-value]')?.focus()}});
     overlay.addEventListener('click',event=>{
       const action=event.target.closest('[data-review]')?.dataset.review;
       if(action==='confirm'){
         if(!refreshPrices()){overlay.querySelector('[aria-invalid="true"]')?.focus();return}
+        if(discountInvalid){const d=overlay.querySelector('[data-review-discount-error]');if(d)d.hidden=false;overlay.querySelector('[data-review-discount-value]')?.focus();return}
         const prices=new Map(fields().map(input=>[Number(input.dataset.reviewPrice),{value:parseReviewPrice(input.value).value,fallback:parseReviewPrice(input.dataset.default).value}]));
-        finish({confirmed:true,prices});
+        finish({confirmed:true,prices,discount,planSigned:Boolean(overlay.querySelector('[data-review-plansigned]')?.checked),planNo:typeof completionPlanPricing!=='undefined'&&completionPlanPricing.signed&&completionPlanPricing.patientId===String(pendingCompletionId||'')?String(completionPlanPricing.planNo||''):''});
       }
       else if(action)finish(false);
       else if(event.target===overlay)finish(false);
@@ -4964,6 +5010,12 @@ async function confirmPatientCompletion(){
     const edited=entry.value!==entry.fallback;
     return{...item,unitPrice:entry.value,afterPrice:entry.value,...(edited?{priceSource:'manual',priceEdited:true,beforePrice:entry.value}:{})};
   });
+  /* «السعر حسب الخطة الموقعة من المريض» (طلب د. يحيى 2026-12-22): علامة في أول ملاحظة الطبيب يراها الاستقبال بارزة. حقل الملاحظة في الخادم حتى 120 حرفًا */
+  if(paymentRequired&&reviewed.planSigned){const mark=`${PLAN_SIGNED_MARK}${reviewed.planNo?` رقم ${reviewed.planNo}`:''}`;selection.note=(selection.note?`${mark} · ${selection.note}`:mark).slice(0,120)}
+  if(paymentRequired&&reviewed.discount){const d=reviewed.discount,fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+    // حقل الخصم في الخادم حتى 120 حرفًا: سطر الخصم الإضافي قصير ويُقدَّم على الملاحظة السابقة عند الضيق
+    const line=`خصم إضافي ${d.type==='pct'?`${fmt(d.value)}%${d.total>0?` = ${fmt(d.amount)} ريال`:''}`:`${fmt(d.amount)} ريال`}${d.total>0?` (الصافي ${fmt(d.net)})`:''}`;
+    selection.discount=selection.discount?`${line} · ${selection.discount}`.slice(0,120):line}
   // A sync may have replaced the patient object while the review was open.
   p=patientById(pendingCompletionId);if(!p)return;
   const confirmButton=$('confirmCompletionBtn');
@@ -5627,6 +5679,21 @@ window.BestCareBridge=Object.freeze({
   lastTask(){try{const value=localStorage.getItem('bestcare_last_task')||'';return ['rec','adm','nurse','view'].includes(value)?value:''}catch{return''}},
   rememberTask(key){try{if(['rec','adm','nurse','view'].includes(key))localStorage.setItem('bestcare_last_task',key)}catch{}},
   openPlan(id){openTreatmentPlan(id)},
+  splitPlanSignedNote(note){return splitPlanSignedNote(note)},
+  /* لوحة «تنبيهات الإدارة» في الواجهة (طلب د. يحيى 2026-12-20): من بيانات الطلبات المحمّلة أصلًا — بلا استطلاع إضافي */
+  adminAlerts(){
+    if(VIEW_MODE!=='admin'||authUser?.role!=='admin')return null;
+    const now=Date.now(),labStatuses=new Set(['needs_adjustment','returned_lab','received_clinic','delivered_coordination','ready_at_lab']);
+    const items=appointmentRequests.items.filter(item=>item.status!=='closed').map(item=>({id:String(item.id||''),name:String(item.name||''),status:String(item.status||'new'),statusLabel:appointmentStatusLabel(item.status||'new'),urgentDoctor:item.source==='doctor_earliest',service:appointmentServiceLabel(item),createdAt:Number(item.createdAt||0),overdue:now-Number(item.createdAt||0)>(item.service==='pain'?15*60*1000:30*60*1000)&&item.status!=='booked'}));
+    return {items,labs:labCasesState.cases.filter(item=>labStatuses.has(item.status)).length,total:adminInterventionCount()};
+  },
+  setAppointmentRequestStatus(id,status,button){if(!['new','contacted','booked','closed'].includes(status))return;return updateAppointmentRequestStatus(String(id),status,button||{})},
+  /* ملف المريض التفصيلي من أيقونات الصف: البحث برقم ملف أو هوية غير صفريين فقط (BestCarePatientSummary.lookup)؛ لا ربط بالاسم أو الجوال */
+  openProfile(id){
+    const patient=patientById(id);if(!patient)return false;
+    const lookup=window.BestCarePatientSummary?.lookup(patientWithDirectoryIdentity(patient));if(!lookup)return false;
+    openModal('patientIdentitySearchModal');loadPatientProfile(lookup);return true;
+  },
   openQuickPlan(id){openQuickPlanForPatient(id)},
   /* «تقدم الخطة العلاجية» (طلب المالك 2026-12-12): أحدث خطة سريعة لهذا الملف (?mrn= بمطابقة تامة) + زيارات المريض برقم الملف.
      طلبان متوازيان عند فتح اللوحة فقط (لا استطلاع). لا ربط بالاسم أو الجوال: رقم ملف تام غير صفري فقط. */
@@ -5751,6 +5818,11 @@ window.BestCareBridge=Object.freeze({
     pendingLabPrefill=lab&&(lab.name||lab.work||lab.material||lab.shade||lab.sentNow||lab.followUpDays)?{patientId:String(id),...lab}:null;
     // نافذة الخيارات مفتوحة لهذا المريض (المسار الجديد): لا تُعاد تهيئتها فتبقى اختيارات الطبيب الأخرى (وصفة…)
     const modalOpen=$('paymentModal')?.classList.contains('open')&&String(pendingCompletionId)===String(id);
+    /* زر «مكتمل» من شاشة المنجز: نافذة الأسعار القديمة كانت تظهر ثوانيَ أثناء التعبئة ثم تغطيها المراجعة (طلب د. يحيى 2026-12-22).
+       تبقى مخفية مع مؤشر «جارٍ تجهيز التأكيد…» حتى تظهر المراجعة؛ وتعود ظاهرة عند «رجوع للتعديل» أو أي خطأ. */
+    const quiet=Boolean(options?.complete)&&!modalOpen;
+    if(quiet)showCompletionPrefillBusy(true);
+    try{
     // الإدارة تستكمل أمر دفع ناقص بنافذتها الخاصة؛ غير ذلك نافذة «مكتمل» المعتادة
     if(!modalOpen){if(VIEW_MODE==='admin'&&paymentMissingAfterCompletion(patient))openMissingPaymentOrder(id);else finishPatient(id)}
     pendingDoneRecord=null;completionDoctorRequest=null;hideDoneAsk();
@@ -5759,16 +5831,22 @@ window.BestCareBridge=Object.freeze({
     const catalog=new Set(paymentProcedureCatalog().map(item=>item.id)),missing=[],merged=new Map();
     (Array.isArray(items)?items:[]).forEach(item=>{
       const code=String(item?.code||'');if(!catalog.has(code)){missing.push(String(item?.name||code));return}
-      const entry=merged.get(code)||{quantity:0,teeth:new Set(),free:false};
+      const entry=merged.get(code)||{quantity:0,teeth:new Set(),freeQuantity:0,freeTeeth:new Set()};
       const teeth=(Array.isArray(item.teeth)?item.teeth:[]).map(String).filter(tooth=>/^[1-4][1-8]$/.test(tooth));
-      teeth.forEach(tooth=>entry.teeth.add(tooth));entry.quantity+=Math.max(1,teeth.length||Number(item.quantity||1));entry.free=entry.free||Boolean(item.free);merged.set(code,entry);
+      const count=Math.max(1,teeth.length||Number(item.quantity||1));
+      teeth.forEach(tooth=>entry.teeth.add(tooth));entry.quantity+=count;
+      if(item.free){entry.freeQuantity+=count;teeth.forEach(tooth=>entry.freeTeeth.add(tooth))}
+      merged.set(code,entry);
     });
-    paymentTeethByProcedure.clear();
+    paymentTeethByProcedure.clear();paymentFreeByProcedure.clear();
     merged.forEach((entry,code)=>{
       const select=document.querySelector(`[data-payment-select="${CSS.escape(code)}"]`);if(!select)return;
       select.checked=true;select.dispatchEvent(new Event('change',{bubbles:true}));
       const quantity=document.querySelector(`[data-payment-quantity="${CSS.escape(code)}"]`);if(quantity){quantity.value=String(Math.min(99,entry.quantity));quantity.dispatchEvent(new Event('input',{bubbles:true}))}
-      const free=document.querySelector(`[data-payment-free="${CSS.escape(code)}"]`);if(free&&entry.free){free.checked=true;free.dispatchEvent(new Event('change',{bubbles:true}))}
+      /* كله مجاني ← خانة «مجاني» للسطر؛ بعضه مجاني ← يبقى السطر مدفوعًا ويُحفظ الجزء المجاني ليُفصل عند الجمع */
+      const free=document.querySelector(`[data-payment-free="${CSS.escape(code)}"]`),allFree=entry.freeQuantity>=entry.quantity;
+      if(free&&allFree){free.checked=true;free.dispatchEvent(new Event('change',{bubbles:true}))}
+      else if(entry.freeQuantity>0)paymentFreeByProcedure.set(code,{quantity:entry.freeQuantity,teeth:[...entry.freeTeeth].sort()});
       if(entry.teeth.size)paymentTeethByProcedure.set(code,[...entry.teeth].sort());
     });
     // إجراءات في المخطط غير موجودة في قائمة إجراءات العيادة (مثل علاج لثة): تُنقل إلى «إجراء آخر» بأسنانها بدل إسقاطها
@@ -5788,8 +5866,9 @@ window.BestCareBridge=Object.freeze({
     renderPaymentRowTeeth();renderPaymentToothBar();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement();
     const selection=collectPaymentItems().items||[];
     // زر واحد في شاشة المنجز: بعد التعبئة تُفتح مراجعة الإكمال مباشرة، والحفظ الآمن القائم (لا نجاح قبل قبول الخادم)
-    if(options?.complete)await confirmPatientCompletion();
+    if(options?.complete){if(quiet)showCompletionPrefillBusy('review');await confirmPatientCompletion()}
     return {ok:true,missing:[],mappedToOther:missing};
+    }finally{if(quiet)showCompletionPrefillBusy(false)}
   },
   /* المنجز بلا أمر دفع (لا توجد دفعة / خطة إضافية / يحتاج خطة): يُسجَّل مع الإكمال بالخيار نفسه */
   async recordDone(id,items){
@@ -5957,7 +6036,8 @@ function renderPaymentPanel(){
     const controls=`<div class="payment-workflow-actions">${paymentControl}${planControl}</div>`;
     const items=Array.isArray(p.paymentItems)?p.paymentItems:[];
     const details=items.length?`<div class="payment-items-summary">${items.map(item=>`<span class="payment-item-chip${item.free?' free':''}">${escapeHtml(procedureDisplayName(item.name,item.code))}${Array.isArray(item.teeth)&&item.teeth.length?` (${escapeHtml(item.teeth.join(lang==='en'?', ':'، '))})`:''} ×${Number(item.quantity||1)}${item.fromPlan===true?` · ${lang==='en'?'from the plan':'من الخطة'}`:''}${item.priceEdited===true?` · ${lang==='en'?'edited price':'سعر معدّل'}`:''}${item.free?` · ${lang==='en'?'Free':'مجاني'}`:(VIEW_MODE==='admin'&&item.unitPrice!==''&&item.unitPrice!==undefined&&Number.isFinite(Number(item.unitPrice))?` = ${Math.round(Number(item.unitPrice)*Math.max(1,Number(item.quantity||1))).toLocaleString('en-US')}`:'')}</span>`).join('')}</div>`+paymentAmountMarkup(items)+paymentPaidMarkup(p,items):`<p>${escapeHtml(p.paymentAction||(lang==='en'?'Payment action':'إجراء دفع'))}</p>`;
-    const discount=`${p.paymentNote?`<p class="payment-guidance-note">🧭 ${lang==='en'?'Note':'توجيه'}: ${escapeHtml(p.paymentNote)}</p>`:''}${p.paymentDiscount?`<p class="payment-discount-note">🏷 ${lang==='en'?'Discount':'الخصم'}: ${escapeHtml(p.paymentDiscount)}</p>`:''}`;
+    const signedNote=splitPlanSignedNote(p.paymentNote);
+    const discount=`${signedNote.signed?`<p class="payment-plan-signed-note">📋 ${lang==='en'?'Charge per the plan signed by the patient':'التحصيل حسب الخطة الموقعة من المريض'}${signedNote.planNo?` — ${lang==='en'?'plan':'خطة'} ${escapeHtml(signedNote.planNo)}`:''}</p>`:''}${signedNote.rest?`<p class="payment-guidance-note">🧭 ${lang==='en'?'Note':'توجيه'}: ${escapeHtml(signedNote.rest)}</p>`:''}${p.paymentDiscount?`<p class="payment-discount-note">🏷 ${lang==='en'?'Discount':'الخصم'}: ${escapeHtml(p.paymentDiscount)}</p>`:''}`;
     const stageLabel=(lang==='en'?{requested:'New request',received:'Received — awaiting payment',completed:'Paid'}:{requested:'طلب جديد',received:'مستلم — بانتظار الدفع',completed:'مدفوع'})[stage]||'';
     return `<article class="payment-item ${stage}"><div>${stageLabel?`<span class="payment-stage-badge">${escapeHtml(stageLabel)}</span>`:''}<strong>💳 ${escapeHtml(firstName(p.name))} — ${escapeHtml(p.file||(lang==='en'?'No file number':'بدون رقم ملف'))}</strong>${details}${discount}<small>${p.paymentRequestedAt?new Date(Number(p.paymentRequestedAt)).toLocaleString(lang==='en'?'en-GB':'ar-SA'):''}</small></div>${controls}</article>`;
   }).join(''):`<div class="payment-empty">${lang==='en'?'No pending payment actions.':'لا توجد إجراءات دفع معلقة.'}</div>`;
@@ -7073,7 +7153,7 @@ function translateStaticArabicDom(){
   });
 }
 function adminInterventionCount(){
-  const overdue=appointmentRequests.items.filter(item=>item.status!=='closed'&&Date.now()-Number(item.createdAt||0)>(item.service==='pain'?15*60*1000:30*60*1000)).length;
+  const overdue=appointmentRequests.items.filter(item=>item.status!=='closed'&&item.status!=='booked'&&Date.now()-Number(item.createdAt||0)>(item.service==='pain'?15*60*1000:30*60*1000)).length;
   const fresh=appointmentRequests.items.filter(item=>item.status==='new').length;
   const labStatuses=new Set(['needs_adjustment','returned_lab','received_clinic','delivered_coordination','ready_at_lab']);
   const labs=labCasesState.cases.filter(item=>labStatuses.has(item.status)).length;
@@ -7403,6 +7483,7 @@ function renderAppointmentRequests(){
     return `<article class="appointment-request-item ${item.status==='new'?'is-new':''} ${item.source==='doctor_earliest'?'is-earliest':''}" data-appointment-request="${escapeHtml(item.id)}"><div><strong><a href="./appointment-requests.html?focus=${encodeURIComponent(item.id)}">${escapeHtml(item.name)} · ${escapeHtml(reference)}</a></strong><small>${item.file?`${lang==='en'?'File':'ملف'} ${escapeHtml(item.file)} · `:''}${identityLabel} ${escapeHtml(item.identity||'—')} · ${escapeHtml(service)}</small><small>${escapeHtml(created)} · ${source}${item.doctorName?` · ${escapeHtml(item.doctorName)}`:''}${item.note?` · ${escapeHtml(item.note)}`:''}</small><small class="last-action">${lastActionLabel}: ${escapeHtml(lastAction)}</small></div><select data-appointment-request-status="${escapeHtml(item.id)}" aria-label="${statusAria} ${escapeHtml(item.name)}">${appointmentStatusEntries().map(([value,label])=>`<option value="${value}" ${item.status===value?'selected':''}>${label}</option>`).join('')}</select></article>`;
   }).join(''):`<p class="appointment-request-empty">${lang==='en'?'No appointment requests recorded.':'لا توجد طلبات مواعيد مسجلة.'}</p>`;
   renderOperationsCenter();updateTreatmentPlanCenterTrigger();updateAdminInterventionBadge();
+  window.dispatchEvent(new CustomEvent('bestcare:alerts'));
 }
 async function refreshAppointmentRequests({notify=true}={}){
   if(VIEW_MODE!=='admin'||authUser?.role!=='admin'||appointmentRequests.busy)return;
@@ -7792,13 +7873,13 @@ Object.entries(COMPLETION_CHOICES).forEach(([key,choice])=>{document.addEventLis
 document.addEventListener('click',event=>{const button=event.target.closest?.('[data-done-ask]');if(button)answerRecordDone(button.dataset.doneAsk)});
 $('paymentRequiredCheck').addEventListener('change',()=>{if($('paymentRequiredCheck').checked)$('noPaymentRequiredCheck').checked=false;$('paymentActionField').hidden=!$('paymentRequiredCheck').checked;if($('paymentRequiredCheck').checked&&!$('paymentProcedureList').children.length)renderPaymentProcedureOptions();syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
 $('noPaymentRequiredCheck').addEventListener('change',()=>{if($('noPaymentRequiredCheck').checked){$('paymentRequiredCheck').checked=false;$('paymentActionField').hidden=true}syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
-$('paymentProcedureList').addEventListener('change',event=>{const select=event.target.closest('input[data-payment-select]');if(!select)return;const id=select.dataset.paymentSelect;if(select.checked)attachSelectedTeeth(id);else if(paymentTeethByProcedure.delete(id)){renderPaymentRowTeeth();renderPaymentToothBar()}});
+$('paymentProcedureList').addEventListener('change',event=>{const select=event.target.closest('input[data-payment-select]');if(!select)return;const id=select.dataset.paymentSelect;if(select.checked)attachSelectedTeeth(id);else{paymentFreeByProcedure.delete(id);if(paymentTeethByProcedure.delete(id)){renderPaymentRowTeeth();renderPaymentToothBar()}}});
 $('paymentProcedureList').addEventListener('input',event=>{const row=event.target.closest('[data-payment-row]');if(row&&event.target.matches('input[data-payment-free]'))row.querySelector('[data-payment-select]').checked=true;syncPaymentPlanChoice();syncCompletionLabOrderChoice();syncRootCanalAftercareRequirement()});
 $('paymentProcedureList').addEventListener('click',event=>{
   const favorite=event.target.closest('[data-payment-favorite]');
   if(favorite){togglePaymentFavorite(favorite.dataset.paymentFavorite);return}
   const removeTeeth=event.target.closest('[data-payment-teeth-remove]');
-  if(removeTeeth){paymentTeethByProcedure.delete(removeTeeth.dataset.paymentTeethRemove);renderPaymentRowTeeth();renderPaymentToothBar();return}
+  if(removeTeeth){paymentTeethByProcedure.delete(removeTeeth.dataset.paymentTeethRemove);paymentFreeByProcedure.delete(removeTeeth.dataset.paymentTeethRemove);renderPaymentRowTeeth();renderPaymentToothBar();return}
   const button=event.target.closest('[data-payment-step]');if(!button)return;
   const row=button.closest('[data-payment-row]'),input=row?.querySelector('[data-payment-quantity]');
   changePaymentQuantity(input,button.dataset.paymentStep==='increase'?1:-1);

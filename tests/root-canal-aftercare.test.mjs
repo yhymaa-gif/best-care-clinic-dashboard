@@ -299,3 +299,22 @@ test('dashboard and public aftercare page expose the complete share/print workfl
   assert.match(worker,/root-canal-aftercare\.html/);
   assert.match(routes,/\/api\/root-canal-aftercare/);
 });
+
+test('admin on the doctor page can open root-canal instructions (general mode) instead of a silent no-op',async()=>{
+  const dashboard=await read('dashboard.js');
+  const helpers=dashboard.slice(dashboard.indexOf('function rootCanalAftercareMode('),dashboard.indexOf('function rootCanalAftercareButtonMarkup('));
+  const openSource=dashboard.slice(dashboard.indexOf('function openRootCanalAftercare('),dashboard.indexOf('\n}',dashboard.indexOf('function openRootCanalAftercare('))+2);
+  const patient={id:'synthetic-id',name:'Synthetic Patient',file:'TEST-1',paymentRequestedAt:1234,paymentItems:[{code:'root-canal'}]};
+  const picker={hidden:false},controls=new Map();
+  const element=id=>{if(id==='rootCanalAftercareModal')return{querySelector:()=>picker};if(!controls.has(id))controls.set(id,{hidden:true,value:'',textContent:''});return controls.get(id)};
+  let opened='',notified='';
+  const context=vm.createContext({authUser:{role:'admin'},VIEW_MODE:'clinic',lang:'ar',window:{BestCareBridge:{notify:(title,text)=>{notified=text}}},patientById:()=>patient,rootCanalAftercareRequired:items=>items.some(item=>item.code==='root-canal'),pendingAftercareId:null,aftercareLinkOrderAt:0,aftercareLoadGeneration:0,clearRootCanalAftercareDraft(){},$:element,patientWhatsappNumber:()=>'966500000000',openModal:id=>{opened=id}});
+  vm.runInContext(`${helpers}\n${openSource}`,context);
+  assert.equal(context.rootCanalAftercareMode(),'admin-general');
+  context.openRootCanalAftercare('synthetic-id');
+  assert.equal(opened,'rootCanalAftercareModal','opens for the owner using the admin account on the doctor page');
+  assert.equal(picker.hidden,true,'general guidance: no dosing picker for the admin account');
+  opened='';context.authUser={role:'nurse'};
+  context.openRootCanalAftercare('synthetic-id');
+  assert.equal(opened,'');assert.match(notified,/الطبيب المعالج أو الإدارة/,'other roles get a clear message, not silence');
+});

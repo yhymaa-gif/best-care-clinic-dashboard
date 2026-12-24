@@ -44,5 +44,5 @@ test('administration subscriptions and notification surfaces support named color
   assert.match(push, /المريض \$\{event\.patientName\}/);
   assert.match(push, /color: safeColor\(event\.color\)/);
   assert.match(worker, /color:payload\.color\|\|'#176344'/);
-  assert.match(html, /dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr)/);
+  assert.match(html, /dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr|20261216pf|20261219db|20261220dn|20261222pd|20261222ps|20261222p2|20261223ea)/);
 });

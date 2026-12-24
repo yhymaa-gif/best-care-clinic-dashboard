@@ -511,7 +511,16 @@ export async function correctDirectoryPatient(lookupAliases, value, meta = {}) {
   const normalizedAliases = [...new Set((lookupAliases || []).filter(alias => /^(file|national):/.test(alias)))];
   const patient = directoryPatient(value);
   const nextAliases = aliasesFor(patient);
-  const validation = validateDirectoryCorrection(registry, normalizedAliases, patient);
+  // تصحيح سجل بعينه من «قاعدة بيانات المرضى» (2026-12-19): حتى السجل الذي لا رقم ملف ولا هوية له.
+  // المعرّفات القوية الجديدة (ملف/هوية) يجب ألا تخص مريضًا آخر؛ لا دمج ولا ربط بالاسم أو الجوال.
+  const targetCanonical = cleanText(meta.canonical, 128);
+  let validation;
+  if (targetCanonical) {
+    if (!records[targetCanonical]) throw new Error('not_found');
+    const owners = aliasOwners(records);
+    const clash = strongAliasesFor(patient).some(alias => (aliases[alias] && aliases[alias] !== targetCanonical && records[aliases[alias]]) || [...(owners.get(alias) || [])].some(owner => owner !== targetCanonical));
+    validation = clash ? { valid: false, reason: 'identity_conflict' } : { valid: true, canonical: targetCanonical };
+  } else validation = validateDirectoryCorrection(registry, normalizedAliases, patient);
   if (!validation.valid) throw new Error(validation.reason);
   const canonical = validation.canonical;
   const existing = records[canonical] || {};

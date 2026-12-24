@@ -61,6 +61,10 @@ const DESK=query.get('view')==='admin'&&query.get('desk')==='reception';
 const PULSE=query.get('view')==='admin'&&query.get('pulse')==='1'&&!DESK;
 if(PULSE)body.classList.add('v2-pulse-page');
 body.classList.add('ui-v2');if(DESK)body.classList.add('desk-reception');
+/* الواجهة الإدارية «الحديثة» القديمة تخفي شريط المهام (صفحة الطبيب/الإدارة…) وقائمتها الجانبية مخفية في v2،
+   فمن اختارها سابقًا على الكمبيوتر يفقد التنقل تمامًا. v2 تعتمد شريط المهام دائمًا. */
+const dropModern=()=>{if(body.classList.contains('admin-layout-modern'))body.classList.remove('admin-layout-modern')};
+dropModern();new MutationObserver(dropModern).observe(body,{attributes:true,attributeFilter:['class']});
 
 const root=doc.createElement('section');root.id='v2Root';root.className='v2-root hide-screen';
 app.insertBefore(root,app.firstChild);
@@ -91,7 +95,7 @@ const mins=ms=>Math.max(1,Math.round(ms/60000));
 const tone=ms=>ms>=3600000?'#b3261e':ms>=1800000?'#b26a00':'#176344';
 const isWork=d=>d.getDay()<=3; /* أيام الحضور المعتمدة في المسودة: الأحد إلى الأربعاء */
 const WAITING=['waiting','late'],LIVE=['arrived','early_arrival','active','asks_delay'],CANCELLED=['cancel','left'];
-const ui={statsOpen:false,filter:'all',period:'week',open:new Set(),stats:{},statsState:{},deskFilter:'all',previous:new Map(),paidTouched:new Set()};
+const ui={sumOpen:false,statsOpen:false,filter:'all',period:'week',open:new Set(),stats:{},statsState:{},deskFilter:'all',previous:new Map(),paidTouched:new Set()};
 let view=null;
 const refresh=()=>{if(view)view.update()};
 
@@ -232,6 +236,9 @@ function mainValues(){
       svc[k+'_bg']=l[0];svc[k+'_bd']=l[1];svc[k+'_fg']=l[2];svc[k+'_cls']=v===3?'ib ur':'ib';
       svc[k+'_done']=v===1;svc[k+'_dot']=v>=2;svc[k+'_dotc']=v===3?'#b3261e':'#d98a00';svc[k+'_dotcls']=v===3?'pd':'';
       svc[k+'_aria']=names[k]+': '+(labels[k][v]||labels[k][0]);svc[k+'_next']=actions[k]});
+    /* «ملف المريض التفصيلي» (طلب د. يحيى 2026-12-20): يفتح ملف المريض القائم برقم الملف أو الهوية فقط — لا بالاسم أو الجوال */
+    svc.profile_aria=T('ملف المريض التفصيلي','Detailed patient file');
+    svc.profile_next=()=>{if(!B.openProfile||!B.openProfile(p.id))B.notify(T('ملف المريض','Patient file'),T('أكمل رقم الملف أو الهوية لفتح الملف التفصيلي.','Add a file number or national ID to open the detailed file.'))};
     Object.assign(svc,quickProgressRing(p.id));
     const planSummary=p.planStatus?`${T('الخطة','Plan')}: ${p.planLabel}`:'';
     const paySent=p.paymentRequired;
@@ -255,8 +262,14 @@ function mainValues(){
       payBd:paySent?'#9fd1b8':'#d98a00',payBtnBg:paySent?'#e8f6ee':'#fff4df',payBtnFg:paySent?'#125c3b':'#7a4b06',paySend:()=>B.openPayment(p.id),
       openName:()=>{if(open)ui.open.delete(p.id);else ui.open.add(p.id);refresh()},edit:()=>B.editPatient(p.id),remove:()=>B.deletePatient(p.id),review:()=>B.requestReview(p.id)};
   });
-  const t={stats:T('الإحصائيات','Statistics'),week:T('الأسبوع · الأخضر فيه مواعيد','Week · green days have appointments'),pickDate:T('فتح تاريخ آخر','Open another date'),pickDateShort:T('تاريخ','Date'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
-  return {...head,...summaryValues(snapshot,list),t,statsOpen:ui.statsOpen,statsChev:ui.statsOpen?180:0,statsBadge:`${inClinic.length} ${T('في العيادة','in clinic')}`,toggleStats:()=>{ui.statsOpen=!ui.statsOpen;refresh()},items,tiles,
+  const t={workLeft:T('أيام عمل متبقية','working days left'),stats:T('الإحصائيات','Statistics'),week:T('الأسبوع · الأخضر فيه مواعيد','Week · green days have appointments'),pickDate:T('فتح تاريخ آخر','Open another date'),pickDateShort:T('تاريخ','Date'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),profile:T('ملف المريض','Patient file'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
+  /* «ملخص الفترة» مطوي افتراضيًا: سطر واحد بالأرقام، والتفاصيل عند الضغط (لا تخزين محلي في v2) */
+  const sum=summaryValues(snapshot,list);
+  const sumLine=sum.kpis.map(k=>`${k.label} ${k.value}`).join(' · ');
+  return {...head,...sum,sumOpen:ui.sumOpen,sumLine:ui.sumOpen?sum.sumHint:sumLine,sumToggleLabel:ui.sumOpen?T('إخفاء ▴','Hide ▴'):T('التفاصيل ▾','Details ▾'),
+    toggleSum:()=>{ui.sumOpen=!ui.sumOpen;refresh()},
+    ringChipBg:head.ringColor==='#176344'?'#e7f4ef':'#f1f5f3',ringChipFg:head.ringColor==='#176344'?'#125c3b':'#5f7068',
+    t,statsOpen:ui.statsOpen,statsChev:ui.statsOpen?180:0,statsBadge:`${inClinic.length} ${T('في العيادة','in clinic')}`,toggleStats:()=>{ui.statsOpen=!ui.statsOpen;refresh()},items,tiles,
     clock:pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds()),speedLabel:T('عرض بالوقت الحقيقي','Real time'),toggleSpeed:()=>{},toggleRing:()=>{}};
 }
 
@@ -279,12 +292,14 @@ function deskValues(){
     const sum=Number(p.paymentTotal||0),paidAmt=Number(p.paymentPaid||0),touched=ui.paidTouched.has(p.id),shown=stage>=1&&!paidAmt&&!touched&&stage<2?sum:paidAmt,bal=paidAmt-sum;
     /* بعد أي ضغطة ± يُحترم المبلغ كما هو ولو صفرًا؛ قبلها يُقترح كامل المبلغ */
     const setPaid=value=>{ui.paidTouched.add(p.id);B.setPaid(p.id,Math.max(0,value))};
+    const signedNote=B.splitPlanSignedNote?B.splitPlanSignedNote(p.paymentNote):{signed:false,planNo:'',rest:p.paymentNote||''};
     return {payOpen:stage===1,paidText:money(shown),payFull:()=>setPaid(sum),minus100:()=>setPaid(shown-100),minus50:()=>setPaid(shown-50),plus50:()=>setPaid(shown+50),plus100:()=>setPaid(shown+100),
       hasBal:stage>=1&&(paidAmt>0||touched)&&bal!==0,balText:bal>0?`${T('رصيد للمريض','Patient credit')}: +${money(bal)} — ${T('يُسجَّل في أمر الدفع','recorded on this payment order')}`:`${T('متبقٍ على المريض','Remaining on patient')}: ${money(-bal)} — ${T('يُسجَّل في أمر الدفع','recorded on this payment order')}`,balBg:bal>0?'#e8f6ee':'#fdecea',balFg:bal>0?'#125c3b':'#8f2418',
       name:[p.name,p.fileMissing?'':`${T('ملف','File')} ${p.file}`].filter(Boolean).join(' · '),
       // donefix: الاستقبال يرى «من الخطة» و«سعر معدّل» على البند (طلب المالك 2026-12-12)
       lines:p.paymentItems.map(item=>({n:item.quantity,name:[item.name,item.teeth?.length?`(${item.teeth.join(T('، ',', '))})`:'',item.fromPlan?T('· من الخطة','· from the plan'):'',item.priceEdited?T('· سعر معدّل','· edited price'):''].filter(Boolean).join(' '),amount:item.free?T('مجاني','Free'):item.unitPrice!==null?money(item.quantity*item.unitPrice):'—',fg:item.free?'#7a4b06':'#173d30'})),
-      note:[p.paymentNote?`${T('من الطبيب','From the dentist')}: ${p.paymentNote}`:'',p.paymentDiscount?`${T('الخصم','Discount')}: ${p.paymentDiscount}`:''].filter(Boolean).join(' · '),
+      planSigned:signedNote.signed,planSignedText:T('التحصيل حسب الخطة الموقعة من المريض','Charge per the plan signed by the patient')+(signedNote.planNo?` — ${T('خطة','plan')} ${signedNote.planNo}`:''),
+      note:[signedNote.rest?`${T('من الطبيب','From the dentist')}: ${signedNote.rest}`:'',p.paymentDiscount?`${T('الخصم','Discount')}: ${p.paymentDiscount}`:''].filter(Boolean).join(' · '),
       total:money(sum),age:stage===2?T('اكتمل','Done'):`${T('منذ','')} ${pad(Math.floor(t/60))}:${pad(t%60)}`.trim(),ageFg:stage===2?'#125c3b':late?'#b3261e':'#7a4b06',
       stripe:['#d98a00','#2e7dd1','#176344'][stage],cardBg:['#fff8ea','#eef5fd','#eaf7ef'][stage],cardCls:stage===0?'pulse-a':'row-in',stageLabel:[T('● جديد — بانتظار الاستلام','● New — awaiting receipt'),T('◐ مستلم — بانتظار الدفع','◐ Received — awaiting payment'),T('✓ مدفوع','✓ Paid')][stage],hasAction:stage<2,paid:stage===2,
       btn:stage===0?T('تأكيد الاستلام','Confirm receipt'):`${T('تسجيل دفع','Record payment')} ${money(shown)}`,btnCls:stage===0?'tb pulse-a':'tb',btnBg:stage===0?'#fff4df':'#176344',btnFg:stage===0?'#7a4b06':'#ffffff',btnBd:stage===0?'#d98a00':'#176344',
@@ -371,7 +386,13 @@ if(switcher){
   };
   viewBtn.addEventListener('click',()=>{const current=readMode(),desktop=current==='desktop'||(!current&&!narrow()),next=desktop?'mobile':'desktop';B.setViewMode?.(next);applyMode(next)});
   /* زر التبديل عائم دائمًا (طلب المالك 2026-12-13) حتى لا يضيع في عرض الجوال على الكمبيوتر */
-  viewBtn.classList.add('v2-viewmode-float');doc.body.append(viewBtn);
+  /* زرا تبديل العرض والوضع الداكن في عمود عائم صغير واحد فوق زر المساعد (طلب د. يحيى 2026-12-22)؛
+     «طلبات المواعيد» انتقلت إلى شريط الصفحات بنص واضح */
+  const dock=doc.createElement('div');dock.id='v2Dock';dock.className='v2-dock';dock.setAttribute('role','toolbar');dock.setAttribute('aria-label',T('اختصارات','Shortcuts'));
+  viewBtn.classList.add('v2-viewmode-float');dock.append(viewBtn);doc.body.append(dock);body.classList.add('has-v2-dock');
+  const adoptTheme=()=>{const themeBtn=doc.querySelector('.theme-toggle');if(themeBtn&&themeBtn.parentElement!==dock){dock.append(themeBtn);return true}return Boolean(themeBtn)};
+  if(!adoptTheme()){const watchTheme=new MutationObserver(()=>{if(adoptTheme())watchTheme.disconnect()});watchTheme.observe(doc.body,{childList:true});setTimeout(()=>watchTheme.disconnect(),15000)}
+  new MutationObserver(()=>dock.setAttribute('aria-label',T('اختصارات','Shortcuts'))).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   applyMode(readMode());new MutationObserver(()=>applyMode(readMode())).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   window.addEventListener('bestcare:viewmode',()=>applyMode(readMode()));
   /* أيقونة طلبات المواعيد عائمة فوق زر العرض (طلب المالك 2026-12-13): تظهر لمن يرى مركز الطلبات فقط، والعدد من العداد القائم بلا طلبات إضافية */
@@ -380,16 +401,56 @@ if(switcher){
     const reqBtn=doc.createElement('a');reqBtn.id='v2ReqFloat';reqBtn.className='v2-req-float';reqBtn.href='./appointment-requests.html';
     reqBtn.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span class="v2-req-label"></span><b class="v2-req-count"></b>';
     const syncReq=()=>{const n=Number(reqCount.textContent)||0;reqBtn.hidden=reqCenter.hidden;reqBtn.classList.toggle('has-new',n>0);
-      reqBtn.querySelector('.v2-req-label').textContent=T('طلبات المواعيد','Appointment requests');
+      reqBtn.querySelector('.v2-req-label').textContent=n?T('طلبات مواعيد جديدة','New appointment requests'):T('طلبات المواعيد','Appointment requests');
       const c=reqBtn.querySelector('.v2-req-count');c.textContent=String(n);c.hidden=!n;
       const label=n?T(`طلبات المواعيد: ${n} طلب جديد`,`Appointment requests: ${n} new`):T('طلبات المواعيد: لا توجد طلبات جديدة','Appointment requests: no new requests');reqBtn.setAttribute('aria-label',label);reqBtn.title=label};
-    doc.body.append(reqBtn);syncReq();
+    /* «طلبات المواعيد» زر بنص وعدد في أول شريط الصفحات (طلب د. يحيى 2026-12-22): ظاهر دائمًا ولا يغطي البطاقات */
+    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);syncReq();
     new MutationObserver(syncReq).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});
     new MutationObserver(syncReq).observe(reqCount,{childList:true,characterData:true,subtree:true});
     new MutationObserver(syncReq).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   }
   // شريط المهام أعلى الصفحة لا بعد قائمة المرضى
   if(switcher.parentElement===app&&root.parentElement===app)app.insertBefore(switcher,root);
+  /* «تنبيهات الإدارة» ظاهرة أعلى الصفحة بدل إخفائها في الأدوات (طلب د. يحيى 2026-12-20):
+     حجوزات تحتاج إجراء أولًا، و«تم الحجز» تبقى مخففة وقابلة للضغط حتى تُغلق. البيانات من الطلبات المحمّلة أصلًا. */
+  const alertsBox=doc.createElement('section');alertsBox.id='v2AdminAlerts';alertsBox.className='v2-admin-alerts hide-screen';alertsBox.hidden=true;
+  app.insertBefore(alertsBox,root);
+  const bookedSeen=new Set();let firstAlerts=true;
+  const ago=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));if(m<1)return T('الآن','just now');if(m<60)return T(`منذ ${m} د`,`${m} min ago`);const h=Math.round(m/60);if(h<48)return T(`منذ ${h} س`,`${h} h ago`);return T(`منذ ${Math.round(h/24)} يوم`,`${Math.round(h/24)} d ago`)};
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const renderAlerts=()=>{
+    const data=B.adminAlerts?B.adminAlerts():null;
+    if(!data||PULSE||(!data.items.length&&!data.labs)){alertsBox.hidden=true;alertsBox.innerHTML='';alertsBox.dataset.last='';return}
+    /* ترتيب بالمجموعات (طلب د. يحيى 2026-12-22): عاجل من الطبيب ← حديثة (آخر 7 أيام) ← محجوزة مخففة؛
+       والطلبات الأقدم من 7 أيام تُطوى في سطر واحد حتى لا تغرق الجديد. الشارة تعرض عمر الطلب بدل «متأخر» المكررة. */
+    const WEEK=7*24*60*60*1000,now=Date.now(),byNew=(x,y)=>y.createdAt-x.createdAt;
+    const open=data.items.filter(i=>i.status!=='booked'),booked=data.items.filter(i=>i.status==='booked').sort(byNew);
+    const urgent=open.filter(i=>i.urgentDoctor).sort(byNew),recent=open.filter(i=>!i.urgentDoctor&&now-i.createdAt<=WEEK).sort(byNew),old=open.filter(i=>!i.urgentDoctor&&now-i.createdAt>WEEK).sort(byNew);
+    const need=open.length,items=data.items;
+    const row=i=>{const fresh=i.status==='booked'&&!bookedSeen.has(i.id)&&!firstAlerts;
+      const acts=i.status==='booked'?`<button type="button" data-al-id="${esc(i.id)}" data-al-st="closed">${esc(T('إغلاق','Close'))}</button>`
+        :`${i.status==='new'?`<button type="button" data-al-id="${esc(i.id)}" data-al-st="contacted">${esc(T('📞 تم التواصل','📞 Contacted'))}</button>`:''}<button type="button" class="primary" data-al-id="${esc(i.id)}" data-al-st="booked">${esc(T('✓ تم الحجز','✓ Booked'))}</button>`;
+      const pill=i.status==='booked'?i.statusLabel:i.overdue?`⏰ ${ago(i.createdAt)}`:i.statusLabel;
+      return `<div class="v2-al-item st-${esc(i.status)}${i.overdue?' is-overdue':''}${i.urgentDoctor?' is-doctor':''}${fresh?' just-booked':''}"><a class="v2-al-main" href="./appointment-requests.html?focus=${encodeURIComponent(i.id)}"><strong>${esc(i.name||'—')}</strong><small>${esc(i.service)}${i.status==='contacted'?' · '+esc(i.statusLabel):''}${i.overdue||i.status==='booked'?'':' · '+esc(ago(i.createdAt))}</small></a><span class="v2-al-pill">${esc(pill)}</span><span class="v2-al-acts">${acts}</span></div>`};
+    const group=(cls,title,list,max)=>list.length?`<section class="v2-al-group ${cls}"><h4><span>${esc(title)}</span><b>${list.length}</b></h4><div class="v2-al-list">${list.slice(0,max).map(row).join('')}</div>${list.length>max?`<a class="v2-al-more" href="./appointment-requests.html">${esc(T(`و${list.length-max} أخرى في هذه المجموعة`,`+${list.length-max} more in this group`))}</a>`:''}</section>`:'';
+    const chip=(cls,label,n)=>n?`<span class="v2-al-chip ${cls}">${esc(label)} <b>${n}</b></span>`:'';
+    const html=`<header><span class="v2-al-count" aria-hidden="true">${need||'✓'}</span><div><strong>${esc(need?T('حجوزات تحتاج إجراء','Bookings needing action'):T('تنبيهات الإدارة','Admin alerts'))}</strong><small>${need?chip('c-urgent',T('⚡ عاجل من الطبيب','⚡ Urgent from doctor'),urgent.length)+chip('c-recent',T('حديثة','Recent'),recent.length)+chip('c-old',T('قديمة','Old'),old.length):esc(T('لا حجوزات تحتاج إجراء','No bookings need action'))}</small></div><a class="v2-al-all" href="./admin-notifications.html">${esc(T('كل التنبيهات','All alerts'))}${data.total?` <b>${data.total}</b>`:''}</a></header>`
+      +group('g-urgent',T('⚡ عاجل من الطبيب','⚡ Urgent from doctor'),urgent,4)
+      +group('g-recent',T('🕒 حديثة — آخر 7 أيام','🕒 Recent — last 7 days'),recent,4)
+      +(old.length?`<a class="v2-al-old" href="./appointment-requests.html"><span>🗂️ ${esc(T(`طلبات قديمة (أكثر من 7 أيام): ${old.length}`,`Old requests (over 7 days): ${old.length}`))}<small>${esc(T(`أقدمها ${ago(old[old.length-1].createdAt)} — راجعها وأغلق ما انتهى`,`Oldest ${ago(old[old.length-1].createdAt)} — review and close what is done`))}</small></span><b>${esc(T('مراجعة ←','Review →'))}</b></a>`:'')
+      +group('g-booked',T('✓ تم حجزها — أغلقها بعد التأكد','✓ Booked — close once confirmed'),booked,2)
+      +(data.labs?`<a class="v2-al-lab" href="./admin-notifications.html">${esc(T(`🦷 حالات معمل تحتاج متابعة: ${data.labs}`,`🦷 Lab cases needing follow-up: ${data.labs}`))}</a>`:'');
+    if(html!==alertsBox.dataset.last){alertsBox.innerHTML=html;alertsBox.dataset.last=html}
+    alertsBox.classList.toggle('has-need',need>0);alertsBox.hidden=false;
+    items.forEach(i=>{if(i.status==='booked')bookedSeen.add(i.id)});firstAlerts=false;
+  };
+  alertsBox.addEventListener('click',event=>{const b=event.target.closest('button[data-al-id]');if(!b)return;
+    alertsBox.querySelectorAll('button[data-al-id]').forEach(x=>{if(x.dataset.alId===b.dataset.alId)x.disabled=true});
+    B.setAppointmentRequestStatus?.(b.dataset.alId,b.dataset.alSt,b)});
+  window.addEventListener('bestcare:alerts',renderAlerts);window.addEventListener('bestcare:render',renderAlerts);
+  new MutationObserver(renderAlerts).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  setInterval(()=>{if(!doc.hidden&&!alertsBox.hidden)renderAlerts()},60000);renderAlerts();
   tasks();window.addEventListener('bestcare:render',tasks);new MutationObserver(tasks).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
 }
 
