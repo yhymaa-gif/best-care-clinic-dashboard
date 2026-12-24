@@ -5,6 +5,7 @@ import { normalizePatientFile, normalizePatientNationalId, normalizePatientPhone
 import { correctDirectoryPatient, getPatientDirectory, validateDirectoryCorrection } from './lib/patient-directory.mjs';
 import { hydrateTreatmentPlanRegistry } from './lib/treatment-plan-history.mjs';
 import { matchesSummaryIdentity, loadPlanSummaries } from './lib/patient-summary.mjs';
+import { createReadCache, listEntries, readEntries } from './lib/blob-read-cache.mjs';
 
 const headers = apiHeaders('GET,PATCH,POST,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -33,20 +34,6 @@ const legacyPrescriptionKey = (clinicId, date, patientId) => `clinics/${clinicId
 const permanentPrescriptionKey = (clinicId, identity) => `clinics/${clinicId}/patients/${hash(identity)}`;
 const communicationKinds = new Set(['plan_whatsapp', 'review_whatsapp']);
 
-async function listKeys(store, prefix, maxPages = 60) {
-  const keys = [];
-  let cursor;
-  for (let pageNo = 0; pageNo < maxPages; pageNo += 1) {
-    const page = await store.list({ prefix, ...(cursor ? { cursor } : {}) });
-    const entries = Array.isArray(page?.blobs) ? page.blobs : [];
-    keys.push(...entries.map(entry => entry.key).filter(Boolean));
-    const next = page?.cursor || page?.nextCursor || '';
-    if (!next || next === cursor || !entries.length) break;
-    cursor = next;
-  }
-  return keys;
-}
-
 const patientAliases = patient => new Set(patientIdentityKeys({
   file: patient?.file ?? patient?.fileNo,
   phone: patient?.phone ?? patient?.mobile,
@@ -72,32 +59,29 @@ const statusLabel = status => ({
 async function dayRecords(scope) {
   const days = store('clinic-dashboard-days');
   const prefixes = scope.all ? ['days/', 'clinics/'] : (scope.clinicId === 'clinic-1' ? ['days/'] : [`clinics/${scope.clinicId}/days/`]);
-  const keys = [...new Set((await Promise.all(prefixes.map(prefix => listKeys(days, prefix)))).flat())];
-  return keys.map(key => ({ key, ...parseDayKey(key) }))
+  const seen = new Set();
+  const entries = (await Promise.all(prefixes.map(prefix => listEntries(days, prefix)))).flat().filter(entry => !seen.has(entry.key) && seen.add(entry.key));
+  return entries.map(({ key, etag }) => ({ key, etag, ...parseDayKey(key) }))
     .filter(item => item.clinicId && (scope.all || item.clinicId === scope.clinicId))
     .sort((left, right) => right.date.localeCompare(left.date))
     .slice(0, 1800);
 }
 
-const DAY_READ_CONCURRENCY = 64;
+const dayReadCache = createReadCache();
+const quickPlanReadCache = createReadCache(16 * 1024 * 1024);
 async function loadMatchedDays(scope, aliases) {
   const daysStore = store('clinic-dashboard-days');
   const days = await dayRecords(scope);
-  // A steady pool of reads instead of waiting for each batch of 24 to finish: a clinic's full history
-  // (hundreds of days) was ~75 sequential rounds and made the profile take ~4 s.
-  const found = new Array(days.length).fill(null);
-  let next = 0;
-  const worker = async () => {
-    while (next < days.length) {
-      const index = next++, item = days[index];
-      const state = await daysStore.get(item.key, { type: 'json', consistency: 'strong' });
-      const patients = Array.isArray(state?.patients) ? state.patients : [];
-      const patientMatches = patients.filter(patient => hasAlias(patient, aliases));
-      if (patientMatches.length) found[index] = { ...item, state, patients, matches: patientMatches };
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(DAY_READ_CONCURRENCY, days.length) }, worker));
-  return found.filter(Boolean);
+  // One pooled read of the clinic's appointment days; a warm instance re-reads only days whose etag changed.
+  const states = await readEntries(daysStore, days.map(({ key, etag }) => ({ key, etag })), dayReadCache);
+  const matches = [];
+  days.forEach(({ etag, ...item }, index) => {
+    const state = states[index];
+    const patients = Array.isArray(state?.patients) ? state.patients : [];
+    const patientMatches = patients.filter(patient => hasAlias(patient, aliases));
+    if (patientMatches.length) matches.push({ ...item, state, patients, matches: patientMatches });
+  });
+  return matches;
 }
 
 function registryMatches(registry, aliases, scope) {
@@ -174,8 +158,8 @@ async function loadQuickPlans(scope, identity) {
   const clinicIds = scope.all
     ? [...new Set([identity?.latestClinicId, ...(Array.isArray(identity?.clinicIds) ? identity.clinicIds : [])].filter(value => clinicPattern.test(value || '')))]
     : [scope.clinicId];
-  const keys = (await Promise.all(clinicIds.map(clinicId => listKeys(quickStore, `clinics/${clinicId}/plans/`, 20)))).flat();
-  const records = await Promise.all(keys.slice(0, 1000).map(key => quickStore.get(key, { type: 'json', consistency: 'strong' }).catch(() => null)));
+  const entries = (await Promise.all(clinicIds.map(clinicId => listEntries(quickStore, `clinics/${clinicId}/plans/`, 20)))).flat();
+  const records = await readEntries(quickStore, entries.slice(0, 1000), quickPlanReadCache);
   return quickPlanMatches(records, identity, scope);
 }
 
