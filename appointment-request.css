@@ -7,12 +7,13 @@ html[data-theme="dark"]{--ink:#e6f0eb;--muted:#a9bdb4;--line:#30423a;--soft:#1d2
 body{margin:0;background:var(--bg);color:var(--ink);font-family:BCArabic,system-ui,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%}
 main{max-width:640px;margin:0 auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 12px 34px rgba(23,61,48,.10)}
-.hero{display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(135deg,#173d30,#176344);color:#ffffff}
-.hero img{width:44px;height:auto;border-radius:10px;background:#ffffff;padding:4px;flex:none}
+.hero{position:relative;display:flex;align-items:center;gap:12px;padding:16px;background:radial-gradient(120% 140% at 100% 0,#2a9d8f 0,rgba(42,157,143,0) 55%),linear-gradient(135deg,#173d30,#176344);color:#ffffff;overflow:hidden}
+.hero::after{content:"";position:absolute;inset-inline-start:-40px;bottom:-60px;width:160px;height:160px;border-radius:50%;border:26px solid rgba(255,255,255,.06);pointer-events:none}
+.hero img{width:50px;height:auto;border-radius:14px;background:#ffffff;padding:5px;flex:none;box-shadow:0 6px 16px rgba(0,0,0,.22)}
 .hero div{flex:1;min-width:0}
-.hero h1{margin:0;font-size:20px;line-height:1.3}
-.hero p{margin:0;font-size:12px;color:#bfe6d2}
-.lang{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#ffffff;font:700 13px/1 inherit;font-family:inherit;cursor:pointer}
+.hero h1{margin:0;font-size:clamp(16px,4.7vw,21px);line-height:1.35;text-wrap:balance}
+.hero p{margin:2px 0 0;font-size:12px;line-height:1.5;color:#cdeedd}
+.lang{position:relative;z-index:1;flex:none;min-height:44px;min-width:44px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#ffffff;font:700 13px/1 inherit;font-family:inherit;cursor:pointer}
 .progress{height:6px;background:var(--soft)}
 .progress span{display:block;height:100%;width:25%;background:var(--teal);border-radius:0 0 0 6px;transition:width .3s ease}
 .stepline{margin:10px 16px 0;font-size:12px;font-weight:700;color:var(--muted)}
@@ -22,7 +23,13 @@ form{padding:6px 16px 16px}
 .hint{margin:0 0 12px;font-size:13px;color:var(--muted)}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;padding:10px 6px;border-radius:18px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 13px/1.35 inherit;font-family:inherit;text-align:center;cursor:pointer;transition:transform .12s ease,border-color .12s ease,background .12s ease}
-.tile .ic{font-size:28px;line-height:1}
+.tile .ic{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:rgba(42,157,143,.14);color:var(--teal);transition:background .15s ease,color .15s ease}
+.tile .ic svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tile.urgent .ic{background:rgba(231,111,81,.14);color:var(--coral)}
+.tile[aria-checked="true"] .ic{background:var(--teal);color:#ffffff}
+.tile.urgent[aria-checked="true"] .ic{background:var(--coral)}
+.tile{box-shadow:0 2px 0 rgba(23,61,48,.04)}
+@media(hover:hover){.tile:hover,.day:not(:disabled):hover{border-color:var(--teal);transform:translateY(-2px)}}
 .tile:active{transform:scale(.97)}
 .tile[aria-checked="true"]{border-color:var(--teal);background:var(--soft);box-shadow:0 0 0 3px rgba(42,157,143,.18)}
 .tile.urgent{border-color:#f0b9ab}
@@ -74,9 +81,17 @@ footer{padding:12px 16px 16px;font-size:11px;color:var(--muted);text-align:cente
 [hidden]{display:none!important}
 /* الحجز خاص بالدكتور يحيى */
 .doctor{margin:0;padding:9px 16px;background:var(--soft);color:var(--ink);font-size:13px;font-weight:700;text-align:center;border-bottom:1px solid var(--line)}
+/* شريط معلومات سريعة + روابط شاشة التأكيد */
+.facts{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding:9px 8px;border-bottom:1px solid var(--line)}
+.fact{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11.5px;text-decoration:none;white-space:nowrap}
+.fact i{font-style:normal}
+a.fact{position:relative;border-color:var(--teal);color:var(--teal)}
+a.fact::after{content:"";position:absolute;inset:-6px -2px}
+.links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0 4px}
+.linkbtn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:14px;border:1.5px solid var(--teal);color:var(--teal);background:var(--card);font-weight:700;font-size:14px;text-decoration:none}
 /* أيقونات تفاعلية متحركة */
 .tile,.day{animation:rise .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*45ms)}
-.tile .ic{display:inline-block;transform-origin:50% 60%;animation:bob 3.2s ease-in-out infinite;animation-delay:calc(var(--i,0)*-370ms);will-change:transform}
+.tile .ic{transform-origin:50% 60%;animation:bob 3.2s ease-in-out infinite;animation-delay:calc(var(--i,0)*-370ms);will-change:transform}
 .tile:hover .ic,.tile:focus-visible .ic{animation:wiggle .6s ease-in-out}
 .tile[aria-checked="true"] .ic{animation:picked .5s cubic-bezier(.3,1.6,.5,1) both}
 .tile .ic-pain{animation-name:zap;animation-duration:1.6s}

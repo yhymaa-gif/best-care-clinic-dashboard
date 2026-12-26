@@ -166,8 +166,8 @@
 
 [[redirects]]
   from = "/book"
-  to = "/appointment-request.html?source=dr-yahyahadi"
-  status = 302
+  to = "/appointment-request.html"
+  status = 200
   force = true
 
 [[redirects]]

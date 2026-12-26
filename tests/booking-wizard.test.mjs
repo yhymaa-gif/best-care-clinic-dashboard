@@ -134,3 +134,21 @@ test('booking page says it is for Dr. Yahya only, and its icons animate (with re
   assert.match(css, /\.tile\[aria-checked="true"\] \.ic\{animation:picked/);
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\*\{transition:none!important;animation:none!important\}\}/);
 });
+
+test('booking link: preview card tags, clean /book address, drawn icons', async () => {
+  const html = await read('appointment-request.html'), js = await read('appointment-request.js'), toml = await read('netlify.toml'), sw = await read('service-worker.js');
+  assert.match(html, /property="og:image" content="https:\/\/bestcaredentalclinicsdash\.netlify\.app\/assets\/og-booking\.jpg"/);
+  assert.match(html, /property="og:title" content="احجز موعدك مع د\. يحيى هادي"/);
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  assert.match(html, /rel="apple-touch-icon"/);
+  const { stat } = await import('node:fs/promises');
+  const size = (await stat(new URL('../assets/og-booking.jpg', import.meta.url))).size;
+  assert.ok(size > 10000 && size < 300000, `og image size ${size}`);
+  assert.match(toml, /from = "\/book"\s+to = "\/appointment-request\.html"\s+status = 200/);
+  assert.match(js, /test\(location\.pathname\)\?'dr-yahyahadi':'direct'/);
+  assert.match(sw, /if\(page==='book'\)return '\.\/appointment-request\.html';/);
+  assert.match(js, /const ICONS=\{/);
+  assert.match(js, /createElementNS\(SVGNS,'svg'\)/);
+  assert.doesNotMatch(js.slice(js.indexOf('const SERVICES=['), js.indexOf('const WEEKDAYS=')), /[🔍⚡🦷🩺👑✨💬📋➕]/u);
+  assert.doesNotMatch(js, /innerHTML/);
+});

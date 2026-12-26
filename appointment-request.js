@@ -3,13 +3,28 @@
 (()=>{
   const isMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   document.documentElement.classList.toggle('mobile-device',isMobile);
-  const $=id=>document.getElementById(id),startedAt=Date.now(),source=new URLSearchParams(location.search).get('source')||'direct';
+  const $=id=>document.getElementById(id),startedAt=Date.now(),source=new URLSearchParams(location.search).get('source')||(/^\/book\/?$/.test(location.pathname)?'dr-yahyahadi':'direct');
   let lang='ar';try{lang=localStorage.getItem('bestcare_lang')==='en'?'en':'ar'}catch{}
   const T=(ar,en)=>lang==='en'?en:ar;
+  /* أيقونات مرسومة (SVG) بدل الإيموجي: شكل واحد على آيفون وأندرويد */
+  const TOOTH='M12 5.5C10.5 4 8.5 3.5 7 4 4.5 4.8 4 7.5 4.6 10c.6 2.5.9 4 1.2 6.5.2 2 .7 4 1.8 4 1.2 0 1.4-2 1.8-3.7.4-1.8 1.2-2.8 2.6-2.8s2.2 1 2.6 2.8c.4 1.7.6 3.7 1.8 3.7 1.1 0 1.6-2 1.8-4 .3-2.5.6-4 1.2-6.5.6-2.5.1-5.2-2.4-6-1.5-.5-3.5 0-5 1.5z';
+  const ICONS={
+    examination:[['circle',{cx:10.5,cy:10.5,r:6.5}],['path',{d:'M15.4 15.4l5.1 5.1'}],['path',{d:'M7.6 10.4a3 3 0 0 1 2.9-2.9'}]],
+    pain:[['path',{d:'M13.2 2.5 5 13.5h6l-1.2 8L18 10.5h-6l1.2-8z'}]],
+    restorative:[['path',{d:TOOTH}],['circle',{cx:12,cy:9.6,r:1.7,fill:'currentColor',stroke:'none'}]],
+    root_canal:[['path',{d:TOOTH}],['path',{d:'M9.9 8.6c-.2 3-.9 5.2-1.6 8.2'}],['path',{d:'M14.1 8.6c.2 3 .9 5.2 1.6 8.2'}]],
+    prosthodontics:[['path',{d:'M3.8 8.2l3.7 4.1L12 5l4.5 7.3 3.7-4.1-1.6 9.3H5.4L3.8 8.2z'}],['path',{d:'M6 20.5h12'}]],
+    cosmetic:[['path',{d:'M11 3.5l1.8 5.2L18 10.5l-5.2 1.8L11 17.5l-1.8-5.2L4 10.5l5.2-1.8L11 3.5z'}],['path',{d:'M18.2 15.2l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8.8-2.1z'}]],
+    consultation:[['path',{d:'M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6l-4.5 3.7V16A2.5 2.5 0 0 1 4.5 13.5v-7z'}],['circle',{cx:8.7,cy:10,r:.95,fill:'currentColor',stroke:'none'}],['circle',{cx:12,cy:10,r:.95,fill:'currentColor',stroke:'none'}],['circle',{cx:15.3,cy:10,r:.95,fill:'currentColor',stroke:'none'}]],
+    continue_plan:[['rect',{x:5.5,y:4.6,width:13,height:16,rx:2.5}],['path',{d:'M9 4.6v-.9c0-.4.3-.7.7-.7h4.6c.4 0 .7.3.7.7v.9'}],['path',{d:'M8.8 13.2l2.3 2.3 4.1-4.4'}]],
+    other:[['circle',{cx:12,cy:12,r:8.5}],['path',{d:'M12 8v8M8 12h8'}]]
+  };
+  const SVGNS='http://www.w3.org/2000/svg';
+  const iconNode=value=>{const wrap=el('span','ic ic-'+value),svg=document.createElementNS(SVGNS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');(ICONS[value]||ICONS.other).forEach(([tag,attrs])=>{const n=document.createElementNS(SVGNS,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));svg.append(n)});wrap.append(svg);return wrap};
   const SERVICES=[
-    ['examination','🔍','فحص وتشخيص','Check-up'],['pain','⚡','ألم أو حالة عاجلة','Pain / urgent'],['restorative','🦷','حشوات','Fillings'],
-    ['root_canal','🩺','علاج عصب','Root canal'],['prosthodontics','👑','تركيبات وعدسات','Crowns & veneers'],['cosmetic','✨','تجميل الابتسامة','Smile makeover'],
-    ['consultation','💬','استشارة','Consultation'],['continue_plan','📋','إكمال خطتي العلاجية السابقة','Continue my previous treatment plan'],['other','➕','خدمة أخرى','Other']];
+    ['examination','فحص وتشخيص','Check-up'],['pain','ألم أو حالة عاجلة','Pain / urgent'],['restorative','حشوات','Fillings'],
+    ['root_canal','علاج عصب','Root canal'],['prosthodontics','تركيبات وعدسات','Crowns & veneers'],['cosmetic','تجميل الابتسامة','Smile makeover'],
+    ['consultation','استشارة','Consultation'],['continue_plan','إكمال خطتي العلاجية السابقة','Continue my previous treatment plan'],['other','خدمة أخرى','Other']];
   const WEEKDAYS=[['الأحد','Sun'],['الإثنين','Mon'],['الثلاثاء','Tue'],['الأربعاء','Wed'],['الخميس','Thu'],['الجمعة','Fri'],['السبت','Sat']];
   const MONTHS=[['يناير','Jan'],['فبراير','Feb'],['مارس','Mar'],['أبريل','Apr'],['مايو','May'],['يونيو','Jun'],['يوليو','Jul'],['أغسطس','Aug'],['سبتمبر','Sep'],['أكتوبر','Oct'],['نوفمبر','Nov'],['ديسمبر','Dec']];
   const state={step:0,service:'',date:'',anyDay:false,days:[],sending:false};
@@ -17,7 +32,7 @@
   const cleanPhone=value=>{let p=String(value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');if(p.startsWith('966'))p='0'+p.slice(3);if(p.startsWith('5')&&p.length===9)p='0'+p;return p.slice(0,10)};
   const digits=value=>String(value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'').slice(0,10);
   const dayLabel=key=>{const d=new Date(key+'T00:00:00Z');return `${WEEKDAYS[d.getUTCDay()][lang==='en'?1:0]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()][lang==='en'?1:0]}`};
-  const serviceLabel=()=>{const s=SERVICES.find(x=>x[0]===state.service);if(!s)return'—';return state.service==='other'&&$('serviceOther').value.trim()?$('serviceOther').value.trim():T(s[2],s[3])};
+  const serviceLabel=()=>{const s=SERVICES.find(x=>x[0]===state.service);if(!s)return'—';return state.service==='other'&&$('serviceOther').value.trim()?$('serviceOther').value.trim():T(s[1],s[2])};
   const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node};
   /* احتياط إن تعذر جلب التقويم: أيام العمل (الأحد–الأربعاء) من الغد؛ الخادم يتحقق عند الإرسال في كل الأحوال */
   const fallbackDays=()=>{const out=[],base=new Date(Date.now()+3*3600000);for(let i=1;i<=28&&out.length<12;i++){const d=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth(),base.getUTCDate()+i));if(d.getUTCDay()<=3)out.push({date:d.toISOString().slice(0,10),weekday:d.getUTCDay(),closed:false})}return out};
@@ -27,9 +42,9 @@
 
   function renderServices(){
     const box=$('serviceTiles');box.textContent='';
-    SERVICES.forEach(([value,icon,ar,en])=>{
+    SERVICES.forEach(([value,ar,en])=>{
       const b=el('button','tile'+(value==='pain'?' urgent':''));b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',String(state.service===value));b.dataset.service=value;
-      b.style.setProperty('--i',String(box.children.length));b.append(el('span','ic ic-'+value,icon),el('span','',T(ar,en)));box.append(b);
+      b.style.setProperty('--i',String(box.children.length));b.append(iconNode(value),el('span','lbl',T(ar,en)));box.append(b);
     });
     $('serviceOtherField').hidden=state.service!=='other';
   }
@@ -76,6 +91,9 @@
     $('doneText').textContent=T('سيتواصل معك فريق عيادة د. يحيى هادي على جوالك لتحديد الموعد.','Dr. Yahya Hadi’s clinic team will contact you on your mobile to set the appointment.');
     $('notFinal3').textContent=T('الموعد غير مؤكد حتى يتصل بك الاستقبال ويؤكده.','The appointment is not confirmed until reception contacts you.');
     $('againBtn').textContent=T('إرسال طلب آخر','Send another request');
+    $('locationLink').textContent=T('📍 موقع العيادة','📍 Clinic location');$('siteLink').textContent=T('🌐 موقع الدكتور','🌐 Doctor’s website');
+    const facts=$('facts');facts.textContent='';[[T('الأحد – الأربعاء','Sun – Wed'),'📅'],[T('5 عصرًا – 10 مساءً','5 – 10 pm'),'🕔']].forEach(([text,icon])=>{const c=el('span','fact');c.append(el('i','',icon),el('b','',text));facts.append(c)});
+    const where=el('a','fact');where.href='/location';where.target='_blank';where.rel='noopener';where.append(el('i','','📍'),el('b','',T('الموقع','Map')));facts.append(where);
     $('footText').textContent=T('تُستخدم بياناتك لتنسيق الموعد فقط، ويتم التعامل معها ضمن نطاق العمل الإداري للعيادة.','Your details are used only to arrange the appointment, within the clinic’s administrative work.');
     renderServices();renderDays();if(state.step===3)renderReview();paint();
   }
