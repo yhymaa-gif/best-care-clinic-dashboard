@@ -3,12 +3,48 @@ import { createHash, randomUUID } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { sendPushNotifications } from './lib/push.mjs';
 
-const headers = apiHeaders('GET,POST,PATCH,DELETE,OPTIONS');
+const headers = apiHeaders('GET,POST,PUT,PATCH,DELETE,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const requestStore = () => getStore({ name: 'clinic-appointment-requests', consistency: 'strong' });
 const rateStore = () => getStore({ name: 'clinic-appointment-request-limits', consistency: 'strong' });
 const statusValues = ['new', 'contacted', 'booked', 'closed'];
 const serviceValues = ['examination', 'pain', 'restorative', 'root_canal', 'prosthodontics', 'implants', 'cosmetic', 'cleaning', 'other'];
+
+const periodValues = ['morning', 'evening', 'any'];
+/* أيام العمل المعتمدة: الأحد إلى الأربعاء (نفس قاعدة الداشبورد). أيام الإجازة/الإغلاق تضبطها الإدارة وتُحفظ في مخزن الطلبات نفسه. */
+const WORK_WEEKDAYS = [0, 1, 2, 3];
+const BOOKING_WINDOW_DAYS = 28;
+const BOOKING_DAY_LIMIT = 12;
+const CLOSED_DAYS_KEY = 'settings/closed-days';
+const dateKeyPattern = /^\d{4}-\d{2}-\d{2}$/;
+const riyadhDateKey = (ms = Date.now()) => new Date(ms + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const addDays = (dateKey, count) => { const date = new Date(`${dateKey}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + count); return date.toISOString().slice(0, 10); };
+const weekdayOf = dateKey => new Date(`${dateKey}T00:00:00Z`).getUTCDay();
+const validDateKey = value => dateKeyPattern.test(value || '') && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+const cleanClosedDays = value => {
+  const seen = new Set();
+  return (Array.isArray(value) ? value : [])
+    .map(entry => ({ date: String(entry?.date || ''), reason: cleanText(entry?.reason, 60) }))
+    .filter(entry => validDateKey(entry.date) && !seen.has(entry.date) && seen.add(entry.date))
+    .sort((left, right) => left.date.localeCompare(right.date))
+    .slice(0, 200);
+};
+async function readClosedDays(store) {
+  const saved = await store.get(CLOSED_DAYS_KEY, { type: 'json', consistency: 'strong' });
+  return cleanClosedDays(saved?.closedDays);
+}
+/* الأيام القابلة للطلب: أيام العمل القادمة من الغد، مع تعليم المغلق منها. اليوم المفضل «غير نهائي» ويؤكده الاستقبال. */
+function bookingCalendar(closedDays, now = Date.now()) {
+  const closed = new Set(closedDays.map(entry => entry.date));
+  const today = riyadhDateKey(now);
+  const days = [];
+  for (let offset = 1; offset <= BOOKING_WINDOW_DAYS && days.filter(day => !day.closed).length < BOOKING_DAY_LIMIT; offset += 1) {
+    const date = addDays(today, offset);
+    if (!WORK_WEEKDAYS.includes(weekdayOf(date))) continue;
+    days.push({ date, weekday: weekdayOf(date), closed: closed.has(date) });
+  }
+  return { today, workWeekdays: WORK_WEEKDAYS, days };
+}
 
 const cleanText = (value, max = 120) => String(value || '').trim().replace(/\s+/g, ' ').slice(0, max);
 const cleanPhone = value => {
@@ -75,6 +111,8 @@ const publicRecord = value => ({
   service: serviceValues.includes(value?.service) ? value.service : 'other',
   serviceOther: cleanText(value?.serviceOther, 100),
   note: cleanText(value?.note, 220),
+  preferredDate: validDateKey(value?.preferredDate) ? value.preferredDate : '',
+  preferredPeriod: periodValues.includes(value?.preferredPeriod) ? value.preferredPeriod : '',
   source: cleanText(value?.source, 40) || 'direct',
   status: statusValues.includes(value?.status) ? value.status : 'new',
   createdAt: Number(value?.createdAt || 0),
@@ -89,6 +127,12 @@ export default async request => {
   if (request.method !== 'GET' && !sameOriginRequest(request)) return reply({ error: 'Invalid request origin' }, 403);
 
   const store = requestStore();
+  const url = new URL(request.url);
+
+  /* عام بلا دخول: تقويم الأيام القابلة للطلب لصفحة الحجز (تواريخ فقط، بلا أسباب الإغلاق ولا أي بيانات مرضى) */
+  if (request.method === 'GET' && url.searchParams.get('public') === 'calendar') {
+    return reply(bookingCalendar(await readClosedDays(store)));
+  }
 
   if (request.method === 'POST') {
     let body;
@@ -154,7 +198,16 @@ export default async request => {
     const source = cleanText(body?.source, 40) || 'direct';
     if (name.length < 2) return reply({ error: 'Name is required' }, 400);
     if (!/^05\d{8}$/.test(phone)) return reply({ error: 'A valid Saudi mobile number is required' }, 400);
-    if (!/^[12]\d{9}$/.test(identity)) return reply({ error: 'A valid identity number is required' }, 400);
+    /* الهوية اختيارية في طلب الحجز (قرار د. يحيى 2026-12-26)؛ إن أُدخلت فيجب أن تكون صحيحة */
+    if (identity && !/^[12]\d{9}$/.test(identity)) return reply({ error: 'A valid identity number is required' }, 400);
+    const preferredDate = String(body?.preferredDate || '');
+    const preferredPeriod = periodValues.includes(body?.preferredPeriod) ? body.preferredPeriod : '';
+    if (preferredDate) {
+      const calendar = bookingCalendar(await readClosedDays(store));
+      const day = calendar.days.find(entry => entry.date === preferredDate);
+      if (!day) return reply({ error: 'Preferred day is not a working day' }, 400);
+      if (day.closed) return reply({ error: 'Preferred day is closed' }, 400);
+    }
     if (service === 'other' && serviceOther.length < 2) return reply({ error: 'Service details are required' }, 400);
 
     const now = Date.now();
@@ -178,6 +231,8 @@ export default async request => {
       service,
       serviceOther,
       note,
+      preferredDate,
+      preferredPeriod,
       source,
       status: 'new',
       createdAt: now,
@@ -189,7 +244,7 @@ export default async request => {
     await sendPushNotifications({
       type: 'appointment_request',
       title: 'طلب موعد جديد',
-      body: `طلب جديد من ${name} — يحتاج تواصل الإدارة.`,
+      body: `طلب جديد من ${name}${preferredDate ? ` — يفضّل ${preferredDate}${preferredPeriod === 'morning' ? ' صباحًا' : preferredPeriod === 'evening' ? ' مساءً' : ''}` : ''} — يحتاج تواصل الإدارة.`,
       tag: `appointment-request-${id}`,
       url: `/appointment-requests.html?focus=${encodeURIComponent(id)}`,
     });
@@ -200,8 +255,22 @@ export default async request => {
   if (!auth.ok) return reply({ error: auth.error }, auth.status);
   if (auth.user?.role !== 'admin') return reply({ error: 'Admin role required' }, 403);
 
+  /* أيام الإجازة/الإغلاق: تضبطها الإدارة وتنعكس فورًا على صفحة طلب الموعد */
+  if (url.searchParams.get('settings') === 'closed-days') {
+    if (request.method === 'GET') return reply({ closedDays: await readClosedDays(store), calendar: bookingCalendar(await readClosedDays(store)) });
+    if (request.method === 'PUT') {
+      let payload;
+      try { payload = await request.json(); } catch { return reply({ error: 'Invalid JSON' }, 400); }
+      if (!Array.isArray(payload?.closedDays)) return reply({ error: 'closedDays must be a list' }, 400);
+      if (payload.closedDays.some(entry => !validDateKey(String(entry?.date || '')))) return reply({ error: 'Invalid date' }, 400);
+      const closedDays = cleanClosedDays(payload.closedDays);
+      await store.setJSON(CLOSED_DAYS_KEY, { closedDays, updatedAt: Date.now(), updatedBy: cleanText(auth.user?.displayName || auth.user?.username, 80) });
+      return reply({ ok: true, closedDays, calendar: bookingCalendar(closedDays) });
+    }
+    return reply({ error: 'Method not allowed' }, 405);
+  }
+
   if (request.method === 'GET') {
-    const url = new URL(request.url);
     const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit') || 100)));
     const keys = await listKeys(store, 'requests/');
     const records = (await Promise.all(keys.slice(-limit * 2).map(key => store.get(key, { type: 'json', consistency: 'strong' }))))
@@ -251,4 +320,4 @@ export default async request => {
   return reply({ error: 'Method not allowed' }, 405);
 };
 
-export const __test = { cleanPhone, cleanIdentity, publicRecord, submissionFingerprint, internalRequestFingerprint, statusValues, serviceValues };
+export const __test = { bookingCalendar, cleanClosedDays, riyadhDateKey, validDateKey, WORK_WEEKDAYS, periodValues, cleanPhone, cleanIdentity, publicRecord, submissionFingerprint, internalRequestFingerprint, statusValues, serviceValues };

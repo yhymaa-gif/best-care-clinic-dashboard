@@ -1,0 +1,104 @@
+// طلب موعد بالأزرار + أيام الإجازة/الإغلاق (طلب د. يحيى 2026-12-26). كل البيانات مصطنعة.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { seed, call, getStore } from './qa3-server-harness.mjs';
+const mod = await import('../netlify/functions/appointment-requests.mjs');
+const api = mod.default, t = mod.__test;
+const read = name => readFile(new URL(`../${name}`, import.meta.url), 'utf8');
+const req = (who, method, body, qs = '') => call(api, who, method, `/api/appointment-requests${qs}`, body);
+const base = (extra = {}) => ({ name: 'مراجع تجريبي', phone: '0500000091', service: 'examination', startedAt: Date.now() - 5000, source: 'dr-yahyahadi', ...extra });
+
+test('booking calendar lists only upcoming working days (Sun–Wed), starting tomorrow, and marks closed days', () => {
+  const now = Date.UTC(2026, 11, 26, 8); // السبت 26 ديسمبر 2026، 11:00 الرياض
+  const calendar = t.bookingCalendar([{ date: '2026-12-28', reason: 'إجازة' }], now);
+  assert.equal(calendar.today, '2026-12-26');
+  assert.deepEqual(calendar.days.slice(0, 5).map(day => [day.date, day.closed]), [['2026-12-27', false], ['2026-12-28', true], ['2026-12-29', false], ['2026-12-30', false], ['2027-01-03', false]]);
+  assert.ok(calendar.days.every(day => t.WORK_WEEKDAYS.includes(day.weekday)), 'no Thu/Fri/Sat');
+  assert.equal(calendar.days.filter(day => !day.closed).length, 12, 'closed days do not reduce the number of open choices');
+});
+
+test('public calendar needs no login and exposes dates only (no closure reasons)', async () => {
+  await seed();
+  const tomorrowish = t.bookingCalendar([]).days[1].date;
+  assert.equal((await req('admin', 'PUT', { closedDays: [{ date: tomorrowish, reason: 'سبب داخلي' }] }, '?settings=closed-days')).status, 200);
+  const res = await req(null, 'GET', null, '?public=calendar');
+  assert.equal(res.status, 200);
+  assert.equal(res.data.days.find(day => day.date === tomorrowish).closed, true);
+  assert.doesNotMatch(JSON.stringify(res.data), /سبب داخلي/);
+});
+
+test('closed-days settings: admin only, validated, and reflected on the booking page calendar', async () => {
+  await seed();
+  assert.equal((await req('doctor', 'PUT', { closedDays: [] }, '?settings=closed-days')).status, 403);
+  assert.equal((await req(null, 'GET', null, '?settings=closed-days')).status, 401);
+  assert.equal((await req('admin', 'PUT', { closedDays: [{ date: '2026-02-31' }] }, '?settings=closed-days')).status, 400);
+  assert.equal((await req('admin', 'PUT', { closedDays: 'x' }, '?settings=closed-days')).status, 400);
+  const day = t.bookingCalendar([]).days[0].date;
+  const saved = await req('admin', 'PUT', { closedDays: [{ date: day, reason: ' إجازة  ' }, { date: day, reason: 'مكرر' }] }, '?settings=closed-days');
+  assert.deepEqual(saved.data.closedDays, [{ date: day, reason: 'إجازة' }]);
+  assert.equal((await req('admin', 'GET', null, '?settings=closed-days')).data.calendar.days[0].closed, true);
+  const reopened = await req('admin', 'PUT', { closedDays: [] }, '?settings=closed-days');
+  assert.equal(reopened.data.calendar.days[0].closed, false);
+});
+
+test('request with a preferred working day reaches the dashboard list; ID is optional', async () => {
+  await seed();
+  const day = t.bookingCalendar([]).days[2].date;
+  const sent = await req(null, 'POST', base({ preferredDate: day, preferredPeriod: 'evening' }));
+  assert.equal(sent.status, 201);
+  const list = await req('admin', 'GET', null, '?limit=10');
+  assert.equal(list.data.requests.length, 1);
+  const record = list.data.requests[0];
+  assert.equal(record.preferredDate, day);
+  assert.equal(record.preferredPeriod, 'evening');
+  assert.equal(record.identity, '');
+  assert.equal(record.status, 'new');
+  assert.equal(record.source, 'dr-yahyahadi');
+});
+
+test('a closed day, a non-working day or a past day is rejected; a bad ID is rejected; "any day" is accepted', async () => {
+  await seed();
+  const calendar = t.bookingCalendar([]);
+  const closedDay = calendar.days[0].date;
+  await req('admin', 'PUT', { closedDays: [{ date: closedDay }] }, '?settings=closed-days');
+  assert.equal((await req(null, 'POST', base({ preferredDate: closedDay }))).status, 400);
+  const friday = (() => { const d = new Date(`${calendar.today}T00:00:00Z`); do { d.setUTCDate(d.getUTCDate() + 1); } while (d.getUTCDay() !== 5); return d.toISOString().slice(0, 10); })();
+  assert.equal((await req(null, 'POST', base({ phone: '0500000092', preferredDate: friday }))).status, 400);
+  assert.equal((await req(null, 'POST', base({ phone: '0500000093', preferredDate: calendar.today }))).status, 400);
+  assert.equal((await req(null, 'POST', base({ phone: '0500000094', identity: '123' }))).status, 400);
+  const any = await req(null, 'POST', base({ phone: '0500000095', preferredDate: '', preferredPeriod: 'any' }));
+  assert.equal(any.status, 201);
+  const stored = [...getStore({ name: 'clinic-appointment-requests' }).values.entries()].filter(([key]) => key.startsWith('requests/'));
+  assert.equal(stored.length, 1, 'only the valid request was stored');
+  assert.equal(stored[0][1].preferredDate, '');
+});
+
+test('old records without a preferred day still load', () => {
+  const record = t.publicRecord({ id: 'x', name: 'قديم', phone: '0500000001', service: 'examination', createdAt: 1 });
+  assert.equal(record.preferredDate, '');
+  assert.equal(record.preferredPeriod, '');
+  assert.equal(t.publicRecord({ preferredDate: '2026-13-40', preferredPeriod: 'noon' }).preferredDate, '');
+});
+
+test('booking page is a button wizard wired to the calendar, and the dashboard shows the preference and manages closed days', async () => {
+  const html = await read('appointment-request.html'), js = await read('appointment-request.js'), css = await read('appointment-request.css');
+  const admin = await read('appointment-requests.js'), adminHtml = await read('appointment-requests.html'), v2 = await read('ui-v2.js'), dash = await read('dashboard.js'), sw = await read('service-worker.js');
+  assert.doesNotMatch(html, /<select/, 'no dropdowns');
+  assert.doesNotMatch(html, /\son[a-z]+=/, 'no inline handlers (CSP)');
+  assert.match(html, /id="serviceTiles" role="radiogroup"/);
+  assert.match(html, /id="dayGrid" role="radiogroup"/);
+  assert.match(js, /fetch\('\/api\/appointment-requests\?public=calendar'/);
+  assert.match(js, /preferredDate:state\.anyDay\?'':state\.date,preferredPeriod:state\.period/);
+  assert.match(js, /اختيارك مبدئي وغير نهائي/);
+  assert.match(js, /b\.disabled=Boolean\(day\.closed\)/, 'closed days cannot be chosen');
+  assert.match(css, /\.tile\{[^}]*min-height:96px/);
+  assert.match(css, /\.primary,\.ghost\{min-height:54px/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)/);
+  assert.match(admin, /اليوم المفضل \(غير نهائي\)/);
+  assert.match(admin, /method:'PUT',headers:\{'content-type':'application\/json'\},credentials:'include',body:JSON\.stringify\(\{closedDays:next\}\)/);
+  assert.match(adminHtml, /id="closedDays"/);
+  assert.match(dash, /preferredDate:\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(item\.preferredDate\|\|''\)\?item\.preferredDate:''/);
+  assert.match(v2, /i\.preferredDate\?' · 📅 '/);
+  assert.match(sw, /'\.\/appointment-request\.css'/);
+});

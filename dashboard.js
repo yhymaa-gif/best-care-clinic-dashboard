@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261223-ui-v2-endoadmin';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-bookwizrd';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5684,7 +5684,7 @@ window.BestCareBridge=Object.freeze({
   adminAlerts(){
     if(VIEW_MODE!=='admin'||authUser?.role!=='admin')return null;
     const now=Date.now(),labStatuses=new Set(['needs_adjustment','returned_lab','received_clinic','delivered_coordination','ready_at_lab']);
-    const items=appointmentRequests.items.filter(item=>item.status!=='closed').map(item=>({id:String(item.id||''),name:String(item.name||''),status:String(item.status||'new'),statusLabel:appointmentStatusLabel(item.status||'new'),urgentDoctor:item.source==='doctor_earliest',service:appointmentServiceLabel(item),createdAt:Number(item.createdAt||0),overdue:now-Number(item.createdAt||0)>(item.service==='pain'?15*60*1000:30*60*1000)&&item.status!=='booked'}));
+    const items=appointmentRequests.items.filter(item=>item.status!=='closed').map(item=>({id:String(item.id||''),name:String(item.name||''),status:String(item.status||'new'),statusLabel:appointmentStatusLabel(item.status||'new'),urgentDoctor:item.source==='doctor_earliest',service:appointmentServiceLabel(item),preferredDate:/^\d{4}-\d{2}-\d{2}$/.test(item.preferredDate||'')?item.preferredDate:'',preferredPeriod:['morning','evening'].includes(item.preferredPeriod)?item.preferredPeriod:'',createdAt:Number(item.createdAt||0),overdue:now-Number(item.createdAt||0)>(item.service==='pain'?15*60*1000:30*60*1000)&&item.status!=='booked'}));
     return {items,labs:labCasesState.cases.filter(item=>labStatuses.has(item.status)).length,total:adminInterventionCount()};
   },
   setAppointmentRequestStatus(id,status,button){if(!['new','contacted','booked','closed'].includes(status))return;return updateAppointmentRequestStatus(String(id),status,button||{})},
