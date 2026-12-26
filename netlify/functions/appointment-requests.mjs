@@ -7,7 +7,8 @@ const headers = apiHeaders('GET,POST,PUT,PATCH,DELETE,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const requestStore = () => getStore({ name: 'clinic-appointment-requests', consistency: 'strong' });
 const rateStore = () => getStore({ name: 'clinic-appointment-request-limits', consistency: 'strong' });
-const statusValues = ['new', 'contacted', 'booked', 'closed'];
+/* no_answer: «تم التواصل ولم يتم الرد» (طلب د. يحيى 2026-12-26). حالة مفتوحة تحتاج معاودة الاتصال. */
+const statusValues = ['new', 'contacted', 'no_answer', 'booked', 'closed'];
 const serviceValues = ['examination', 'pain', 'restorative', 'root_canal', 'prosthodontics', 'implants', 'cosmetic', 'cleaning', 'consultation', 'continue_plan', 'other'];
 
 const periodValues = ['morning', 'evening', 'any'];
@@ -290,7 +291,7 @@ export default async request => {
       const now = Date.now();
       if (record.status === 'booked') return reply({ ok: true, ...patientStatus(record), reactivated: false, reason: 'booked' });
       if (now - record.reactivatedAt < REACTIVATE_GAP_MS) return reply({ ok: true, ...patientStatus(record), reactivated: false, reason: 'recent' });
-      const status = record.status === 'closed' ? 'new' : record.status;
+      const status = ['closed', 'no_answer'].includes(record.status) ? 'new' : record.status;
       const updated = publicRecord({
         ...record, status, reactivatedAt: now, reactivations: record.reactivations + 1, updatedAt: now,
         history: [...record.history, { status, note: 'نشّط المريض طلبه من رابط المواعيد', at: now, by: 'المريض' }],

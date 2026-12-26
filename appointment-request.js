@@ -34,7 +34,7 @@
   const dayLabel=key=>{const d=new Date(key+'T00:00:00Z');return `${WEEKDAYS[d.getUTCDay()][lang==='en'?1:0]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()][lang==='en'?1:0]}`};
   const serviceLabel=()=>{const s=SERVICES.find(x=>x[0]===state.service);if(!s)return'—';return state.service==='other'&&$('serviceOther').value.trim()?$('serviceOther').value.trim():T(s[1],s[2])};
   /* متابعة الطلب: الجهاز يحتفظ برمز سري ورقم المتابعة فقط (بلا اسم ولا جوال)، فيرى المريض حالة طلبه عند فتح الرابط مجددًا. */
-  const TRACK_KEY='bestcare_booking_track_v1';let track=null,wizardOpen=true,trackQuery=null,trackNote='';
+  const TRACK_KEY='bestcare_booking_track_v1';let track=null,wizardOpen=true,trackQuery=null,trackNote='';const OPEN=['new','contacted','no_answer'];
   const readTrack=()=>{try{const v=JSON.parse(localStorage.getItem(TRACK_KEY)||'null');return v&&/^\d{8}$/.test(v.code||'')?v:null}catch{return null}};
   const saveTrack=value=>{try{localStorage.setItem(TRACK_KEY,JSON.stringify({id:value.id,token:value.token,code:value.code,at:Date.now()}))}catch{}};
   const clearTrack=()=>{try{localStorage.removeItem(TRACK_KEY)}catch{}};
@@ -51,18 +51,18 @@
   const clock=ms=>{try{return new Intl.DateTimeFormat(lang==='en'?'en-GB':'ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(ms))}catch{return''}};
   const when=ms=>ms?T(`يوم ${stamp(ms)} الساعة ${clock(ms)}`,`on ${stamp(ms)} at ${clock(ms)}`):'';
   function renderTrack(){
-    const card=$('trackCard'),open=track&&(track.status==='new'||track.status==='contacted');
+    const card=$('trackCard'),open=track&&OPEN.includes(track.status);
     card.textContent='';card.hidden=!track;$('trackOpen').hidden=Boolean(track)||state.step===4;
     $('wizard').hidden=Boolean(track)&&!wizardOpen&&state.step!==4;
     if(!track)return;
-    const stage={new:0,contacted:1,booked:2,closed:-1}[track.status]??0;
+    const stage={new:0,contacted:1,no_answer:1,booked:2,closed:-1}[track.status]??0,missed=track.status==='no_answer';
     card.className=`track ${track.status}`;
     const head=el('div','track-head');head.append(el('small','',T('طلبك السابق','Your previous request')),el('b','',T('رقم المتابعة ','Follow-up no. ')));head.lastChild.append(el('span','',spaced(track.code)));head.lastChild.lastChild.dir='ltr';card.append(head);
     if(stage>=0){
-      const steps=el('ol','track-steps');const times=track.times||{};[[T('استلمنا طلبك','Received'),times.new],[T('تواصلنا معك','We contacted you'),times.contacted],[T('تم حجز موعدك','Appointment booked'),times.booked]].forEach(([label,at],index)=>{const li=el('li',index<stage?'done':index===stage?'now':'');li.append(el('i','',index<=stage?'✓':String(index+1)),el('span','',label));if(at&&index<=stage)li.append(el('time','',shortDay(at)));steps.append(li)});card.append(steps);
+      const steps=el('ol','track-steps');const times=track.times||{};[[T('استلمنا طلبك','Received'),times.new],[missed?T('اتصلنا ولم يتم الرد','We called, no answer'):T('تواصلنا معك','We contacted you'),missed?times.no_answer:times.contacted],[T('تم حجز موعدك','Appointment booked'),times.booked]].forEach(([label,at],index)=>{const li=el('li',index<stage?'done':index===stage?'now':'');li.append(el('i','',missed&&index===1?'!':index<=stage?'✓':String(index+1)),el('span','',label));if(at&&index<=stage)li.append(el('time','',shortDay(at)));steps.append(li)});card.append(steps);
     }
     const times2=track.times||{};
-    const text={new:T(`استلمنا طلبك ${when(times2.new)}. سنتصل بك على جوالك لتحديد الموعد، ولا حاجة لإرسال طلب جديد.`,`We received your request ${when(times2.new)}. We will call your mobile to set the appointment. No need to send a new request.`),contacted:T(`تواصل معك فريق الاستقبال ${when(times2.contacted)}. إن لم يصلك اتصالنا فاتصل بالعيادة.`,`Reception contacted you ${when(times2.contacted)}. If you missed our call, please call the clinic.`),booked:T(`تم حجز موعدك ${when(times2.booked)}. تفاصيل يوم الموعد ووقته كما أبلغك بها الاستقبال.`,`Your appointment was booked ${when(times2.booked)}. The appointment day and time are as reception told you.`),closed:T(`أُغلق هذا الطلب ${when(times2.closed)}. يمكنك إرسال طلب جديد أو الاتصال بالعيادة.`,`This request was closed ${when(times2.closed)}. You can send a new request or call the clinic.`)}[track.status].replace(/\s+\./g,'.');
+    const text={new:T(`استلمنا طلبك ${when(times2.new)}. سنتصل بك على جوالك لتحديد الموعد، ولا حاجة لإرسال طلب جديد.`,`We received your request ${when(times2.new)}. We will call your mobile to set the appointment. No need to send a new request.`),contacted:T(`تواصل معك فريق الاستقبال ${when(times2.contacted)}. إن لم يصلك اتصالنا فاتصل بالعيادة.`,`Reception contacted you ${when(times2.contacted)}. If you missed our call, please call the clinic.`),no_answer:T(`اتصلنا بك ${when(times2.no_answer)} ولم يتم الرد. اتصل بالعيادة، أو اضغط «تنشيط الطلب» لنعاود الاتصال بك.`,`We called you ${when(times2.no_answer)} but could not reach you. Call the clinic, or tap “Reactivate request” and we will call again.`),booked:T(`تم حجز موعدك ${when(times2.booked)}. تفاصيل يوم الموعد ووقته كما أبلغك بها الاستقبال.`,`Your appointment was booked ${when(times2.booked)}. The appointment day and time are as reception told you.`),closed:T(`أُغلق هذا الطلب ${when(times2.closed)}. يمكنك إرسال طلب جديد أو الاتصال بالعيادة.`,`This request was closed ${when(times2.closed)}. You can send a new request or call the clinic.`)}[track.status].replace(/\s+\./g,'.');
     card.append(el('p','track-text',text));
     if(track.preferredDate&&open)card.append(el('p','track-meta',T('اليوم الذي فضّلته: ','Your preferred day: ')+dayLabel(track.preferredDate)));
     const actions=el('div','track-actions'),button=(act,label,cls)=>{const b=el('button',cls,label);b.type='button';b.dataset.track=act;actions.append(b)};
@@ -81,7 +81,7 @@
     button.disabled=true;
     let data=null,limited=false;
     try{const response=await fetch('/api/appointment-requests',{method:'POST',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'reactivate',...query})});limited=response.status===429;data=response.ok?await response.json():null}catch{}
-    if(data?.found){track=data;wizardOpen=!(data.status==='new'||data.status==='contacted');
+    if(data?.found){track=data;wizardOpen=!OPEN.includes(data.status);
       trackNote=data.reactivated?T('تم تنشيط طلبك وإبلاغ الاستقبال. سنتصل بك في أقرب وقت.','Your request was reactivated and reception was notified. We will call you as soon as possible.'):data.reason==='recent'?T('نشّطت طلبك قبل قليل، وقد وصل تنبيهك للاستقبال. يمكنك التنشيط مرة أخرى بعد 6 ساعات، أو اتصل بالعيادة.','You reactivated your request recently and reception was notified. You can reactivate again after 6 hours, or call the clinic.'):T('موعدك محجوز، فلا حاجة للتنشيط.','Your appointment is booked, so there is nothing to reactivate.')}
     else trackNote=limited?T('محاولات كثيرة. حاول لاحقًا.','Too many attempts. Try again later.'):T('تعذر التنشيط الآن. حاول بعد قليل أو اتصل بالعيادة.','Could not reactivate now. Try again shortly or call the clinic.');
     renderTrack();
@@ -89,7 +89,7 @@
   async function loadTrack(manual){
     const saved=readTrack();
     const query=saved?.token?{id:saved.id,token:saved.token}:trackQuery,data=query?await fetchStatus(query):null;
-    if(data?.found){track=data;if(!manual)wizardOpen=!(data.status==='new'||data.status==='contacted')}
+    if(data?.found){track=data;if(!manual)wizardOpen=!OPEN.includes(data.status)}
     else if(data&&data.found===false&&saved?.token){clearTrack();track=null;wizardOpen=true}
     renderTrack();
   }
@@ -215,7 +215,7 @@
     note.className='message';note.textContent='';
     if(!/^05\d{8}$/.test(phone)||code.length!==8){note.textContent=T('أدخل الجوال بصيغة 05xxxxxxxx ورقم المتابعة المكوّن من 8 أرقام.','Enter the mobile as 05xxxxxxxx and the 8-digit follow-up number.');note.className='message show error';return}
     $('trackSubmit').disabled=true;const data=await fetchStatus({phone,code});$('trackSubmit').disabled=false;
-    if(data?.found){track=data;trackQuery={phone,code};wizardOpen=!(data.status==='new'||data.status==='contacted');$('trackForm').hidden=true;renderTrack();$('trackCard').scrollIntoView({behavior:'smooth',block:'start'})}
+    if(data?.found){track=data;trackQuery={phone,code};wizardOpen=!OPEN.includes(data.status);$('trackForm').hidden=true;renderTrack();$('trackCard').scrollIntoView({behavior:'smooth',block:'start'})}
     else{note.textContent=data?.limited?T('محاولات كثيرة. حاول لاحقًا.','Too many attempts. Try again later.'):data?T('لم نجد طلبًا بهذه البيانات. تأكد من الجوال ورقم المتابعة.','No request matches these details. Check the mobile and the follow-up number.'):T('تعذر الاتصال الآن. حاول بعد قليل.','Could not connect now. Try again shortly.');note.className='message show error'}
   });
   $('trackCard').addEventListener('click',event=>{

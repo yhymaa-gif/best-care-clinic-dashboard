@@ -25,7 +25,7 @@ test('booked requests are faded but stay interactive, and no longer count as ove
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)/);
   assert.match(dash, /item\.status!=='closed'&&item\.status!=='booked'&&Date\.now\(\)/, 'badge count ignores booked requests');
   assert.match(dash, /adminAlerts\(\)\{\n\s+if\(VIEW_MODE!=='admin'\|\|authUser\?\.role!=='admin'\)return null;/, 'admin only');
-  assert.match(dash, /setAppointmentRequestStatus\(id,status,button\)\{if\(!\['new','contacted','booked','closed'\]\.includes\(status\)\)return;/);
+  assert.match(dash, /setAppointmentRequestStatus\(id,status,button\)\{if\(!\['new','contacted','no_answer','booked','closed'\]\.includes\(status\)\)return;/);
   assert.match(page, /const isOverdue=item=>item\.status!=='closed'&&item\.status!=='booked'&&/);
   assert.match(page, /is-booked/);
   assert.match(pageHtml, /\.alert-card\.is-booked\{opacity:\.6/);

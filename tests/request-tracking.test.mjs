@@ -37,7 +37,7 @@ test('الحالة تظهر برمز الجهاز أو بالجوال + رقم �
     status = await anon({ action: 'status', phone: '0500000000', code });
     assert.equal(status.data.status, next);
     assert.ok(status.data.times[next] >= status.data.times.new && status.data.times.new === status.data.createdAt, 'تاريخ كل مرحلة يصل للمريض');
-    assert.ok(Object.values(status.data.times).every(value => Number.isFinite(value)) && Object.keys(status.data.times).every(key => ['new', 'contacted', 'booked', 'closed'].includes(key)));
+    assert.ok(Object.values(status.data.times).every(value => Number.isFinite(value)) && Object.keys(status.data.times).every(key => ['new', 'contacted', 'no_answer', 'booked', 'closed'].includes(key)));
     assert.ok(!JSON.stringify(status.data).includes('ملاحظة داخلية'), 'ملاحظات الموظفين لا تصل للمريض');
     assert.ok(!JSON.stringify(status.data).includes('سارة') && !JSON.stringify(status.data).includes('0500000000'), 'لا اسم ولا جوال في الرد');
   }
@@ -80,7 +80,7 @@ test('الطلب المكرر خلال دقائق يعيد رقم المتابع
 test('الصفحة: بطاقة الحالة ونموذج المتابعة ثنائيا اللغة، والجهاز لا يحفظ اسمًا ولا جوالًا', () => {
   const html = read('appointment-request.html'), js = read('appointment-request.js'), css = read('appointment-request.css'), worker = read('service-worker.js');
   for (const id of ['trackCard', 'trackOpen', 'trackForm', 'trackPhone', 'trackCode', 'codeBox', 'wizard']) assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /appointment-request\.js\?v=20261226t3/); assert.match(html, /appointment-request\.css\?v=20261226t3/);
+  assert.match(html, /appointment-request\.js\?v=20261226t4/); assert.match(html, /appointment-request\.css\?v=20261226t4/);
   assert.match(js, /T\(`تواصل معك فريق الاستقبال \$\{when\(times2\.contacted\)\}/); assert.match(js, /li\.append\(el\('time','',shortDay\(at\)\)\)/);
   assert.match(js, /localStorage\.setItem\(TRACK_KEY,JSON\.stringify\(\{id:value\.id,token:value\.token,code:value\.code,at:Date\.now\(\)\}\)\)/);
   assert.match(js, /body:JSON\.stringify\(\{action:'status',\.\.\.payload\}\)/, 'الاستعلام في جسم الطلب لا في الرابط');
@@ -123,4 +123,26 @@ test('تنشيط الطلب في الواجهتين: زر للمريض وشار�
   assert.match(js, /T\('تنشيط الطلب','Reactivate request'\)/); assert.match(js, /if\(track\.status!=='booked'\)button\('reactivate'/);
   assert.match(js, /body:JSON\.stringify\(\{action:'reactivate',\.\.\.query\}\)/);
   assert.match(admin, /latest\?\.by==='المريض'/); assert.match(admin, /نشّطه المريض/); assert.match(admin, /متابعة \$\{escape\(item\.trackCode\)\}/);
+});
+
+test('حالة «تم التواصل ولم يتم الرد»: تُحفظ، تصل للمريض بتاريخها، والتنشيط يعيدها جديدًا', async () => {
+  await seed();
+  const sent = await submit(), { requestId: id, trackToken: token } = sent.data;
+  const patched = await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: 'no_answer' });
+  assert.equal(patched.status, 200); assert.equal(patched.data.request.status, 'no_answer');
+  let status = await anon({ action: 'status', id, token });
+  assert.equal(status.data.status, 'no_answer'); assert.ok(status.data.times.no_answer >= status.data.times.new);
+  const again = await anon({ action: 'reactivate', id, token });
+  assert.equal(again.data.reactivated, true); assert.equal(again.data.status, 'new');
+  assert.equal((await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: 'unknown' })).status, 400);
+});
+
+test('الخيارات السريعة في الواجهات: تم التواصل، لم يتم الرد، تم الحجز', () => {
+  const admin = read('appointment-requests.js'), html = read('appointment-requests.html'), ui = read('ui-v2.js'), dash = read('dashboard.js'), js = read('appointment-request.js');
+  assert.match(admin, /\[\['contacted','📞 تم التواصل'\],\['no_answer','📵 لم يتم الرد'\],\['booked','✓ تم الحجز'\]\]/);
+  assert.match(admin, /no_answer:'تم التواصل ولم يتم الرد'/); assert.match(admin, /data-quick-status=/);
+  assert.match(html, /<option value="no_answer">لم يتم الرد<\/option>/);
+  assert.match(ui, /data-al-st="no_answer">\$\{esc\(T\('📵 لم يرد','📵 No answer'\)\)\}/);
+  assert.match(dash, /no_answer:'لم يرد'/); assert.match(dash, /no_answer:'No answer'/);
+  assert.match(js, /T\('اتصلنا ولم يتم الرد','We called, no answer'\)/); assert.match(js, /const OPEN=\['new','contacted','no_answer'\]/);
 });

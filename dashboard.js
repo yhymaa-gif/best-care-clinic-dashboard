@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-schedscan';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-noanswer1';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -1643,7 +1643,7 @@ function renderAdminPatientHub(){
   $('adminHubCompletedCount').textContent=String(completedCount);
   $('adminHubPaymentCount').textContent=String(attention.filter(item=>item.reasons.some(reason=>['payment','payment_missing'].includes(reason.type))).length);
   $('adminHubPlanCount').textContent=String(attention.filter(item=>item.reasons.some(reason=>reason.type.startsWith('plan'))).length);
-  $('adminHubEarliestCount').textContent=String(appointmentRequests.items.filter(item=>item.source==='doctor_earliest'&&['new','contacted'].includes(item.status)).length);
+  $('adminHubEarliestCount').textContent=String(appointmentRequests.items.filter(item=>item.source==='doctor_earliest'&&['new','contacted','no_answer'].includes(item.status)).length);
   $('adminHubUpdateCount').textContent=String(attention.filter(item=>item.reasons.some(reason=>!['payment','payment_missing','earliest'].includes(reason.type)&&!reason.type.startsWith('plan'))).length);
   $('adminHubTotalCount').textContent=String(all.length);
   setText('#adminHubPaymentLabel',lang==='en'?'Payment':'الدفع');
@@ -2877,7 +2877,7 @@ function operationClinicLabel(clinicId){
 }
 function operationCenterItems(){
   const appointmentItems=appointmentRequests.items
-    .filter(item=>['new','contacted'].includes(item.status))
+    .filter(item=>['new','contacted','no_answer'].includes(item.status))
     .map(item=>{
       const earliest=item.source==='doctor_earliest';
       return{
@@ -5687,7 +5687,7 @@ window.BestCareBridge=Object.freeze({
     const items=appointmentRequests.items.filter(item=>item.status!=='closed').map(item=>({id:String(item.id||''),name:String(item.name||''),status:String(item.status||'new'),statusLabel:appointmentStatusLabel(item.status||'new'),urgentDoctor:item.source==='doctor_earliest',service:appointmentServiceLabel(item),preferredDate:/^\d{4}-\d{2}-\d{2}$/.test(item.preferredDate||'')?item.preferredDate:'',preferredPeriod:['morning','evening'].includes(item.preferredPeriod)?item.preferredPeriod:'',createdAt:Number(item.createdAt||0),overdue:now-Number(item.createdAt||0)>(item.service==='pain'?15*60*1000:30*60*1000)&&item.status!=='booked'}));
     return {items,labs:labCasesState.cases.filter(item=>labStatuses.has(item.status)).length,total:adminInterventionCount()};
   },
-  setAppointmentRequestStatus(id,status,button){if(!['new','contacted','booked','closed'].includes(status))return;return updateAppointmentRequestStatus(String(id),status,button||{})},
+  setAppointmentRequestStatus(id,status,button){if(!['new','contacted','no_answer','booked','closed'].includes(status))return;return updateAppointmentRequestStatus(String(id),status,button||{})},
   /* ملف المريض التفصيلي من أيقونات الصف: البحث برقم ملف أو هوية غير صفريين فقط (BestCarePatientSummary.lookup)؛ لا ربط بالاسم أو الجوال */
   openProfile(id){
     const patient=patientById(id);if(!patient)return false;
@@ -7448,9 +7448,9 @@ function applyLang(){
 }
 function toggleLang(){lang=lang==='ar'?'en':'ar';localStorage.setItem('bestcare_lang',lang);applyLang()}
 const APPOINTMENT_SERVICE_LABELS={examination:'فحص وتشخيص',pain:'ألم أو حالة عاجلة',restorative:'حشوات وعلاج تحفظي',root_canal:'علاج عصب',prosthodontics:'تركيبات وعدسات',implants:'زراعة أسنان',cosmetic:'تجميل الأسنان والابتسامة',cleaning:'تنظيف الأسنان',consultation:'استشارة',continue_plan:'إكمال خطة علاجية سابقة',other:'خدمة أخرى'};
-const APPOINTMENT_STATUS_LABELS={new:'طلب جديد',contacted:'تم التواصل',booked:'تم الحجز',closed:'مغلق'};
+const APPOINTMENT_STATUS_LABELS={new:'طلب جديد',contacted:'تم التواصل',no_answer:'لم يرد',booked:'تم الحجز',closed:'مغلق'};
 const APPOINTMENT_SERVICE_LABELS_EN={examination:'Examination and diagnosis',pain:'Urgent pain or case',restorative:'Restorative care',root_canal:'Root canal treatment',prosthodontics:'Crowns and veneers',implants:'Dental implants',cosmetic:'Cosmetic dentistry and smile design',cleaning:'Dental cleaning',consultation:'Consultation',continue_plan:'Continue a previous treatment plan',other:'Other service'};
-const APPOINTMENT_STATUS_LABELS_EN={new:'New request',contacted:'Contacted',booked:'Booked',closed:'Closed'};
+const APPOINTMENT_STATUS_LABELS_EN={new:'New request',contacted:'Contacted',no_answer:'No answer',booked:'Booked',closed:'Closed'};
 function appointmentServiceLabel(item){const key=item?.service||'other';return lang==='en'?(key==='other'?(item.serviceOther||APPOINTMENT_SERVICE_LABELS_EN.other):(APPOINTMENT_SERVICE_LABELS_EN[key]||APPOINTMENT_SERVICE_LABELS_EN.other)):(key==='other'?(item.serviceOther||APPOINTMENT_SERVICE_LABELS.other):(APPOINTMENT_SERVICE_LABELS[key]||APPOINTMENT_SERVICE_LABELS.other))}
 function appointmentStatusLabel(status){return (lang==='en'?APPOINTMENT_STATUS_LABELS_EN:APPOINTMENT_STATUS_LABELS)[status]|| (lang==='en'?'Update':'تحديث')}
 function appointmentStatusEntries(){return Object.entries(lang==='en'?APPOINTMENT_STATUS_LABELS_EN:APPOINTMENT_STATUS_LABELS)}

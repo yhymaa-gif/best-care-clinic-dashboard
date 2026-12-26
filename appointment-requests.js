@@ -1,6 +1,6 @@
 (()=>{
   const $=id=>document.getElementById(id);
-  const STATUS={new:'جديد',contacted:'تم التواصل',booked:'تم الحجز',closed:'مغلق'};
+  const STATUS={new:'جديد',contacted:'تم التواصل',no_answer:'تم التواصل ولم يتم الرد',booked:'تم الحجز',closed:'مغلق'};
   const SERVICE={examination:'فحص وتشخيص',pain:'ألم أو حالة عاجلة',restorative:'حشوات وعلاج تحفظي',root_canal:'علاج عصب',prosthodontics:'تركيبات وعدسات',implants:'زراعة أسنان',cosmetic:'تجميل الأسنان والابتسامة',cleaning:'تنظيف الأسنان',consultation:'استشارة',continue_plan:'إكمال خطة علاجية سابقة',other:'خدمة أخرى'};
   const SOURCE={'dr-yahyahadi':'الموقع الشخصي',direct:'الرابط المباشر',doctor_earliest:'طلب عاجل من الطبيب ⚡'};
   const state={items:[],busy:false,timer:null};
@@ -17,7 +17,7 @@
     const query=$('searchInput').value.trim().toLowerCase(),status=$('statusFilter').value,source=$('sourceFilter').value;
     const filtered=state.items.filter(item=>(status==='all'||item.status===status)&&(source==='all'||item.source===source)&&(!query||[item.name,item.file,item.phone,item.identity,item.doctorName].some(value=>String(value||'').toLowerCase().includes(query))));
     $('totalCount').textContent=state.items.length;
-    Object.keys(STATUS).forEach(key=>$(key+'Count').textContent=state.items.filter(item=>item.status===key).length);
+    Object.keys(STATUS).forEach(key=>{const node=$(key+'Count');if(node)node.textContent=state.items.filter(item=>item.status===key).length});
     $('visibleCount').textContent=filtered.length;
     $('requestList').innerHTML=filtered.length?filtered.map(item=>{
       const history=Array.isArray(item.history)?[...item.history].reverse():[];
@@ -29,10 +29,11 @@
           <section class="patient"><h2>${item.source==='doctor_earliest'?'⚡ ':''}${escape(item.name)}</h2><div class="contact">${item.phone?`<a class="pill phone" href="https://wa.me/${waPhone(item.phone)}" target="_blank" rel="noopener">واتساب ${escape(item.phone)}</a>`:`<span class="pill">${escape(reference)}</span>`}${item.file?`<span class="pill">ملف ${escape(item.file)}</span>`:''}${item.identity?`<span class="pill">هوية ${escape(item.identity)}</span>`:''}<span class="pill status-${escape(item.status)}">${escape(STATUS[item.status]||STATUS.new)}</span>${item.reactivatedAt&&latest?.by==='المريض'&&['new','contacted'].includes(item.status)?`<span class="pill reactivated" title="${escape(format(item.reactivatedAt))}">🔔 نشّطه المريض${item.reactivations>1?` ×${escape(item.reactivations)}`:''}</span>`:''}${item.trackCode?`<span class="pill">متابعة ${escape(item.trackCode)}</span>`:''}</div>${item.note?`<p class="note">${escape(item.note)}</p>`:''}</section>
           <section class="request-meta"><p>الخدمة<strong>${escape(service(item))}</strong></p>${preferred(item)?`<p class="pref">اليوم المفضل (غير نهائي)<strong>📅 ${escape(preferred(item))}</strong></p>`:''}<p class="source">المصدر<strong>${escape(SOURCE[item.source]||'رابط خارجي')}</strong></p><p>تاريخ الطلب<strong>${escape(format(item.createdAt))}</strong></p>${latest?`<p>آخر إجراء<strong>${escape(STATUS[latest.status]||'تحديث')} · ${escape(latest.by||'النظام')}</strong></p>`:''}</section>
           <section class="action-box">
+            <div class="quick-status" role="group" aria-label="إجراء سريع">${[['contacted','📞 تم التواصل'],['no_answer','📵 لم يتم الرد'],['booked','✓ تم الحجز']].map(([value,label])=>`<button type="button" class="quick ${value}" data-quick="${escape(item.id)}" data-quick-status="${value}" ${item.status===value?'aria-pressed="true"':''}>${label}</button>`).join('')}</div>
             <label>حالة الطلب<select data-status="${escape(item.id)}">${Object.entries(STATUS).map(([value,label])=>`<option value="${value}" ${item.status===value?'selected':''}>${label}</option>`).join('')}</select></label>
             <label>ملاحظة الإجراء<input data-note="${escape(item.id)}" maxlength="220" placeholder="مثال: تم الاتصال وتأكيد الوقت"></label>
             <button class="save" type="button" data-save="${escape(item.id)}">حفظ الإجراء</button>
-            ${['new','contacted'].includes(item.status)?`<button class="add-day" type="button" data-add-day="${escape(item.id)}">➕ أضف للجدول</button>`:''}
+            ${['new','contacted','no_answer'].includes(item.status)?`<button class="add-day" type="button" data-add-day="${escape(item.id)}">➕ أضف للجدول</button>`:''}
           </section>
         </div>
         <details class="timeline"><summary>سجل المتابعة (${history.length})</summary><ol>${history.length?history.map(entry=>`<li><strong class="status-${escape(entry.status)}">${escape(STATUS[entry.status]||'تحديث')}</strong>${entry.note?` — ${escape(entry.note)}`:''}<br><time>${escape(format(entry.at))} · ${escape(entry.by||'النظام')}</time></li>`).join(''):'<li>لا يوجد سجل سابق لهذا الطلب.</li>'}</ol></details>
@@ -128,7 +129,7 @@
     try{sessionStorage.setItem('bestcare_appointment_entry_draft_v1',JSON.stringify({date,clinicId,at:Date.now(),patient:{name:item.name||'',phone:item.phone||'',nationalId:item.identity||'',file:item.file||''},request:{id:item.id,service:service(item),preferred:preferred(item),note:item.note||''}}))}catch{return false}
     location.href=`./appointment-entry.html?clinic=${encodeURIComponent(clinicId)}${date?`&date=${encodeURIComponent(date)}`:''}`;return true;
   }
-  $('requestList').addEventListener('click',event=>{const add=event.target.closest('[data-add-day]');if(add){addToDay(add.dataset.addDay);return}const button=event.target.closest('[data-save]');if(button)save(button.dataset.save,button)});
+  $('requestList').addEventListener('click',event=>{const add=event.target.closest('[data-add-day]');if(add){addToDay(add.dataset.addDay);return}const quick=event.target.closest('[data-quick]');if(quick){const select=document.querySelector(`[data-status="${CSS.escape(quick.dataset.quick)}"]`);if(select){select.value=quick.dataset.quickStatus;save(quick.dataset.quick,quick)}return}const button=event.target.closest('[data-save]');if(button)save(button.dataset.save,button)});
   document.addEventListener('visibilitychange',()=>{schedule();if(!document.hidden)load({silent:true})});
   load();
 })();
