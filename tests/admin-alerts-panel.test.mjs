@@ -38,7 +38,7 @@ test('booked requests are faded but stay interactive, and no longer count as ove
 test('alerts are ranked by what needs action: urgent from doctor, reactivated, no answer, then new', async () => {
   const js = await read('ui-v2.js');
   const css = await read('ui-v2.css');
-  assert.match(js, /const rank=i=>i\.urgentDoctor\?0:i\.reactivated\?1:i\.status==='no_answer'\?2:i\.status==='new'\?3:4;/);
+  assert.match(js, /const rank=i=>!\(i\.status==='new'\|\|i\.status==='no_answer'\|\|i\.reactivated\)\?4:i\.urgentDoctor\?0:i\.reactivated\?1:i\.status==='no_answer'\?2:3;/);
   assert.match(js, /class="v2-al-count"/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{body\.ui-v2 #v2AdminAlerts\.has-need \.v2-al-bar \.v2-al-count\{animation:none\}\}/);
 });
@@ -48,4 +48,11 @@ test('وارد الخطط السريعة مطوي إلى عدّاد لافت، �
   assert.match(ui, /toggle\.id='v2PlansToggle'/); assert.match(ui, /inbox\.classList\.toggle\('v2-plans-collapsed',!open\)/); assert.match(ui, /let open=false;/);
   assert.match(css, /#adminQuickPlanInbox\.v2-plans-collapsed:not\(\.is-empty\) :is\(#adminQuickPlanScope,#adminQuickPlanMessage,#adminQuickPlanLists/);
   assert.match(css, /\.v2-plans-toggle\{display:inline-flex;align-items:center;justify-content:center;min-height:44px/); assert.match(css, /@keyframes v2PlansPulse/);
+});
+
+test('عدّاد «تحتاج إجراء» في شريط الإدارة يطابق تبويب شاشة الحجوزات: «تم التواصل» لا يُحسب', () => {
+  const ui = readFileSync(new URL('../ui-v2.js', import.meta.url), 'utf8'), page = readFileSync(new URL('../appointment-requests.js', import.meta.url), 'utf8');
+  assert.match(ui, /const need=open\.filter\(i=>rank\(i\)<4\)\.length;/); assert.doesNotMatch(ui, /need=open\.length/);
+  assert.match(ui, /const rank=i=>!\(i\.status==='new'\|\|i\.status==='no_answer'\|\|i\.reactivated\)\?4:i\.urgentDoctor\?0:i\.reactivated\?1:i\.status==='no_answer'\?2:3;/);
+  assert.match(page, /const needsAction=item=>item\.status==='new'\|\|item\.status==='no_answer'\|\|reactivated\(item\);/);
 });

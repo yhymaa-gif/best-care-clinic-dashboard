@@ -458,9 +458,11 @@ if(switcher){
     const data=B.adminAlerts?B.adminAlerts():null;
     if(!data||PULSE){alertsBox.hidden=true;alertsBox.innerHTML='';alertsBox.dataset.last='';return}
     const stats=data.stats||{},feed=data.feed||[],byNew=(x,y)=>(y.updatedAt||y.createdAt)-(x.updatedAt||x.createdAt);
-    const open=data.items.filter(i=>i.status!=='booked'),need=open.length;
+    const open=data.items.filter(i=>i.status!=='booked');
     /* ما يحتاج تدخلًا الآن، بالأولوية: عاجل من الطبيب ← نشّطه المريض ← لم يرد ← جديد */
-    const rank=i=>i.urgentDoctor?0:i.reactivated?1:i.status==='no_answer'?2:i.status==='new'?3:4;
+    const rank=i=>!(i.status==='new'||i.status==='no_answer'||i.reactivated)?4:i.urgentDoctor?0:i.reactivated?1:i.status==='no_answer'?2:3;
+    /* «تحتاج إجراء» = نفس تعريف تبويب شاشة الحجوزات: عاجل، مُنشَّط، لم يرد، جديد. «تم التواصل» لا يُحسب (كان يُحسب فيظهر 15 والتبويب 0). */
+    const need=open.filter(i=>rank(i)<4).length;
     const hot=open.filter(i=>rank(i)<4).sort((x,y)=>rank(x)-rank(y)||byNew(x,y)).slice(0,2);
     const why=i=>i.urgentDoctor?T('⚡ عاجل من الطبيب','⚡ Urgent from doctor'):i.reactivated?T('🔔 نشّط طلبه','🔔 Reactivated'):i.status==='no_answer'?T('📵 لم يرد — عاود الاتصال','📵 No answer — call again'):T('⏳ بانتظار التواصل','⏳ Awaiting contact');
     const chip=(cls,label,n)=>n?`<span class="v2-al-chip ${cls}">${esc(label)} <b>${n}</b></span>`:'';
