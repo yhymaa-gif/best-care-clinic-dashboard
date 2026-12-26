@@ -107,7 +107,7 @@ test('booking page is a button wizard wired to the calendar, and the dashboard s
 
 test('service tiles: consultation and "continue my previous plan" added; cleaning and implants removed from the booking page only', async () => {
   const js = await read('appointment-request.js'), dash = await read('dashboard.js'), admin = await read('appointment-requests.js');
-  assert.match(js, /\['consultation','💬','استشارة','Consultation'\],\['continue_plan','📋','إكمال خطتي العلاجية السابقة'/);
+  assert.match(js, /\['consultation','استشارة','Consultation'\],\['continue_plan','إكمال خطتي العلاجية السابقة'/);
   assert.doesNotMatch(js, /\['cleaning',|\['implants',/);
   assert.ok(t.serviceValues.includes('consultation') && t.serviceValues.includes('continue_plan'));
   assert.ok(t.serviceValues.includes('cleaning') && t.serviceValues.includes('implants'), 'old requests keep their service');
@@ -151,4 +151,12 @@ test('booking link: preview card tags, clean /book address, drawn icons', async 
   assert.match(js, /createElementNS\(SVGNS,'svg'\)/);
   assert.doesNotMatch(js.slice(js.indexOf('const SERVICES=['), js.indexOf('const WEEKDAYS=')), /[🔍⚡🦷🩺👑✨💬📋➕]/u);
   assert.doesNotMatch(js, /innerHTML/);
+});
+
+test('booking header shows the doctor photo with an animated ring', async () => {
+  const html = await read('appointment-request.html'), css = await read('appointment-request.css');
+  assert.match(html, /class="me" src="\.\/assets\/dr-yahya\.webp"[^>]*alt="د\. يحيى هادي"/);
+  assert.match(css, /\.avatar::before\{[^}]*conic-gradient[^}]*animation:spin 6s linear infinite/);
+  const { stat } = await import('node:fs/promises');
+  assert.ok((await stat(new URL('../assets/dr-yahya.webp', import.meta.url))).size < 40000);
 });
