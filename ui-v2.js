@@ -424,6 +424,23 @@ if(switcher){
   if(switcher.parentElement===app&&root.parentElement===app)app.insertBefore(switcher,root);
   /* «تنبيهات الإدارة» ظاهرة أعلى الصفحة بدل إخفائها في الأدوات (طلب د. يحيى 2026-12-20):
      حجوزات تحتاج إجراء أولًا، و«تم الحجز» تبقى مخففة وقابلة للضغط حتى تُغلق. البيانات من الطلبات المحمّلة أصلًا. */
+  /* «الخطط السريعة المرسلة للإدارة» كانت تملأ الشاشة بكل الصفوف: تُطوى إلى عدّاد لافت، وضغطة تفتح القائمة (طلب د. يحيى 2026-12-26) */
+  {const inbox=doc.getElementById('adminQuickPlanInbox');
+    if(inbox){
+      let open=false;   // تبدأ مطوية في كل فتح للصفحة؛ بلا تخزين في المتصفح
+      const toggle=doc.createElement('button');toggle.type='button';toggle.id='v2PlansToggle';toggle.className='v2-plans-toggle';
+      const sync=()=>{
+        const head=inbox.querySelector('.admin-quick-plan-head');if(head&&toggle.parentElement!==inbox)inbox.append(toggle);
+        const pending=Number(doc.getElementById('adminQuickPlanPendingCount')?.textContent||0);
+        inbox.classList.toggle('v2-plans-collapsed',!open);inbox.classList.toggle('v2-plans-hot',pending>0);
+        toggle.setAttribute('aria-expanded',String(open));
+        const label=open?T('إخفاء القائمة ▴','Hide list ▴'):pending?T(`عرض ${pending} خطة ▾`,`Show ${pending} plans ▾`):T('عرض الخطط ▾','Show plans ▾');
+        if(toggle.textContent!==label)toggle.textContent=label;
+      };
+      toggle.addEventListener('click',()=>{open=!open;sync();if(open)inbox.scrollIntoView({block:'start',behavior:'smooth'})});
+      new MutationObserver(sync).observe(inbox,{childList:true,subtree:true,characterData:true});
+      new MutationObserver(sync).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});sync();
+    }}
   const alertsBox=doc.createElement('section');alertsBox.id='v2AdminAlerts';alertsBox.className='v2-admin-alerts hide-screen';alertsBox.hidden=true;
   app.insertBefore(alertsBox,root);
   /* على الجوال الشريط العلوي يُمرَّر أفقيًا فيختفي زر القارئ: شريط واضح بعرض الشاشة تحت تنبيه الحجوزات (طلب د. يحيى 2026-12-26) */
