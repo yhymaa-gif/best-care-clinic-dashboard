@@ -29,13 +29,15 @@ test('الحالة تظهر برمز الجهاز أو بالجوال + رقم �
   const sent = await submit(), { requestId: id, trackCode: code, trackToken: token } = sent.data;
   let status = await anon({ action: 'status', id, token });
   assert.equal(status.status, 200);
-  assert.deepEqual(Object.keys(status.data).sort(), ['code', 'createdAt', 'found', 'ok', 'preferredDate', 'service', 'status', 'updatedAt']);
+  assert.deepEqual(Object.keys(status.data).sort(), ['code', 'createdAt', 'found', 'ok', 'preferredDate', 'reactivatedAt', 'service', 'status', 'times', 'updatedAt']);
   assert.equal(status.data.status, 'new'); assert.equal(status.data.code, code);
   for (const next of ['contacted', 'booked', 'closed']) {
     const patched = await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: next, note: 'ملاحظة داخلية للموظف' });
     assert.equal(patched.status, 200); assert.equal(patched.data.request.trackCode, code); assert.equal('trackHash' in patched.data.request, false);
     status = await anon({ action: 'status', phone: '0500000000', code });
     assert.equal(status.data.status, next);
+    assert.ok(status.data.times[next] >= status.data.times.new && status.data.times.new === status.data.createdAt, 'تاريخ كل مرحلة يصل للمريض');
+    assert.ok(Object.values(status.data.times).every(value => Number.isFinite(value)) && Object.keys(status.data.times).every(key => ['new', 'contacted', 'no_answer', 'booked', 'closed'].includes(key)));
     assert.ok(!JSON.stringify(status.data).includes('ملاحظة داخلية'), 'ملاحظات الموظفين لا تصل للمريض');
     assert.ok(!JSON.stringify(status.data).includes('سارة') && !JSON.stringify(status.data).includes('0500000000'), 'لا اسم ولا جوال في الرد');
   }
@@ -78,11 +80,108 @@ test('الطلب المكرر خلال دقائق يعيد رقم المتابع
 test('الصفحة: بطاقة الحالة ونموذج المتابعة ثنائيا اللغة، والجهاز لا يحفظ اسمًا ولا جوالًا', () => {
   const html = read('appointment-request.html'), js = read('appointment-request.js'), css = read('appointment-request.css'), worker = read('service-worker.js');
   for (const id of ['trackCard', 'trackOpen', 'trackForm', 'trackPhone', 'trackCode', 'codeBox', 'wizard']) assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /appointment-request\.js\?v=20261226t1/); assert.match(html, /appointment-request\.css\?v=20261226t1/);
+  assert.match(html, /appointment-request\.js\?v=20261226t[45]/); assert.match(html, /appointment-request\.css\?v=20261226t4/);
+  assert.match(js, /T\(`تواصل معك فريق الاستقبال \$\{when\(times2\.contacted\)\}/); assert.match(js, /li\.append\(el\('time','',shortDay\(at\)\)\)/);
   assert.match(js, /localStorage\.setItem\(TRACK_KEY,JSON\.stringify\(\{id:value\.id,token:value\.token,code:value\.code,at:Date\.now\(\)\}\)\)/);
   assert.match(js, /body:JSON\.stringify\(\{action:'status',\.\.\.payload\}\)/, 'الاستعلام في جسم الطلب لا في الرابط');
   assert.doesNotMatch(js, /appointment-requests\?[^'`]*(phone|code|token)/);
   assert.match(js, /T\('استلمنا طلبك','Received'\)/); assert.match(js, /T\('تواصلنا معك','We contacted you'\)/); assert.match(js, /T\('تم حجز موعدك','Appointment booked'\)/);
   assert.match(css, /\.track-steps li\.now i\{/); assert.match(css, /prefers-reduced-motion:reduce\)\{\.track-steps/);
-  assert.match(worker, /-track1'/);
+  assert.match(worker, /-track1[^']*'/);
+});
+
+test('تنشيط الطلب: صاحبه فقط، المغلق يعود جديدًا، بينهما ساعة على الأقل، والمحجوز لا يُنشَّط', async () => {
+  await seed();
+  const sent = await submit(), { requestId: id, trackCode: code, trackToken: token } = sent.data;
+  const store = getStore({ name: 'clinic-appointment-requests' });
+  for (const body of [{ action: 'reactivate', phone: '0500000000' }, { action: 'reactivate', phone: '0511111111', code }, { action: 'reactivate', id, token: 'b'.repeat(48) }]) {
+    assert.deepEqual((await anon(body)).data, { ok: true, found: false });
+  }
+  assert.equal((await store.get(`requests/${id}`)).reactivatedAt, 0, 'محاولة بلا إثبات لا تغيّر الطلب');
+  let result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.status, 'new'); assert.ok(result.data.reactivatedAt > 0);
+  let stored = await store.get(`requests/${id}`);
+  assert.equal(stored.reactivations, 1); assert.equal(stored.history.at(-1).by, 'المريض'); assert.equal(stored.trackCode, code); assert.match(stored.trackHash, /^[0-9a-f]{64}$/);
+  result = await anon({ action: 'reactivate', phone: '0500000000', code });
+  assert.equal(result.data.reactivated, false); assert.equal(result.data.reason, 'recent'); assert.equal((await store.get(`requests/${id}`)).reactivations, 1);
+  // بعد ساعة وأكثر، وطلب أغلقته الإدارة: يعود «جديدًا» ويظهر للإدارة
+  await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: 'closed' });
+  stored = await store.get(`requests/${id}`); await store.setJSON(`requests/${id}`, { ...stored, reactivatedAt: Date.now() - 7 * 60 * 60 * 1000 });
+  result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.status, 'new');
+  const list = await call(handler, 'admin', 'GET', '/api/appointment-requests');
+  assert.equal(list.data.requests[0].status, 'new'); assert.equal(list.data.requests[0].reactivations, 2); assert.ok(list.data.requests[0].reactivatedAt > 0);
+  // المحجوز لا يُنشَّط
+  await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: 'booked' });
+  stored = await store.get(`requests/${id}`); await store.setJSON(`requests/${id}`, { ...stored, reactivatedAt: Date.now() - 7 * 60 * 60 * 1000 });
+  result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, false); assert.equal(result.data.reason, 'booked'); assert.equal(result.data.status, 'booked');
+});
+
+test('حد التنشيط: مرتان في اليوم لكل مريض، والثالثة تُرفض حتى اليوم التالي', async () => {
+  await seed();
+  const sent = await submit(), { requestId: id, trackToken: token } = sent.data;
+  const store = getStore({ name: 'clinic-appointment-requests' }), limits = getStore({ name: 'clinic-appointment-request-limits' });
+  const { createHash } = await import('node:crypto');
+  const key = `reactivations/${createHash('sha256').update('reactivate|0500000000').digest('hex')}`;
+  const rewind = async () => { const stored = await store.get(`requests/${id}`); await store.setJSON(`requests/${id}`, { ...stored, reactivatedAt: Date.now() - 2 * 60 * 60 * 1000 }); };
+  let result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.left, 1);
+  await rewind(); result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.left, 0);
+  await rewind(); result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, false); assert.equal(result.data.reason, 'limit'); assert.equal(result.data.left, 0);
+  assert.equal((await store.get(`requests/${id}`)).reactivations, 2, 'المحاولة الثالثة لا تغيّر الطلب');
+  assert.equal((await limits.get(key)).count, 2); assert.doesNotMatch(key, /0500000000/, 'الجوال لا يُخزَّن في مفتاح الحد');
+  // يوم جديد: يعود الحد
+  await limits.setJSON(key, { day: '2000-01-01', count: 2 });
+  result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.left, 1);
+  const js = read('appointment-request.js');
+  assert.match(js, /data\.reason==='limit'\?T\('نشّطت طلبك مرتين اليوم/); assert.match(js, /بقي لك تنشيط واحد اليوم/);
+});
+
+test('تنشيط الطلب في الواجهتين: زر للمريض وشارة للإدارة', () => {
+  const js = read('appointment-request.js'), admin = read('appointment-requests.js');
+  assert.match(js, /T\('تنشيط الطلب','Reactivate request'\)/); assert.match(js, /if\(track\.status!=='booked'\)button\('reactivate'/);
+  assert.match(js, /body:JSON\.stringify\(\{action:'reactivate',\.\.\.query\}\)/);
+  assert.match(admin, /latest\?\.by==='المريض'/); assert.match(admin, /نشّطه المريض/); assert.match(admin, /متابعة \$\{escape\(item\.trackCode\)\}/);
+});
+
+test('حالة «تم التواصل ولم يتم الرد»: تُحفظ، تصل للمريض بتاريخها، والتنشيط يعيدها جديدًا', async () => {
+  await seed();
+  const sent = await submit(), { requestId: id, trackToken: token } = sent.data;
+  const patched = await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: 'no_answer' });
+  assert.equal(patched.status, 200); assert.equal(patched.data.request.status, 'no_answer');
+  let status = await anon({ action: 'status', id, token });
+  assert.equal(status.data.status, 'no_answer'); assert.ok(status.data.times.no_answer >= status.data.times.new);
+  const again = await anon({ action: 'reactivate', id, token });
+  assert.equal(again.data.reactivated, true); assert.equal(again.data.status, 'new');
+  assert.equal((await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: 'unknown' })).status, 400);
+});
+
+test('الخيارات السريعة في الواجهات: تم التواصل، لم يتم الرد، تم الحجز', () => {
+  const admin = read('appointment-requests.js'), html = read('appointment-requests.html'), ui = read('ui-v2.js'), dash = read('dashboard.js'), js = read('appointment-request.js');
+  assert.match(admin, /\[\['contacted','📞 تم التواصل'\],\['no_answer','📵 لم يتم الرد'\],\['booked','✓ تم الحجز'\],\['closed','✕ إغلاق الطلب'\]\]/);
+  assert.match(admin, /no_answer:'تم التواصل ولم يتم الرد'/); assert.match(admin, /data-quick-status=/);
+  assert.match(html, /<option value="no_answer">لم يتم الرد<\/option>/);
+  assert.match(ui, /T\('📵 لم يرد — عاود الاتصال','📵 No answer — call again'\)/);
+  assert.match(dash, /no_answer:'لم يرد'/); assert.match(dash, /no_answer:'No answer'/);
+  assert.match(js, /T\('اتصلنا ولم يتم الرد','We called, no answer'\)/); assert.match(js, /const OPEN=\['new','contacted','no_answer'\]/);
+});
+
+test('شاشة متابعة الحجوزات منفصلة: تبويبات بسيطة، صفوف مختصرة، وتفاصيل كاملة بخيارات التحديث', () => {
+  const ui = read('ui-v2.js'), dash = read('dashboard.js'), page = read('appointment-requests.js'), html = read('appointment-requests.html');
+  assert.match(html, /<h1>متابعة الحجوزات<\/h1>/); assert.match(html, /<nav class="tabs" id="tabs" role="tablist"/); assert.match(html, /<section id="detailBox" class="detail" role="dialog" aria-modal="true"/);
+  assert.match(page, /const TABS=\[\['need','يحتاج إجراء',needsAction\],\['urgent','⚡ عاجل من الطبيب',urgentOpen\],\['contacted','تم التواصل',[^\]]+\],\['booked','تم الحجز',[^\]]+\],\['all','الكل',\(\)=>true\]\];/, 'خمسة تبويبات فقط');
+  assert.match(page, /tab:'need'/, 'الشاشة تفتح على ما يحتاج إجراء');
+  assert.match(page, /function rowHtml\(item\)\{/); assert.match(page, /function cardHtml\(item\)\{/); assert.match(page, /box\.innerHTML=`<header class="detail-top">/);
+  assert.match(page, /detailId:new URLSearchParams\(location\.search\)\.get\('focus'\)\|\|''/, 'التنبيه يفتح تفاصيل الطلب مباشرة');
+  assert.match(page, /المريض يرى الآن في رابط الحجز/); assert.match(page, /event\.key==='Escape'&&state\.detailId/);
+  assert.match(page, /\$\('detailBox'\)\.addEventListener\('click',onAction\)/);
+  assert.match(dash, /return \{items,feed,stats,labs:/);
+  const block = dash.slice(dash.indexOf('adminAlerts(){'), dash.indexOf('setAppointmentRequestStatus(id,status,button)'));
+  assert.doesNotMatch(block, /fetch\(|setInterval|setTimeout/, 'لا استطلاع ولا استدعاء إضافي');
+  assert.doesNotMatch(block, /note/, 'ملاحظات الموظفين لا تدخل تنبيهات صفحة الإدارة');
+  assert.match(ui, /T\('فتح الشاشة','Open screen'\)/);
 });

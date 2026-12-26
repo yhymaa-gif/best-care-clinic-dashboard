@@ -6,7 +6,7 @@ const read = name => readFile(new URL(`../${name}`, import.meta.url), 'utf8');
 test('an appointment request can be added straight to the day list, and is marked booked after saving', async () => {
   const [requests, entry, entryHtml, ui, css] = await Promise.all([read('appointment-requests.js'), read('appointment-entry.js'), read('appointment-entry.html'), read('ui-v2.js'), read('ui-v2.css')]);
   assert.match(requests, /data-add-day="\$\{escape\(item\.id\)\}"/);
-  assert.match(requests, /\['new','contacted'\]\.includes\(item\.status\)/, 'only open requests offer the button');
+  assert.match(requests, /\['new','contacted','no_answer'\]\.includes\(item\.status\)/, 'only open requests offer the button');
   assert.match(requests, /sessionStorage\.setItem\('bestcare_appointment_entry_draft_v1'/);
   assert.match(requests, /request:\{id:item\.id,service:service\(item\)/);
   assert.match(requests, /new URLSearchParams\(location\.search\)\.get\('add'\)/);
@@ -16,6 +16,7 @@ test('an appointment request can be added straight to the day list, and is marke
   assert.match(entry, /type:'national',value:draft\.nationalId/);
   assert.doesNotMatch(entry.slice(entry.indexOf('async function startFromRequest'), entry.indexOf('function readHandoff')), /type:'phone'/);
   assert.match(entryHtml, /id="requestBanner"[^>]*hidden/); assert.match(entryHtml, /id="requestNewPatient"/);
-  assert.match(ui, /appointment-requests\.html\?add=\$\{encodeURIComponent\(i\.id\)\}/);
+  // التنبيه في صفحة الإدارة يفتح شاشة تفاصيل الطلب، وزر «أضف للجدول» هناك
+  assert.match(ui, /appointment-requests\.html\?focus=\$\{encodeURIComponent\(i\.id\)\}/);
   assert.match(ui, /addBtn\.id='v2AddAppt'/); assert.match(css, /#v2AddAppt\{[^}]*min-height:44px/);
 });

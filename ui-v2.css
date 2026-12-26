@@ -536,3 +536,112 @@ body.ui-v2 .view-switch>#v2ScanAppt{order:-1;flex:none;min-height:44px;display:i
 body.ui-v2 .view-switch>#v2ScanAppt[hidden]{display:none!important}
 html[data-theme="dark"] body.ui-v2 .view-switch>#v2ScanAppt{background:#18251f;color:#9fe0c4;border-color:#3d8b6c}
 body.ui-v2 #v2AdminAlerts .v2-al-acts .v2-al-add{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#e76f51;color:#ffffff;font:700 13px/1 inherit;text-decoration:none;white-space:nowrap}
+
+/* «لم يرد»: يحتاج معاودة الاتصال */
+body.ui-v2 #v2AdminAlerts .v2-al-item.st-no_answer{border-color:#f0b9a6;background:#fff4ef}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-item.st-no_answer{background:#2e1f1a;border-color:#7a4a3c}
+
+/* ===== «مركز الحجوزات» في صفحة الإدارة: مساحة بارزة غنية بالتحديثات (2026-12-26) ===== */
+body.ui-v2 #v2AdminAlerts{border:2px solid #2a9d8f!important;border-radius:22px!important;box-shadow:0 14px 34px rgba(23,99,68,.16)!important;background:#ffffff}
+body.ui-v2 #v2AdminAlerts.has-need{border-color:#e76f51!important;box-shadow:0 14px 34px rgba(231,111,81,.20)!important}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero{padding:14px 16px!important;background:linear-gradient(120deg,#176344,#2a9d8f)!important;color:#ffffff}
+body.ui-v2 #v2AdminAlerts.has-need>header.v2-al-hero{background:linear-gradient(120deg,#174d3a 0%,#1f7a63 55%,#e76f51 130%)!important}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero strong{font-size:19px;color:#ffffff}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero small{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:#e4f5ee}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero .v2-al-count{min-width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:#ffffff;color:#176344;font-size:24px;font-weight:900;box-shadow:0 6px 14px rgba(0,0,0,.16)}
+body.ui-v2 #v2AdminAlerts.has-need>header.v2-al-hero .v2-al-count{color:#c2472a;animation:v2hubpulse 1.9s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero .v2-al-all{min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.65);background:rgba(255,255,255,.14);color:#ffffff;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-live{width:9px;height:9px;border-radius:50%;background:#7dffb8;box-shadow:0 0 0 0 rgba(125,255,184,.7);animation:v2hublive 1.6s ease-out infinite;flex:none}
+@keyframes v2hublive{70%{box-shadow:0 0 0 9px rgba(125,255,184,0)}100%{box-shadow:0 0 0 0 rgba(125,255,184,0)}}
+@keyframes v2hubpulse{50%{transform:scale(1.07)}}
+body.ui-v2 #v2AdminAlerts .v2-al-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:12px 14px 4px}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi{display:grid;justify-items:center;gap:2px;min-height:78px;padding:8px 4px;border-radius:14px;border:1px solid #dcebe4;background:#f4faf7;color:#173d30;text-decoration:none;text-align:center}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi i{font-style:normal;font-size:15px;line-height:1}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi b{font-size:24px;line-height:1.05;font-weight:900;color:#176344}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi span{font-size:11.5px;font-weight:800;color:#5d7268;line-height:1.3}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi.hot{border-color:#f0b9a6;background:#fff4ef}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi.hot b{color:#c2472a}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi.k-booked b{color:#176344}
+body.ui-v2 #v2AdminAlerts .v2-al-feed{margin:10px 14px 4px;padding:10px 12px;border-radius:14px;border:1px dashed #bcd9cc;background:#fbfefc}
+body.ui-v2 #v2AdminAlerts .v2-al-feed h4{margin:0 0 6px;font-size:13px;font-weight:900;color:#176344}
+body.ui-v2 #v2AdminAlerts .v2-al-feed ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:34px;font-size:13px}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li i{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:900;background:#e3f4ee;color:#176344}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li.f-created i{background:#ffe7c2;color:#7a4b06}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li.f-reactivated i,body.ui-v2 #v2AdminAlerts .v2-al-feed li.f-no_answer i{background:#fde5dc;color:#a4411f}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li.f-closed i{background:#e7ecea;color:#56655e}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li a{color:#173d30;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li time{font-size:11.5px;color:#5d7268;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}
+body.ui-v2 #v2AdminAlerts .v2-al-react{font-style:normal;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#fde5dc;color:#a4411f;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-item.is-reactivated{border-color:#e76f51;box-shadow:inset 4px 0 0 #e76f51}
+html[dir="ltr"] body.ui-v2 #v2AdminAlerts .v2-al-item.is-reactivated{box-shadow:inset -4px 0 0 #e76f51}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts{background:#17231f}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi{background:#1b2a24;border-color:#30423a;color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi b{color:#8fe0bf}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi span{color:#a9bdb4}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi.hot{background:#2e1f1a;border-color:#7a4a3c}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi.hot b{color:#ffab91}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-feed{background:#152019;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-feed h4{color:#8fe0bf}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-feed li a{color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-feed li time{color:#a9bdb4}
+@media(max-width:760px){body.ui-v2 #v2AdminAlerts .v2-al-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}body.ui-v2 #v2AdminAlerts>header.v2-al-hero{flex-wrap:wrap}body.ui-v2 #v2AdminAlerts>header.v2-al-hero strong{font-size:17px}body.ui-v2 #v2AdminAlerts .v2-al-feed li{grid-template-columns:28px minmax(0,1fr)}body.ui-v2 #v2AdminAlerts .v2-al-feed li time{grid-column:2}}
+@media(prefers-reduced-motion:reduce){body.ui-v2 #v2AdminAlerts .v2-al-live,body.ui-v2 #v2AdminAlerts.has-need>header.v2-al-hero .v2-al-count{animation:none}}
+body.ui-v2 #v2AdminAlerts .v2-al-chips .v2-al-chip{background:#eef6f2;color:#173d30}
+body.ui-v2 #v2AdminAlerts .v2-al-chips .v2-al-chip.c-urgent{background:#fde5dc;color:#a4411f}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-chips .v2-al-chip{background:#1b2a24;color:#e6f0eb}
+@media(max-width:760px){body.ui-v2 #v2AdminAlerts .v2-al-feed li:nth-child(n+4){display:none}}
+
+/* ===== تنبيه «متابعة الحجوزات» أعلى صفحة الإدارة: شريط ثابت يفتح الشاشة الكاملة (2026-12-26) ===== */
+body.ui-v2 #v2AdminAlerts{position:sticky;top:8px;z-index:30;padding:0!important;overflow:hidden;border:2px solid #2a9d8f!important;border-radius:18px!important;background:#ffffff;box-shadow:0 12px 28px rgba(23,99,68,.18)!important}
+body.ui-v2 #v2AdminAlerts.has-need{border-color:#e76f51!important;box-shadow:0 12px 28px rgba(231,111,81,.24)!important}
+body.ui-v2 #v2AdminAlerts .v2-al-bar{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px;background:linear-gradient(120deg,#176344,#2a9d8f);color:#ffffff;text-decoration:none}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar{background:linear-gradient(120deg,#174d3a 0%,#1f7a63 55%,#e76f51 135%)}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-count{flex:none;min-width:46px;height:46px;padding:0 8px;border-radius:14px;display:grid;place-items:center;background:#ffffff;color:#176344;font-size:22px;font-weight:900;animation:none}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar .v2-al-count{color:#c2472a;animation:v2hubpulse 1.9s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts .v2-al-text{flex:1;min-width:0;display:grid;gap:3px}
+body.ui-v2 #v2AdminAlerts .v2-al-text strong{font-size:17px;color:#ffffff}
+body.ui-v2 #v2AdminAlerts .v2-al-text small{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:#e4f5ee}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips{display:flex;flex-wrap:wrap;gap:5px;padding:0}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip{background:rgba(255,255,255,.2);color:#ffffff;padding:2px 9px;font-size:11.5px}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-react,body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-noans{background:#ffffff;color:#a4411f}
+body.ui-v2 #v2AdminAlerts .v2-al-open{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.7);background:rgba(255,255,255,.16);color:#ffffff;font-weight:800;font-size:13px;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-rows{display:grid}
+body.ui-v2 #v2AdminAlerts .v2-al-row{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:46px;padding:6px 14px;border-top:1px solid #e3ebe7;color:#173d30;text-decoration:none;font-size:13.5px}
+body.ui-v2 #v2AdminAlerts .v2-al-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
+body.ui-v2 #v2AdminAlerts .v2-al-row span{color:#a4411f;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-row.st-new:not(.is-reactivated):not(.is-doctor) span{color:#7a4b06}
+body.ui-v2 #v2AdminAlerts .v2-al-row time{font-size:11.5px;color:#5d7268;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-row i{font-style:normal;color:#2a9d8f;font-weight:900}
+html[dir="ltr"] body.ui-v2 #v2AdminAlerts .v2-al-row i{transform:scaleX(-1)}
+body.ui-v2 #v2AdminAlerts .v2-al-row:hover{background:#f4faf7}
+body.ui-v2 #v2AdminAlerts .v2-al-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 14px;border-top:1px solid #e3ebe7;background:#fbfdfc}
+body.ui-v2 #v2AdminAlerts .v2-al-foot a{min-height:44px;display:inline-flex;align-items:center;gap:6px;color:#176344;font-weight:800;font-size:13px;text-decoration:none;margin:0;padding:0;border:0;background:none}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-row{color:#e6f0eb;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-row span{color:#ffab91}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-row time{color:#a9bdb4}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-row:hover{background:#1b2a24}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-foot{background:#152019;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-foot a{color:#8fe0bf}
+@media(max-width:760px){body.ui-v2 #v2AdminAlerts{top:4px}body.ui-v2 #v2AdminAlerts .v2-al-bar{flex-wrap:wrap;gap:8px 10px}body.ui-v2 #v2AdminAlerts .v2-al-open{margin-inline-start:auto}body.ui-v2 #v2AdminAlerts .v2-al-row{grid-template-columns:minmax(0,1fr) auto;row-gap:0}body.ui-v2 #v2AdminAlerts .v2-al-row span{grid-column:1;grid-row:2;font-size:12px}body.ui-v2 #v2AdminAlerts .v2-al-row time{grid-column:2;grid-row:1}body.ui-v2 #v2AdminAlerts .v2-al-row i{grid-column:2;grid-row:2;justify-self:end}}
+@media(prefers-reduced-motion:reduce){body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar .v2-al-count{animation:none}}
+@media print{body.ui-v2 #v2AdminAlerts{position:static}}
+@media(max-width:760px){body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips{display:none}}
+
+/* حركات لافتة لشريط الحجوزات (طلب د. يحيى 2026-12-26): جرس يرنّ، لمعة تمرّ، ونبضة عند وصول جديد. تتوقف مع «تقليل الحركة». */
+body.ui-v2 #v2AdminAlerts .v2-al-bell{display:none;font-style:normal;margin-inline-end:6px;transform-origin:50% 10%}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bell{display:inline-block;animation:v2alRing 2.4s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar{position:relative;overflow:hidden}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar::after{content:"";position:absolute;inset-block:0;inset-inline-start:-40%;width:34%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:skewX(-18deg);animation:v2alSweep 3.6s ease-in-out infinite;pointer-events:none}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-open{animation:v2alNudge 2.4s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts.v2-al-bump{animation:v2alBump .7s cubic-bezier(.2,.9,.25,1.3)}
+body.ui-v2 #v2AdminAlerts .v2-al-row.is-reactivated,body.ui-v2 #v2AdminAlerts .v2-al-row.is-doctor{position:relative;background:linear-gradient(90deg,rgba(231,111,81,.10),transparent 70%)}
+body.ui-v2 #v2AdminAlerts .v2-al-row.is-reactivated::before,body.ui-v2 #v2AdminAlerts .v2-al-row.is-doctor::before{content:"";position:absolute;inset-block:8px;inset-inline-start:4px;width:4px;border-radius:4px;background:#e76f51;animation:v2alBlink 1.4s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-urgent{background:#ffffff;color:#b3261e;animation:v2alBlink 1.4s ease-in-out infinite}
+@keyframes v2alRing{0%,60%,100%{transform:rotate(0)}6%{transform:rotate(-18deg)}12%{transform:rotate(16deg)}18%{transform:rotate(-12deg)}24%{transform:rotate(9deg)}30%{transform:rotate(-5deg)}}
+@keyframes v2alSweep{0%,55%{inset-inline-start:-40%}100%{inset-inline-start:120%}}
+@keyframes v2alNudge{0%,70%,100%{transform:translateX(0)}80%{transform:translateX(-5px)}90%{transform:translateX(3px)}}
+@keyframes v2alBump{0%{transform:scale(1)}35%{transform:scale(1.025)}100%{transform:scale(1)}}
+@keyframes v2alBlink{0%,100%{opacity:1}50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){body.ui-v2 #v2AdminAlerts.has-need .v2-al-bell,body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar::after,body.ui-v2 #v2AdminAlerts.has-need .v2-al-open,body.ui-v2 #v2AdminAlerts.v2-al-bump,body.ui-v2 #v2AdminAlerts .v2-al-row.is-reactivated::before,body.ui-v2 #v2AdminAlerts .v2-al-row.is-doctor::before,body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-urgent{animation:none}body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar::after{display:none}}
