@@ -32,6 +32,7 @@
             <label>حالة الطلب<select data-status="${escape(item.id)}">${Object.entries(STATUS).map(([value,label])=>`<option value="${value}" ${item.status===value?'selected':''}>${label}</option>`).join('')}</select></label>
             <label>ملاحظة الإجراء<input data-note="${escape(item.id)}" maxlength="220" placeholder="مثال: تم الاتصال وتأكيد الوقت"></label>
             <button class="save" type="button" data-save="${escape(item.id)}">حفظ الإجراء</button>
+            ${['new','contacted'].includes(item.status)?`<button class="add-day" type="button" data-add-day="${escape(item.id)}">➕ أضف للجدول</button>`:''}
           </section>
         </div>
         <details class="timeline"><summary>سجل المتابعة (${history.length})</summary><ol>${history.length?history.map(entry=>`<li><strong class="status-${escape(entry.status)}">${escape(STATUS[entry.status]||'تحديث')}</strong>${entry.note?` — ${escape(entry.note)}`:''}<br><time>${escape(format(entry.at))} · ${escape(entry.by||'النظام')}</time></li>`).join(''):'<li>لا يوجد سجل سابق لهذا الطلب.</li>'}</ol></details>
@@ -48,7 +49,7 @@
       if(response.status===401){location.href='./?view=admin';return}
       if(!response.ok)throw new Error(data.error||'تعذر تحميل الطلبات');
       state.items=Array.isArray(data.requests)?data.requests:[];
-      $('updatedAt').textContent=`آخر تحديث ${format(data.updatedAt||Date.now())}`;$('errorBox').hidden=true;render();
+      $('updatedAt').textContent=`آخر تحديث ${format(data.updatedAt||Date.now())}`;$('errorBox').hidden=true;render();if(pendingAdd){const id=pendingAdd;pendingAdd='';history.replaceState(null,'',location.pathname);addToDay(id)}
     }catch(error){$('errorBox').textContent='تعذر تحديث طلبات المواعيد الآن. تحقق من الاتصال ثم أعد المحاولة.';$('errorBox').hidden=false;if(!silent)$('requestList').innerHTML='<p class="empty">تعذر تحميل البيانات.</p>'}
     finally{state.busy=false;$('refreshBtn').disabled=false;schedule()}
   }
@@ -72,6 +73,7 @@
   }
   function schedule(){clearTimeout(state.timer);state.timer=setTimeout(()=>load({silent:true}),cadence())}
   /* أيام الإجازة/الإغلاق (طلب د. يحيى 2026-12-26): تُحفظ في الخادم وتنعكس فورًا على صفحة طلب الموعد */
+  let pendingAdd=new URLSearchParams(location.search).get('add')||'';
   const closed={days:[],calendar:[],busy:false,capacity:{clinicId:'',perDay:0},counts:{},clinics:[]};
   function renderClosed(){
     const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10),upcoming=closed.days.filter(entry=>entry.date>=today),set=new Set(closed.days.map(entry=>entry.date));
@@ -117,7 +119,16 @@
   $('refreshBtn').addEventListener('click',()=>load());
   $('searchInput').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('sourceFilter').addEventListener('change',render);
   $('openRequestPage').addEventListener('click',()=>window.open('./appointment-request.html','_blank','noopener'));
-  $('requestList').addEventListener('click',event=>{const button=event.target.closest('[data-save]');if(button)save(button.dataset.save,button)});
+  /* إضافة مباشرة من طلب الموعد إلى جدول اليوم (طلب د. يحيى 2026-12-26):
+     تُفتح صفحة «إضافة المواعيد» وفيها بيانات الطلب جاهزة، فيختار الاستقبال الوقت فقط. الطلب يُعلَّم «تم الحجز» تلقائيًا بعد الحفظ. */
+  function addToDay(id){
+    const item=state.items.find(entry=>entry.id===id);if(!item)return false;
+    const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10),date=/^\d{4}-\d{2}-\d{2}$/.test(item.preferredDate||'')&&item.preferredDate>=today?item.preferredDate:'';
+    const clinicId=closed.capacity.clinicId||'clinic-1';
+    try{sessionStorage.setItem('bestcare_appointment_entry_draft_v1',JSON.stringify({date,clinicId,at:Date.now(),patient:{name:item.name||'',phone:item.phone||'',nationalId:item.identity||'',file:item.file||''},request:{id:item.id,service:service(item),preferred:preferred(item),note:item.note||''}}))}catch{return false}
+    location.href=`./appointment-entry.html?clinic=${encodeURIComponent(clinicId)}${date?`&date=${encodeURIComponent(date)}`:''}`;return true;
+  }
+  $('requestList').addEventListener('click',event=>{const add=event.target.closest('[data-add-day]');if(add){addToDay(add.dataset.addDay);return}const button=event.target.closest('[data-save]');if(button)save(button.dataset.save,button)});
   document.addEventListener('visibilitychange',()=>{schedule();if(!document.hidden)load({silent:true})});
   load();
 })();

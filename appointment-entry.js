@@ -34,6 +34,8 @@ let loadSequence=0;
 let searchSequence=0;
 let recent=[];
 let syncChannel=null;
+let pendingRequest=null;
+const L=(ar,en)=>lang==='en'?en:ar;
 
 const escapeHtml=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
 const riyadhDate=(offset=0)=>{const parts=new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(Date.now()+offset*86400000)),read=type=>parts.find(item=>item.type===type)?.value||'';return`${read('year')}-${read('month')}-${read('day')}`};
@@ -122,7 +124,7 @@ function roundedNow(){
   const hour=Number(parts.find(item=>item.type==='hour')?.value||14),minute=Number(parts.find(item=>item.type==='minute')?.value||0),total=Math.min(23*60+45,Math.ceil((hour*60+minute)/15)*15);
   return`${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`;
 }
-function suggestStart(){if(editing)return;const minimum=$('entryDate').value===riyadhDate()?roundedNow():'14:00';$('startTime').value=nextAvailableStart(dayState.patients,{minimum,duration});updateEnd()}
+function suggestStart(){if(editing)return;/* طلبات الحجز خاصة بدوام الدكتور (5–10 مساءً)، فأول وقت مقترح لها 17:00 */const base=$('entryDate').value===riyadhDate()?roundedNow():'14:00',minimum=pendingRequest&&base<'17:00'?'17:00':base;$('startTime').value=nextAvailableStart(dayState.patients,{minimum,duration});updateEnd()}
 function updateDateButtons(){$('todayBtn').classList.toggle('active',$('entryDate').value===riyadhDate());$('tomorrowBtn').classList.toggle('active',$('entryDate').value===riyadhDate(1))}
 function updateEnd(){$('endTime').textContent=addMinutes($('startTime').value,duration)||'—';renderConflict()}
 function currentCandidate(){return{start:$('startTime').value,end:addMinutes($('startTime').value,duration)}}
@@ -210,7 +212,7 @@ async function saveAppointment(){
     if(result.conflicted||result.missing){renderDay();resetComposer();toast(copy.conflictChanged);return}
     if(result.overlap){renderDay();renderConflict();showError('composerError',copy.overlapConfirm);return}
     if(!isEdit&&!recent.some(item=>item.id===fixedId))recent.push({id:fixedId,name:checked.patient.name,date:$('entryDate').value,clinicId:$('entryClinic').value,stamp:patientStamp(result.appointment)});
-    renderDay();setSync('',copy.synced);toast(isEdit?copy.updated:copy.saved);resetComposer();
+    renderDay();setSync('',copy.synced);toast(isEdit?copy.updated:copy.saved);if(!isEdit)await markRequestBooked(start);resetComposer();
   }catch(error){setSync('error',copy.saveFailed);showError('composerError',errorMessage(error,copy.saveFailed))}finally{button.disabled=false}
 }
 function editAppointment(id){
@@ -229,6 +231,28 @@ async function deleteAppointment(id,{undo=false}={}){
   }catch(error){toast(copy.saveFailed,errorMessage(error,copy.saveFailed))}
 }
 function setDuration(value){duration=Math.max(5,Math.min(240,Number(value)||30));document.querySelectorAll('[data-duration]').forEach(button=>button.classList.toggle('active',Number(button.dataset.duration)===duration));$('customDuration').value=[15,30,45,60].includes(duration)?'':duration;updateEnd()}
+/* إضافة مباشرة من طلب موعد (2026-12-26): بيانات الطلب تصل جاهزة، والطلب يُعلَّم «تم الحجز» بعد حفظ الموعد.
+   لا يُربط الطلب بمريض موجود بالجوال أو الاسم وحدهما: المطابقة التلقائية بالهوية فقط، وغير ذلك يختاره الموظف بنفسه. */
+async function markRequestBooked(start){
+  if(!pendingRequest)return;const request$=pendingRequest;pendingRequest=null;$('requestBanner').hidden=true;
+  try{
+    const {response}=await request('/api/appointment-requests',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({id:request$.id,status:'booked',note:`${L('أُضيف إلى جدول','Added to the list of')} ${$('entryDate').value} ${L('الساعة','at')} ${start}`})});
+    toast(response.ok?L('عُلِّم طلب الموعد «تم الحجز»','Appointment request marked as booked'):L('أُضيف الموعد، لكن تعذر تحديث حالة الطلب. حدّثها من صفحة الطلبات.','Appointment added, but the request status could not be updated.'));
+  }catch{toast(L('أُضيف الموعد، لكن تعذر تحديث حالة الطلب. حدّثها من صفحة الطلبات.','Appointment added, but the request status could not be updated.'))}
+}
+async function startFromRequest(handoff){
+  pendingRequest=handoff.request;const draft=normalizePatient(handoff.patient||{});
+  $('requestBannerTitle').textContent=`${L('من طلب موعد','From an appointment request')}: ${draft.name||'—'}`;
+  $('requestBannerText').textContent=[handoff.request.service,handoff.request.preferred&&`${L('يفضّل','prefers')} ${handoff.request.preferred}`,draft.phone,handoff.request.note].filter(Boolean).join(' · ');
+  $('requestNewPatient').textContent=L('مريض جديد: أكمل بياناته','New patient: complete the details');$('requestCancel').textContent=L('إلغاء الربط بالطلب','Unlink the request');
+  $('requestBanner').hidden=false;if(handoff.request.service)$('procedure').value=String(handoff.request.service).slice(0,180);
+  $('requestNewPatient').onclick=()=>selectPatient(draft);$('requestCancel').onclick=()=>{pendingRequest=null;$('requestBanner').hidden=true};
+  if(draft.nationalId){
+    try{const query=new URLSearchParams({type:'national',value:draft.nationalId,clinic:'all'}),{response,data}=await request(`${API.lookup}?${query}`);const matches=response.ok&&Array.isArray(data.matches)?data.matches.filter(match=>match?.patient?.file):[];
+      if(new Set(matches.map(match=>match.patient.file)).size===1){selectPatient(resultPatient(matches[0]));return}}catch{}
+  }
+  const term=draft.phone||draft.name;if(term){$('patientSearch').value=term;await searchPatients();$('searchState').textContent=`${$('searchState').textContent} — ${L('اختر المريض إن كان مسجلًا، أو اضغط «مريض جديد»','choose the patient if registered, or tap “New patient”')}`}
+}
 function readHandoff(){
   try{const raw=sessionStorage.getItem(HANDOFF_KEY);sessionStorage.removeItem(HANDOFF_KEY);if(!raw)return null;const value=JSON.parse(raw);return Date.now()-Number(value.at||0)<15*60*1000?value:null}catch{return null}
 }
@@ -246,7 +270,7 @@ function bind(){
 }
 async function init(){
   applyLanguage();const handoff=readHandoff();$('entryDate').value=validDate(handoff?.date)?handoff.date:(validDate(params.get('date'))?params.get('date'):riyadhDate());updateDateButtons();
-  try{await ensureSession();await loadClinics();if(handoff?.clinicId&&clinics.some(item=>item.id===handoff.clinicId))$('entryClinic').value=handoff.clinicId;applyLanguage();bind();await loadDay();if(handoff?.patient)selectPatient(handoff.patient)}catch(error){setSync('error',errorMessage(error,copy.loadFailed))}
+  try{await ensureSession();await loadClinics();if(handoff?.clinicId&&clinics.some(item=>item.id===handoff.clinicId))$('entryClinic').value=handoff.clinicId;applyLanguage();bind();await loadDay();if(handoff?.request?.id)await startFromRequest(handoff);else if(handoff?.patient)selectPatient(handoff.patient)}catch(error){setSync('error',errorMessage(error,copy.loadFailed))}
 }
 
 init();

@@ -26,6 +26,8 @@
     <div id="syncState" class="entry-sync loading"><i></i><span>جارٍ تحميل قائمة اليوم…</span></div>
   </section>
 
+  <section id="requestBanner" class="request-banner" hidden><div><strong id="requestBannerTitle"></strong><small id="requestBannerText"></small></div><div class="request-banner-actions"><button id="requestNewPatient" type="button"></button><button id="requestCancel" type="button" class="quiet"></button></div></section>
+
   <section class="patient-finder" aria-labelledby="finderTitle">
     <div class="entry-section-copy"><small id="finderKicker">الخطوة 1</small><h2 id="finderTitle">ابحث عن المريض</h2><p id="finderHelp">اكتب الاسم أو رقم الملف أو الجوال أو الهوية.</p></div>
     <div class="finder-input"><span aria-hidden="true">⌕</span><input id="patientSearch" type="search" autocomplete="off" placeholder="ابدأ بالاسم أو رقم الملف…"><button id="clearSearch" type="button" aria-label="مسح البحث">×</button></div>
@@ -60,7 +62,7 @@
   </section>
 </main>
 <div id="toastWrap" class="entry-toasts" aria-live="polite"></div>
-<script type="module" src="./appointment-entry.js?v=20261212-back"></script>
+<script type="module" src="./appointment-entry.js?v=20261226-fromreq"></script>
 <script src="./back-link.js?v=20261212a"></script>
 </body>
 </html>
