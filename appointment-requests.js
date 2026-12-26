@@ -72,23 +72,40 @@
   }
   function schedule(){clearTimeout(state.timer);state.timer=setTimeout(()=>load({silent:true}),cadence())}
   /* أيام الإجازة/الإغلاق (طلب د. يحيى 2026-12-26): تُحفظ في الخادم وتنعكس فورًا على صفحة طلب الموعد */
-  const closed={days:[],calendar:[],busy:false};
+  const closed={days:[],calendar:[],busy:false,capacity:{clinicId:'',perDay:0},counts:{},clinics:[]};
   function renderClosed(){
     const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10),upcoming=closed.days.filter(entry=>entry.date>=today),set=new Set(closed.days.map(entry=>entry.date));
     $('closedDaysCount').textContent=upcoming.length;
-    $('closedQuick').innerHTML=closed.calendar.map(day=>`<button type="button" class="cd-day ${set.has(day.date)?'is-closed':''}" data-toggle-day="${escape(day.date)}" aria-pressed="${set.has(day.date)}"><small>${escape((dayText(day.date).split(' ')[0]||'').replace('،',''))}</small><b>${escape(String(Number(day.date.slice(8))))}</b><i>${set.has(day.date)?'مغلق':'متاح'}</i></button>`).join('')||'<p class="empty">تعذر تحميل أيام العمل.</p>';
+    $('closedQuick').innerHTML=closed.calendar.map(day=>`<button type="button" class="cd-day ${set.has(day.date)?'is-closed':''}" data-toggle-day="${escape(day.date)}" aria-pressed="${set.has(day.date)}"><small>${escape((dayText(day.date).split(' ')[0]||'').replace('،',''))}</small><b>${escape(String(Number(day.date.slice(8))))}</b><i>${set.has(day.date)?'مغلق':day.full?'ممتلئ':'متاح'}</i>${closed.capacity.perDay&&closed.capacity.clinicId&&!set.has(day.date)?`<em>${Number(closed.counts[day.date]||0)}/${Number(closed.capacity.perDay)}</em>`:''}</button>`).join('')||'<p class="empty">تعذر تحميل أيام العمل.</p>';
     $('closedList').innerHTML=upcoming.length?upcoming.map(entry=>`<li><span>🚫 <strong>${escape(dayText(entry.date))}</strong>${entry.reason?` — ${escape(entry.reason)}`:''}</span><button type="button" class="btn" data-open-day="${escape(entry.date)}">إعادة فتح</button></li>`).join(''):'<li class="empty">لا توجد أيام مغلقة قادمة.</li>';
   }
   async function loadClosed(){
-    try{const response=await fetch('/api/appointment-requests?settings=closed-days',{cache:'no-store',credentials:'include'});const data=await response.json();if(!response.ok)throw new Error(data.error||'');closed.days=Array.isArray(data.closedDays)?data.closedDays:[];closed.calendar=Array.isArray(data.calendar?.days)?data.calendar.days:[];renderClosed()}
+    try{const response=await fetch('/api/appointment-requests?settings=closed-days',{cache:'no-store',credentials:'include'});const data=await response.json();if(!response.ok)throw new Error(data.error||'');closed.days=Array.isArray(data.closedDays)?data.closedDays:[];closed.calendar=Array.isArray(data.calendar?.days)?data.calendar.days:[];applyCapacity(data);renderClosed()}
     catch{$('closedStatus').textContent='تعذر تحميل أيام الإغلاق.'}
   }
   async function saveClosed(next,text){
     if(closed.busy)return;closed.busy=true;$('closedStatus').textContent='جارٍ الحفظ…';
-    try{const response=await fetch('/api/appointment-requests?settings=closed-days',{method:'PUT',headers:{'content-type':'application/json'},credentials:'include',body:JSON.stringify({closedDays:next})});const data=await response.json();if(!response.ok)throw new Error(data.error||'');closed.days=data.closedDays||[];closed.calendar=data.calendar?.days||closed.calendar;$('closedStatus').textContent=text;renderClosed()}
+    try{const response=await fetch('/api/appointment-requests?settings=closed-days',{method:'PUT',headers:{'content-type':'application/json'},credentials:'include',body:JSON.stringify({closedDays:next})});const data=await response.json();if(!response.ok)throw new Error(data.error||'');closed.days=data.closedDays||[];closed.calendar=data.calendar?.days||closed.calendar;applyCapacity(data);$('closedStatus').textContent=text;renderClosed()}
     catch{$('closedStatus').textContent='تعذر الحفظ. حاول مرة أخرى.'}
     finally{closed.busy=false}
   }
+  /* ربط صفحة الحجز بمواعيد الداشبورد: عيادة الدكتور + الحد الأقصى للمواعيد في اليوم */
+  function applyCapacity(data){if(data?.capacity)closed.capacity={clinicId:String(data.capacity.clinicId||''),perDay:Number(data.capacity.perDay||0)};if(data?.counts)closed.counts=data.counts;if(Array.isArray(data?.calendar?.days))closed.calendar=data.calendar.days;renderCapacity()}
+  function renderCapacity(){
+    const select=$('capClinic');select.textContent='';const none=document.createElement('option');none.value='';none.textContent='اختر عيادة الدكتور';select.append(none);
+    closed.clinics.forEach(clinic=>{const option=document.createElement('option');option.value=clinic.id;option.textContent=[clinic.name,clinic.doctorName].filter(Boolean).join(' · ');select.append(option)});
+    select.value=closed.capacity.clinicId;$('capPerDay').value=closed.capacity.perDay?String(closed.capacity.perDay):'';
+    $('capState').textContent=closed.capacity.perDay&&closed.capacity.clinicId?`مفعّل: يُغلق اليوم عند ${closed.capacity.perDay} موعد، ويُفتح عند الإلغاء.`:'غير مفعّل: لا يُغلق أي يوم تلقائيًا.';
+  }
+  async function loadClinics(){try{const response=await fetch('/api/clinics',{cache:'no-store',credentials:'include'});const data=await response.json();closed.clinics=(Array.isArray(data.clinics)?data.clinics:[]).filter(clinic=>clinic&&clinic.active);renderCapacity()}catch{}}
+  $('capSave').addEventListener('click',async()=>{
+    const perDay=Number($('capPerDay').value||0),clinicId=$('capClinic').value;
+    if(!Number.isInteger(perDay)||perDay<0||perDay>60){$('capStatus').textContent='اكتب عددًا صحيحًا من 0 إلى 60 (0 يعطّل الإغلاق التلقائي).';return}
+    if(perDay>0&&!clinicId){$('capStatus').textContent='اختر عيادة الدكتور أولًا.';return}
+    $('capStatus').textContent='جارٍ الحفظ…';
+    try{const response=await fetch('/api/appointment-requests?settings=booking-capacity',{method:'PUT',headers:{'content-type':'application/json'},credentials:'include',body:JSON.stringify({clinicId,perDay})});const data=await response.json();if(!response.ok)throw new Error(data.error||'');applyCapacity(data);renderClosed();$('capStatus').textContent='تم الحفظ، وانعكس على صفحة طلب الموعد.'}
+    catch{$('capStatus').textContent='تعذر الحفظ. حاول مرة أخرى.'}
+  });
   const closeDay=(date,reason='')=>saveClosed([...closed.days.filter(entry=>entry.date!==date),{date,reason}],`أُغلق ${dayText(date)} — لن يظهر متاحًا في صفحة طلب الموعد.`);
   const openDay=date=>saveClosed(closed.days.filter(entry=>entry.date!==date),`أُعيد فتح ${dayText(date)}.`);
   $('closedQuick').addEventListener('click',event=>{const button=event.target.closest('[data-toggle-day]');if(!button)return;const date=button.dataset.toggleDay;if(closed.days.some(entry=>entry.date===date))openDay(date);else closeDay(date,$('closedReason').value.trim())});
@@ -96,7 +113,7 @@
   $('closedAdd').addEventListener('click',()=>{const from=$('closedFrom').value,to=$('closedTo').value||from,reason=$('closedReason').value.trim();if(!from||to<from){$('closedStatus').textContent='اختر تاريخ البداية (والنهاية إن وُجدت) بشكل صحيح.';return}
     const dates=[];for(let d=new Date(from+'T00:00:00Z');d.toISOString().slice(0,10)<=to&&dates.length<60;d.setUTCDate(d.getUTCDate()+1))dates.push(d.toISOString().slice(0,10));
     const keep=closed.days.filter(entry=>!dates.includes(entry.date));saveClosed([...keep,...dates.map(date=>({date,reason}))],`أُغلق ${dates.length} يوم — لن تظهر متاحة في صفحة طلب الموعد.`);$('closedFrom').value='';$('closedTo').value=''});
-  loadClosed();
+  loadClosed();loadClinics();
   $('refreshBtn').addEventListener('click',()=>load());
   $('searchInput').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('sourceFilter').addEventListener('change',render);
   $('openRequestPage').addEventListener('click',()=>window.open('./appointment-request.html','_blank','noopener'));

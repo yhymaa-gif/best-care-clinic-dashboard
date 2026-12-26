@@ -93,7 +93,7 @@ test('booking page is a button wizard wired to the calendar, and the dashboard s
   assert.doesNotMatch(js, /preferredPeriod|morning|evening/, 'no morning/evening choice');
   assert.match(js, /الدكتور متواجد من الساعة 5 عصرًا حتى 10 مساءً/);
   assert.match(js, /اختيارك مبدئي وغير نهائي/);
-  assert.match(js, /b\.disabled=Boolean\(day\.closed\)/, 'closed days cannot be chosen');
+  assert.match(js, /b\.disabled=Boolean\(day\.closed\|\|day\.full\)/, 'closed days cannot be chosen');
   assert.match(css, /\.tile\{[^}]*min-height:96px/);
   assert.match(css, /\.primary,\.ghost\{min-height:54px/);
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)/);
