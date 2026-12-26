@@ -645,3 +645,15 @@ body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-urgent{backgroun
 @keyframes v2alBump{0%{transform:scale(1)}35%{transform:scale(1.025)}100%{transform:scale(1)}}
 @keyframes v2alBlink{0%,100%{opacity:1}50%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){body.ui-v2 #v2AdminAlerts.has-need .v2-al-bell,body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar::after,body.ui-v2 #v2AdminAlerts.has-need .v2-al-open,body.ui-v2 #v2AdminAlerts.v2-al-bump,body.ui-v2 #v2AdminAlerts .v2-al-row.is-reactivated::before,body.ui-v2 #v2AdminAlerts .v2-al-row.is-doctor::before,body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-urgent{animation:none}body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar::after{display:none}}
+
+/* زر قارئ صورة الكشف في مكان واضح (طلب د. يحيى 2026-12-26): ثاني زر في الشريط العلوي، بلون مميز وأيقونة كاميرا */
+body.ui-v2 .view-switch>#v2ScanAppt.v2-scan-top{order:-1;min-height:44px;display:inline-flex!important;align-items:center;gap:8px;padding:0 16px!important;border-radius:999px!important;border:1px solid #2a9d8f!important;background:#2a9d8f!important;color:#ffffff!important;font-weight:800!important;text-decoration:none;white-space:nowrap;box-shadow:0 6px 14px rgba(42,157,143,.28)}
+body.ui-v2 .view-switch>#v2ScanAppt.v2-scan-top:hover,body.ui-v2 .view-switch>#v2ScanAppt.v2-scan-top:focus-visible{background:#22877b!important;border-color:#22877b!important}
+body.ui-v2 .view-switch>#v2ScanAppt.v2-scan-top[hidden]{display:none!important}
+body.ui-v2 #v2ScanStrip{display:none}
+@media(max-width:760px){body.ui-v2 #v2ScanStrip:not([hidden]){display:flex;align-items:center;gap:12px;min-height:60px;margin:0 0 14px;padding:10px 14px;border-radius:18px;background:linear-gradient(120deg,#2a9d8f,#22877b);color:#ffffff;text-decoration:none;box-shadow:0 8px 18px rgba(42,157,143,.28)}
+body.ui-v2 #v2ScanStrip .v2-scan-ic{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:#ffffff;font-size:21px}
+body.ui-v2 #v2ScanStrip .v2-scan-tx{flex:1;min-width:0;display:grid}body.ui-v2 #v2ScanStrip strong{font-size:15px;font-weight:900}body.ui-v2 #v2ScanStrip small{font-size:12px;opacity:.95}
+body.ui-v2 #v2ScanStrip i{font-style:normal;font-weight:900;font-size:18px}html[dir="ltr"] body.ui-v2 #v2ScanStrip i{transform:scaleX(-1)}}
+body.ui-v2.auth-locked #v2ScanStrip{display:none!important}
+@media print{#v2ScanStrip{display:none!important}}

@@ -44,7 +44,7 @@ test('التذكير المنبثق: مربوط بصفحة الإدارة وشا
   assert.match(ui, /window\.BestCareBookingReminder\?\.check\(open\.map\(/);
   assert.match(page, /<script src="\.\/booking-reminder\.js\?v=20261226r1"><\/script>\n<script src="\.\/appointment-requests\.js/);
   assert.match(admin, /R\?\.check\(state\.items\.map\(/); assert.match(admin, /skipId:state\.detailId/);
-  assert.match(worker, /'\.\/booking-reminder\.js',/); assert.match(worker, /-hub-screen-attn'/);
+  assert.match(worker, /'\.\/booking-reminder\.js',/); assert.match(worker, /-hub-screen-attn[^']*'/);
 });
 
 test('شاشة الحجوزات: تبويب «عاجل من الطبيب» وحركات لافتة تتوقف مع تقليل الحركة', () => {
