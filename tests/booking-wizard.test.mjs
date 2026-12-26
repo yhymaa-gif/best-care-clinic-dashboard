@@ -160,3 +160,24 @@ test('booking header shows the doctor photo with an animated ring', async () => 
   const { stat } = await import('node:fs/promises');
   assert.ok((await stat(new URL('../assets/dr-yahya.webp', import.meta.url))).size < 40000);
 });
+
+test('booking assistant: approved ready answers, keyword matching, no network and no storage', async () => {
+  const src = await read('booking-assistant.js'), html = await read('appointment-request.html');
+  assert.match(html, /id="baFab"/); assert.match(html, /booking-assistant\.js\?v=/);
+  assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|innerHTML/);
+  const win = {}, doc = { documentElement: { lang: 'ar' }, readyState: 'loading', addEventListener() {}, getElementById: () => null };
+  new Function('window', 'document', src)(win, doc);
+  const { match, topics } = win.BookingAssistant;
+  const one = (q, id) => assert.deepEqual(match(q), [id], q);
+  one('بكم الحشوة؟', 'p_filling'); one('كم سعر علاج العصب', 'p_rct'); one('أسعار العدسات', 'p_veneer');
+  one('كم جلسة', 'sessions'); one('هل فيه تقسيط', 'installments'); one('تقبلون التأمين؟', 'insurance');
+  one('وين موقع العيادة', 'location'); one('عندي ألم شديد', 'urgent'); one('ابغى الغي الموعد', 'cancel');
+  one('هل تسوون زراعة', 'referred'); one('عمر ولدي 9', 'children'); one('how much is a crown', 'p_crown');
+  assert.deepEqual(match('xyz'), []);
+  assert.match(topics.p_exam.a[0], /150 ريال في غير أوقات العروض/);
+  assert.match(topics.p_filling.a[0], /450/); assert.match(topics.p_rct.a[0], /1000/); assert.match(topics.p_rerct.a[0], /1100/);
+  assert.match(topics.p_crown.a[0], /1650/); assert.match(topics.p_veneer.a[0], /2000/); assert.match(topics.p_whitening.a[0], /500/);
+  assert.match(topics.aftercare.a[0], /الأدوية يحددها الطبيب فقط/);
+  assert.doesNotMatch(topics.aftercare.a[0], /ملغ|mg|حبة|بروفين|بنادول|اموكس/);
+  for (const [id, t] of Object.entries(topics)) { assert.equal(t.q.length, 2, id); assert.equal(t.a.length, 2, id); for (const n of t.next || []) assert.ok(topics[n], `${id} -> ${n}`); }
+});

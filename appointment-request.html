@@ -23,7 +23,7 @@
   <link rel="icon" href="./assets/icons/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="./theme.css">
-  <link rel="stylesheet" href="./appointment-request.css?v=20261226b6">
+  <link rel="stylesheet" href="./appointment-request.css?v=20261226b7">
 </head>
 <body>
 <main>
@@ -82,6 +82,13 @@
     <footer id="footText">تُستخدم بياناتك لتنسيق الموعد فقط، ويتم التعامل معها ضمن نطاق العمل الإداري للعيادة.</footer>
   </section>
 </main>
-<script src="./appointment-request.js?v=20261226b6"></script>
+<button type="button" class="ba-fab" id="baFab" aria-expanded="false" aria-controls="baPanel">💬</button>
+<section class="ba-panel" id="baPanel" role="dialog" aria-labelledby="baTitle" hidden>
+  <header class="ba-head"><div><b id="baTitle"></b><small id="baSub"></small></div><button type="button" class="ba-close" id="baClose">✕</button></header>
+  <div class="ba-log" id="baLog" aria-live="polite"></div>
+  <form class="ba-form" id="baForm" autocomplete="off"><input id="baInput" type="text" maxlength="160" enterkeyhint="send"><button type="submit" id="baSend"></button></form>
+</section>
+<script src="./appointment-request.js?v=20261226b7"></script>
+<script src="./booking-assistant.js?v=20261226b7"></script>
 </body>
 </html>
