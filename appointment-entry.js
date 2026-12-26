@@ -124,7 +124,7 @@ function roundedNow(){
   const hour=Number(parts.find(item=>item.type==='hour')?.value||14),minute=Number(parts.find(item=>item.type==='minute')?.value||0),total=Math.min(23*60+45,Math.ceil((hour*60+minute)/15)*15);
   return`${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`;
 }
-function suggestStart(){if(editing)return;/* طلبات الحجز خاصة بدوام الدكتور (5–10 مساءً)، فأول وقت مقترح لها 17:00 */const base=$('entryDate').value===riyadhDate()?roundedNow():'14:00',minimum=pendingRequest&&base<'17:00'?'17:00':base;$('startTime').value=nextAvailableStart(dayState.patients,{minimum,duration});updateEnd()}
+function suggestStart(){if(editing)return;/* الجدول مفتوح من 2 ظهرًا (قرار د. يحيى 2026-12-26) */const minimum=$('entryDate').value===riyadhDate()?roundedNow():'14:00';$('startTime').value=nextAvailableStart(dayState.patients,{minimum,duration});updateEnd()}
 function updateDateButtons(){$('todayBtn').classList.toggle('active',$('entryDate').value===riyadhDate());$('tomorrowBtn').classList.toggle('active',$('entryDate').value===riyadhDate(1))}
 function updateEnd(){$('endTime').textContent=addMinutes($('startTime').value,duration)||'—';renderConflict()}
 function currentCandidate(){return{start:$('startTime').value,end:addMinutes($('startTime').value,duration)}}

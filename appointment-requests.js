@@ -97,7 +97,7 @@
     const select=$('capClinic');select.textContent='';const none=document.createElement('option');none.value='';none.textContent='اختر عيادة الدكتور';select.append(none);
     closed.clinics.forEach(clinic=>{const option=document.createElement('option');option.value=clinic.id;option.textContent=[clinic.name,clinic.doctorName].filter(Boolean).join(' · ');select.append(option)});
     select.value=closed.capacity.clinicId;$('capPerDay').value=closed.capacity.perDay?String(closed.capacity.perDay):'';
-    $('capState').textContent=closed.capacity.clinicId?`مفعّل${closed.capacity.auto?' تلقائيًا':''}: يُغلق اليوم إذا امتلأ جدوله (5–10 مساءً)${closed.capacity.perDay?` أو بلغ ${closed.capacity.perDay} موعد`:''}، ويُفتح عند الإلغاء.`:'غير مفعّل: اختر عيادة الدكتور ليُربط الحجز بجدولها.';
+    $('capState').textContent=closed.capacity.clinicId?`مفعّل${closed.capacity.auto?' تلقائيًا':''}: يُغلق اليوم إذا امتلأ جدوله (2 ظهرًا – 10 مساءً)${closed.capacity.perDay?` أو بلغ ${closed.capacity.perDay} موعد`:''}، ويُفتح عند الإلغاء.`:'غير مفعّل: اختر عيادة الدكتور ليُربط الحجز بجدولها.';
   }
   async function loadClinics(){try{const response=await fetch('/api/clinics',{cache:'no-store',credentials:'include'});const data=await response.json();closed.clinics=(Array.isArray(data.clinics)?data.clinics:[]).filter(clinic=>clinic&&clinic.active);renderCapacity()}catch{}}
   $('capSave').addEventListener('click',async()=>{
