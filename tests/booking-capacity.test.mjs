@@ -1,4 +1,5 @@
 import test from 'node:test';
+process.env.BOOKING_CALENDAR_CACHE_MS = '0';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { seed, call, getStore } from './qa3-server-harness.mjs';

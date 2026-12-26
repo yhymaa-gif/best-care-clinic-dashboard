@@ -104,6 +104,7 @@ function applyCapacity(calendar, capacity, loads) {
     }),
   };
 }
+let calendarCache = { at: 0, value: null };
 async function liveCalendar(store, now = Date.now()) {
   const [closedDays, capacity] = await Promise.all([readClosedDays(store), readCapacity(store)]);
   const calendar = bookingCalendar(closedDays, now);
@@ -210,7 +211,11 @@ export default async request => {
 
   /* عام بلا دخول: تقويم الأيام القابلة للطلب لصفحة الحجز (تواريخ فقط، بلا أسباب الإغلاق ولا أي بيانات مرضى) */
   if (request.method === 'GET' && url.searchParams.get('public') === 'calendar') {
-    return reply((await liveCalendar(store)).calendar);
+    /* أمان وتكلفة: هذا المسار عام بلا دخول ويقرأ عدة ملفات في كل مرة، فيُخزَّن الناتج دقيقة واحدة
+       حتى لا يُستنزف الخادم بطلبات متكررة. التحقق عند إرسال الطلب يبقى مباشرًا بلا تخزين. */
+    const ttl = Math.max(0, Number(process.env.BOOKING_CALENDAR_CACHE_MS ?? 60000) || 0), now = Date.now();
+    if (!ttl || !calendarCache.value || now - calendarCache.at >= ttl) calendarCache = { at: now, value: (await liveCalendar(store)).calendar };
+    return new Response(JSON.stringify(calendarCache.value), { status: 200, headers: { ...headers, 'Cache-Control': `public, max-age=${Math.floor(ttl / 1000)}` } });
   }
 
   if (request.method === 'POST') {
@@ -344,6 +349,7 @@ export default async request => {
       if (!Array.isArray(payload?.closedDays)) return reply({ error: 'closedDays must be a list' }, 400);
       if (payload.closedDays.some(entry => !validDateKey(String(entry?.date || '')))) return reply({ error: 'Invalid date' }, 400);
       const closedDays = cleanClosedDays(payload.closedDays);
+      calendarCache = { at: 0, value: null };
       await store.setJSON(CLOSED_DAYS_KEY, { closedDays, updatedAt: Date.now(), updatedBy: cleanText(auth.user?.displayName || auth.user?.username, 80) });
       const live = await liveCalendar(store);
       return reply({ ok: true, closedDays, calendar: live.calendar, capacity: live.capacity, counts: live.counts });
@@ -360,6 +366,7 @@ export default async request => {
       if (!Number.isInteger(perDay) || perDay < 0 || perDay > 60) return reply({ error: 'perDay must be a whole number from 0 to 60' }, 400);
       if (perDay > 0 && !capacityClinicPattern.test(String(payload?.clinicId || ''))) return reply({ error: 'A clinic is required' }, 400);
       const capacity = cleanCapacity(payload);
+      calendarCache = { at: 0, value: null };
       await store.setJSON(CAPACITY_KEY, { ...capacity, updatedAt: Date.now(), updatedBy: cleanText(auth.user?.displayName || auth.user?.username, 80) });
     } else if (request.method !== 'GET') return reply({ error: 'Method not allowed' }, 405);
     const live = await liveCalendar(store);
