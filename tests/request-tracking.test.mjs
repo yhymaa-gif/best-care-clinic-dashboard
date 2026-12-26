@@ -1,0 +1,88 @@
+// متابعة المريض لطلب موعده: رقم متابعة + رمز الجهاز. كل البيانات مصطنعة.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { seed, call, getStore } from './qa3-server-harness.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = name => readFileSync(join(root, name), 'utf8');
+const { default: handler } = await import('../netlify/functions/appointment-requests.mjs');
+const anon = async (body, ip = '10.0.0.1') => {
+  const response = await handler(new Request('https://qa3.local/api/appointment-requests', { method: 'POST', headers: { origin: 'https://qa3.local', 'content-type': 'application/json', 'x-nf-client-connection-ip': ip }, body: JSON.stringify(body) }));
+  return { status: response.status, data: await response.json() };
+};
+const submit = (extra = {}, ip) => anon({ name: 'سارة محمد', phone: '0500000000', service: 'examination', startedAt: Date.now() - 5000, ...extra }, ip);
+
+test('الإرسال يعيد رقم متابعة من 8 أرقام ورمزًا للجهاز، والخادم يحفظ تجزئة الرمز فقط', async () => {
+  await seed();
+  const sent = await submit();
+  assert.equal(sent.status, 201); assert.match(sent.data.trackCode, /^\d{8}$/); assert.match(sent.data.trackToken, /^[0-9a-f]{48}$/);
+  const stored = await getStore({ name: 'clinic-appointment-requests' }).get(`requests/${sent.data.requestId}`);
+  assert.equal(stored.trackCode, sent.data.trackCode); assert.match(stored.trackHash, /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(stored).includes(sent.data.trackToken), 'الرمز السري لا يُخزَّن نصًا');
+});
+
+test('الحالة تظهر برمز الجهاز أو بالجوال + رقم المتابعة، وتتبع تحديث الداشبورد', async () => {
+  await seed();
+  const sent = await submit(), { requestId: id, trackCode: code, trackToken: token } = sent.data;
+  let status = await anon({ action: 'status', id, token });
+  assert.equal(status.status, 200);
+  assert.deepEqual(Object.keys(status.data).sort(), ['code', 'createdAt', 'found', 'ok', 'preferredDate', 'service', 'status', 'updatedAt']);
+  assert.equal(status.data.status, 'new'); assert.equal(status.data.code, code);
+  for (const next of ['contacted', 'booked', 'closed']) {
+    const patched = await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: next, note: 'ملاحظة داخلية للموظف' });
+    assert.equal(patched.status, 200); assert.equal(patched.data.request.trackCode, code); assert.equal('trackHash' in patched.data.request, false);
+    status = await anon({ action: 'status', phone: '0500000000', code });
+    assert.equal(status.data.status, next);
+    assert.ok(!JSON.stringify(status.data).includes('ملاحظة داخلية'), 'ملاحظات الموظفين لا تصل للمريض');
+    assert.ok(!JSON.stringify(status.data).includes('سارة') && !JSON.stringify(status.data).includes('0500000000'), 'لا اسم ولا جوال في الرد');
+  }
+  const list = await call(handler, 'admin', 'GET', '/api/appointment-requests');
+  assert.equal(list.data.requests[0].trackCode, code); assert.equal('trackHash' in list.data.requests[0], false);
+});
+
+test('لا كشف بالجوال وحده، والرد واحد عند أي خطأ', async () => {
+  await seed();
+  const sent = await submit(), { requestId: id, trackCode: code, trackToken: token } = sent.data;
+  const wrong = [
+    { action: 'status', phone: '0500000000' },
+    { action: 'status', phone: '0500000000', code: code === '12345678' ? '87654321' : '12345678' },
+    { action: 'status', phone: '0511111111', code },
+    { action: 'status', code },
+    { action: 'status', id, token: 'a'.repeat(48) },
+    { action: 'status', id },
+    { action: 'status', id: 'requests/../settings', token },
+    { action: 'status' }
+  ];
+  for (const body of wrong) { const result = await anon(body); assert.equal(result.status, 200); assert.deepEqual(result.data, { ok: true, found: false }); }
+});
+
+test('حد للمحاولات يمنع تخمين رقم المتابعة، ولا يستهلك حد إرسال الطلبات', async () => {
+  await seed();
+  const sent = await submit({}, '10.0.0.9');
+  for (let i = 0; i < 30; i += 1) assert.equal((await anon({ action: 'status', phone: '0500000000', code: String(10000000 + i) }, '10.0.0.9')).status, 200);
+  const blocked = await anon({ action: 'status', phone: '0500000000', code: sent.data.trackCode }, '10.0.0.9');
+  assert.equal(blocked.status, 429);
+  assert.equal((await submit({ phone: '0500000001' }, '10.0.0.9')).status, 201, 'الاستعلامات لا تمنع إرسال طلب');
+  assert.equal((await anon({ action: 'status', phone: '0500000000', code: sent.data.trackCode }, '10.0.0.8')).data.found, true);
+});
+
+test('الطلب المكرر خلال دقائق يعيد رقم المتابعة نفسه بلا رمز جديد', async () => {
+  await seed();
+  const first = await submit(), again = await submit();
+  assert.equal(again.data.duplicate, true); assert.equal(again.data.trackCode, first.data.trackCode); assert.equal(again.data.trackToken, undefined);
+});
+
+test('الصفحة: بطاقة الحالة ونموذج المتابعة ثنائيا اللغة، والجهاز لا يحفظ اسمًا ولا جوالًا', () => {
+  const html = read('appointment-request.html'), js = read('appointment-request.js'), css = read('appointment-request.css'), worker = read('service-worker.js');
+  for (const id of ['trackCard', 'trackOpen', 'trackForm', 'trackPhone', 'trackCode', 'codeBox', 'wizard']) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(html, /appointment-request\.js\?v=20261226t1/); assert.match(html, /appointment-request\.css\?v=20261226t1/);
+  assert.match(js, /localStorage\.setItem\(TRACK_KEY,JSON\.stringify\(\{id:value\.id,token:value\.token,code:value\.code,at:Date\.now\(\)\}\)\)/);
+  assert.match(js, /body:JSON\.stringify\(\{action:'status',\.\.\.payload\}\)/, 'الاستعلام في جسم الطلب لا في الرابط');
+  assert.doesNotMatch(js, /appointment-requests\?[^'`]*(phone|code|token)/);
+  assert.match(js, /T\('استلمنا طلبك','Received'\)/); assert.match(js, /T\('تواصلنا معك','We contacted you'\)/); assert.match(js, /T\('تم حجز موعدك','Appointment booked'\)/);
+  assert.match(css, /\.track-steps li\.now i\{/); assert.match(css, /prefers-reduced-motion:reduce\)\{\.track-steps/);
+  assert.match(worker, /-track1'/);
+});
