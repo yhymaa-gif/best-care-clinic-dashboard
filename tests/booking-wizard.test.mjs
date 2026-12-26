@@ -181,3 +181,12 @@ test('booking assistant: approved ready answers, keyword matching, no network an
   assert.doesNotMatch(topics.aftercare.a[0], /ملغ|mg|حبة|بروفين|بنادول|اموكس/);
   for (const [id, t] of Object.entries(topics)) { assert.equal(t.q.length, 2, id); assert.equal(t.a.length, 2, id); for (const n of t.next || []) assert.ok(topics[n], `${id} -> ${n}`); }
 });
+
+test('booking page is always light with a white background; map chip stands out; assistant stays above the browser bar', async () => {
+  const html = await read('appointment-request.html'), css = await read('appointment-request.css');
+  assert.match(html, /<html lang="ar" dir="rtl" data-theme="light" data-force-theme="light">/);
+  assert.match(await read('theme-boot.js'), /dataset\.forceTheme==='light'\)theme='light'/);
+  assert.match(css, /html,body\{background:#ffffff\}/);
+  assert.match(css, /a\.fact\.fact-map\{[^}]*background:var\(--coral\)[^}]*animation:mapPulse/);
+  assert.match(css, /100dvh - 150px/);
+});

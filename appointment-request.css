@@ -155,3 +155,17 @@ html[data-theme="dark"] .message.error{background:#2e1a17;color:#f0a58f;border-c
 .ba-form button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:14px;background:var(--green);color:#ffffff;font:700 14px/1 inherit;font-family:inherit;cursor:pointer}
 @keyframes baPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @keyframes baUp{0%{opacity:0;transform:translateY(24px)}100%{opacity:1;transform:none}}
+
+/* صفحة الحجز فاتحة دائمًا بخلفية بيضاء، حتى لو كان الجهاز على الوضع الداكن (طلب د. يحيى 2026-12-26) */
+:root{--bg:#ffffff}
+html,body{background:#ffffff}
+.ba-panel,.ba-log{background:#ffffff}
+/* زر الموقع: ممتلئ بلون مرجاني مع نبض ودبوس يقفز ليلفت النظر */
+a.fact.fact-map{min-height:36px;padding:4px 12px;border:0;background:var(--coral);color:#ffffff;font-size:12.5px;box-shadow:0 6px 16px rgba(231,111,81,.38);animation:mapPulse 2.2s ease-out infinite}
+a.fact.fact-map i{display:inline-block;animation:pinHop 1.6s ease-in-out infinite}
+@keyframes mapPulse{0%{box-shadow:0 6px 16px rgba(231,111,81,.38),0 0 0 0 rgba(231,111,81,.5)}70%,100%{box-shadow:0 6px 16px rgba(231,111,81,.38),0 0 0 10px rgba(231,111,81,0)}}
+@keyframes pinHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-4px)}60%{transform:translateY(0)}}
+/* المساعد: يرتفع عن أسفل الشاشة ويقيس الارتفاع الظاهر فعليًا حتى لا يختفي حقل الكتابة خلف شريط المتصفح */
+.ba-panel{bottom:calc(14px + env(safe-area-inset-bottom,0px));max-height:min(70vh,600px);max-height:min(calc(100dvh - 150px),600px)}
+@media (max-width:640px){.ba-panel{bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
+.ba-form{position:sticky;bottom:0;background:#ffffff}

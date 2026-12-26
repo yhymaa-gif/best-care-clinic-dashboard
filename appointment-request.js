@@ -93,7 +93,7 @@
     $('againBtn').textContent=T('إرسال طلب آخر','Send another request');
     $('locationLink').textContent=T('📍 موقع العيادة','📍 Clinic location');$('siteLink').textContent=T('🌐 موقع الدكتور','🌐 Doctor’s website');
     const facts=$('facts');facts.textContent='';[[T('الأحد – الأربعاء','Sun – Wed'),'📅'],[T('5 عصرًا – 10 مساءً','5 – 10 pm'),'🕔']].forEach(([text,icon])=>{const c=el('span','fact');c.append(el('i','',icon),el('b','',text));facts.append(c)});
-    const where=el('a','fact');where.href='/location';where.target='_blank';where.rel='noopener';where.append(el('i','','📍'),el('b','',T('الموقع','Map')));facts.append(where);
+    const where=el('a','fact');where.href='/location';where.target='_blank';where.rel='noopener';where.className='fact fact-map';where.append(el('i','','📍'),el('b','',T('موقع العيادة','Clinic map')));facts.append(where);
     $('footText').textContent=T('تُستخدم بياناتك لتنسيق الموعد فقط، ويتم التعامل معها ضمن نطاق العمل الإداري للعيادة.','Your details are used only to arrange the appointment, within the clinic’s administrative work.');
     renderServices();renderDays();if(state.step===3)renderReview();paint();
   }
