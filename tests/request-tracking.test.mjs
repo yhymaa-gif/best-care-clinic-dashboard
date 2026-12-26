@@ -146,3 +146,14 @@ test('الخيارات السريعة في الواجهات: تم التواصل
   assert.match(dash, /no_answer:'لم يرد'/); assert.match(dash, /no_answer:'No answer'/);
   assert.match(js, /T\('اتصلنا ولم يتم الرد','We called, no answer'\)/); assert.match(js, /const OPEN=\['new','contacted','no_answer'\]/);
 });
+
+test('مركز الحجوزات في صفحة الإدارة: أرقام اليوم وآخر التحديثات من البيانات المحمّلة بلا استدعاء جديد', () => {
+  const ui = read('ui-v2.js'), dash = read('dashboard.js'), css = read('ui-v2.css');
+  assert.match(ui, /T\('مركز الحجوزات','Bookings hub'\)/); assert.match(ui, /T\('آخر التحديثات','Latest updates'\)/);
+  for (const label of ['طلبات اليوم', 'بانتظار التواصل', 'لم يرد', 'نشّطها المريض', 'تم التواصل', 'حُجزت اليوم']) assert.ok(ui.includes(`T('${label}',`), label);
+  assert.match(dash, /return \{items,feed,stats,labs:/); assert.match(dash, /const feed=all\.flatMap\(/);
+  const block = dash.slice(dash.indexOf('adminAlerts(){'), dash.indexOf('setAppointmentRequestStatus(id,status,button)'));
+  assert.doesNotMatch(block, /fetch\(|setInterval|setTimeout/, 'لا استطلاع ولا استدعاء إضافي');
+  assert.doesNotMatch(block, /note/, 'ملاحظات الموظفين لا تدخل شريط التحديثات');
+  assert.match(css, /#v2AdminAlerts \.v2-al-kpis\{display:grid;grid-template-columns:repeat\(6,/); assert.match(css, /prefers-reduced-motion:reduce\)\{body\.ui-v2 #v2AdminAlerts \.v2-al-live/);
+});
