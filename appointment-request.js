@@ -8,18 +8,16 @@
   const T=(ar,en)=>lang==='en'?en:ar;
   const SERVICES=[
     ['examination','🔍','فحص وتشخيص','Check-up'],['pain','⚡','ألم أو حالة عاجلة','Pain / urgent'],['restorative','🦷','حشوات','Fillings'],
-    ['root_canal','🩺','علاج عصب','Root canal'],['prosthodontics','👑','تركيبات وعدسات','Crowns & veneers'],['implants','🔩','زراعة أسنان','Implants'],
-    ['cosmetic','✨','تجميل الابتسامة','Smile makeover'],['cleaning','🪥','تنظيف الأسنان','Cleaning'],['other','➕','خدمة أخرى','Other']];
-  const PERIODS=[['morning','☀️','صباحًا','Morning'],['evening','🌙','مساءً','Evening'],['any','🕒','أي وقت','Any time']];
+    ['root_canal','🩺','علاج عصب','Root canal'],['prosthodontics','👑','تركيبات وعدسات','Crowns & veneers'],['cosmetic','✨','تجميل الابتسامة','Smile makeover'],
+    ['consultation','💬','استشارة','Consultation'],['continue_plan','📋','إكمال خطتي العلاجية السابقة','Continue my previous treatment plan'],['other','➕','خدمة أخرى','Other']];
   const WEEKDAYS=[['الأحد','Sun'],['الإثنين','Mon'],['الثلاثاء','Tue'],['الأربعاء','Wed'],['الخميس','Thu'],['الجمعة','Fri'],['السبت','Sat']];
   const MONTHS=[['يناير','Jan'],['فبراير','Feb'],['مارس','Mar'],['أبريل','Apr'],['مايو','May'],['يونيو','Jun'],['يوليو','Jul'],['أغسطس','Aug'],['سبتمبر','Sep'],['أكتوبر','Oct'],['نوفمبر','Nov'],['ديسمبر','Dec']];
-  const state={step:0,service:'',date:'',anyDay:false,period:'any',days:[],sending:false};
+  const state={step:0,service:'',date:'',anyDay:false,days:[],sending:false};
   const form=$('requestForm'),message=$('message');
   const cleanPhone=value=>{let p=String(value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');if(p.startsWith('966'))p='0'+p.slice(3);if(p.startsWith('5')&&p.length===9)p='0'+p;return p.slice(0,10)};
   const digits=value=>String(value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'').slice(0,10);
   const dayLabel=key=>{const d=new Date(key+'T00:00:00Z');return `${WEEKDAYS[d.getUTCDay()][lang==='en'?1:0]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()][lang==='en'?1:0]}`};
   const serviceLabel=()=>{const s=SERVICES.find(x=>x[0]===state.service);if(!s)return'—';return state.service==='other'&&$('serviceOther').value.trim()?$('serviceOther').value.trim():T(s[2],s[3])};
-  const periodLabel=()=>{const p=PERIODS.find(x=>x[0]===state.period)||PERIODS[2];return T(p[2],p[3])};
   const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node};
   /* احتياط إن تعذر جلب التقويم: أيام العمل (الأحد–الأربعاء) من الغد؛ الخادم يتحقق عند الإرسال في كل الأحوال */
   const fallbackDays=()=>{const out=[],base=new Date(Date.now()+3*3600000);for(let i=1;i<=28&&out.length<12;i++){const d=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth(),base.getUTCDate()+i));if(d.getUTCDay()<=3)out.push({date:d.toISOString().slice(0,10),weekday:d.getUTCDay(),closed:false})}return out};
@@ -31,14 +29,14 @@
     const box=$('serviceTiles');box.textContent='';
     SERVICES.forEach(([value,icon,ar,en])=>{
       const b=el('button','tile'+(value==='pain'?' urgent':''));b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',String(state.service===value));b.dataset.service=value;
-      b.append(el('span','ic',icon),el('span','',T(ar,en)));box.append(b);
+      b.style.setProperty('--i',String(box.children.length));b.append(el('span','ic ic-'+value,icon),el('span','',T(ar,en)));box.append(b);
     });
     $('serviceOtherField').hidden=state.service!=='other';
   }
   function renderDays(){
     const box=$('dayGrid');box.textContent='';
     state.days.forEach(day=>{
-      const d=new Date(day.date+'T00:00:00Z'),b=el('button','day');b.type='button';b.setAttribute('role','radio');b.dataset.date=day.date;
+      const d=new Date(day.date+'T00:00:00Z'),b=el('button','day');b.style.setProperty('--i',String(box.children.length));b.type='button';b.setAttribute('role','radio');b.dataset.date=day.date;
       b.setAttribute('aria-checked',String(!state.anyDay&&state.date===day.date));b.disabled=Boolean(day.closed);
       b.setAttribute('aria-label',dayLabel(day.date)+(day.closed?' — '+T('مغلق','closed'):''));
       b.append(el('small','',WEEKDAYS[d.getUTCDay()][lang==='en'?1:0]),el('b','',String(d.getUTCDate())),el('i','',day.closed?T('مغلق','Closed'):MONTHS[d.getUTCMonth()][lang==='en'?1:0]));box.append(b);
@@ -47,12 +45,10 @@
     any.append(el('span','','📅'),el('span','',T('أي يوم مناسب — اختاروا لي أقرب موعد','Any day — pick the earliest for me')));box.append(any);
     const closed=state.days.some(day=>day.closed);$('closedHint').hidden=!closed;
     $('closedHint').textContent=T('الأيام المظللة مغلقة (إجازة) ولا يمكن اختيارها.','Shaded days are closed (holiday) and cannot be chosen.');
-    const chips=$('periodChips');chips.textContent='';
-    PERIODS.forEach(([value,icon,ar,en])=>{const b=el('button','chip',`${icon} ${T(ar,en)}`);b.type='button';b.setAttribute('role','radio');b.dataset.period=value;b.setAttribute('aria-checked',String(state.period===value));chips.append(b)});
   }
   function renderReview(){
     const box=$('review');box.textContent='';
-    const rows=[[T('الخدمة','Service'),serviceLabel()],[T('اليوم المفضل','Preferred day'),state.anyDay||!state.date?T('أي يوم مناسب','Any day'):dayLabel(state.date)],[T('الفترة','Time of day'),periodLabel()],[T('الاسم','Name'),$('name').value.trim()],[T('الجوال','Mobile'),cleanPhone($('phone').value)]];
+    const rows=[[T('الطبيب','Dentist'),T('د. يحيى هادي','Dr. Yahya Hadi')],[T('الخدمة','Service'),serviceLabel()],[T('اليوم المفضل','Preferred day'),state.anyDay||!state.date?T('أي يوم مناسب','Any day'):dayLabel(state.date)],[T('وقت العيادة','Clinic hours'),T('5 عصرًا – 10 مساءً','5 pm – 10 pm')],[T('الاسم','Name'),$('name').value.trim()],[T('الجوال','Mobile'),cleanPhone($('phone').value)]];
     if(digits($('identity').value))rows.push([T('الهوية','ID'),digits($('identity').value)]);
     if($('note').value.trim())rows.push([T('ملاحظة','Note'),$('note').value.trim()]);
     rows.forEach(([k,v])=>{const row=el('div');row.append(el('dt','',k),el('dd','',v));box.append(row)});
@@ -60,23 +56,24 @@
   function texts(){
     document.documentElement.lang=lang;document.documentElement.dir=lang==='en'?'ltr':'rtl';
     $('langBtn').textContent=lang==='en'?'العربية':'English';$('langBtn').setAttribute('aria-label',lang==='en'?'العربية':'English');
-    $('heroTitle').textContent=T('طلب موعد','Request an appointment');$('heroSub').textContent=T('عيادات أفضل عناية الاستشارية للأسنان','Best Care Consultant Dental Clinics');
+    $('heroTitle').textContent=T('حجز موعد مع د. يحيى هادي','Book with Dr. Yahya Hadi');$('heroSub').textContent=T('استشاري إصلاح وتجميل الأسنان · عيادات أفضل عناية','Consultant in restorative & cosmetic dentistry · Best Care Clinics');
+    $('doctorLine').textContent=T('👨‍⚕️ هذا الحجز خاص بعيادة الدكتور يحيى هادي فقط.','👨‍⚕️ This booking is for Dr. Yahya Hadi’s clinic only.');document.title=T('حجز موعد مع د. يحيى هادي | عيادات أفضل عناية','Book with Dr. Yahya Hadi | Best Care Clinics');
     $('t0').textContent=T('ما الخدمة التي تحتاجها؟','What do you need?');$('h0').textContent=T('اضغط على الخدمة الأقرب لحالتك.','Tap the service closest to your case.');
     $('lOther').textContent=T('حدد الخدمة','Describe the service');$('serviceOther').placeholder=T('اكتب الخدمة المطلوبة','Type the service you need');
     $('t1').textContent=T('ما اليوم الذي تفضّله؟','Which day do you prefer?');
     const notFinal=T('⚠️ اختيارك مبدئي وغير نهائي: سيتواصل معك الاستقبال لتأكيد اليوم والوقت.','⚠️ Your choice is a preference, not a confirmed booking: reception will contact you to confirm the day and time.');
     $('notFinal').textContent=notFinal;$('notFinal2').textContent=notFinal;
-    $('tPeriod').textContent=T('الفترة المفضلة','Preferred time of day');
+    const hours=T('🕔 الدكتور متواجد من الساعة 5 عصرًا حتى 10 مساءً.','🕔 The doctor is available from 5 pm to 10 pm.');$('hoursNote').textContent=hours;$('hoursNote2').textContent=hours;
     $('t2').textContent=T('بياناتك للتواصل','Your contact details');$('h2').textContent=T('نحتاج الاسم والجوال فقط لنتواصل معك.','We only need your name and mobile to contact you.');
     $('lName').textContent=T('الاسم الكامل','Full name');$('name').placeholder=T('اكتب الاسم الكامل','Type your full name');
     $('lPhone').textContent=T('رقم الجوال','Mobile number');
     $('idToggle').textContent=$('identityField').hidden?T('+ إضافة رقم الهوية أو الإقامة (اختياري)','+ Add ID / Iqama number (optional)'):T('− إخفاء رقم الهوية','− Hide ID number');
-    $('lIdentity').textContent=T('رقم الهوية أو الإقامة (اختياري)','ID / Iqama number (optional)');$('identity').placeholder=T('10 أرقام','10 digits');
+    $('lIdentity').textContent=state.service==='continue_plan'?T('رقم الهوية أو الإقامة (اختياري — يساعدنا على إيجاد خطتك السابقة)','ID / Iqama number (optional — helps us find your previous plan)'):T('رقم الهوية أو الإقامة (اختياري)','ID / Iqama number (optional)');$('identity').placeholder=T('10 أرقام','10 digits');
     $('lNote').textContent=T('ملاحظة مختصرة (اختياري)','Short note (optional)');$('note').placeholder=T('صف المشكلة أو أنسب وقت للاتصال','Describe the problem or the best time to call');
     $('t3').textContent=T('راجع طلبك ثم أرسله','Review and send');
     $('consentText').textContent=T('أوافق على استخدام هذه البيانات للتواصل بخصوص طلب الموعد. هذه الصفحة لا تُستخدم للحالات الطبية الطارئة؛ عند الطوارئ اتصل بالجهة الطبية المختصة.','I agree to the use of these details to contact me about this request. This page is not for medical emergencies; in an emergency contact the appropriate medical service.');
     $('t4').textContent=T('تم استلام طلبك','Your request was received');
-    $('doneText').textContent=T('سيتواصل معك فريق العيادة على جوالك لتحديد الموعد.','The clinic team will contact you on your mobile to set the appointment.');
+    $('doneText').textContent=T('سيتواصل معك فريق عيادة د. يحيى هادي على جوالك لتحديد الموعد.','Dr. Yahya Hadi’s clinic team will contact you on your mobile to set the appointment.');
     $('notFinal3').textContent=T('الموعد غير مؤكد حتى يتصل بك الاستقبال ويؤكده.','The appointment is not confirmed until reception contacts you.');
     $('againBtn').textContent=T('إرسال طلب آخر','Send another request');
     $('footText').textContent=T('تُستخدم بياناتك لتنسيق الموعد فقط، ويتم التعامل معها ضمن نطاق العمل الإداري للعيادة.','Your details are used only to arrange the appointment, within the clinic’s administrative work.');
@@ -108,7 +105,7 @@
   async function send(){
     state.sending=true;paint();
     try{
-      const response=await fetch('/api/appointment-requests',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:$('name').value,phone:cleanPhone($('phone').value),identity:digits($('identity').value),service:state.service,serviceOther:$('serviceOther').value,note:$('note').value,preferredDate:state.anyDay?'':state.date,preferredPeriod:state.period,website:$('website').value,source,startedAt})});
+      const response=await fetch('/api/appointment-requests',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:$('name').value,phone:cleanPhone($('phone').value),identity:digits($('identity').value),service:state.service,serviceOther:$('serviceOther').value,note:$('note').value,preferredDate:state.anyDay?'':state.date,website:$('website').value,source,startedAt})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok){
         const error=String(data.error||'');
@@ -126,9 +123,8 @@
     renderDays();paint();
   }
 
-  $('serviceTiles').addEventListener('click',event=>{const b=event.target.closest('[data-service]');if(!b)return;state.service=b.dataset.service;renderServices();paint();clearError();if(state.service==='other')$('serviceOther').focus();else setTimeout(()=>{if(state.step===0)go(1)},180)});
+  $('serviceTiles').addEventListener('click',event=>{const b=event.target.closest('[data-service]');if(!b)return;state.service=b.dataset.service;if(state.service==='continue_plan')$('identityField').hidden=false;texts();paint();clearError();if(state.service==='other')$('serviceOther').focus();else setTimeout(()=>{if(state.step===0)go(1)},180)});
   $('dayGrid').addEventListener('click',event=>{const b=event.target.closest('button');if(!b||b.disabled)return;if(b.dataset.any){state.anyDay=true;state.date=''}else{state.anyDay=false;state.date=b.dataset.date}renderDays();paint();clearError()});
-  $('periodChips').addEventListener('click',event=>{const b=event.target.closest('[data-period]');if(!b)return;state.period=b.dataset.period;renderDays()});
   $('phone').addEventListener('input',()=>phoneCheck(false));$('phone').addEventListener('blur',()=>phoneCheck(true));
   $('idToggle').addEventListener('click',()=>{const field=$('identityField');field.hidden=!field.hidden;if(field.hidden)$('identity').value='';else $('identity').focus();texts()});
   $('backBtn').addEventListener('click',()=>{if(state.step>0&&state.step<4)go(state.step-1)});
@@ -136,5 +132,5 @@
   form.addEventListener('submit',event=>{event.preventDefault();$('nextBtn').click()});
   $('againBtn').addEventListener('click',()=>{location.reload()});
   $('langBtn').addEventListener('click',()=>{lang=lang==='en'?'ar':'en';try{localStorage.setItem('bestcare_lang',lang)}catch{}texts()});
-  state.days=fallbackDays();texts();loadCalendar();
+  state.days=fallbackDays();texts();loadCalendar().then(()=>setTimeout(()=>document.body.classList.add('settled'),900));
 })();

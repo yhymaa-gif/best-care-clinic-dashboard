@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-bookwizrd';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-bookwizr4';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -7440,9 +7440,9 @@ function applyLang(){
   updateClock();
 }
 function toggleLang(){lang=lang==='ar'?'en':'ar';localStorage.setItem('bestcare_lang',lang);applyLang()}
-const APPOINTMENT_SERVICE_LABELS={examination:'فحص وتشخيص',pain:'ألم أو حالة عاجلة',restorative:'حشوات وعلاج تحفظي',root_canal:'علاج عصب',prosthodontics:'تركيبات وعدسات',implants:'زراعة أسنان',cosmetic:'تجميل الأسنان والابتسامة',cleaning:'تنظيف الأسنان',other:'خدمة أخرى'};
+const APPOINTMENT_SERVICE_LABELS={examination:'فحص وتشخيص',pain:'ألم أو حالة عاجلة',restorative:'حشوات وعلاج تحفظي',root_canal:'علاج عصب',prosthodontics:'تركيبات وعدسات',implants:'زراعة أسنان',cosmetic:'تجميل الأسنان والابتسامة',cleaning:'تنظيف الأسنان',consultation:'استشارة',continue_plan:'إكمال خطة علاجية سابقة',other:'خدمة أخرى'};
 const APPOINTMENT_STATUS_LABELS={new:'طلب جديد',contacted:'تم التواصل',booked:'تم الحجز',closed:'مغلق'};
-const APPOINTMENT_SERVICE_LABELS_EN={examination:'Examination and diagnosis',pain:'Urgent pain or case',restorative:'Restorative care',root_canal:'Root canal treatment',prosthodontics:'Crowns and veneers',implants:'Dental implants',cosmetic:'Cosmetic dentistry and smile design',cleaning:'Dental cleaning',other:'Other service'};
+const APPOINTMENT_SERVICE_LABELS_EN={examination:'Examination and diagnosis',pain:'Urgent pain or case',restorative:'Restorative care',root_canal:'Root canal treatment',prosthodontics:'Crowns and veneers',implants:'Dental implants',cosmetic:'Cosmetic dentistry and smile design',cleaning:'Dental cleaning',consultation:'Consultation',continue_plan:'Continue a previous treatment plan',other:'Other service'};
 const APPOINTMENT_STATUS_LABELS_EN={new:'New request',contacted:'Contacted',booked:'Booked',closed:'Closed'};
 function appointmentServiceLabel(item){const key=item?.service||'other';return lang==='en'?(key==='other'?(item.serviceOther||APPOINTMENT_SERVICE_LABELS_EN.other):(APPOINTMENT_SERVICE_LABELS_EN[key]||APPOINTMENT_SERVICE_LABELS_EN.other)):(key==='other'?(item.serviceOther||APPOINTMENT_SERVICE_LABELS.other):(APPOINTMENT_SERVICE_LABELS[key]||APPOINTMENT_SERVICE_LABELS.other))}
 function appointmentStatusLabel(status){return (lang==='en'?APPOINTMENT_STATUS_LABELS_EN:APPOINTMENT_STATUS_LABELS)[status]|| (lang==='en'?'Update':'تحديث')}

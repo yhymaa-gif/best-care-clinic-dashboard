@@ -8,7 +8,7 @@ const reply = (data, status = 200) => new Response(JSON.stringify(data), { statu
 const requestStore = () => getStore({ name: 'clinic-appointment-requests', consistency: 'strong' });
 const rateStore = () => getStore({ name: 'clinic-appointment-request-limits', consistency: 'strong' });
 const statusValues = ['new', 'contacted', 'booked', 'closed'];
-const serviceValues = ['examination', 'pain', 'restorative', 'root_canal', 'prosthodontics', 'implants', 'cosmetic', 'cleaning', 'other'];
+const serviceValues = ['examination', 'pain', 'restorative', 'root_canal', 'prosthodontics', 'implants', 'cosmetic', 'cleaning', 'consultation', 'continue_plan', 'other'];
 
 const periodValues = ['morning', 'evening', 'any'];
 /* أيام العمل المعتمدة: الأحد إلى الأربعاء (نفس قاعدة الداشبورد). أيام الإجازة/الإغلاق تضبطها الإدارة وتُحفظ في مخزن الطلبات نفسه. */

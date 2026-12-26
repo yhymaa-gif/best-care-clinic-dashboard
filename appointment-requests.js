@@ -1,7 +1,7 @@
 (()=>{
   const $=id=>document.getElementById(id);
   const STATUS={new:'جديد',contacted:'تم التواصل',booked:'تم الحجز',closed:'مغلق'};
-  const SERVICE={examination:'فحص وتشخيص',pain:'ألم أو حالة عاجلة',restorative:'حشوات وعلاج تحفظي',root_canal:'علاج عصب',prosthodontics:'تركيبات وعدسات',implants:'زراعة أسنان',cosmetic:'تجميل الأسنان والابتسامة',cleaning:'تنظيف الأسنان',other:'خدمة أخرى'};
+  const SERVICE={examination:'فحص وتشخيص',pain:'ألم أو حالة عاجلة',restorative:'حشوات وعلاج تحفظي',root_canal:'علاج عصب',prosthodontics:'تركيبات وعدسات',implants:'زراعة أسنان',cosmetic:'تجميل الأسنان والابتسامة',cleaning:'تنظيف الأسنان',consultation:'استشارة',continue_plan:'إكمال خطة علاجية سابقة',other:'خدمة أخرى'};
   const SOURCE={'dr-yahyahadi':'الموقع الشخصي',direct:'الرابط المباشر',doctor_earliest:'طلب عاجل من الطبيب ⚡'};
   const state={items:[],busy:false,timer:null};
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -11,6 +11,7 @@
   const PERIOD={morning:'صباحًا',evening:'مساءً',any:'أي وقت'};
   const dayText=key=>/^\d{4}-\d{2}-\d{2}$/.test(key||'')?new Date(key+'T12:00:00Z').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}):'';
   const preferred=item=>{const day=dayText(item.preferredDate),period=item.preferredPeriod&&item.preferredPeriod!=='any'?PERIOD[item.preferredPeriod]:'';return day?[day,period].filter(Boolean).join(' · '):(item.preferredPeriod?`أي يوم مناسب${period?' · '+period:''}`:'')};
+  /* اختيار صباح/مساء أُلغي (2026-12-26): الطبيب متواجد 5 عصرًا–10 مساءً؛ الحقل يبقى للطلبات القديمة فقط */
   const latestHistory=item=>Array.isArray(item.history)&&item.history.length?item.history[item.history.length-1]:null;
   function render(){
     const query=$('searchInput').value.trim().toLowerCase(),status=$('statusFilter').value,source=$('sourceFilter').value;

@@ -89,7 +89,9 @@ test('booking page is a button wizard wired to the calendar, and the dashboard s
   assert.match(html, /id="serviceTiles" role="radiogroup"/);
   assert.match(html, /id="dayGrid" role="radiogroup"/);
   assert.match(js, /fetch\('\/api\/appointment-requests\?public=calendar'/);
-  assert.match(js, /preferredDate:state\.anyDay\?'':state\.date,preferredPeriod:state\.period/);
+  assert.match(js, /preferredDate:state\.anyDay\?'':state\.date,website:/);
+  assert.doesNotMatch(js, /preferredPeriod|morning|evening/, 'no morning/evening choice');
+  assert.match(js, /الدكتور متواجد من الساعة 5 عصرًا حتى 10 مساءً/);
   assert.match(js, /اختيارك مبدئي وغير نهائي/);
   assert.match(js, /b\.disabled=Boolean\(day\.closed\)/, 'closed days cannot be chosen');
   assert.match(css, /\.tile\{[^}]*min-height:96px/);
@@ -101,4 +103,34 @@ test('booking page is a button wizard wired to the calendar, and the dashboard s
   assert.match(dash, /preferredDate:\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(item\.preferredDate\|\|''\)\?item\.preferredDate:''/);
   assert.match(v2, /i\.preferredDate\?' · 📅 '/);
   assert.match(sw, /'\.\/appointment-request\.css'/);
+});
+
+test('service tiles: consultation and "continue my previous plan" added; cleaning and implants removed from the booking page only', async () => {
+  const js = await read('appointment-request.js'), dash = await read('dashboard.js'), admin = await read('appointment-requests.js');
+  assert.match(js, /\['consultation','💬','استشارة','Consultation'\],\['continue_plan','📋','إكمال خطتي العلاجية السابقة'/);
+  assert.doesNotMatch(js, /\['cleaning',|\['implants',/);
+  assert.ok(t.serviceValues.includes('consultation') && t.serviceValues.includes('continue_plan'));
+  assert.ok(t.serviceValues.includes('cleaning') && t.serviceValues.includes('implants'), 'old requests keep their service');
+  assert.equal(t.publicRecord({ service: 'continue_plan' }).service, 'continue_plan');
+  for (const source of [dash, admin]) assert.match(source, /consultation:'استشارة',continue_plan:'إكمال خطة علاجية سابقة'/);
+  await seed();
+  const sent = await req(null, 'POST', base({ phone: '0500000096', service: 'continue_plan' }));
+  assert.equal(sent.status, 201);
+  assert.equal((await req('admin', 'GET', null, '?limit=5')).data.requests[0].service, 'continue_plan');
+});
+
+test('/location short link points to the same Google place as the review link', async () => {
+  const config = await read('netlify.toml');
+  const place = config.match(/placeid=([A-Za-z0-9_-]+)/)[1];
+  assert.match(config, new RegExp(`from = "/location"\\n  to = "https://www\\.google\\.com/maps/search/\\?api=1&query=[^"]+&query_place_id=${place}"\\n  status = 302`));
+});
+
+test('booking page says it is for Dr. Yahya only, and its icons animate (with reduced-motion respected)', async () => {
+  const js = await read('appointment-request.js'), css = await read('appointment-request.css'), html = await read('appointment-request.html');
+  assert.match(js, /هذا الحجز خاص بعيادة الدكتور يحيى هادي فقط/);
+  assert.match(js, /حجز موعد مع د\. يحيى هادي/);
+  assert.match(html, /id="doctorLine"/);
+  assert.match(css, /\.tile \.ic\{[^}]*animation:bob 3\.2s ease-in-out infinite/);
+  assert.match(css, /\.tile\[aria-checked="true"\] \.ic\{animation:picked/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\*\{transition:none!important;animation:none!important\}\}/);
 });

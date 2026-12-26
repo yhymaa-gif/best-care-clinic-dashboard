@@ -159,6 +159,12 @@
   force = true
 
 [[redirects]]
+  from = "/location"
+  to = "https://www.google.com/maps/search/?api=1&query=Best+Care+Dental+Clinics+Abha&query_place_id=ChIJAxR3lwir_BURVIDAw3qPaWM"
+  status = 302
+  force = true
+
+[[redirects]]
   from = "/book"
   to = "/appointment-request.html?source=dr-yahyahadi"
   status = 302
