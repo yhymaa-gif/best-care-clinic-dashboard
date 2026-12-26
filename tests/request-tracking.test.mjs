@@ -179,7 +179,7 @@ test('شاشة متابعة الحجوزات منفصلة: تبويبات بسي
   assert.match(page, /detailId:new URLSearchParams\(location\.search\)\.get\('focus'\)\|\|''/, 'التنبيه يفتح تفاصيل الطلب مباشرة');
   assert.match(page, /المريض يرى الآن في رابط الحجز/); assert.match(page, /event\.key==='Escape'&&state\.detailId/);
   assert.match(page, /\$\('detailBox'\)\.addEventListener\('click',onAction\)/);
-  assert.match(dash, /return \{items,feed,stats,labs:/);
+  assert.match(dash, /return \{items,feed,stats,noFile,labs:/);
   const block = dash.slice(dash.indexOf('adminAlerts(){'), dash.indexOf('setAppointmentRequestStatus(id,status,button)'));
   assert.doesNotMatch(block, /fetch\(|setInterval|setTimeout/, 'لا استطلاع ولا استدعاء إضافي');
   assert.doesNotMatch(block, /note/, 'ملاحظات الموظفين لا تدخل تنبيهات صفحة الإدارة');

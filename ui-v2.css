@@ -657,3 +657,10 @@ body.ui-v2 #v2ScanStrip .v2-scan-tx{flex:1;min-width:0;display:grid}body.ui-v2 #
 body.ui-v2 #v2ScanStrip i{font-style:normal;font-weight:900;font-size:18px}html[dir="ltr"] body.ui-v2 #v2ScanStrip i{transform:scaleX(-1)}}
 body.ui-v2.auth-locked #v2ScanStrip{display:none!important}
 @media print{#v2ScanStrip{display:none!important}}
+
+/* تنبيه الاستقبال: مرضى جدد بلا رقم ملف (طلب د. يحيى 2026-12-26) */
+body.ui-v2 #v2AdminAlerts .v2-al-newpt{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px;border-top:1px solid #d6e6f0;background:#eef6fb;color:#1f5d80;text-decoration:none;font-size:13.5px;font-weight:800}
+body.ui-v2 #v2AdminAlerts .v2-al-newpt b{flex:none;min-width:28px;height:28px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:#3d86ad;color:#ffffff;font-size:14px}
+body.ui-v2 #v2AdminAlerts .v2-al-newpt span{flex:1;min-width:0}
+body.ui-v2 #v2AdminAlerts .v2-al-newpt em{flex:none;font-style:normal;min-height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;background:#3d86ad;color:#ffffff;font-size:12.5px}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-newpt{background:#15262f;border-color:#274352;color:#a9d6ee}

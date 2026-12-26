@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { VALID, bestArabicLine, buildDirectoryIndex, choose, findLayout, inkBox, linePositions, otsu, planAdditions, resolveIdentity, rowTimes, settled, to24 } from '../schedule-scan-core.js';
+import * as core from '../schedule-scan-core.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = name => readFileSync(join(root, name), 'utf8');
@@ -137,4 +138,36 @@ test('الصفحة والسياسة الأمنية: كل شيء محلي، وا�
   /* مكان واضح: زر ملوّن ثانٍ في الشريط العلوي، وشريط بعرض الشاشة على الجوال */
   assert.match(ui, /reqBtn\.after\(scanBtn\);scanBtn\.after\(addBtn\);/); assert.match(ui, /scanStrip\.id='v2ScanStrip'/); assert.match(ui, /scanStrip\.hidden=!top\|\|top\.hidden/);
   const skin = read('ui-v2.css'); assert.match(skin, /#v2ScanAppt\.v2-scan-top\{order:-1;min-height:44px/); assert.match(skin, /@media\(max-width:760px\)\{body\.ui-v2 #v2ScanStrip:not\(\[hidden\]\)\{display:flex;align-items:center;gap:12px;min-height:60px/);
+});
+
+test('مريض جديد بلا رقم ملف: يُقبل باسمه وجواله، ويُعدّ موجودًا عند تكرار قراءة الكشف، ولا يمسّ قاعدة الإضافة اليدوية', async () => {
+  const entry = await import('../appointment-entry-core.js');
+  const person = { name: 'مريض تجريبي', file: '', phone: '0500000001', nationalId: '' };
+  assert.deepEqual(entry.validatePatient(person).errors, ['file'], 'الإضافة اليدوية ما زالت تشترط الملف أو الهوية');
+  assert.equal(entry.validatePatient(person, { allowNoFile: true }).complete, true);
+  assert.deepEqual(entry.validatePatient({ ...person, phone: '' }, { allowNoFile: true }).errors, ['phone'], 'الجوال إلزامي للمريض الجديد');
+  assert.throws(() => entry.buildAppointment({ patient: person, start: '17:00', duration: 20, procedure: 'x' }), /INCOMPLETE_PATIENT/);
+  assert.equal(entry.buildAppointment({ patient: person, start: '17:00', duration: 20, procedure: 'x', allowNoFile: true }).file, '');
+  assert.equal(core.plausibleName('مريض تجريبي'), true); assert.equal(core.plausibleName('مريض'), false); assert.equal(core.plausibleName('مريض x12'), false); assert.equal(core.plausibleName('ا ب ج'), false);
+  const rows = [{ name: 'مريض تجريبي', file: '', phone: '0500000001', nationalId: '' }];
+  assert.equal(core.planAdditions(rows, [])[0].exists, false);
+  assert.equal(core.planAdditions(rows, [{ name: 'مريض  تجريبي', file: '', phone: '0500000001' }])[0].exists, true, 'نفس الجوال والاسم بلا ملف = موجود');
+  assert.equal(core.planAdditions(rows, [{ name: 'مريض آخر', file: '', phone: '0500000001' }])[0].exists, false, 'الجوال وحده لا يكفي');
+  assert.equal(core.planAdditions(rows, [{ name: 'مريض تجريبي', file: '123', phone: '0500000001' }])[0].exists, false, 'لا ربط بسجل له ملف عبر الجوال والاسم');
+});
+
+test('مطابقة الوقت: التداخل والخروج عن التسلسل والمدة الطويلة تُعلَّم للمراجعة ولا تُعتمد تلقائيًا', () => {
+  const rows = [['16:00', '16:20'], ['16:20', '17:00'], ['16:50', '17:30'], ['17:30', '21:00'], ['15:00', '15:20'], ['21:00', '20:00'], ['21:00', '21:30']].map(([start, end]) => ({ start, end }));
+  assert.deepEqual(core.timeChecks(rows), ['', '', 'overlap', 'long', 'order', 'invalid', '']);
+  const js = read('schedule-scan.js');
+  assert.match(js, /const ready=row=>!row\.exists&&!row\.excluded&&!problems\(row\)\.length&&\(row\.confirmed\|\|\(!row\.timeIssue&&\(row\.status==='matched'\|\|autoNew\(row\)\)\)\);/);
+  assert.match(js, /const autoNew=row=>row\.status==='new'&&isNewPatient\(row\)&&!row\.doubt&&plausibleName\(row\.name\);/);
+  assert.match(js, /data-act="not-same"/); assert.match(js, /const form=open&&!asking\?/);
+});
+
+test('إكمال رقم الملف وتنبيه الاستقبال: نموذج في صفحة الإضافة ورابط من صفحة الإدارة', () => {
+  const entry = read('appointment-entry.js'), dash = read('dashboard.js'), ui = read('ui-v2.js');
+  assert.match(entry, /data-complete-id=/); assert.match(entry, /async function saveCompletion\(form\)/); assert.match(entry, /await mutateDay\(latest=>\{\n      const current=latest\.patients\.find/);
+  assert.match(entry, /pendingComplete=params\.get\('complete'\)==='1'/); assert.match(entry, /conflicting directory/);
+  assert.match(dash, /const noFile=\{count:noFileCount,href:`\.\/appointment-entry\.html\?date=/); assert.ok(ui.includes(String.raw`class="v2-al-newpt"`));
 });

@@ -1,5 +1,5 @@
-import {addMinutes,buildAppointment,minutes,validatePatient} from './appointment-entry-core.js?v=20261003-implant-plan-stages';
-import {VALID,VARIANTS,bestArabicLine,buildDirectoryIndex,choose,findLayout,inkBox,normalizeFile,otsu,planAdditions,resolveIdentity,rowTimes,settled} from './schedule-scan-core.js?v=20261226-scan1';
+import {addMinutes,buildAppointment,minutes,validatePatient} from './appointment-entry-core.js?v=20261226-nofile';
+import {VALID,VARIANTS,bestArabicLine,buildDirectoryIndex,choose,findLayout,inkBox,normalizeFile,otsu,planAdditions,plausibleName,resolveIdentity,rowTimes,settled,timeChecks} from './schedule-scan-core.js?v=20261226-scan2';
 
 const $=id=>document.getElementById(id);
 const API={auth:'/api/auth?action=session',clinics:'/api/clinics',patients:'/api/patients',state:'/api/state'};
@@ -21,10 +21,12 @@ const copy={
   name:L('الاسم الكامل','Full name'),file:L('رقم الملف','File no.'),phone:L('الجوال','Mobile'),id:L('الهوية','National ID'),start:L('البداية','Start'),end:L('النهاية','End'),procedure:L('الإجراء','Procedure'),procedureDefault:L('موعد مريض','Patient appointment'),
   edit:L('تعديل','Edit'),confirm:L('تأكيد الصف','Confirm row'),skip:L('استبعاد','Exclude'),include:L('إضافة','Include'),samePatient:L('نعم، نفس المريض','Yes, same patient'),useDirectory:L('اعتمد جوال القاعدة','Use database mobile'),useReport:L('اعتمد جوال الكشف','Use report mobile'),nameGuess:L('الاسم مقروء آليًا من الصورة: راجعه','Name read from the image: check it'),doubt:L('قراءة الأرقام غير مؤكدة: طابقها مع الصورة أعلاه','Digits are uncertain: compare with the image above'),
   errName:L('الاسم يجب أن يكون من كلمتين على الأقل','Name needs at least two words'),errFile:L('أدخل رقم الملف أو الهوية','Enter a file number or national ID'),errPhone:L('الجوال بصيغة 05XXXXXXXX','Mobile must be 05XXXXXXXX'),errTime:L('الوقت غير صحيح أو النهاية قبل البداية','Invalid time, or end before start'),
-  summary:(total,ok,review,exists,seconds)=>L(`${total} صفًا في ${seconds} ث: ${ok} مطابق وجاهز، ${review} يحتاج مراجعة، ${exists} موجود مسبقًا.`,`${total} rows in ${seconds}s: ${ok} matched and ready, ${review} need review, ${exists} already listed.`),
+  summary:(total,ok,review,exists,seconds,fresh)=>L(`${total} صفًا في ${seconds} ث: ${ok} جاهز${fresh?` (منها ${fresh} مريض جديد)`:''}، ${review} يحتاج مراجعة، ${exists} موجود مسبقًا.`,`${total} rows in ${seconds}s: ${ok} ready${fresh?` (${fresh} new patients)`:''}, ${review} need review, ${exists} already listed.`),
   saveNote:L('تُضاف الصفوف المؤكدة فقط إلى قائمة اليوم، ولا يُستبدل أو يُحذف أي موعد موجود.','Only confirmed rows are added to the day list. Nothing existing is replaced or removed.'),save:n=>L(`أضف ${n} موعدًا إلى القائمة`,`Add ${n} appointments to the list`),saving:L('جارٍ الحفظ…','Saving…'),nothing:L('لا توجد صفوف مؤكدة للإضافة','No confirmed rows to add'),
   saveFailed:L('تعذر الحفظ. لم يُضف شيء.','Saving failed. Nothing was added.'),conflict:L('تغيرت القائمة من جهاز آخر عدة مرات. أعد المحاولة.','The list changed repeatedly on another device. Try again.'),duplicate:L('أحد المرضى مسجل مسبقًا في هذا اليوم. حدّث وأعد المحاولة.','A patient is already listed that day. Refresh and retry.'),
   doneTitle:n=>L(`أُضيف ${n} موعدًا`,`${n} appointments added`),doneText:(date,skipped)=>L(`إلى قائمة ${date}.${skipped?` ${skipped} صفًا لم يُضف (موجود أو غير مؤكد).`:''}`,`to the list of ${date}.${skipped?` ${skipped} rows were not added (already listed or unconfirmed).`:''}`),doneDash:L('فتح الداشبورد','Open dashboard'),doneAgain:L('كشف آخر','Another report'),
+  newPatient:L('مريض جديد · يُكمل الاستقبال رقم الملف لاحقًا','New patient · reception completes the file number later'),notSame:L('لا، مريض جديد','No, a new patient'),newNote:L('سيُضاف باسمه وجواله، ويظهر للاستقبال ضمن «بلا رقم ملف» لإكمال بياناته.','Added with name and mobile; reception sees it under “No file number” to complete.'),
+  timeIssue:{order:L('الوقت خارج تسلسل الكشف: طابقه مع الصورة','Time is out of the report order: compare with the image'),overlap:L('الوقت يتداخل مع الصف السابق: طابقه مع الصورة','Time overlaps the previous row: compare with the image'),long:L('مدة الموعد أطول من 3 ساعات: طابقها مع الصورة','Appointment is longer than 3 hours: compare with the image')},
   dateFound:d=>L(`التاريخ المقروء من الكشف: ${d} — اضغط لاعتماده`,`Date read from the report: ${d} — tap to use`)
 };
 
@@ -173,7 +175,7 @@ async function scan(file){
       const {identity}=item,record=identity.record,known=identity.status==='matched'||identity.status==='phone-differs';
       const clock=rowTimes(item.start.value,item.end.value,item.layout.meridiem);
       const row={key:built.length,crop:rowCrop(source,factor,item.layout),status:identity.status,record,start:clock.start,end:clock.end,name:known?record.name:'',file:identity.file||'',phone:identity.phone||'',nationalId:known?record.nationalId:'',procedure:'',nameGuess:false,confirmed:false,excluded:false,reportPhone:identity.phoneRead.value||'',doubt:!known&&(identity.phoneRead.count<2||identity.phoneRead.agreement<0.75||(identity.file&&(identity.fileRead.count<2||identity.fileRead.agreement<0.75)))};
-      if(!known&&identity.status==='new'){progress(0.92,copy.reading(layout.rows.length,layout.rows.length));row.name=await readName(source,factor,item.layout.boxes.name).catch(()=>'');row.nameGuess=Boolean(row.name)}
+      if(!known&&(identity.status==='new'||identity.status==='suggest')){progress(0.92,copy.reading(layout.rows.length,layout.rows.length));row.name=await readName(source,factor,item.layout.boxes.name).catch(()=>'');row.nameGuess=Boolean(row.name);if(identity.status==='suggest'){row.readName=row.name;row.name='';row.nameGuess=false}}
       built.push(row);
     }
     rows=built;
@@ -188,26 +190,34 @@ async function scan(file){
 
 /* ---------- المراجعة ---------- */
 const timesOk=row=>{const a=minutes(row.start),b=minutes(row.end);return Number.isFinite(a)&&Number.isFinite(b)&&b>a};
-const problems=row=>{const checked=validatePatient(row),list=[];if(checked.errors.includes('name'))list.push(copy.errName);if(checked.errors.includes('file'))list.push(copy.errFile);if(checked.errors.includes('phone'))list.push(copy.errPhone);if(!timesOk(row))list.push(copy.errTime);return list};
-const ready=row=>!row.exists&&!row.excluded&&!problems(row).length&&(row.status==='matched'||row.confirmed);
-const statusOf=row=>row.exists?['exists',copy.exists]:row.excluded?['excluded',copy.skip]:row.confirmed?['ok',copy.confirmed]:row.status==='matched'?(timesOk(row)&&!problems(row).length?['ok',copy.matched]:['review',timesOk(row)?copy.incomplete:copy.checkTimes]):row.status==='suggest'?['review',copy.suggest]:row.status==='phone-differs'?['review',copy.differs]:['review',copy.isNew];
+/* مريض جديد: بلا ملف ولا هوية، وغير مرتبط بسجل في القاعدة. يُقبل باسمه وجواله. */
+const isNewPatient=row=>!row.file&&!row.nationalId&&(row.status==='new'||row.asNew);
+const problems=row=>{const checked=validatePatient(row,{allowNoFile:isNewPatient(row)}),list=[];if(checked.errors.includes('name'))list.push(copy.errName);if(checked.errors.includes('file'))list.push(copy.errFile);if(checked.errors.includes('phone'))list.push(copy.errPhone);if(!timesOk(row))list.push(copy.errTime);return list};
+/* جاهز تلقائيًا: مطابق للقاعدة، أو مريض جديد قُرئ اسمه وجواله بثقة. أي شك في الوقت أو الأرقام يتطلب تأكيدًا. */
+const autoNew=row=>row.status==='new'&&isNewPatient(row)&&!row.doubt&&plausibleName(row.name);
+const ready=row=>!row.exists&&!row.excluded&&!problems(row).length&&(row.confirmed||(!row.timeIssue&&(row.status==='matched'||autoNew(row))));
+const statusOf=row=>row.exists?['exists',copy.exists]:row.excluded?['excluded',copy.skip]:row.confirmed?['ok',isNewPatient(row)?copy.newPatient:copy.confirmed]:row.timeIssue&&row.timeIssue!=='invalid'?['review',copy.checkTimes]:row.status==='matched'?(timesOk(row)&&!problems(row).length?['ok',copy.matched]:['review',timesOk(row)?copy.incomplete:copy.checkTimes]):row.status==='suggest'&&!row.asNew?['review',copy.suggest]:row.status==='phone-differs'?['review',copy.differs]:ready(row)?['ok new',copy.newPatient]:['review',copy.isNew];
+const applyTimeChecks=()=>{const issues=timeChecks(rows);rows=rows.map((row,index)=>({...row,timeIssue:row.confirmed?'':issues[index]}))};
 function rowHtml(row){
-  const [tone,label]=statusOf(row),open=!row.exists&&(row.editing||(tone==='review'&&!row.excluded)),issue=open?problems(row):[];
+  const [tone,label]=statusOf(row),open=!row.exists&&(row.editing||(tone==='review'&&!row.excluded)),asking=open&&!row.editing&&row.status==='suggest'&&!row.asNew&&!row.confirmed&&Boolean(row.record),issue=open&&!asking?problems(row):[];
   const field=(name,labelText,value,attrs='')=>`<label><span>${escapeHtml(labelText)}</span><input data-field="${name}" value="${escapeHtml(value)}" ${attrs}></label>`;
   const summary=`<div class="scan-row-line"><b dir="ltr">${escapeHtml(row.start||'--:--')} – ${escapeHtml(row.end||'--:--')}</b><strong>${escapeHtml(row.name||'—')}</strong><small>${escapeHtml(copy.file)} ${escapeHtml(row.file||'—')} · <span dir="ltr">${escapeHtml(row.phone||'—')}</span>${row.nationalId?` · ${escapeHtml(copy.id)} ${escapeHtml(row.nationalId)}`:''}</small></div>`;
   let hint='';
-  if(open&&!row.confirmed&&row.status==='suggest'&&row.record)hint=`<div class="scan-hint"><span>${escapeHtml(row.record.name)} · ${row.record.file?`${escapeHtml(copy.file)} ${escapeHtml(row.record.file)}`:`${escapeHtml(copy.id)} ${escapeHtml(row.record.nationalId||'—')}`}</span><button type="button" data-act="same">${escapeHtml(copy.samePatient)}</button></div>`;
+  if(open&&!row.confirmed&&row.status==='suggest'&&row.record)hint=`<div class="scan-hint"><span>${escapeHtml(row.record.name)} · ${row.record.file?`${escapeHtml(copy.file)} ${escapeHtml(row.record.file)}`:`${escapeHtml(copy.id)} ${escapeHtml(row.record.nationalId||'—')}`}</span><button type="button" data-act="same">${escapeHtml(copy.samePatient)}</button><button type="button" data-act="not-same" class="quiet">${escapeHtml(copy.notSame)}</button></div>`;
   if(open&&!row.confirmed&&row.status==='phone-differs'&&row.record)hint=`<div class="scan-hint"><span dir="ltr">${escapeHtml(row.record.phone||'—')} ≠ ${escapeHtml(row.reportPhone||'—')}</span><button type="button" data-act="use-directory">${escapeHtml(copy.useDirectory)}</button><button type="button" data-act="use-report" class="quiet">${escapeHtml(copy.useReport)}</button></div>`;
+  if(open&&row.timeIssue&&copy.timeIssue[row.timeIssue]&&!row.confirmed)hint+=`<div class="scan-hint soft"><span>${escapeHtml(copy.timeIssue[row.timeIssue])}</span></div>`;
+  if(open&&!asking&&isNewPatient(row)&&!row.confirmed)hint+=`<div class="scan-hint soft"><span>${escapeHtml(copy.newNote)}</span></div>`;
   if(open&&row.doubt&&!row.confirmed)hint+=`<div class="scan-hint soft"><span>${escapeHtml(copy.doubt)}</span></div>`;
   if(open&&row.nameGuess&&!row.confirmed)hint+=`<div class="scan-hint soft"><span>${escapeHtml(copy.nameGuess)}</span></div>`;
-  const form=open?`<div class="scan-fields">${field('start',copy.start,row.start,'type="time" dir="ltr"')}${field('end',copy.end,row.end,'type="time" dir="ltr"')}${field('name',copy.name,row.name,'maxlength="120" class="wide"')}${field('file',copy.file,row.file,'inputmode="numeric" maxlength="12" dir="ltr"')}${field('phone',copy.phone,row.phone,'inputmode="tel" maxlength="14" dir="ltr"')}${field('nationalId',copy.id,row.nationalId,'inputmode="numeric" maxlength="10" dir="ltr"')}${field('procedure',copy.procedure,row.procedure,`maxlength="120" class="wide" placeholder="${escapeHtml(copy.procedureDefault)}"`)}</div>${issue.length?`<p class="scan-issues">${issue.map(escapeHtml).join(' · ')}</p>`:''}`:'';
-  const actions=row.exists?'':`<div class="scan-actions">${open?`<button type="button" data-act="confirm" class="primary-action">${escapeHtml(copy.confirm)}</button>`:`<button type="button" data-act="edit" class="scan-quiet">${escapeHtml(copy.edit)}</button>`}<button type="button" data-act="toggle" class="scan-quiet">${escapeHtml(row.excluded?copy.include:copy.skip)}</button></div>`;
+  const form=open&&!asking?`<div class="scan-fields">${field('start',copy.start,row.start,'type="time" dir="ltr"')}${field('end',copy.end,row.end,'type="time" dir="ltr"')}${field('name',copy.name,row.name,'maxlength="120" class="wide"')}${field('file',copy.file,row.file,'inputmode="numeric" maxlength="12" dir="ltr"')}${field('phone',copy.phone,row.phone,'inputmode="tel" maxlength="14" dir="ltr"')}${field('nationalId',copy.id,row.nationalId,'inputmode="numeric" maxlength="10" dir="ltr"')}${field('procedure',copy.procedure,row.procedure,`maxlength="120" class="wide" placeholder="${escapeHtml(copy.procedureDefault)}"`)}</div>${issue.length?`<p class="scan-issues">${issue.map(escapeHtml).join(' · ')}</p>`:''}`:'';
+  const actions=row.exists?'':`<div class="scan-actions">${asking?'':open?`<button type="button" data-act="confirm" class="primary-action">${escapeHtml(copy.confirm)}</button>`:`<button type="button" data-act="edit" class="scan-quiet">${escapeHtml(copy.edit)}</button>`}<button type="button" data-act="toggle" class="scan-quiet">${escapeHtml(row.excluded?copy.include:copy.skip)}</button></div>`;
   return`<article class="scan-row ${tone}${open?' open':''}" data-key="${row.key}"><img src="${row.crop}" alt="" loading="lazy"><div class="scan-row-body"><span class="scan-chip">${escapeHtml(label)}</span>${summary}${open?'':actions}</div>${hint}${form}${open?actions:''}</article>`;
 }
 function renderReview(seconds,dateSuggestion){
   if(seconds!==undefined)$('reviewSection').dataset.seconds=String(seconds);
-  const total=rows.length,exists=rows.filter(row=>row.exists).length,ok=rows.filter(ready).length,review=total-exists-ok-rows.filter(row=>row.excluded&&!row.exists).length;
-  $('reviewSummary').textContent=copy.summary(total,ok,review,exists,$('reviewSection').dataset.seconds||'0');
+  applyTimeChecks();
+  const total=rows.length,exists=rows.filter(row=>row.exists).length,ok=rows.filter(ready).length,fresh=rows.filter(row=>ready(row)&&isNewPatient(row)).length,review=total-exists-ok-rows.filter(row=>row.excluded&&!row.exists).length;
+  $('reviewSummary').textContent=copy.summary(total,ok,review,exists,$('reviewSection').dataset.seconds||'0',fresh);
   if(dateSuggestion!==undefined)$('reviewSection').dataset.suggestedDate=dateSuggestion;
   const suggestion=$('reviewSection').dataset.suggestedDate;
   $('reviewList').innerHTML=(suggestion?`<button type="button" class="scan-date" data-date="${escapeHtml(suggestion)}">${escapeHtml(copy.dateFound(suggestion))}</button>`:'')+rows.map(rowHtml).join('');
@@ -224,8 +234,10 @@ function onReviewClick(event){
   const article=button.closest('[data-key]'),row=rows.find(item=>String(item.key)===article.dataset.key);if(!row)return;
   const act=button.dataset.act;if(article.querySelector('[data-field]'))readFields(article,row);
   if(act==='edit'){row.editing=true;row.confirmed=false}
+  if(act==='confirm')row.timeIssue=''; 
   if(act==='toggle'){row.excluded=!row.excluded;row.editing=false}
   if(act==='same'&&row.record){row.name=row.record.name;row.file=row.record.file;row.phone=row.record.phone;row.nationalId=row.record.nationalId;row.nameGuess=false}
+  if(act==='not-same'){row.asNew=true;row.record=null;row.file='';row.nationalId='';row.name=row.readName||'';row.nameGuess=Boolean(row.name);row.editing=true}
   if(act==='use-directory'&&row.record){row.phone=row.record.phone}
   if(act==='use-report'){row.phone=row.reportPhone}
   if(act==='confirm'||act==='same'||act==='use-directory'||act==='use-report'){if(!problems(row).length){row.confirmed=true;row.editing=false}else row.editing=true}
@@ -254,7 +266,7 @@ async function save(){
     for(let attempt=0;attempt<3;attempt+=1){
       const latest=await fetchDay(),planned=planAdditions(rows.map(row=>({...row,exists:false})),latest.patients),chosen=planned.filter(ready);
       if(!chosen.length){rows=planned;renderReview();throw new Error(copy.nothing)}
-      const now=Date.now(),appointments=chosen.map((row,index)=>buildAppointment({patient:{name:row.name,file:row.file,phone:row.phone,nationalId:row.nationalId},start:row.start,duration:minutes(row.end)-minutes(row.start),procedure:row.procedure||copy.procedureDefault,now:now+index}));
+      const now=Date.now(),appointments=chosen.map((row,index)=>buildAppointment({patient:{name:row.name,file:row.file,phone:row.phone,nationalId:row.nationalId},start:row.start,duration:minutes(row.end)-minutes(row.start),procedure:row.procedure||copy.procedureDefault,now:now+index,allowNoFile:isNewPatient(row)}));
       const clinic=activeClinic(),query=new URLSearchParams({date:$('entryDate').value,clinic:clinic.id});
       const payload={date:$('entryDate').value,clinic:{id:clinic.id,name:clinic.name||'',doctorName:clinic.doctorName||'',roomNumber:clinic.roomNumber||''},patients:[...latest.patients,...appointments].sort((a,b)=>String(a.start||'').localeCompare(String(b.start||''))),deletedPatientIds:latest.deletedPatientIds,notes:latest.notes,updateAlert:latest.updateAlert,clientId:CLIENT_ID,expectedRevision:latest.revision};
       const {response,data}=await request(`${API.state}?${query}`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(payload)},30000);
