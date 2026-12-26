@@ -29,13 +29,15 @@ test('الحالة تظهر برمز الجهاز أو بالجوال + رقم �
   const sent = await submit(), { requestId: id, trackCode: code, trackToken: token } = sent.data;
   let status = await anon({ action: 'status', id, token });
   assert.equal(status.status, 200);
-  assert.deepEqual(Object.keys(status.data).sort(), ['code', 'createdAt', 'found', 'ok', 'preferredDate', 'service', 'status', 'updatedAt']);
+  assert.deepEqual(Object.keys(status.data).sort(), ['code', 'createdAt', 'found', 'ok', 'preferredDate', 'service', 'status', 'times', 'updatedAt']);
   assert.equal(status.data.status, 'new'); assert.equal(status.data.code, code);
   for (const next of ['contacted', 'booked', 'closed']) {
     const patched = await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: next, note: 'ملاحظة داخلية للموظف' });
     assert.equal(patched.status, 200); assert.equal(patched.data.request.trackCode, code); assert.equal('trackHash' in patched.data.request, false);
     status = await anon({ action: 'status', phone: '0500000000', code });
     assert.equal(status.data.status, next);
+    assert.ok(status.data.times[next] >= status.data.times.new && status.data.times.new === status.data.createdAt, 'تاريخ كل مرحلة يصل للمريض');
+    assert.ok(Object.values(status.data.times).every(value => Number.isFinite(value)) && Object.keys(status.data.times).every(key => ['new', 'contacted', 'booked', 'closed'].includes(key)));
     assert.ok(!JSON.stringify(status.data).includes('ملاحظة داخلية'), 'ملاحظات الموظفين لا تصل للمريض');
     assert.ok(!JSON.stringify(status.data).includes('سارة') && !JSON.stringify(status.data).includes('0500000000'), 'لا اسم ولا جوال في الرد');
   }
@@ -78,11 +80,12 @@ test('الطلب المكرر خلال دقائق يعيد رقم المتابع
 test('الصفحة: بطاقة الحالة ونموذج المتابعة ثنائيا اللغة، والجهاز لا يحفظ اسمًا ولا جوالًا', () => {
   const html = read('appointment-request.html'), js = read('appointment-request.js'), css = read('appointment-request.css'), worker = read('service-worker.js');
   for (const id of ['trackCard', 'trackOpen', 'trackForm', 'trackPhone', 'trackCode', 'codeBox', 'wizard']) assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /appointment-request\.js\?v=20261226t1/); assert.match(html, /appointment-request\.css\?v=20261226t1/);
+  assert.match(html, /appointment-request\.js\?v=20261226t2/); assert.match(html, /appointment-request\.css\?v=20261226t2/);
+  assert.match(js, /T\(`تواصل معك فريق الاستقبال \$\{when\(times2\.contacted\)\}/); assert.match(js, /li\.append\(el\('time','',shortDay\(at\)\)\)/);
   assert.match(js, /localStorage\.setItem\(TRACK_KEY,JSON\.stringify\(\{id:value\.id,token:value\.token,code:value\.code,at:Date\.now\(\)\}\)\)/);
   assert.match(js, /body:JSON\.stringify\(\{action:'status',\.\.\.payload\}\)/, 'الاستعلام في جسم الطلب لا في الرابط');
   assert.doesNotMatch(js, /appointment-requests\?[^'`]*(phone|code|token)/);
   assert.match(js, /T\('استلمنا طلبك','Received'\)/); assert.match(js, /T\('تواصلنا معك','We contacted you'\)/); assert.match(js, /T\('تم حجز موعدك','Appointment booked'\)/);
   assert.match(css, /\.track-steps li\.now i\{/); assert.match(css, /prefers-reduced-motion:reduce\)\{\.track-steps/);
-  assert.match(worker, /-track1'/);
+  assert.match(worker, /-track1[^']*'/);
 });

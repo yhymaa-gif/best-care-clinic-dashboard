@@ -47,6 +47,9 @@
   const fallbackDays=()=>{const out=[],base=new Date(Date.now()+3*3600000);for(let i=1;i<=28&&out.length<12;i++){const d=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth(),base.getUTCDate()+i));if(d.getUTCDay()<=3)out.push({date:d.toISOString().slice(0,10),weekday:d.getUTCDay(),closed:false})}return out};
 
   const stamp=ms=>{try{return new Intl.DateTimeFormat(lang==='en'?'en-GB':'ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',weekday:'long',day:'numeric',month:'long'}).format(new Date(ms))}catch{return''}};
+  const shortDay=ms=>{try{return new Intl.DateTimeFormat(lang==='en'?'en-GB':'ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'short'}).format(new Date(ms))}catch{return''}};
+  const clock=ms=>{try{return new Intl.DateTimeFormat(lang==='en'?'en-GB':'ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(ms))}catch{return''}};
+  const when=ms=>ms?T(`يوم ${stamp(ms)} الساعة ${clock(ms)}`,`on ${stamp(ms)} at ${clock(ms)}`):'';
   function renderTrack(){
     const card=$('trackCard'),open=track&&(track.status==='new'||track.status==='contacted');
     card.textContent='';card.hidden=!track;$('trackOpen').hidden=Boolean(track)||state.step===4;
@@ -56,12 +59,12 @@
     card.className=`track ${track.status}`;
     const head=el('div','track-head');head.append(el('small','',T('طلبك السابق','Your previous request')),el('b','',T('رقم المتابعة ','Follow-up no. ')));head.lastChild.append(el('span','',spaced(track.code)));head.lastChild.lastChild.dir='ltr';card.append(head);
     if(stage>=0){
-      const steps=el('ol','track-steps');[[T('استلمنا طلبك','Received')],[T('تواصلنا معك','We contacted you')],[T('تم حجز موعدك','Appointment booked')]].forEach(([label],index)=>{const li=el('li',index<stage?'done':index===stage?'now':'');li.append(el('i','',index<=stage?'✓':String(index+1)),el('span','',label));steps.append(li)});card.append(steps);
+      const steps=el('ol','track-steps');const times=track.times||{};[[T('استلمنا طلبك','Received'),times.new],[T('تواصلنا معك','We contacted you'),times.contacted],[T('تم حجز موعدك','Appointment booked'),times.booked]].forEach(([label,at],index)=>{const li=el('li',index<stage?'done':index===stage?'now':'');li.append(el('i','',index<=stage?'✓':String(index+1)),el('span','',label));if(at&&index<=stage)li.append(el('time','',shortDay(at)));steps.append(li)});card.append(steps);
     }
-    const text={new:T('طلبك عند فريق الاستقبال، وسنتصل بك على جوالك لتحديد الموعد. لا حاجة لإرسال طلب جديد.','Your request is with reception. We will call your mobile to set the appointment. No need to send a new request.'),contacted:T('تواصل معك فريق الاستقبال بخصوص طلبك. إن لم يصلك اتصالنا فاتصل بالعيادة.','Reception has contacted you about your request. If you missed our call, please call the clinic.'),booked:T('تم حجز موعدك. تفاصيل اليوم والوقت كما أبلغك بها الاستقبال.','Your appointment is booked. The day and time are as reception told you.'),closed:T('أُغلق هذا الطلب. يمكنك إرسال طلب جديد أو الاتصال بالعيادة.','This request was closed. You can send a new request or call the clinic.')}[track.status];
+    const times2=track.times||{};
+    const text={new:T(`استلمنا طلبك ${when(times2.new)}. سنتصل بك على جوالك لتحديد الموعد، ولا حاجة لإرسال طلب جديد.`,`We received your request ${when(times2.new)}. We will call your mobile to set the appointment. No need to send a new request.`),contacted:T(`تواصل معك فريق الاستقبال ${when(times2.contacted)}. إن لم يصلك اتصالنا فاتصل بالعيادة.`,`Reception contacted you ${when(times2.contacted)}. If you missed our call, please call the clinic.`),booked:T(`تم حجز موعدك ${when(times2.booked)}. تفاصيل يوم الموعد ووقته كما أبلغك بها الاستقبال.`,`Your appointment was booked ${when(times2.booked)}. The appointment day and time are as reception told you.`),closed:T(`أُغلق هذا الطلب ${when(times2.closed)}. يمكنك إرسال طلب جديد أو الاتصال بالعيادة.`,`This request was closed ${when(times2.closed)}. You can send a new request or call the clinic.`)}[track.status].replace(/\s+\./g,'.');
     card.append(el('p','track-text',text));
-    const meta=[track.createdAt?T('أُرسل: ','Sent: ')+stamp(track.createdAt):'',track.preferredDate&&open?T('اليوم المفضل: ','Preferred day: ')+dayLabel(track.preferredDate):'',track.updatedAt&&track.updatedAt!==track.createdAt?T('آخر تحديث: ','Last update: ')+stamp(track.updatedAt):''].filter(Boolean);
-    if(meta.length)card.append(el('p','track-meta',meta.join(' · ')));
+    if(track.preferredDate&&open)card.append(el('p','track-meta',T('اليوم الذي فضّلته: ','Your preferred day: ')+dayLabel(track.preferredDate)));
     const actions=el('div','track-actions'),button=(act,label,cls)=>{const b=el('button',cls,label);b.type='button';b.dataset.track=act;actions.append(b)};
     const call=el('a','primary',T('اتصل بالعيادة','Call the clinic'));call.href='tel:+966557352255';if(track.status!=='booked')actions.append(call);
     button('refresh',T('تحديث الحالة','Refresh status'),'ghost');

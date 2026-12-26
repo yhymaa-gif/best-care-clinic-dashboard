@@ -171,8 +171,18 @@ const sha = value => createHash('sha256').update(String(value)).digest('hex');
 const cleanTrackCode = value => { const code = String(value ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); return /^\d{8}$/.test(code) ? code : ''; };
 const trackingKey = (phone, code) => `tracking/${sha(`${phone}|${code}`)}`;
 const sameHash = (left, right) => { const a = Buffer.from(String(left || ''), 'hex'), b = Buffer.from(String(right || ''), 'hex'); return a.length === 32 && b.length === 32 && timingSafeEqual(a, b); };
+/* متى بلغ الطلب كل مرحلة (أول مرة)، من سجل الطلب نفسه. تواريخ فقط: لا ملاحظات ولا اسم الموظف. */
+const stageTimes = record => {
+  const times = {};
+  for (const entry of Array.isArray(record.history) ? record.history : []) {
+    if (statusValues.includes(entry?.status) && Number(entry.at) > 0 && !times[entry.status]) times[entry.status] = Number(entry.at);
+  }
+  if (!times.new && record.createdAt) times.new = record.createdAt;
+  return times;
+};
 const patientStatus = record => ({
   found: true,
+  times: stageTimes(record),
   code: record.trackCode,
   status: record.status,
   service: record.service,
