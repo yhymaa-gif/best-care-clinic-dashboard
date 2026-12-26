@@ -664,3 +664,24 @@ body.ui-v2 #v2AdminAlerts .v2-al-newpt b{flex:none;min-width:28px;height:28px;pa
 body.ui-v2 #v2AdminAlerts .v2-al-newpt span{flex:1;min-width:0}
 body.ui-v2 #v2AdminAlerts .v2-al-newpt em{flex:none;font-style:normal;min-height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;background:#3d86ad;color:#ffffff;font-size:12.5px}
 html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-newpt{background:#15262f;border-color:#274352;color:#a9d6ee}
+
+/* وارد الخطط السريعة مطوي إلى عدّاد لافت (طلب د. يحيى 2026-12-26) */
+body.ui-v2 #adminQuickPlanInbox .v2-plans-toggle{display:none}
+body.ui-v2.view-admin #adminQuickPlanInbox:not(.is-empty){position:relative}
+body.ui-v2.view-admin #adminQuickPlanInbox:not(.is-empty) .v2-plans-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:10px;padding:0 18px;border-radius:999px;border:1.5px solid #245f83;background:#245f83;color:#ffffff;font:800 14px/1 inherit;font-family:inherit;cursor:pointer}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty){padding:14px 16px}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) :is(#adminQuickPlanScope,#adminQuickPlanMessage,#adminQuickPlanLists,#adminQuickPlanRefresh,#adminQuickPlanKicker){display:none!important}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) .admin-quick-plan-head h2{margin:0;font-size:16px}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) .admin-quick-plan-summary{margin:10px 0 0;align-items:center}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) .admin-quick-plan-summary span:first-child{padding:8px 16px 8px 10px;border-width:1.5px;font-weight:800}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) .admin-quick-plan-summary span:first-child b{min-width:52px;height:52px;padding:0 8px;border-radius:16px;display:grid;place-items:center;background:#e9f1ed;color:#176344;font-size:26px;font-weight:900}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty){border-top-color:#e76f51;box-shadow:0 10px 26px rgba(231,111,81,.16)}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .admin-quick-plan-summary span:first-child{border-color:#f0b9a6;background:#fff4ef;color:#a4411f}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .admin-quick-plan-summary span:first-child b{background:#e76f51;color:#ffffff;animation:v2PlansPulse 1.9s ease-out infinite}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .v2-plans-toggle{background:#e76f51;border-color:#e76f51}
+@keyframes v2PlansPulse{0%{box-shadow:0 0 0 0 rgba(231,111,81,.55)}70%,100%{box-shadow:0 0 0 12px rgba(231,111,81,0)}}
+@media(prefers-reduced-motion:reduce){body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .admin-quick-plan-summary span:first-child b{animation:none}}
+html[data-theme="dark"] body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .admin-quick-plan-summary span:first-child{background:#33221c;border-color:#8a4a36;color:#ffd9cd}
+
+/* صندوق اعتماد الخطط المسعّرة يظهر شريطًا فارغًا عندما لا يحتوي شيئًا: يُخفى (2026-12-26) */
+body.ui-v2 #adminCostedApprovalBox:empty{display:none!important}
