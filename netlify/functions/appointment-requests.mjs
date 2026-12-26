@@ -168,7 +168,14 @@ async function allowSubmission(request) {
    - رقم متابعة من 8 أرقام يظهر للمريض بعد الإرسال، ورمز سري عشوائي يُحفظ في جهازه (يُخزَّن هنا مجزّأً فقط).
    - الاستعلام إما برمز الجهاز، أو بالجوال + رقم المتابعة معًا. الجوال وحده لا يكشف شيئًا.
    - الرد حالة الطلب فقط: بلا اسم ولا جوال ولا ملاحظات الموظفين. */
-const REACTIVATE_GAP_MS = 6 * 60 * 60 * 1000;
+const REACTIVATE_GAP_MS = 60 * 60 * 1000;
+/* حد التنشيط (طلب د. يحيى 2026-12-26): مرتان في اليوم لكل مريض (بالجوال، مهما تعددت طلباته)، وبينهما ساعة على الأقل. */
+const REACTIVATE_PER_DAY = 2;
+const reactivationKey = phone => `reactivations/${createHash('sha256').update(`reactivate|${String(phone)}`).digest('hex')}`;
+async function reactivationsToday(phone, day) {
+  const saved = await rateStore().get(reactivationKey(phone), { type: 'json', consistency: 'strong' });
+  return saved && saved.day === day ? Math.max(0, Number(saved.count || 0)) : 0;
+}
 const sha = value => createHash('sha256').update(String(value)).digest('hex');
 const cleanTrackCode = value => { const code = String(value ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); return /^\d{8}$/.test(code) ? code : ''; };
 const trackingKey = (phone, code) => `tracking/${sha(`${phone}|${code}`)}`;
@@ -290,13 +297,16 @@ export default async request => {
       if (!record || !record.trackCode) return reply({ ok: true, found: false });
       const now = Date.now();
       if (record.status === 'booked') return reply({ ok: true, ...patientStatus(record), reactivated: false, reason: 'booked' });
-      if (now - record.reactivatedAt < REACTIVATE_GAP_MS) return reply({ ok: true, ...patientStatus(record), reactivated: false, reason: 'recent' });
+      const today = riyadhDateKey(now), used = await reactivationsToday(record.phone, today);
+      if (used >= REACTIVATE_PER_DAY) return reply({ ok: true, ...patientStatus(record), reactivated: false, reason: 'limit', left: 0 });
+      if (now - record.reactivatedAt < REACTIVATE_GAP_MS) return reply({ ok: true, ...patientStatus(record), reactivated: false, reason: 'recent', left: REACTIVATE_PER_DAY - used });
       const status = ['closed', 'no_answer'].includes(record.status) ? 'new' : record.status;
       const updated = publicRecord({
         ...record, status, reactivatedAt: now, reactivations: record.reactivations + 1, updatedAt: now,
         history: [...record.history, { status, note: 'نشّط المريض طلبه من رابط المواعيد', at: now, by: 'المريض' }],
       });
       await store.setJSON(`requests/${record.id}`, updated);
+      await rateStore().setJSON(reactivationKey(record.phone), { day: today, count: used + 1 });
       await sendPushNotifications({
         type: 'appointment_request',
         title: 'تنشيط طلب موعد',
@@ -304,7 +314,7 @@ export default async request => {
         tag: `appointment-request-${record.id}`,
         url: `/appointment-requests.html?focus=${encodeURIComponent(record.id)}`,
       });
-      return reply({ ok: true, ...patientStatus(updated), reactivated: true });
+      return reply({ ok: true, ...patientStatus(updated), reactivated: true, left: REACTIVATE_PER_DAY - used - 1 });
     }
     const auth = await requireUser(request);
     const internalSource = cleanText(body?.source, 40) === 'doctor_earliest';

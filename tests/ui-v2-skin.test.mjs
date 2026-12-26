@@ -6,7 +6,7 @@ const read=name=>readFile(new URL(`../${name}`,import.meta.url),'utf8');
 
 test('واجهة v2 تُحمَّل من ملفات محلية بالترتيب ومدرجة في كاش التطبيق',async()=>{
   const [dashboard,worker]=await Promise.all([read('dashboard.js'),read('service-worker.js')]);
-  assert.match(dashboard,/\['ui-v2-engine\.js','ui-v2-templates\.js','ui-v2-quickplan-logic\.js','ui-v2\.js'\]/);
+  assert.match(dashboard,/\['ui-v2-engine\.js','ui-v2-templates\.js','ui-v2-quickplan-logic\.js','booking-reminder\.js','ui-v2\.js'\]/);
   assert.match(dashboard,/sc\.async=false/);
   for(const file of ['ui-v2.css','ui-v2.js','ui-v2-engine.js','ui-v2-templates.js'])assert.ok(worker.includes(`'./${file}'`),file);
   assert.match(worker,/const CACHE_NAME='[^']*draft-exact[^']*'/);

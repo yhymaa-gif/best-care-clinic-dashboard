@@ -41,13 +41,17 @@
   const ago=ms=>{const m=Math.max(0,Math.round((Date.now()-Number(ms||0))/60000));if(m<1)return'الآن';if(m<60)return`منذ ${m} د`;const h=Math.round(m/60);if(h<48)return`منذ ${h} س`;return`منذ ${Math.round(h/24)} يوم`};
   const SHORT={new:'بانتظار التواصل',contacted:'تم التواصل',no_answer:'لم يتم الرد',booked:'تم الحجز',closed:'مغلق'};
   const PATIENT_SEES={new:'استلمنا طلبك',contacted:'تواصلنا معك',no_answer:'اتصلنا ولم يتم الرد',booked:'تم حجز موعدك',closed:'أُغلق الطلب'};
-  const TABS=[['need','يحتاج إجراء',needsAction],['contacted','تم التواصل',item=>item.status==='contacted'&&!reactivated(item)],['booked','تم الحجز',item=>item.status==='booked'],['all','الكل',()=>true]];
+  /* جديد مضى عليه 15 دقيقة بلا إجراء: يُبرز وقته بالأحمر (نفس عتبة التذكير المنبثق) */
+  const late=item=>item.status==='new'&&!reactivated(item)&&Date.now()-Number(item.createdAt||0)>=15*60*1000;
+  const urgentOpen=item=>item.source==='doctor_earliest'&&OPEN.includes(item.status);
+  /* تبويب «عاجل من الطبيب» (طلب د. يحيى 2026-12-26): نفس أيقونة ⚡ في لوحة الإدارة */
+  const TABS=[['need','يحتاج إجراء',needsAction],['urgent','⚡ عاجل من الطبيب',urgentOpen],['contacted','تم التواصل',item=>item.status==='contacted'&&!reactivated(item)],['booked','تم الحجز',item=>item.status==='booked'],['all','الكل',()=>true]];
   function rowHtml(item){
     const last=latestHistory(item),day=preferred(item);
-    return `<button type="button" class="req-row st-${escape(item.status)}${reactivated(item)?' is-reactivated':''}${item.source==='doctor_earliest'?' is-earliest':''}" data-detail="${escape(item.id)}"><span class="req-main"><b>${item.source==='doctor_earliest'?'⚡ ':''}${escape(item.name||'—')}</b><small>${escape(service(item))}${day?' · 📅 '+escape(day):''}</small></span><span class="req-state"><span class="pill status-${escape(item.status)}">${escape(SHORT[item.status]||SHORT.new)}</span>${reactivated(item)?'<span class="pill reactivated">🔔 نشّطه المريض</span>':''}<time>${escape(ago(last?.at||item.updatedAt||item.createdAt))}</time></span><i aria-hidden="true">‹</i></button>`;
+    return `<button type="button" class="req-row st-${escape(item.status)}${reactivated(item)?' is-reactivated':''}${urgentOpen(item)?' is-earliest':''}${needsAction(item)?' needs':''}${fresh.has(item.id+':'+item.updatedAt)?' is-fresh':''}" data-detail="${escape(item.id)}"><span class="req-main"><b>${escape(item.name||'—')}</b><small>${escape(service(item))}${day?' · 📅 '+escape(day):''}</small></span><span class="req-state"><span class="pill status-${escape(item.status)}">${escape(SHORT[item.status]||SHORT.new)}</span>${urgentOpen(item)?'<span class="pill urgent">⚡ عاجل من الطبيب</span>':''}${reactivated(item)?'<span class="pill reactivated"><i aria-hidden="true">🔔</i> نشّطه المريض</span>':''}${late(item)?`<time class="late">⏳ ${escape(ago(item.createdAt))} بلا إجراء</time>`:`<time>${escape(ago(last?.at||item.updatedAt||item.createdAt))}</time>`}</span><i aria-hidden="true">‹</i></button>`;
   }
   function renderTabs(){
-    $('tabs').innerHTML=TABS.map(([key,label,test])=>{const n=state.items.filter(test).length;return `<button type="button" role="tab" data-tab="${key}" aria-selected="${state.tab===key}" class="${key==='need'&&n?'hot':''}">${label}<b>${n}</b></button>`}).join('');
+    $('tabs').innerHTML=TABS.map(([key,label,test])=>{const n=state.items.filter(test).length;return `<button type="button" role="tab" data-tab="${key}" aria-selected="${state.tab===key}" class="${key==='need'&&n?'hot':''}${key==='urgent'?' urgent'+(n?' on':''):''}">${label}<b>${n}</b></button>`}).join('');
   }
   /* شاشة التفاصيل الكاملة: كل ما حصل على الطلب وخيارات تحديثه */
   function renderDetail(){
@@ -56,18 +60,28 @@
     box.innerHTML=`<header class="detail-top"><button type="button" class="btn" data-close-detail>→ رجوع للقائمة</button><div><strong>${escape(item.name||'—')}</strong><small>المريض يرى الآن في رابط الحجز: «${escape(PATIENT_SEES[item.status]||PATIENT_SEES.new)}»</small></div></header><div class="detail-body">${cardHtml(item)}</div>`;
     box.querySelector('details.timeline')?.setAttribute('open','');box.hidden=false;document.body.classList.add('detail-open');
   }
-  const openDetail=id=>{state.detailId=id;renderDetail();$('detailBox').scrollTop=0};
+  const openDetail=id=>{state.detailId=id;renderDetail();$('detailBox').scrollTop=0;window.BestCareBookingReminder?.mark(id)};
   const closeDetail=()=>{state.detailId='';if(new URLSearchParams(location.search).get('focus'))history.replaceState(null,'',location.pathname);renderDetail()};
+  /* صفوف وصلت أو تغيّرت منذ آخر تحميل تدخل بحركة لافتة مرة واحدة */
+  const fresh=new Set();let known=null;
+  function markFresh(){
+    const now=new Set(state.items.map(item=>item.id+':'+item.updatedAt));fresh.clear();
+    if(known)for(const key of now)if(!known.has(key)&&needsAction(state.items.find(item=>item.id+':'+item.updatedAt===key)))fresh.add(key);
+    known=now;
+  }
+  const R=window.BestCareBookingReminder;
+  const remind=()=>R?.check(state.items.map(item=>({id:item.id,name:item.name,status:item.status,reactivated:reactivated(item),urgent:item.source==='doctor_earliest',at:reactivated(item)?item.reactivatedAt:item.createdAt})),{skipId:state.detailId});
+  if(R)R.onOpen=id=>{if(!state.items.some(item=>item.id===id))return false;openDetail(id);return true};
   function render(){
     const query=$('searchInput').value.trim().toLowerCase(),status=$('statusFilter').value,source=$('sourceFilter').value;
-    const tabTest=(TABS.find(entry=>entry[0]===state.tab)||TABS[3])[2];
+    const tabTest=(TABS.find(entry=>entry[0]===state.tab)||TABS[TABS.length-1])[2];
     const filtered=state.items.filter(item=>tabTest(item)&&(status==='all'||item.status===status)&&(source==='all'||item.source===source)&&(!query||[item.name,item.file,item.phone,item.identity,item.doctorName].some(value=>String(value||'').toLowerCase().includes(query))));
     filtered.sort((left,right)=>state.tab==='need'?rank(left)-rank(right)||Number(right.updatedAt||right.createdAt)-Number(left.updatedAt||left.createdAt):0);
     const total=$('totalCount');if(total)total.textContent=state.items.length;
     Object.keys(STATUS).forEach(key=>{const node=$(key+'Count');if(node)node.textContent=state.items.filter(item=>item.status===key).length});
     $('visibleCount').textContent=filtered.length;
     $('requestList').innerHTML=filtered.length?filtered.map(rowHtml).join(''):'<p class="empty">لا توجد طلبات هنا.</p>';
-    renderTabs();renderDetail();
+    renderTabs();renderDetail();remind();
   }
   async function load({silent=false}={}){
     if(state.busy)return;state.busy=true;$('refreshBtn').disabled=true;
@@ -76,7 +90,7 @@
       const data=await response.json();
       if(response.status===401){location.href='./?view=admin';return}
       if(!response.ok)throw new Error(data.error||'تعذر تحميل الطلبات');
-      state.items=Array.isArray(data.requests)?data.requests:[];
+      state.items=Array.isArray(data.requests)?data.requests:[];markFresh();
       $('updatedAt').textContent=`آخر تحديث ${format(data.updatedAt||Date.now())}`;$('errorBox').hidden=true;render();if(pendingAdd){const id=pendingAdd;pendingAdd='';history.replaceState(null,'',location.pathname);addToDay(id)}
     }catch(error){$('errorBox').textContent='تعذر تحديث طلبات المواعيد الآن. تحقق من الاتصال ثم أعد المحاولة.';$('errorBox').hidden=false;if(!silent)$('requestList').innerHTML='<p class="empty">تعذر تحميل البيانات.</p>'}
     finally{state.busy=false;$('refreshBtn').disabled=false;schedule()}

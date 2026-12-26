@@ -80,7 +80,7 @@ test('الطلب المكرر خلال دقائق يعيد رقم المتابع
 test('الصفحة: بطاقة الحالة ونموذج المتابعة ثنائيا اللغة، والجهاز لا يحفظ اسمًا ولا جوالًا', () => {
   const html = read('appointment-request.html'), js = read('appointment-request.js'), css = read('appointment-request.css'), worker = read('service-worker.js');
   for (const id of ['trackCard', 'trackOpen', 'trackForm', 'trackPhone', 'trackCode', 'codeBox', 'wizard']) assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /appointment-request\.js\?v=20261226t4/); assert.match(html, /appointment-request\.css\?v=20261226t4/);
+  assert.match(html, /appointment-request\.js\?v=20261226t[45]/); assert.match(html, /appointment-request\.css\?v=20261226t4/);
   assert.match(js, /T\(`تواصل معك فريق الاستقبال \$\{when\(times2\.contacted\)\}/); assert.match(js, /li\.append\(el\('time','',shortDay\(at\)\)\)/);
   assert.match(js, /localStorage\.setItem\(TRACK_KEY,JSON\.stringify\(\{id:value\.id,token:value\.token,code:value\.code,at:Date\.now\(\)\}\)\)/);
   assert.match(js, /body:JSON\.stringify\(\{action:'status',\.\.\.payload\}\)/, 'الاستعلام في جسم الطلب لا في الرابط');
@@ -90,7 +90,7 @@ test('الصفحة: بطاقة الحالة ونموذج المتابعة ثنا
   assert.match(worker, /-track1[^']*'/);
 });
 
-test('تنشيط الطلب: صاحبه فقط، المغلق يعود جديدًا، مرة كل 6 ساعات، والمحجوز لا يُنشَّط', async () => {
+test('تنشيط الطلب: صاحبه فقط، المغلق يعود جديدًا، بينهما ساعة على الأقل، والمحجوز لا يُنشَّط', async () => {
   await seed();
   const sent = await submit(), { requestId: id, trackCode: code, trackToken: token } = sent.data;
   const store = getStore({ name: 'clinic-appointment-requests' });
@@ -104,7 +104,7 @@ test('تنشيط الطلب: صاحبه فقط، المغلق يعود جديد�
   assert.equal(stored.reactivations, 1); assert.equal(stored.history.at(-1).by, 'المريض'); assert.equal(stored.trackCode, code); assert.match(stored.trackHash, /^[0-9a-f]{64}$/);
   result = await anon({ action: 'reactivate', phone: '0500000000', code });
   assert.equal(result.data.reactivated, false); assert.equal(result.data.reason, 'recent'); assert.equal((await store.get(`requests/${id}`)).reactivations, 1);
-  // بعد 6 ساعات، وطلب أغلقته الإدارة: يعود «جديدًا» ويظهر للإدارة
+  // بعد ساعة وأكثر، وطلب أغلقته الإدارة: يعود «جديدًا» ويظهر للإدارة
   await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: 'closed' });
   stored = await store.get(`requests/${id}`); await store.setJSON(`requests/${id}`, { ...stored, reactivatedAt: Date.now() - 7 * 60 * 60 * 1000 });
   result = await anon({ action: 'reactivate', id, token });
@@ -116,6 +116,29 @@ test('تنشيط الطلب: صاحبه فقط، المغلق يعود جديد�
   stored = await store.get(`requests/${id}`); await store.setJSON(`requests/${id}`, { ...stored, reactivatedAt: Date.now() - 7 * 60 * 60 * 1000 });
   result = await anon({ action: 'reactivate', id, token });
   assert.equal(result.data.reactivated, false); assert.equal(result.data.reason, 'booked'); assert.equal(result.data.status, 'booked');
+});
+
+test('حد التنشيط: مرتان في اليوم لكل مريض، والثالثة تُرفض حتى اليوم التالي', async () => {
+  await seed();
+  const sent = await submit(), { requestId: id, trackToken: token } = sent.data;
+  const store = getStore({ name: 'clinic-appointment-requests' }), limits = getStore({ name: 'clinic-appointment-request-limits' });
+  const { createHash } = await import('node:crypto');
+  const key = `reactivations/${createHash('sha256').update('reactivate|0500000000').digest('hex')}`;
+  const rewind = async () => { const stored = await store.get(`requests/${id}`); await store.setJSON(`requests/${id}`, { ...stored, reactivatedAt: Date.now() - 2 * 60 * 60 * 1000 }); };
+  let result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.left, 1);
+  await rewind(); result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.left, 0);
+  await rewind(); result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, false); assert.equal(result.data.reason, 'limit'); assert.equal(result.data.left, 0);
+  assert.equal((await store.get(`requests/${id}`)).reactivations, 2, 'المحاولة الثالثة لا تغيّر الطلب');
+  assert.equal((await limits.get(key)).count, 2); assert.doesNotMatch(key, /0500000000/, 'الجوال لا يُخزَّن في مفتاح الحد');
+  // يوم جديد: يعود الحد
+  await limits.setJSON(key, { day: '2000-01-01', count: 2 });
+  result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.left, 1);
+  const js = read('appointment-request.js');
+  assert.match(js, /data\.reason==='limit'\?T\('نشّطت طلبك مرتين اليوم/); assert.match(js, /بقي لك تنشيط واحد اليوم/);
 });
 
 test('تنشيط الطلب في الواجهتين: زر للمريض وشارة للإدارة', () => {
@@ -150,7 +173,7 @@ test('الخيارات السريعة في الواجهات: تم التواصل
 test('شاشة متابعة الحجوزات منفصلة: تبويبات بسيطة، صفوف مختصرة، وتفاصيل كاملة بخيارات التحديث', () => {
   const ui = read('ui-v2.js'), dash = read('dashboard.js'), page = read('appointment-requests.js'), html = read('appointment-requests.html');
   assert.match(html, /<h1>متابعة الحجوزات<\/h1>/); assert.match(html, /<nav class="tabs" id="tabs" role="tablist"/); assert.match(html, /<section id="detailBox" class="detail" role="dialog" aria-modal="true"/);
-  assert.match(page, /const TABS=\[\['need','يحتاج إجراء',needsAction\],\['contacted','تم التواصل',[^\]]+\],\['booked','تم الحجز',[^\]]+\],\['all','الكل',\(\)=>true\]\];/, 'أربعة تبويبات فقط');
+  assert.match(page, /const TABS=\[\['need','يحتاج إجراء',needsAction\],\['urgent','⚡ عاجل من الطبيب',urgentOpen\],\['contacted','تم التواصل',[^\]]+\],\['booked','تم الحجز',[^\]]+\],\['all','الكل',\(\)=>true\]\];/, 'خمسة تبويبات فقط');
   assert.match(page, /tab:'need'/, 'الشاشة تفتح على ما يحتاج إجراء');
   assert.match(page, /function rowHtml\(item\)\{/); assert.match(page, /function cardHtml\(item\)\{/); assert.match(page, /box\.innerHTML=`<header class="detail-top">/);
   assert.match(page, /detailId:new URLSearchParams\(location\.search\)\.get\('focus'\)\|\|''/, 'التنبيه يفتح تفاصيل الطلب مباشرة');
