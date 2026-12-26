@@ -139,21 +139,26 @@ test('حالة «تم التواصل ولم يتم الرد»: تُحفظ، تص
 
 test('الخيارات السريعة في الواجهات: تم التواصل، لم يتم الرد، تم الحجز', () => {
   const admin = read('appointment-requests.js'), html = read('appointment-requests.html'), ui = read('ui-v2.js'), dash = read('dashboard.js'), js = read('appointment-request.js');
-  assert.match(admin, /\[\['contacted','📞 تم التواصل'\],\['no_answer','📵 لم يتم الرد'\],\['booked','✓ تم الحجز'\]\]/);
+  assert.match(admin, /\[\['contacted','📞 تم التواصل'\],\['no_answer','📵 لم يتم الرد'\],\['booked','✓ تم الحجز'\],\['closed','✕ إغلاق الطلب'\]\]/);
   assert.match(admin, /no_answer:'تم التواصل ولم يتم الرد'/); assert.match(admin, /data-quick-status=/);
   assert.match(html, /<option value="no_answer">لم يتم الرد<\/option>/);
-  assert.match(ui, /data-al-st="no_answer">\$\{esc\(T\('📵 لم يرد','📵 No answer'\)\)\}/);
+  assert.match(ui, /T\('📵 لم يرد — عاود الاتصال','📵 No answer — call again'\)/);
   assert.match(dash, /no_answer:'لم يرد'/); assert.match(dash, /no_answer:'No answer'/);
   assert.match(js, /T\('اتصلنا ولم يتم الرد','We called, no answer'\)/); assert.match(js, /const OPEN=\['new','contacted','no_answer'\]/);
 });
 
-test('مركز الحجوزات في صفحة الإدارة: أرقام اليوم وآخر التحديثات من البيانات المحمّلة بلا استدعاء جديد', () => {
-  const ui = read('ui-v2.js'), dash = read('dashboard.js'), css = read('ui-v2.css');
-  assert.match(ui, /T\('مركز الحجوزات','Bookings hub'\)/); assert.match(ui, /T\('آخر التحديثات','Latest updates'\)/);
-  for (const label of ['طلبات اليوم', 'بانتظار التواصل', 'لم يرد', 'نشّطها المريض', 'تم التواصل', 'حُجزت اليوم']) assert.ok(ui.includes(`T('${label}',`), label);
-  assert.match(dash, /return \{items,feed,stats,labs:/); assert.match(dash, /const feed=all\.flatMap\(/);
+test('شاشة متابعة الحجوزات منفصلة: تبويبات بسيطة، صفوف مختصرة، وتفاصيل كاملة بخيارات التحديث', () => {
+  const ui = read('ui-v2.js'), dash = read('dashboard.js'), page = read('appointment-requests.js'), html = read('appointment-requests.html');
+  assert.match(html, /<h1>متابعة الحجوزات<\/h1>/); assert.match(html, /<nav class="tabs" id="tabs" role="tablist"/); assert.match(html, /<section id="detailBox" class="detail" role="dialog" aria-modal="true"/);
+  assert.match(page, /const TABS=\[\['need','يحتاج إجراء',needsAction\],\['contacted','تم التواصل',[^\]]+\],\['booked','تم الحجز',[^\]]+\],\['all','الكل',\(\)=>true\]\];/, 'أربعة تبويبات فقط');
+  assert.match(page, /tab:'need'/, 'الشاشة تفتح على ما يحتاج إجراء');
+  assert.match(page, /function rowHtml\(item\)\{/); assert.match(page, /function cardHtml\(item\)\{/); assert.match(page, /box\.innerHTML=`<header class="detail-top">/);
+  assert.match(page, /detailId:new URLSearchParams\(location\.search\)\.get\('focus'\)\|\|''/, 'التنبيه يفتح تفاصيل الطلب مباشرة');
+  assert.match(page, /المريض يرى الآن في رابط الحجز/); assert.match(page, /event\.key==='Escape'&&state\.detailId/);
+  assert.match(page, /\$\('detailBox'\)\.addEventListener\('click',onAction\)/);
+  assert.match(dash, /return \{items,feed,stats,labs:/);
   const block = dash.slice(dash.indexOf('adminAlerts(){'), dash.indexOf('setAppointmentRequestStatus(id,status,button)'));
   assert.doesNotMatch(block, /fetch\(|setInterval|setTimeout/, 'لا استطلاع ولا استدعاء إضافي');
-  assert.doesNotMatch(block, /note/, 'ملاحظات الموظفين لا تدخل شريط التحديثات');
-  assert.match(css, /#v2AdminAlerts \.v2-al-kpis\{display:grid;grid-template-columns:repeat\(6,/); assert.match(css, /prefers-reduced-motion:reduce\)\{body\.ui-v2 #v2AdminAlerts \.v2-al-live/);
+  assert.doesNotMatch(block, /note/, 'ملاحظات الموظفين لا تدخل تنبيهات صفحة الإدارة');
+  assert.match(ui, /T\('فتح الشاشة','Open screen'\)/);
 });

@@ -102,7 +102,8 @@ test('booking page is a button wizard wired to the calendar, and the dashboard s
   assert.match(admin, /method:'PUT',headers:\{'content-type':'application\/json'\},credentials:'include',body:JSON\.stringify\(\{closedDays:next\}\)/);
   assert.match(adminHtml, /id="closedDays"/);
   assert.match(dash, /preferredDate:\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(item\.preferredDate\|\|''\)\?item\.preferredDate:''/);
-  assert.match(v2, /i\.preferredDate\?' · 📅 '/);
+  // اليوم المفضل يظهر في صف الطلب بشاشة «متابعة الحجوزات» المنفصلة
+  assert.match(await read('appointment-requests.js').catch(() => ''), /day\?' · 📅 '\+escape\(day\)/);
   assert.match(sw, /'\.\/appointment-request\.css'/);
 });
 
