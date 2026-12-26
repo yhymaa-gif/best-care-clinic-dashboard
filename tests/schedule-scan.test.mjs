@@ -132,6 +132,9 @@ test('الصفحة والسياسة الأمنية: كل شيء محلي، وا�
   assert.match(js, /L\('[^']+','[^']+'\)/); assert.match(html, /الصورة تُقرأ داخل هذا الجهاز ولا تُرفع لأي خادم/);
   for (const file of ['./schedule-scan.html', './schedule-scan.css', './schedule-scan.js', './schedule-scan-core.js']) assert.ok(worker.includes(`'${file}'`), file);
   assert.match(worker, /url\.pathname\.startsWith\('\/assets\/ocr\/'\)\)return/); assert.match(worker, /-scan1[^']*'/);
-  assert.match(ui, /scanBtn\.id='v2ScanAppt'/); assert.match(ui, /scanBtn\.hidden=reqCenter\.hidden/); assert.match(ui, /T\('من كشف المواعيد','From report'\)/);
+  assert.match(ui, /scanBtn\.id='v2ScanAppt'/); assert.match(ui, /scanBtn\.hidden=reqCenter\.hidden/); assert.match(ui, /T\('قراءة صورة الكشف','Read report image'\)/);
   assert.match(read('appointment-entry.html'), /id="scanLink" href="\.\/schedule-scan\.html"/);
+  /* مكان واضح: زر ملوّن ثانٍ في الشريط العلوي، وشريط بعرض الشاشة على الجوال */
+  assert.match(ui, /reqBtn\.after\(scanBtn\);scanBtn\.after\(addBtn\);/); assert.match(ui, /scanStrip\.id='v2ScanStrip'/); assert.match(ui, /scanStrip\.hidden=!top\|\|top\.hidden/);
+  const skin = read('ui-v2.css'); assert.match(skin, /#v2ScanAppt\.v2-scan-top\{order:-1;min-height:44px/); assert.match(skin, /@media\(max-width:760px\)\{body\.ui-v2 #v2ScanStrip:not\(\[hidden\]\)\{display:flex;align-items:center;gap:12px;min-height:60px/);
 });

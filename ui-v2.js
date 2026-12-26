@@ -412,9 +412,9 @@ if(switcher){
     const syncAdd=()=>{addBtn.hidden=reqCenter.hidden;addBtn.querySelector('span').textContent=T('إضافة موعد','Add appointment');addBtn.title=T('إضافة موعد إلى الجدول','Add an appointment to the list')};
     /* «من كشف المواعيد»: قراءة صورة الكشف وإضافة مواعيده دفعة واحدة (طلب د. يحيى 2026-12-26) */
     const scanBtn=doc.createElement('a');scanBtn.id='v2ScanAppt';scanBtn.className='v2-add-top v2-scan-top';scanBtn.href='./schedule-scan.html';
-    scanBtn.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M7 12h10"/></svg><span></span>';
-    const syncScan=()=>{scanBtn.hidden=reqCenter.hidden;scanBtn.querySelector('span').textContent=T('من كشف المواعيد','From report');scanBtn.title=T('إضافة مواعيد اليوم من صورة كشف المواعيد','Add the day’s appointments from a report image')};
-    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);reqBtn.after(addBtn);addBtn.after(scanBtn);syncReq();syncAdd();syncScan();
+    scanBtn.innerHTML='<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.4-2h5.2L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.4"/></svg><span></span>';
+    const syncScan=()=>{scanBtn.hidden=reqCenter.hidden;scanBtn.querySelector('span').textContent=T('قراءة صورة الكشف','Read report image');scanBtn.title=T('إضافة مواعيد اليوم من صورة كشف المواعيد','Add the day’s appointments from a report image')};
+    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);reqBtn.after(scanBtn);scanBtn.after(addBtn);syncReq();syncAdd();syncScan();
     const syncTop=()=>{syncAdd();syncScan()};new MutationObserver(syncTop).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});new MutationObserver(syncTop).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
     new MutationObserver(syncReq).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});
     new MutationObserver(syncReq).observe(reqCount,{childList:true,characterData:true,subtree:true});
@@ -426,6 +426,12 @@ if(switcher){
      حجوزات تحتاج إجراء أولًا، و«تم الحجز» تبقى مخففة وقابلة للضغط حتى تُغلق. البيانات من الطلبات المحمّلة أصلًا. */
   const alertsBox=doc.createElement('section');alertsBox.id='v2AdminAlerts';alertsBox.className='v2-admin-alerts hide-screen';alertsBox.hidden=true;
   app.insertBefore(alertsBox,root);
+  /* على الجوال الشريط العلوي يُمرَّر أفقيًا فيختفي زر القارئ: شريط واضح بعرض الشاشة تحت تنبيه الحجوزات (طلب د. يحيى 2026-12-26) */
+  const scanStrip=doc.createElement('a');scanStrip.id='v2ScanStrip';scanStrip.className='v2-scan-strip hide-screen';scanStrip.href='./schedule-scan.html';scanStrip.hidden=true;
+  scanStrip.innerHTML='<span class="v2-scan-ic" aria-hidden="true">📷</span><span class="v2-scan-tx"><strong></strong><small></small></span><i aria-hidden="true">←</i>';
+  app.insertBefore(scanStrip,root);
+  const syncStrip=()=>{const top=doc.getElementById('v2ScanAppt');scanStrip.hidden=!top||top.hidden;scanStrip.querySelector('strong').textContent=T('قراءة صورة كشف المواعيد','Read appointment report image');scanStrip.querySelector('small').textContent=T('صوّر الكشف وأضف مواعيد اليوم دفعة واحدة','Snap the report and add the day’s appointments at once')};
+  {const top=doc.getElementById('v2ScanAppt');if(top)new MutationObserver(syncStrip).observe(top,{attributes:true,attributeFilter:['hidden']});new MutationObserver(syncStrip).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});syncStrip()}
   const bookedSeen=new Set();let firstAlerts=true;
   const ago=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));if(m<1)return T('الآن','just now');if(m<60)return T(`منذ ${m} د`,`${m} min ago`);const h=Math.round(m/60);if(h<48)return T(`منذ ${h} س`,`${h} h ago`);return T(`منذ ${Math.round(h/24)} يوم`,`${Math.round(h/24)} d ago`)};
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
