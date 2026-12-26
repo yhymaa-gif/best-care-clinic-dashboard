@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-bookwizr4';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-otp6digit';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -6650,7 +6650,7 @@ async function preparePatientDirectoryImport(file){
   try{
     const extension=String(file.name||'').split('.').pop().toLowerCase();let csv='';
     if(['xlsx','xls'].includes(extension)){
-      await ensureExcelReader();const buffer=await readLocalFile(file,'array'),workbook=window.XLSX.read(buffer,{type:'array'}),worksheet=workbook.Sheets[workbook.SheetNames[0]];csv=window.XLSX.utils.sheet_to_csv(worksheet,{FS:',',RS:'\n'});
+      csv=await excelToCsv(await readLocalFile(file,'array'));
     }else csv=String(await readLocalFile(file));
     const parsed=parsePatientDirectoryCsv(csv);
     if(parsed.reason==='headers')throw new Error('يلزم وجود عمود للاسم الكامل، وعمود واحد على الأقل لرقم الملف أو الجوال أو الهوية.');
@@ -6768,18 +6768,25 @@ function loadOptionalScript(src,ready){
   optionalScriptLoads.set(src,pending);
   return pending;
 }
-const ensureExcelReader=()=>loadOptionalScript('./assets/vendor/xlsx.full.min.js?v=7.9',()=>Boolean(window.XLSX));
+/* مراجعة أمنية 2026-12-26: مكتبة Excel المحلية (0.18.5) فيها ثغرات معروفة عند قراءة ملف خبيث.
+   لذلك لا تُحمَّل في الصفحة إطلاقًا؛ يُقرأ الملف داخل Worker معزول يُنهى بعد كل ملف، ولا يخرج منه إلا نص CSV. */
+const excelToCsv=buffer=>new Promise((resolve,reject)=>{
+  let worker;
+  try{worker=new Worker('./excel-worker.js?v=20261226a')}catch(error){reject(new Error(lang==='en'?'Excel reader unavailable':'قارئ Excel غير متاح'));return}
+  const timer=setTimeout(()=>{worker.terminate();reject(new Error(lang==='en'?'Excel file took too long to read':'تعذر قراءة ملف Excel في الوقت المحدد'))},20000);
+  const finish=(ok,value)=>{clearTimeout(timer);worker.terminate();ok?resolve(value):reject(new Error(value))};
+  worker.onmessage=event=>event.data&&event.data.ok?finish(true,String(event.data.csv||'')):finish(false,String(event.data&&event.data.error||'Excel'));
+  worker.onerror=()=>finish(false,lang==='en'?'Excel reader failed':'تعذر تشغيل قارئ Excel');
+  worker.postMessage({buffer});
+});
 async function importPatientFile(file){
   const extension=String(file.name||'').split('.').pop().toLowerCase();
   const reader=new FileReader();
   reader.onerror=()=>toast(lang==='en'?'Import failed':'تعذر الاستيراد',lang==='en'?'The file could not be read.':'تعذرت قراءة الملف.');
   if(['xlsx','xls'].includes(extension)){
-    try{await ensureExcelReader()}catch(error){toast(lang==='en'?'Excel reader unavailable':'قارئ Excel غير متاح',lang==='en'?'Check the connection and try again.':String(error.message||error));els.csvInput.value='';return}
-    reader.onload=()=>{
+    reader.onload=async()=>{
       try{
-        const workbook=window.XLSX.read(reader.result,{type:'array'});
-        const worksheet=workbook.Sheets[workbook.SheetNames[0]];
-        const csv=window.XLSX.utils.sheet_to_csv(worksheet,{FS:',',RS:'\n'});
+        const csv=await excelToCsv(reader.result);
         acceptPatientImport(parsePatientCsv(csv));
       }catch(error){toast(lang==='en'?'Excel import failed':'تعذر استيراد Excel',String(error.message||error));els.csvInput.value=''}
     };
