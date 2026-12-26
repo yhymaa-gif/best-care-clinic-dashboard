@@ -29,7 +29,7 @@ test('الحالة تظهر برمز الجهاز أو بالجوال + رقم �
   const sent = await submit(), { requestId: id, trackCode: code, trackToken: token } = sent.data;
   let status = await anon({ action: 'status', id, token });
   assert.equal(status.status, 200);
-  assert.deepEqual(Object.keys(status.data).sort(), ['code', 'createdAt', 'found', 'ok', 'preferredDate', 'service', 'status', 'times', 'updatedAt']);
+  assert.deepEqual(Object.keys(status.data).sort(), ['code', 'createdAt', 'found', 'ok', 'preferredDate', 'reactivatedAt', 'service', 'status', 'times', 'updatedAt']);
   assert.equal(status.data.status, 'new'); assert.equal(status.data.code, code);
   for (const next of ['contacted', 'booked', 'closed']) {
     const patched = await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: next, note: 'ملاحظة داخلية للموظف' });
@@ -80,7 +80,7 @@ test('الطلب المكرر خلال دقائق يعيد رقم المتابع
 test('الصفحة: بطاقة الحالة ونموذج المتابعة ثنائيا اللغة، والجهاز لا يحفظ اسمًا ولا جوالًا', () => {
   const html = read('appointment-request.html'), js = read('appointment-request.js'), css = read('appointment-request.css'), worker = read('service-worker.js');
   for (const id of ['trackCard', 'trackOpen', 'trackForm', 'trackPhone', 'trackCode', 'codeBox', 'wizard']) assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /appointment-request\.js\?v=20261226t2/); assert.match(html, /appointment-request\.css\?v=20261226t2/);
+  assert.match(html, /appointment-request\.js\?v=20261226t3/); assert.match(html, /appointment-request\.css\?v=20261226t3/);
   assert.match(js, /T\(`تواصل معك فريق الاستقبال \$\{when\(times2\.contacted\)\}/); assert.match(js, /li\.append\(el\('time','',shortDay\(at\)\)\)/);
   assert.match(js, /localStorage\.setItem\(TRACK_KEY,JSON\.stringify\(\{id:value\.id,token:value\.token,code:value\.code,at:Date\.now\(\)\}\)\)/);
   assert.match(js, /body:JSON\.stringify\(\{action:'status',\.\.\.payload\}\)/, 'الاستعلام في جسم الطلب لا في الرابط');
@@ -88,4 +88,39 @@ test('الصفحة: بطاقة الحالة ونموذج المتابعة ثنا
   assert.match(js, /T\('استلمنا طلبك','Received'\)/); assert.match(js, /T\('تواصلنا معك','We contacted you'\)/); assert.match(js, /T\('تم حجز موعدك','Appointment booked'\)/);
   assert.match(css, /\.track-steps li\.now i\{/); assert.match(css, /prefers-reduced-motion:reduce\)\{\.track-steps/);
   assert.match(worker, /-track1[^']*'/);
+});
+
+test('تنشيط الطلب: صاحبه فقط، المغلق يعود جديدًا، مرة كل 6 ساعات، والمحجوز لا يُنشَّط', async () => {
+  await seed();
+  const sent = await submit(), { requestId: id, trackCode: code, trackToken: token } = sent.data;
+  const store = getStore({ name: 'clinic-appointment-requests' });
+  for (const body of [{ action: 'reactivate', phone: '0500000000' }, { action: 'reactivate', phone: '0511111111', code }, { action: 'reactivate', id, token: 'b'.repeat(48) }]) {
+    assert.deepEqual((await anon(body)).data, { ok: true, found: false });
+  }
+  assert.equal((await store.get(`requests/${id}`)).reactivatedAt, 0, 'محاولة بلا إثبات لا تغيّر الطلب');
+  let result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.status, 'new'); assert.ok(result.data.reactivatedAt > 0);
+  let stored = await store.get(`requests/${id}`);
+  assert.equal(stored.reactivations, 1); assert.equal(stored.history.at(-1).by, 'المريض'); assert.equal(stored.trackCode, code); assert.match(stored.trackHash, /^[0-9a-f]{64}$/);
+  result = await anon({ action: 'reactivate', phone: '0500000000', code });
+  assert.equal(result.data.reactivated, false); assert.equal(result.data.reason, 'recent'); assert.equal((await store.get(`requests/${id}`)).reactivations, 1);
+  // بعد 6 ساعات، وطلب أغلقته الإدارة: يعود «جديدًا» ويظهر للإدارة
+  await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: 'closed' });
+  stored = await store.get(`requests/${id}`); await store.setJSON(`requests/${id}`, { ...stored, reactivatedAt: Date.now() - 7 * 60 * 60 * 1000 });
+  result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, true); assert.equal(result.data.status, 'new');
+  const list = await call(handler, 'admin', 'GET', '/api/appointment-requests');
+  assert.equal(list.data.requests[0].status, 'new'); assert.equal(list.data.requests[0].reactivations, 2); assert.ok(list.data.requests[0].reactivatedAt > 0);
+  // المحجوز لا يُنشَّط
+  await call(handler, 'admin', 'PATCH', '/api/appointment-requests', { id, status: 'booked' });
+  stored = await store.get(`requests/${id}`); await store.setJSON(`requests/${id}`, { ...stored, reactivatedAt: Date.now() - 7 * 60 * 60 * 1000 });
+  result = await anon({ action: 'reactivate', id, token });
+  assert.equal(result.data.reactivated, false); assert.equal(result.data.reason, 'booked'); assert.equal(result.data.status, 'booked');
+});
+
+test('تنشيط الطلب في الواجهتين: زر للمريض وشارة للإدارة', () => {
+  const js = read('appointment-request.js'), admin = read('appointment-requests.js');
+  assert.match(js, /T\('تنشيط الطلب','Reactivate request'\)/); assert.match(js, /if\(track\.status!=='booked'\)button\('reactivate'/);
+  assert.match(js, /body:JSON\.stringify\(\{action:'reactivate',\.\.\.query\}\)/);
+  assert.match(admin, /latest\?\.by==='المريض'/); assert.match(admin, /نشّطه المريض/); assert.match(admin, /متابعة \$\{escape\(item\.trackCode\)\}/);
 });

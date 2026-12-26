@@ -34,7 +34,7 @@
   const dayLabel=key=>{const d=new Date(key+'T00:00:00Z');return `${WEEKDAYS[d.getUTCDay()][lang==='en'?1:0]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()][lang==='en'?1:0]}`};
   const serviceLabel=()=>{const s=SERVICES.find(x=>x[0]===state.service);if(!s)return'—';return state.service==='other'&&$('serviceOther').value.trim()?$('serviceOther').value.trim():T(s[1],s[2])};
   /* متابعة الطلب: الجهاز يحتفظ برمز سري ورقم المتابعة فقط (بلا اسم ولا جوال)، فيرى المريض حالة طلبه عند فتح الرابط مجددًا. */
-  const TRACK_KEY='bestcare_booking_track_v1';let track=null,wizardOpen=true,trackQuery=null;
+  const TRACK_KEY='bestcare_booking_track_v1';let track=null,wizardOpen=true,trackQuery=null,trackNote='';
   const readTrack=()=>{try{const v=JSON.parse(localStorage.getItem(TRACK_KEY)||'null');return v&&/^\d{8}$/.test(v.code||'')?v:null}catch{return null}};
   const saveTrack=value=>{try{localStorage.setItem(TRACK_KEY,JSON.stringify({id:value.id,token:value.token,code:value.code,at:Date.now()}))}catch{}};
   const clearTrack=()=>{try{localStorage.removeItem(TRACK_KEY)}catch{}};
@@ -67,10 +67,24 @@
     if(track.preferredDate&&open)card.append(el('p','track-meta',T('اليوم الذي فضّلته: ','Your preferred day: ')+dayLabel(track.preferredDate)));
     const actions=el('div','track-actions'),button=(act,label,cls)=>{const b=el('button',cls,label);b.type='button';b.dataset.track=act;actions.append(b)};
     const call=el('a','primary',T('اتصل بالعيادة','Call the clinic'));call.href='tel:+966557352255';if(track.status!=='booked')actions.append(call);
+    if(track.status!=='booked')button('reactivate',T('تنشيط الطلب','Reactivate request'),'ghost reactivate');
     button('refresh',T('تحديث الحالة','Refresh status'),'ghost');
     if(!wizardOpen)button('new',open?T('طلب جديد لشخص آخر','New request for someone else'):T('إرسال طلب جديد','Send a new request'),'ghost');
     card.append(actions);
+    if(trackNote)card.append(el('p','track-note',trackNote));
+    else if(track.reactivatedAt)card.append(el('p','track-meta',T(`نشّطت طلبك ${when(track.reactivatedAt)}.`,`You reactivated your request ${when(track.reactivatedAt)}.`)));
     if(!open){const forget=el('button','linkbtn track-forget',T('إخفاء هذا الطلب من جهازي','Hide this request on my device'));forget.type='button';forget.dataset.track='forget';card.append(forget)}
+  }
+  /* «تنشيط الطلب»: المريض يذكّر الاستقبال بطلبه، والطلب المغلق يعود مفتوحًا. */
+  async function reactivate(button){
+    const saved=readTrack(),query=saved?.token?{id:saved.id,token:saved.token}:trackQuery;if(!query)return;
+    button.disabled=true;
+    let data=null,limited=false;
+    try{const response=await fetch('/api/appointment-requests',{method:'POST',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'reactivate',...query})});limited=response.status===429;data=response.ok?await response.json():null}catch{}
+    if(data?.found){track=data;wizardOpen=!(data.status==='new'||data.status==='contacted');
+      trackNote=data.reactivated?T('تم تنشيط طلبك وإبلاغ الاستقبال. سنتصل بك في أقرب وقت.','Your request was reactivated and reception was notified. We will call you as soon as possible.'):data.reason==='recent'?T('نشّطت طلبك قبل قليل، وقد وصل تنبيهك للاستقبال. يمكنك التنشيط مرة أخرى بعد 6 ساعات، أو اتصل بالعيادة.','You reactivated your request recently and reception was notified. You can reactivate again after 6 hours, or call the clinic.'):T('موعدك محجوز، فلا حاجة للتنشيط.','Your appointment is booked, so there is nothing to reactivate.')}
+    else trackNote=limited?T('محاولات كثيرة. حاول لاحقًا.','Too many attempts. Try again later.'):T('تعذر التنشيط الآن. حاول بعد قليل أو اتصل بالعيادة.','Could not reactivate now. Try again shortly or call the clinic.');
+    renderTrack();
   }
   async function loadTrack(manual){
     const saved=readTrack();
@@ -207,7 +221,8 @@
   $('trackCard').addEventListener('click',event=>{
     const act=event.target.closest('[data-track]')?.dataset.track;if(!act)return;
     if(act==='new'){wizardOpen=true;renderTrack();$('wizard').scrollIntoView({behavior:'smooth',block:'start'})}
-    if(act==='refresh')loadTrack(true);
+    if(act==='refresh'){trackNote='';loadTrack(true)}
+    if(act==='reactivate')reactivate(event.target.closest('button'));
     if(act==='forget'){clearTrack();track=null;wizardOpen=true;renderTrack()}
   });
   $('langBtn').addEventListener('click',()=>{lang=lang==='en'?'ar':'en';try{localStorage.setItem('bestcare_lang',lang)}catch{}texts()});
