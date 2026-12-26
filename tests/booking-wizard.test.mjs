@@ -173,6 +173,8 @@ test('booking assistant: approved ready answers, keyword matching, no network an
   one('كم جلسة', 'sessions'); one('هل فيه تقسيط', 'installments'); one('تقبلون التأمين؟', 'insurance');
   one('وين موقع العيادة', 'location'); one('عندي ألم شديد', 'urgent'); one('ابغى الغي الموعد', 'cancel');
   one('هل تسوون زراعة', 'referred'); one('عمر ولدي 9', 'children'); one('how much is a crown', 'p_crown');
+  one('هل عندكم عروض؟', 'offers'); one('فيه خصم', 'offers');
+  assert.equal(topics.offers.a[0], 'تابع حسابات العيادة وتأكد بنفسك.');
   assert.deepEqual(match('xyz'), []);
   assert.match(topics.p_exam.a[0], /150 ريال في غير أوقات العروض/);
   assert.match(topics.p_filling.a[0], /450/); assert.match(topics.p_rct.a[0], /1000/); assert.match(topics.p_rerct.a[0], /1100/);
