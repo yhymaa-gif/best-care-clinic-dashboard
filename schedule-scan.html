@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script src="./theme-boot.js"></script>
+  <meta name="theme-color" content="#174d3a">
+  <meta name="robots" content="noindex">
+  <title>إضافة من كشف المواعيد | أفضل عناية</title>
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./appointment-entry.css?v=20260902-appointment-entry">
+  <link rel="stylesheet" href="./schedule-scan.css?v=20261226-scan1">
+</head>
+<body>
+<main class="appointment-entry-shell scan-shell">
+  <header class="entry-topbar">
+    <div class="entry-brand"><img src="./assets/best-care-logo-header.png" width="181" height="260" alt="Best Care"><div><small id="pageKicker">مساحة الإدارة</small><h1 id="pageTitle">إضافة من كشف المواعيد</h1><p id="pageSubtitle">صوّر الكشف، راجع، ثم أضف المواعيد دفعة واحدة</p></div></div>
+    <nav><a id="entryLink" href="./appointment-entry.html">إضافة يدوية</a><a id="adminLink" class="primary" href="./?view=admin">العودة للداشبورد</a></nav>
+  </header>
+
+  <section class="entry-context scan-context" aria-labelledby="contextTitle">
+    <div class="entry-section-copy"><small id="contextKicker">الخطوة 1</small><h2 id="contextTitle">التاريخ والعيادة</h2></div>
+    <div class="date-presets"><button id="todayBtn" type="button">اليوم</button><button id="tomorrowBtn" type="button">غدًا</button></div>
+    <label><span id="dateLabel">تاريخ الكشف</span><input id="entryDate" type="date"></label>
+    <label><span id="clinicLabel">العيادة والطبيب</span><select id="entryClinic"></select></label>
+    <div id="syncState" class="entry-sync loading"><i></i><span>جارٍ التحميل…</span></div>
+  </section>
+
+  <section class="scan-pick" aria-labelledby="pickTitle">
+    <div class="entry-section-copy"><small id="pickKicker">الخطوة 2</small><h2 id="pickTitle">صورة الكشف</h2><p id="pickHelp">صورة واضحة ومستقيمة للجدول كاملًا. الصورة تُقرأ داخل هذا الجهاز ولا تُرفع لأي خادم.</p></div>
+    <label id="pickButton" class="scan-drop" for="scanFile"><span class="scan-drop-icon" aria-hidden="true"></span><strong id="pickLabel">اختر صورة أو التقطها</strong><small id="pickHint">يمكن أيضًا لصق الصورة أو سحبها هنا</small></label>
+    <input id="scanFile" type="file" accept="image/*" hidden>
+    <div id="scanProgress" class="scan-progress" hidden><div class="scan-bar"><i id="scanBar"></i></div><span id="scanStage"></span></div>
+    <div id="scanError" class="inline-error" hidden></div>
+  </section>
+
+  <section id="reviewSection" class="scan-review" hidden aria-labelledby="reviewTitle">
+    <div class="scan-review-head"><div class="entry-section-copy"><small id="reviewKicker">الخطوة 3</small><h2 id="reviewTitle">راجع ثم أضف</h2><p id="reviewSummary"></p></div><button id="rescanBtn" type="button" class="scan-quiet">صورة أخرى</button></div>
+    <div id="reviewList" class="scan-list"></div>
+    <div class="scan-save"><p id="saveNote"></p><button id="saveBtn" type="button" class="primary-action"></button></div>
+    <div id="saveError" class="inline-error" hidden></div>
+  </section>
+
+  <section id="doneSection" class="scan-done" hidden><strong id="doneTitle"></strong><p id="doneText"></p><div class="scan-done-actions"><a id="doneDash" class="primary-action" href="./?view=admin"></a><button id="doneAgain" type="button" class="scan-quiet"></button></div></section>
+</main>
+<script src="./assets/ocr/tesseract.min.js"></script>
+<script type="module" src="./schedule-scan.js?v=20261226-scan1"></script>
+</body>
+</html>

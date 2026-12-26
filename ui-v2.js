@@ -405,7 +405,17 @@ if(switcher){
       const c=reqBtn.querySelector('.v2-req-count');c.textContent=String(n);c.hidden=!n;
       const label=n?T(`طلبات المواعيد: ${n} طلب جديد`,`Appointment requests: ${n} new`):T('طلبات المواعيد: لا توجد طلبات جديدة','Appointment requests: no new requests');reqBtn.setAttribute('aria-label',label);reqBtn.title=label};
     /* «طلبات المواعيد» زر بنص وعدد في أول شريط الصفحات (طلب د. يحيى 2026-12-22): ظاهر دائمًا ولا يغطي البطاقات */
-    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);syncReq();
+    /* أيقونة «إضافة موعد» ظاهرة في صفحة الإدارة بجانب طلبات المواعيد (طلب د. يحيى 2026-12-26) */
+    const addBtn=doc.createElement('a');addBtn.id='v2AddAppt';addBtn.className='v2-add-top';addBtn.href='./appointment-entry.html';
+    addBtn.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span></span>';
+    addBtn.addEventListener('click',event=>{const top=doc.getElementById('appointmentEntryTopLink');if(top){event.preventDefault();top.click()}});
+    const syncAdd=()=>{addBtn.hidden=reqCenter.hidden;addBtn.querySelector('span').textContent=T('إضافة موعد','Add appointment');addBtn.title=T('إضافة موعد إلى الجدول','Add an appointment to the list')};
+    /* «من كشف المواعيد»: قراءة صورة الكشف وإضافة مواعيده دفعة واحدة (طلب د. يحيى 2026-12-26) */
+    const scanBtn=doc.createElement('a');scanBtn.id='v2ScanAppt';scanBtn.className='v2-add-top v2-scan-top';scanBtn.href='./schedule-scan.html';
+    scanBtn.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M7 12h10"/></svg><span></span>';
+    const syncScan=()=>{scanBtn.hidden=reqCenter.hidden;scanBtn.querySelector('span').textContent=T('من كشف المواعيد','From report');scanBtn.title=T('إضافة مواعيد اليوم من صورة كشف المواعيد','Add the day’s appointments from a report image')};
+    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);reqBtn.after(addBtn);addBtn.after(scanBtn);syncReq();syncAdd();syncScan();
+    const syncTop=()=>{syncAdd();syncScan()};new MutationObserver(syncTop).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});new MutationObserver(syncTop).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
     new MutationObserver(syncReq).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});
     new MutationObserver(syncReq).observe(reqCount,{childList:true,characterData:true,subtree:true});
     new MutationObserver(syncReq).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
@@ -430,7 +440,7 @@ if(switcher){
     const need=open.length,items=data.items;
     const row=i=>{const fresh=i.status==='booked'&&!bookedSeen.has(i.id)&&!firstAlerts;
       const acts=i.status==='booked'?`<button type="button" data-al-id="${esc(i.id)}" data-al-st="closed">${esc(T('إغلاق','Close'))}</button>`
-        :`${i.status==='new'?`<button type="button" data-al-id="${esc(i.id)}" data-al-st="contacted">${esc(T('📞 تم التواصل','📞 Contacted'))}</button>`:''}<button type="button" class="primary" data-al-id="${esc(i.id)}" data-al-st="booked">${esc(T('✓ تم الحجز','✓ Booked'))}</button>`;
+        :`${i.status==='new'?`<button type="button" data-al-id="${esc(i.id)}" data-al-st="contacted">${esc(T('📞 تم التواصل','📞 Contacted'))}</button>`:''}<a class="v2-al-add" href="./appointment-requests.html?add=${encodeURIComponent(i.id)}">${esc(T('➕ للجدول','➕ Add to list'))}</a><button type="button" class="primary" data-al-id="${esc(i.id)}" data-al-st="booked">${esc(T('✓ تم الحجز','✓ Booked'))}</button>`;
       const pill=i.status==='booked'?i.statusLabel:i.overdue?`⏰ ${ago(i.createdAt)}`:i.statusLabel;
       return `<div class="v2-al-item st-${esc(i.status)}${i.overdue?' is-overdue':''}${i.urgentDoctor?' is-doctor':''}${fresh?' just-booked':''}"><a class="v2-al-main" href="./appointment-requests.html?focus=${encodeURIComponent(i.id)}"><strong>${esc(i.name||'—')}</strong><small>${esc(i.service)}${i.preferredDate?' · 📅 '+esc(T('يفضّل ','prefers ')+new Date(i.preferredDate+'T12:00:00Z').toLocaleDateString(doc.documentElement.lang==='en'?'en-GB':'ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'})+(i.preferredPeriod==='morning'?T(' صباحًا',' morning'):i.preferredPeriod==='evening'?T(' مساءً',' evening'):'')):''}${i.status==='contacted'?' · '+esc(i.statusLabel):''}${i.overdue||i.status==='booked'?'':' · '+esc(ago(i.createdAt))}</small></a><span class="v2-al-pill">${esc(pill)}</span><span class="v2-al-acts">${acts}</span></div>`};
     const group=(cls,title,list,max)=>list.length?`<section class="v2-al-group ${cls}"><h4><span>${esc(title)}</span><b>${list.length}</b></h4><div class="v2-al-list">${list.slice(0,max).map(row).join('')}</div>${list.length>max?`<a class="v2-al-more" href="./appointment-requests.html">${esc(T(`و${list.length-max} أخرى في هذه المجموعة`,`+${list.length-max} more in this group`))}</a>`:''}</section>`:'';

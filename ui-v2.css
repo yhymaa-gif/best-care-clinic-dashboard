@@ -528,3 +528,11 @@ html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-old>b{background:#2a9d8
 body.ui-v2 .askp{white-space:normal!important;width:max-content;max-width:min(50vw,520px)}
 body.ui-v2 .askp>div:last-child{flex-wrap:wrap}
 body.ui-v2 .askp>div:last-child>*{white-space:nowrap}
+
+/* أيقونة «إضافة موعد» في شريط صفحات الإدارة + زر «للجدول» في التنبيهات */
+body.ui-v2 .view-switch>#v2AddAppt{order:-1;flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 12px;border-radius:999px;border:0;background:#176344;color:#ffffff;font:800 13px/1 inherit;text-decoration:none;white-space:nowrap;box-shadow:0 6px 14px rgba(23,99,68,.28)}
+body.ui-v2 .view-switch>#v2AddAppt[hidden]{display:none!important}
+body.ui-v2 .view-switch>#v2ScanAppt{order:-1;flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 12px;border-radius:999px;border:1.5px solid #176344;background:#ffffff;color:#176344;font:800 13px/1 inherit;text-decoration:none;white-space:nowrap}
+body.ui-v2 .view-switch>#v2ScanAppt[hidden]{display:none!important}
+html[data-theme="dark"] body.ui-v2 .view-switch>#v2ScanAppt{background:#18251f;color:#9fe0c4;border-color:#3d8b6c}
+body.ui-v2 #v2AdminAlerts .v2-al-acts .v2-al-add{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#e76f51;color:#ffffff;font:700 13px/1 inherit;text-decoration:none;white-space:nowrap}

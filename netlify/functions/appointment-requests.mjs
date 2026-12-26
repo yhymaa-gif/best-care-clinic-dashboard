@@ -39,9 +39,9 @@ async function readClosedDays(store) {
    لا يخرج للصفحة العامة إلا العدد المتبقي؛ لا أسماء ولا أي بيانات مرضى. */
 const CAPACITY_KEY = 'settings/booking-capacity';
 const capacityClinicPattern = /^clinic-([1-9]|1[0-5])$/;
-/* السعة تُحسب من جدول اليوم نفسه (قرار د. يحيى 2026-12-26): دوام الدكتور 5 عصرًا – 10 مساءً،
+/* السعة تُحسب من جدول اليوم نفسه (قرار د. يحيى 2026-12-26): الجدول مفتوح من 2 ظهرًا حتى 10 مساءً،
    واليوم «ممتلئ» إذا لم يبقَ في جدوله فراغ يكفي موعدًا واحدًا (30 دقيقة). الحد العددي اختياري فوق ذلك. */
-const CLINIC_OPEN_MIN = 17 * 60, CLINIC_CLOSE_MIN = 22 * 60, SLOT_MIN = 30;
+const CLINIC_OPEN_MIN = 14 * 60, CLINIC_CLOSE_MIN = 22 * 60, SLOT_MIN = 30;
 const cleanCapacity = value => ({
   clinicId: capacityClinicPattern.test(String(value?.clinicId || '')) ? String(value.clinicId) : '',
   perDay: Math.max(0, Math.min(60, Math.floor(Number(value?.perDay) || 0))),

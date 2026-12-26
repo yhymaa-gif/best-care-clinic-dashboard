@@ -1,4 +1,4 @@
-const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1';
+const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1-addreq-from2pm-scan1';
 const APP_SHELL=[
   './',
   './index.html',
@@ -68,6 +68,10 @@ const APP_SHELL=[
   './appointment-entry.css',
   './appointment-entry.js',
   './appointment-entry-core.js',
+  './schedule-scan.html',
+  './schedule-scan.css',
+  './schedule-scan.js',
+  './schedule-scan-core.js',
   './admin-notifications.html',
   './admin-notifications.js',
   './offline.html',
@@ -149,6 +153,8 @@ self.addEventListener('fetch',event=>{
   // The worker does not proxy these requests at all: a long request held by the old
   // worker kept the new one stuck in "waiting", so «تحديث الآن» did nothing.
   if(url.pathname.startsWith('/.netlify/functions/')||url.pathname.startsWith('/api/'))return;
+  // ملفات قارئ كشف المواعيد كبيرة (≈22MB): تُترك لذاكرة المتصفح العادية ولا تُنسخ إلى مخزن التطبيق.
+  if(url.pathname.startsWith('/assets/ocr/'))return;
 
   if(request.mode==='navigate'){
     // كل صفحة تُخزَّن وتُخدم بمسارها هي. سابقًا كانت أي صفحة غير مدرجة (nurse.html، waiting-display.html…)

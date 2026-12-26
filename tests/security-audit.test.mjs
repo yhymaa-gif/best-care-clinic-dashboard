@@ -31,7 +31,7 @@ test('security headers and a strict content security policy stay in place', asyn
   const toml = await read('netlify.toml');
   for (const header of ['X-Content-Type-Options = "nosniff"', 'X-Frame-Options = "DENY"', 'Strict-Transport-Security = "max-age=63072000', 'Referrer-Policy = "strict-origin-when-cross-origin"']) assert.ok(toml.includes(header), header);
   const csp = /Content-Security-Policy = "([^"]+)"/.exec(toml)[1];
-  assert.match(csp, /default-src 'self'/); assert.match(csp, /script-src 'self'(;|$)/); assert.match(csp, /script-src-attr 'none'/);
+  assert.match(csp, /default-src 'self'/); assert.match(csp, /script-src 'self'( 'wasm-unsafe-eval')?(;|$)/); assert.doesNotMatch(csp, /'unsafe-eval'|script-src[^;]*'unsafe-inline'|script-src[^;]*(https?:|\*)/); assert.match(csp, /script-src-attr 'none'/);
   assert.match(csp, /object-src 'none'/); assert.match(csp, /frame-ancestors 'none'/); assert.match(csp, /connect-src 'self'/);
   assert.doesNotMatch(csp, /script-src[^;]*('unsafe-inline'|'unsafe-eval'|https?:|\*)/);
 });
