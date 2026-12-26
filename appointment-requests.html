@@ -91,10 +91,10 @@
     <p id="closedStatus" class="cd-status" role="status" aria-live="polite"></p>
     <div class="cd-cap">
       <strong>🔗 الربط بمواعيد الداشبورد</strong>
-      <p class="cd-hint">إذا امتلأ اليوم في قائمة مواعيد العيادة المختارة يُغلق تلقائيًا في صفحة طلب الموعد، وإذا أُلغي موعد يعود متاحًا. الموعد الملغى لا يُحسب.</p>
+      <p class="cd-hint">السعة تُحسب من جدول اليوم نفسه: إذا لم يبقَ في جدول العيادة المختارة فراغ يكفي موعدًا (30 دقيقة بين 5 و10 مساءً) يُغلق اليوم في صفحة طلب الموعد، وإذا أُلغي موعد يعود متاحًا. الملغى لا يُحسب.</p>
       <div class="cd-form">
         <label>عيادة الدكتور<select id="capClinic"></select></label>
-        <label>أقصى عدد مواعيد في اليوم<input id="capPerDay" type="number" inputmode="numeric" min="0" max="60" step="1" placeholder="مثال: 10"></label>
+        <label>حد أقصى إضافي (اختياري)<input id="capPerDay" type="number" inputmode="numeric" min="0" max="60" step="1" placeholder="حسب الجدول"></label>
         <button id="capSave" class="btn primary" type="button">حفظ الربط</button>
       </div>
       <p id="capState" class="cd-status"></p>
@@ -107,7 +107,7 @@
   <p id="errorBox" class="error" hidden></p>
   <section id="requestList" class="request-list" aria-live="polite"><p class="empty">جارٍ تحميل طلبات المواعيد…</p></section>
 </main>
-<script src="./appointment-requests.js?v=20261226c1"></script>
+<script src="./appointment-requests.js?v=20261226c2"></script>
 <script src="./back-link.js?v=20261212a"></script>
 </body>
 </html>
