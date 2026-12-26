@@ -33,6 +33,49 @@ async function readClosedDays(store) {
   const saved = await store.get(CLOSED_DAYS_KEY, { type: 'json', consistency: 'strong' });
   return cleanClosedDays(saved?.closedDays);
 }
+/* ربط صفحة الحجز بشاشة مواعيد الداشبورد (طلب د. يحيى 2026-12-26):
+   الإدارة تحدد عيادة الدكتور وعدد المواعيد الأقصى في اليوم. يُعدّ كل موعد في قائمة ذلك اليوم عدا الملغى،
+   فإذا بلغ العدد الحد أُغلق اليوم في صفحة الحجز، وإذا أُلغي موعد عاد اليوم متاحًا تلقائيًا.
+   لا يخرج للصفحة العامة إلا العدد المتبقي؛ لا أسماء ولا أي بيانات مرضى. */
+const CAPACITY_KEY = 'settings/booking-capacity';
+const capacityClinicPattern = /^clinic-([1-9]|1[0-5])$/;
+const cleanCapacity = value => ({
+  clinicId: capacityClinicPattern.test(String(value?.clinicId || '')) ? String(value.clinicId) : '',
+  perDay: Math.max(0, Math.min(60, Math.floor(Number(value?.perDay) || 0))),
+});
+async function readCapacity(store) {
+  return cleanCapacity(await store.get(CAPACITY_KEY, { type: 'json', consistency: 'strong' }));
+}
+const dayStateKey = (clinicId, date) => (clinicId === 'clinic-1' ? `days/${date}` : `clinics/${clinicId}/days/${date}`);
+async function bookedCounts(capacity, dates) {
+  const counts = {};
+  if (!capacity.clinicId || !capacity.perDay || !dates.length) return counts;
+  const days = getStore({ name: 'clinic-dashboard-days', consistency: 'strong' });
+  await Promise.all(dates.map(async date => {
+    const state = await days.get(dayStateKey(capacity.clinicId, date), { type: 'json', consistency: 'strong' }).catch(() => null);
+    counts[date] = (Array.isArray(state?.patients) ? state.patients : []).filter(patient => patient && patient.status !== 'cancel').length;
+  }));
+  return counts;
+}
+function applyCapacity(calendar, capacity, counts) {
+  const linked = Boolean(capacity.clinicId && capacity.perDay);
+  return {
+    ...calendar,
+    capacityLinked: linked,
+    days: calendar.days.map(day => {
+      if (!linked || day.closed) return day;
+      const booked = counts[day.date] || 0;
+      return { ...day, full: booked >= capacity.perDay, left: Math.max(0, capacity.perDay - booked) };
+    }),
+  };
+}
+async function liveCalendar(store, now = Date.now()) {
+  const [closedDays, capacity] = await Promise.all([readClosedDays(store), readCapacity(store)]);
+  const calendar = bookingCalendar(closedDays, now);
+  const counts = await bookedCounts(capacity, calendar.days.filter(day => !day.closed).map(day => day.date));
+  return { calendar: applyCapacity(calendar, capacity, counts), capacity, counts, closedDays };
+}
+
 /* الأيام القابلة للطلب: أيام العمل القادمة من الغد، مع تعليم المغلق منها. اليوم المفضل «غير نهائي» ويؤكده الاستقبال. */
 function bookingCalendar(closedDays, now = Date.now()) {
   const closed = new Set(closedDays.map(entry => entry.date));
@@ -131,7 +174,7 @@ export default async request => {
 
   /* عام بلا دخول: تقويم الأيام القابلة للطلب لصفحة الحجز (تواريخ فقط، بلا أسباب الإغلاق ولا أي بيانات مرضى) */
   if (request.method === 'GET' && url.searchParams.get('public') === 'calendar') {
-    return reply(bookingCalendar(await readClosedDays(store)));
+    return reply((await liveCalendar(store)).calendar);
   }
 
   if (request.method === 'POST') {
@@ -203,10 +246,11 @@ export default async request => {
     const preferredDate = String(body?.preferredDate || '');
     const preferredPeriod = periodValues.includes(body?.preferredPeriod) ? body.preferredPeriod : '';
     if (preferredDate) {
-      const calendar = bookingCalendar(await readClosedDays(store));
+      const { calendar } = await liveCalendar(store);
       const day = calendar.days.find(entry => entry.date === preferredDate);
       if (!day) return reply({ error: 'Preferred day is not a working day' }, 400);
       if (day.closed) return reply({ error: 'Preferred day is closed' }, 400);
+      if (day.full) return reply({ error: 'Preferred day is closed (fully booked)' }, 400);
     }
     if (service === 'other' && serviceOther.length < 2) return reply({ error: 'Service details are required' }, 400);
 
@@ -257,7 +301,7 @@ export default async request => {
 
   /* أيام الإجازة/الإغلاق: تضبطها الإدارة وتنعكس فورًا على صفحة طلب الموعد */
   if (url.searchParams.get('settings') === 'closed-days') {
-    if (request.method === 'GET') return reply({ closedDays: await readClosedDays(store), calendar: bookingCalendar(await readClosedDays(store)) });
+    if (request.method === 'GET') { const live = await liveCalendar(store); return reply({ closedDays: live.closedDays, calendar: live.calendar, capacity: live.capacity, counts: live.counts }); }
     if (request.method === 'PUT') {
       let payload;
       try { payload = await request.json(); } catch { return reply({ error: 'Invalid JSON' }, 400); }
@@ -265,9 +309,25 @@ export default async request => {
       if (payload.closedDays.some(entry => !validDateKey(String(entry?.date || '')))) return reply({ error: 'Invalid date' }, 400);
       const closedDays = cleanClosedDays(payload.closedDays);
       await store.setJSON(CLOSED_DAYS_KEY, { closedDays, updatedAt: Date.now(), updatedBy: cleanText(auth.user?.displayName || auth.user?.username, 80) });
-      return reply({ ok: true, closedDays, calendar: bookingCalendar(closedDays) });
+      const live = await liveCalendar(store);
+      return reply({ ok: true, closedDays, calendar: live.calendar, capacity: live.capacity, counts: live.counts });
     }
     return reply({ error: 'Method not allowed' }, 405);
+  }
+
+  /* سعة اليوم وعيادة الدكتور: تربط صفحة الحجز بقائمة مواعيد الداشبورد */
+  if (url.searchParams.get('settings') === 'booking-capacity') {
+    if (request.method === 'PUT') {
+      let payload;
+      try { payload = await request.json(); } catch { return reply({ error: 'Invalid JSON' }, 400); }
+      const perDay = Number(payload?.perDay);
+      if (!Number.isInteger(perDay) || perDay < 0 || perDay > 60) return reply({ error: 'perDay must be a whole number from 0 to 60' }, 400);
+      if (perDay > 0 && !capacityClinicPattern.test(String(payload?.clinicId || ''))) return reply({ error: 'A clinic is required' }, 400);
+      const capacity = cleanCapacity(payload);
+      await store.setJSON(CAPACITY_KEY, { ...capacity, updatedAt: Date.now(), updatedBy: cleanText(auth.user?.displayName || auth.user?.username, 80) });
+    } else if (request.method !== 'GET') return reply({ error: 'Method not allowed' }, 405);
+    const live = await liveCalendar(store);
+    return reply({ ok: true, capacity: live.capacity, calendar: live.calendar, counts: live.counts });
   }
 
   if (request.method === 'GET') {
@@ -320,4 +380,4 @@ export default async request => {
   return reply({ error: 'Method not allowed' }, 405);
 };
 
-export const __test = { bookingCalendar, cleanClosedDays, riyadhDateKey, validDateKey, WORK_WEEKDAYS, periodValues, cleanPhone, cleanIdentity, publicRecord, submissionFingerprint, internalRequestFingerprint, statusValues, serviceValues };
+export const __test = { applyCapacity, cleanCapacity, dayStateKey, bookingCalendar, cleanClosedDays, riyadhDateKey, validDateKey, WORK_WEEKDAYS, periodValues, cleanPhone, cleanIdentity, publicRecord, submissionFingerprint, internalRequestFingerprint, statusValues, serviceValues };

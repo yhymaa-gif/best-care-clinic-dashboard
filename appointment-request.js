@@ -52,14 +52,14 @@
     const box=$('dayGrid');box.textContent='';
     state.days.forEach(day=>{
       const d=new Date(day.date+'T00:00:00Z'),b=el('button','day');b.style.setProperty('--i',String(box.children.length));b.type='button';b.setAttribute('role','radio');b.dataset.date=day.date;
-      b.setAttribute('aria-checked',String(!state.anyDay&&state.date===day.date));b.disabled=Boolean(day.closed);
-      b.setAttribute('aria-label',dayLabel(day.date)+(day.closed?' — '+T('مغلق','closed'):''));
-      b.append(el('small','',WEEKDAYS[d.getUTCDay()][lang==='en'?1:0]),el('b','',String(d.getUTCDate())),el('i','',day.closed?T('مغلق','Closed'):MONTHS[d.getUTCMonth()][lang==='en'?1:0]));box.append(b);
+      b.setAttribute('aria-checked',String(!state.anyDay&&state.date===day.date));b.disabled=Boolean(day.closed||day.full);if(day.full)b.classList.add('is-full');else if(day.left>0&&day.left<=3)b.classList.add('is-few');
+      b.setAttribute('aria-label',dayLabel(day.date)+(day.closed?' — '+T('مغلق','closed'):day.full?' — '+T('ممتلئ','fully booked'):''));
+      b.append(el('small','',WEEKDAYS[d.getUTCDay()][lang==='en'?1:0]),el('b','',String(d.getUTCDate())),el('i','',day.closed?T('مغلق','Closed'):day.full?T('ممتلئ','Full'):day.left>0&&day.left<=3?T('باقي '+day.left,day.left+' left'):MONTHS[d.getUTCMonth()][lang==='en'?1:0]));box.append(b);
     });
     const any=el('button','day any');any.type='button';any.setAttribute('role','radio');any.dataset.any='1';any.setAttribute('aria-checked',String(state.anyDay));
     any.append(el('span','','📅'),el('span','',T('أي يوم مناسب — اختاروا لي أقرب موعد','Any day — pick the earliest for me')));box.append(any);
-    const closed=state.days.some(day=>day.closed);$('closedHint').hidden=!closed;
-    $('closedHint').textContent=T('الأيام المظللة مغلقة (إجازة) ولا يمكن اختيارها.','Shaded days are closed (holiday) and cannot be chosen.');
+    const closed=state.days.some(day=>day.closed),full=state.days.some(day=>day.full);$('closedHint').hidden=!closed&&!full;
+    $('closedHint').textContent=full?T('الأيام المظللة مغلقة أو ممتلئة. إذا أُلغي موعد يعود اليوم متاحًا تلقائيًا.','Shaded days are closed or fully booked. If an appointment is cancelled the day opens again automatically.'):T('الأيام المظللة مغلقة (إجازة) ولا يمكن اختيارها.','Shaded days are closed (holiday) and cannot be chosen.');
   }
   function renderReview(){
     const box=$('review');box.textContent='';
@@ -135,9 +135,9 @@
     finally{state.sending=false;paint()}
   }
   async function loadCalendar(){
-    try{const response=await fetch('/api/appointment-requests?public=calendar',{cache:'no-store'});const data=await response.json();if(!response.ok||!Array.isArray(data.days)||!data.days.length)throw new Error('calendar');state.days=data.days.map(day=>({date:String(day.date),weekday:Number(day.weekday),closed:Boolean(day.closed)}))}
+    try{const response=await fetch('/api/appointment-requests?public=calendar',{cache:'no-store'});const data=await response.json();if(!response.ok||!Array.isArray(data.days)||!data.days.length)throw new Error('calendar');state.days=data.days.map(day=>({date:String(day.date),weekday:Number(day.weekday),closed:Boolean(day.closed),full:Boolean(day.full),left:Number.isFinite(Number(day.left))?Number(day.left):-1}))}
     catch{state.days=fallbackDays()}
-    if(state.date&&!state.days.some(day=>day.date===state.date&&!day.closed))state.date='';
+    if(state.date&&!state.days.some(day=>day.date===state.date&&!day.closed&&!day.full))state.date='';
     renderDays();paint();
   }
 

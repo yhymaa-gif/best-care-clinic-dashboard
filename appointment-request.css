@@ -169,3 +169,8 @@ a.fact.fact-map i{display:inline-block;animation:pinHop 1.6s ease-in-out infinit
 .ba-panel{bottom:calc(14px + env(safe-area-inset-bottom,0px));max-height:min(70vh,600px);max-height:min(calc(100dvh - 150px),600px)}
 @media (max-width:640px){.ba-panel{bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
 .ba-form{position:sticky;bottom:0;background:#ffffff}
+
+/* ربط الأيام بمواعيد الداشبورد: ممتلئ / باقي القليل */
+.day.is-full i{color:var(--danger);font-weight:700}
+.day.is-few{border-color:var(--coral)}
+.day.is-few i{color:var(--coral);font-weight:700}
