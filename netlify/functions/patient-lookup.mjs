@@ -105,18 +105,24 @@ export default async request => {
 
   const matches = [];
   const directory = await getPatientDirectory();
+  /* فصل حسابات الأطباء (قرار د. يحيى 2026-12-26): بيانات المريض العامة (الاسم، رقم الملف، الجوال، الهوية)
+     مشتركة بين الأطباء. المريض المسجّل عند طبيب آخر يظهر بهويته العامة فقط: بلا اسم العيادة الأخرى،
+     بلا تاريخ زيارة، وبلا أي معرّف يفتح سجلًا عندها. كل ما عدا ذلك يبقى خاصًا بطبيبه. */
+  const directoryMatch = patient => directoryRecordInScope(patient, scopedClinic, searchAll)
+    ? publicMatch({ patient, clinicId: patient.latestClinicId || patient.clinicIds?.[0] || scopedClinic || 'clinic-1', date: patient.lastAppointmentDate, source:'directory' })
+    : publicMatch({ patient: { name: patient?.fullName ?? patient?.name, file: patient?.fileNo ?? patient?.file, phone: patient?.mobile ?? patient?.phone, nationalId: patient?.nationalId }, clinicId: scopedClinic, date: '', source: 'shared-directory' });
   if(type==='query'){
     Object.values(directory.records||{})
-      .filter(patient=>directoryRecordInScope(patient,scopedClinic,searchAll)&&patientMatchesQuery(patient,rawValue))
-      .sort((left,right)=>Number(right?.updatedAt||right?.lastSeenAt||0)-Number(left?.updatedAt||left?.lastSeenAt||0))
+      .filter(patient=>patientMatchesQuery(patient,rawValue))
+      .sort((left,right)=>Number(directoryRecordInScope(right,scopedClinic,searchAll))-Number(directoryRecordInScope(left,scopedClinic,searchAll))||Number(right?.updatedAt||right?.lastSeenAt||0)-Number(left?.updatedAt||left?.lastSeenAt||0))
       .slice(0,30)
-      .forEach(patient=>matches.push(publicMatch({patient,clinicId:patient.latestClinicId||patient.clinicIds?.[0]||scopedClinic||'clinic-1',date:patient.lastAppointmentDate,source:'directory'})));
+      .forEach(patient=>matches.push(directoryMatch(patient)));
   }else if(type==='phone'){
-    Object.values(directory.records||{}).filter(patient=>directoryRecordInScope(patient,scopedClinic,searchAll)&&normalizePhone(patient.mobile)===normalized).forEach(patient=>matches.push(publicMatch({patient,clinicId:patient.latestClinicId||patient.clinicIds?.[0]||scopedClinic||'clinic-1',date:patient.lastAppointmentDate,source:'directory'})));
+    Object.values(directory.records||{}).filter(patient=>normalizePhone(patient.mobile)===normalized).forEach(patient=>matches.push(directoryMatch(patient)));
   }else{
     const directoryCanonical = directory.aliases?.[lookupAlias(type, normalized)];
     const directoryPatient = directoryCanonical ? directory.records?.[directoryCanonical] : null;
-    if(directoryPatient&&directoryRecordInScope(directoryPatient,scopedClinic,searchAll))matches.push(publicMatch({patient:directoryPatient,clinicId:directoryPatient.latestClinicId||directoryPatient.clinicIds?.[0]||scopedClinic||'clinic-1',date:directoryPatient.lastAppointmentDate,source:'directory'}));
+    if(directoryPatient)matches.push(directoryMatch(directoryPatient));
   }
   const registry = await registryStore.get('registry/global', { type: 'json', consistency: 'strong' }) || {};
   if(type==='query'){
