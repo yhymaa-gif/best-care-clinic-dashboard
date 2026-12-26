@@ -50,3 +50,7 @@ html[data-theme="dark"] .scan-date{background:#3a231c;color:#ffd9cd}
 /* أهداف لمس 44px في هذه الصفحة */
 .scan-shell .entry-topbar nav a,.scan-shell .date-presets button,.scan-shell .entry-context input,.scan-shell .entry-context select{min-height:44px}
 .scan-shell .entry-topbar nav a{display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+
+/* مريض جديد بلا رقم ملف: جاهز للإضافة بلون مميز (طلب د. يحيى 2026-12-26) */
+.scan-row.ok.new{border-inline-start-color:#3d86ad}.scan-row.ok.new .scan-chip{background:#e3f0f8;color:#1f5d80}
+html[data-theme="dark"] .scan-row.ok.new .scan-chip{background:#17303f;color:#a9d6ee}

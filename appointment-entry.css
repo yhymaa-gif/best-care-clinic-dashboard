@@ -19,3 +19,15 @@ html[data-theme="dark"] body{background:linear-gradient(150deg,#0f1814,#111d18);
 .request-banner button.quiet{background:transparent;border:1px solid #e3b8a8;color:#8a4a36}
 html[data-theme="dark"] .request-banner{background:#3a231c;border-color:#b95c44;color:#ffd9cd}
 html[data-theme="dark"] .request-banner button.quiet{border-color:#7a4a3c;color:#ffd9cd}
+
+/* إكمال بيانات مريض جديد بلا رقم ملف (طلب د. يحيى 2026-12-26) */
+.day-row.no-file{border-inline-start:5px solid #3d86ad}
+.complete-chip{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;padding:0 13px;border:1.5px solid #3d86ad;border-radius:999px;background:#e3f0f8;color:#1f5d80;font:800 13px/1.2 inherit;font-family:inherit;cursor:pointer}
+.complete-form{grid-column:1/-1;min-width:0;box-sizing:border-box;width:100%;display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-top:10px;padding:12px;border-radius:14px;background:#eef6fb;border:1px solid #cfe2ee}
+.complete-form label{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:800;color:#1f5d80}
+.complete-form input{width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:0 11px;border:1.5px solid #b9d3e3;border-radius:11px;background:#fff;font:inherit;font-size:16px}
+.complete-form>div{grid-column:1/-1;display:flex;gap:8px}.complete-form button{min-height:44px;padding:0 16px;border-radius:11px;border:1.5px solid #b9d3e3;background:#fff;color:#1f5d80;font:800 14px/1 inherit;font-family:inherit;cursor:pointer}
+.complete-form button.primary-action{background:#176344;border-color:#176344;color:#fff}
+.complete-error{grid-column:1/-1;margin:0;color:#b3261e;font-weight:800;font-size:13px}
+@media(max-width:650px){.complete-form{grid-template-columns:1fr}}
+html[data-theme="dark"] .complete-form{background:#15262f;border-color:#274352}html[data-theme="dark"] .complete-form input,html[data-theme="dark"] .complete-form button{background:#18251f;border-color:#31473d;color:#e6f0eb}html[data-theme="dark"] .complete-form label,html[data-theme="dark"] .complete-chip{color:#a9d6ee}html[data-theme="dark"] .complete-chip{background:#17303f}html[data-theme="dark"] .complete-form button.primary-action{background:#176344;color:#fff}

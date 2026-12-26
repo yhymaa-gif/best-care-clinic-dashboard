@@ -236,11 +236,30 @@ export const bestArabicLine=text=>String(text||'').split(/\n|\|/).map(line=>line
 export const planAdditions=(rows,dayPatients)=>{
   // أي سجل للمريض في قائمة اليوم يمنع الإضافة، حتى الملغي: الخادم نفسه يرفض تكرار المريض في اليوم الواحد.
   const active=Array.isArray(dayPatients)?dayPatients:[];
-  const seenFile=new Set(active.map(item=>normalizeFile(item.file)).filter(Boolean)),seenId=new Set(active.map(item=>digits(item.nationalId)).filter(v=>v.length===10));
+  const seenFile=new Set(active.map(item=>normalizeFile(item.file)).filter(Boolean)),seenId=new Set(active.map(item=>digits(item.nationalId)).filter(v=>v.length===10)),seenNew=new Set(active.filter(item=>!normalizeFile(item.file)&&digits(item.nationalId).length!==10&&item.phone&&item.name).map(item=>`${normalizePhone(item.phone)}|${String(item.name).replace(/\s+/g,' ').trim()}`));
   return rows.map(row=>{
     const file=normalizeFile(row.file),nationalId=digits(row.nationalId).length===10?digits(row.nationalId):'';
-    const exists=(file&&seenFile.has(file))||(nationalId&&seenId.has(nationalId));
-    if(!exists){if(file)seenFile.add(file);if(nationalId)seenId.add(nationalId)}
+    /* مريض جديد بلا ملف ولا هوية: يُعدّ موجودًا إن طابق جواله واسمه معًا سجلًا بلا ملف في اليوم (يمنع تكراره عند قراءة الكشف مرتين) */
+    const newKey=!file&&!nationalId&&row.phone&&row.name?`${normalizePhone(row.phone)}|${String(row.name).replace(/\s+/g,' ').trim()}`:'';
+    const exists=(file&&seenFile.has(file))||(nationalId&&seenId.has(nationalId))||(newKey&&seenNew.has(newKey));
+    if(!exists){if(file)seenFile.add(file);if(nationalId)seenId.add(nationalId);if(newKey)seenNew.add(newKey)}
     return{...row,exists:Boolean(exists)};
+  });
+};
+
+/* مريض جديد بلا رقم ملف (طلب د. يحيى 2026-12-26): يُضاف مباشرة إن كان اسمه المقروء معقولًا، ويُكمل الاستقبال رقم الملف لاحقًا. */
+export const plausibleName=name=>{const words=String(name||'').trim().split(/\s+/).filter(Boolean);return words.length>=2&&words.length<=6&&words.every(word=>/^[\u0621-\u064A]{2,}$/.test(word))};
+/* مطابقة الوقت: يُعلَّم الصف الذي ينتهي قبل بدايته، أو يتداخل مع الصف السابق، أو مدته أطول من 3 ساعات، أو يخرج عن تسلسل الكشف. */
+export const timeChecks=rows=>{
+  const toMin=value=>{const m=/^(\d{2}):(\d{2})$/.exec(String(value||''));return m?Number(m[1])*60+Number(m[2]):NaN};
+  let previousEnd=NaN,previousStart=NaN;
+  return rows.map(row=>{
+    const start=toMin(row.start),end=toMin(row.end);let issue='';
+    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)issue='invalid';
+    else if(end-start>180)issue='long';
+    else if(Number.isFinite(previousStart)&&start<previousStart)issue='order';
+    else if(Number.isFinite(previousEnd)&&start<previousEnd)issue='overlap';
+    if(!issue||issue==='long'||issue==='overlap'){previousEnd=end;previousStart=start}
+    return issue;
   });
 };

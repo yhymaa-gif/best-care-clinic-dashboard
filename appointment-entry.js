@@ -6,7 +6,7 @@ import {
   normalizePatient,
   samePatient,
   validatePatient
-} from './appointment-entry-core.js?v=20261003-implant-plan-stages';
+} from './appointment-entry-core.js?v=20261226-nofile';
 
 const $=id=>document.getElementById(id);
 const API={auth:'/api/auth?action=session',clinics:'/api/clinics',lookup:'/api/patient-lookup',patients:'/api/patients',profile:'/api/patient-profile',state:'/api/state'};
@@ -102,8 +102,31 @@ async function fetchDay(date=$('entryDate').value,clinicId=$('entryClinic').valu
 async function loadDay(){
   const sequence=++loadSequence;setSync('loading',copy.loading);$('dayList').innerHTML=`<div class="empty-state">${escapeHtml(copy.loading)}</div>`;
   try{
-    const latest=await fetchDay();if(sequence!==loadSequence)return;dayState=latest;renderDay();setSync('',copy.synced);suggestStart();
+    const latest=await fetchDay();if(sequence!==loadSequence)return;dayState=latest;if(pendingComplete){pendingComplete=false;completeId=String(latest.patients.find(needsFile)?.id||'')}renderDay();setSync('',copy.synced);suggestStart();if(completeId)document.querySelector('[data-complete-form]')?.scrollIntoView({block:'center'});
   }catch(error){if(sequence!==loadSequence)return;setSync('error',errorMessage(error,copy.loadFailed));$('dayList').innerHTML=`<div class="empty-state">${escapeHtml(copy.loadFailed)}</div>`}
+}
+/* إكمال بيانات مريض جديد أُضيف من قارئ الكشف بلا رقم ملف (طلب د. يحيى 2026-12-26) */
+const TT=(ar,en)=>lang==='en'?en:ar;
+const needsFile=patient=>!String(patient?.file||'').replace(/^0+/,'')&&String(patient?.nationalId||'').replace(/\D/g,'').length!==10&&patient?.status!=='cancelled';
+let completeId='',pendingComplete=params.get('complete')==='1';
+async function saveCompletion(form){
+  const id=form.dataset.completeForm,errorBox=form.querySelector('.complete-error'),fail=text=>{errorBox.textContent=text;errorBox.hidden=false};
+  const name=form.elements.name.value.replace(/\s+/g,' ').trim(),file=form.elements.file.value.replace(/\D/g,'').replace(/^0+/,''),nationalId=form.elements.nationalId.value.replace(/\D/g,'');
+  if(name.split(' ').filter(Boolean).length<2)return fail(TT('الاسم يجب أن يكون من كلمتين على الأقل.','Name needs at least two words.'));
+  if(!file&&!nationalId)return fail(TT('أدخل رقم الملف أو الهوية.','Enter a file number or national ID.'));
+  if(nationalId&&nationalId.length!==10)return fail(TT('الهوية 10 أرقام.','National ID must be 10 digits.'));
+  const button=form.querySelector('[type="submit"]');button.disabled=true;setSync('loading',copy.saving);
+  try{
+    const result=await mutateDay(latest=>{
+      const current=latest.patients.find(patient=>String(patient.id)===String(id));if(!current)return{done:true,missing:true};
+      const duplicate=latest.patients.find(patient=>String(patient.id)!==String(id)&&((file&&String(patient.file||'').replace(/^0+/,'')===file)||(nationalId&&String(patient.nationalId||'')===nationalId)));
+      if(duplicate)return{done:true,duplicate};
+      return{patients:latest.patients.map(patient=>String(patient.id)===String(id)?{...patient,name,file,nationalId,adminUpdatedAt:Date.now()}:patient)};
+    });
+    dayState=result.state;
+    if(result.duplicate){button.disabled=false;setSync('',copy.synced);return fail(TT('هذا الرقم مسجل لمريض آخر في قائمة اليوم. راجع القائمة.','That number belongs to another patient in today’s list. Check the list.'))}
+    completeId='';renderDay();setSync('',copy.synced);toast(TT('اكتملت بيانات المريض','Patient details completed'));
+  }catch(error){button.disabled=false;setSync('error',copy.saveFailed);fail(errorMessage(error,copy.saveFailed))}
 }
 function renderDay(){
   const patients=[...dayState.patients].sort((left,right)=>String(left.start||'99:99').localeCompare(String(right.start||'99:99')));
@@ -112,7 +135,8 @@ function renderDay(){
   if(!patients.length){$('dayList').innerHTML=`<div class="empty-state">${escapeHtml(copy.empty)}</div>`;renderRecent();return}
   $('dayList').innerHTML=patients.map(patient=>{
     const start=String(patient.start||'--:--'),end=String(patient.end||'--:--'),minutes=Math.max(0,(Number(end.slice(0,2))*60+Number(end.slice(3,5)))-(Number(start.slice(0,2))*60+Number(start.slice(3,5))));
-    return`<article class="day-row ${escapeHtml(patient.status||'waiting')}" data-row-id="${escapeHtml(patient.id)}"><div class="day-time">${escapeHtml(start)}<small>– ${escapeHtml(end)}</small></div><div class="day-patient"><strong>${escapeHtml(patient.name||copy.noName)}</strong><small>${escapeHtml(copy.file)} ${escapeHtml(patient.file||'—')} · ${escapeHtml(patient.phone||'—')}</small></div><div class="day-duration">${minutes||'—'} ${escapeHtml(copy.minute)}</div><div class="day-procedure"><strong>${escapeHtml(patient.procedure||copy.procedureDefault)}</strong><small>${escapeHtml(statusLabel(patient.status))}</small></div><div class="day-actions"><button type="button" data-edit-id="${escapeHtml(patient.id)}">${escapeHtml(copy.edit)}</button><button class="danger" type="button" data-delete-id="${escapeHtml(patient.id)}">${escapeHtml(copy.remove)}</button></div></article>`;
+    const noFile=needsFile(patient),completing=noFile&&completeId===String(patient.id);
+    return`<article class="day-row ${escapeHtml(patient.status||'waiting')}${noFile?' no-file':''}" data-row-id="${escapeHtml(patient.id)}"><div class="day-time">${escapeHtml(start)}<small>– ${escapeHtml(end)}</small></div><div class="day-patient"><strong>${escapeHtml(patient.name||copy.noName)}</strong><small>${escapeHtml(copy.file)} ${escapeHtml(patient.file||'—')} · ${escapeHtml(patient.phone||'—')}</small>${noFile&&!completing?`<button type="button" class="complete-chip" data-complete-id="${escapeHtml(patient.id)}">${escapeHtml(TT('🆕 مريض جديد بلا رقم ملف · أكمل','🆕 New patient, no file number · complete'))}</button>`:''}</div><div class="day-duration">${minutes||'—'} ${escapeHtml(copy.minute)}</div><div class="day-procedure"><strong>${escapeHtml(patient.procedure||copy.procedureDefault)}</strong><small>${escapeHtml(statusLabel(patient.status))}</small></div><div class="day-actions"><button type="button" data-edit-id="${escapeHtml(patient.id)}">${escapeHtml(copy.edit)}</button><button class="danger" type="button" data-delete-id="${escapeHtml(patient.id)}">${escapeHtml(copy.remove)}</button></div>${completing?`<form class="complete-form" data-complete-form="${escapeHtml(patient.id)}"><label>${escapeHtml(TT('الاسم الكامل','Full name'))}<input name="name" maxlength="80" value="${escapeHtml(patient.name||'')}"></label><label>${escapeHtml(TT('رقم الملف','File no.'))}<input name="file" inputmode="numeric" maxlength="12" dir="ltr" autocomplete="off"></label><label>${escapeHtml(TT('الهوية (اختياري)','National ID (optional)'))}<input name="nationalId" inputmode="numeric" maxlength="10" dir="ltr" autocomplete="off"></label><p class="complete-error" hidden></p><div><button type="submit" class="primary-action">${escapeHtml(TT('حفظ البيانات','Save details'))}</button><button type="button" data-complete-cancel>${escapeHtml(TT('إلغاء','Cancel'))}</button></div></form>`:''}</article>`;
   }).join('');renderRecent();
 }
 function renderRecent(){
@@ -182,7 +206,7 @@ async function mutateDay(mutator,{verify}={}){
     const clinic=activeClinic(),query=new URLSearchParams({date:$('entryDate').value,clinic:clinic.id}),deletedPatientIds=[...new Set([...(latest.deletedPatientIds||[]),...(outcome.deletedPatientIds||[])].map(value=>String(value||'')).filter(Boolean))],payload={date:$('entryDate').value,clinic:{id:clinic.id,name:clinic.name||'',doctorName:clinic.doctorName||'',roomNumber:clinic.roomNumber||''},patients:outcome.patients,deletedPatientIds,notes:latest.notes,updateAlert:latest.updateAlert,clientId:CLIENT_ID,expectedRevision:latest.revision};
     let response,data;
     try{({response,data}=await request(`${API.state}?${query}`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(payload)},20000))}catch(error){if(attempt<2)continue;throw error}
-    if(response.status===409){if(data.code==='DUPLICATE_PATIENT')throw new Error(copy.duplicate);continue}if(response.status===401)throw new Error(copy.session);if(!response.ok)throw new Error(data.error||copy.saveFailed);
+    if(response.status===409){if(data.code==='DUPLICATE_PATIENT')throw new Error(copy.duplicate);if(/conflicting directory/i.test(String(data.error||'')))throw new Error(lang==='en'?'This file number or ID belongs to a different record in the patient database. Check it there first.':'رقم الملف أو الهوية مرتبط بسجل آخر في قاعدة المرضى. راجعه هناك أولًا.');continue}if(response.status===401)throw new Error(copy.session);if(!response.ok)throw new Error(data.error||copy.saveFailed);
     const state={patients:Array.isArray(data.patients)?data.patients:outcome.patients,deletedPatientIds:Array.isArray(data.deletedPatientIds)?data.deletedPatientIds:deletedPatientIds,notes:String(data.notes??latest.notes),updateAlert:data.updateAlert||latest.updateAlert,revision:Number(data.revision||latest.revision+1),updatedAt:Number(data.updatedAt||Date.now()),clinic:data.clinic||clinic};broadcast(state.revision);return{state,...outcome};
   }
   throw new Error(lang==='en'?'The list changed repeatedly on another device. Refresh and retry.':'تغيرت القائمة عدة مرات من جهاز آخر. حدّث ثم أعد المحاولة.');
@@ -264,7 +288,9 @@ function bind(){
   $('patientResults').addEventListener('click',event=>{const button=event.target.closest('[data-result-index]');if(!button)return;const match=$('patientResults')._matches?.[Number(button.dataset.resultIndex)];if(match)selectPatient(resultPatient(match))});
   $('saveCorrection').addEventListener('click',saveCorrection);$('changePatient').addEventListener('click',resetComposer);$('startTime').addEventListener('input',updateEnd);$('procedure').addEventListener('input',()=>showError('composerError'));
   document.querySelector('.duration-options').addEventListener('click',event=>{const button=event.target.closest('[data-duration]');if(button)setDuration(button.dataset.duration)});$('customDuration').addEventListener('input',()=>setDuration($('customDuration').value));$('saveAppointment').addEventListener('click',saveAppointment);
-  $('dayList').addEventListener('click',event=>{const edit=event.target.closest('[data-edit-id]'),remove=event.target.closest('[data-delete-id]');if(edit)editAppointment(edit.dataset.editId);if(remove)deleteAppointment(remove.dataset.deleteId)});
+  $('dayList').addEventListener('submit',event=>{const form=event.target.closest('[data-complete-form]');if(form){event.preventDefault();saveCompletion(form)}});
+  $('dayList').addEventListener('click',event=>{const complete=event.target.closest('[data-complete-id]'),cancel=event.target.closest('[data-complete-cancel]');if(complete||cancel){completeId=complete?complete.dataset.completeId:'';renderDay();if(complete)document.querySelector('[data-complete-form] [name="file"]')?.focus();return}
+    const edit=event.target.closest('[data-edit-id]'),remove=event.target.closest('[data-delete-id]');if(edit)editAppointment(edit.dataset.editId);if(remove)deleteAppointment(remove.dataset.deleteId)});
   $('recentActions').addEventListener('click',event=>{const button=event.target.closest('[data-undo-id]');if(button)deleteAppointment(button.dataset.undoId,{undo:true})});
   window.addEventListener('storage',event=>{if(event.key!==SIGNAL_KEY||!event.newValue)return;try{const signal=JSON.parse(event.newValue);if(signal.source!==CLIENT_ID&&signal.clinicId===$('entryClinic').value&&signal.date===$('entryDate').value)loadDay()}catch{}});
   if('BroadcastChannel'in window){syncChannel=new BroadcastChannel('bestcare-dashboard-sync-v1');syncChannel.addEventListener('message',event=>{const signal=event.data;if(signal?.source!==CLIENT_ID&&signal?.clinicId===$('entryClinic').value&&signal?.date===$('entryDate').value)loadDay()})}

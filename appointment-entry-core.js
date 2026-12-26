@@ -17,10 +17,11 @@ export const normalizePatient=value=>({
   phone:normalizePhone(value?.phone??value?.mobile),
   nationalId:normalizeNationalId(value?.nationalId)
 });
-export const validatePatient=value=>{
+/* allowNoFile: مريض جديد من قارئ الكشف يُضاف باسمه وجواله، ويُكمل الاستقبال رقم الملف لاحقًا (طلب د. يحيى 2026-12-26) */
+export const validatePatient=(value,{allowNoFile=false}={})=>{
   const patient=normalizePatient(value),errors=[];
   if(patient.name.split(/\s+/).filter(Boolean).length<2)errors.push('name');
-  if(!patient.file&&!patient.nationalId)errors.push('file');
+  if(!patient.file&&!patient.nationalId&&!allowNoFile)errors.push('file');
   if((patient.phone||!patient.nationalId)&&!/^05\d{8}$/.test(patient.phone))errors.push('phone');
   return{patient,errors,complete:errors.length===0};
 };
@@ -44,8 +45,8 @@ export const nextAvailableStart=(patients,{minimum='14:00',step=15,duration=30}=
   for(const item of valid){const start=minutes(item.start),end=minutes(item.end);if(candidate+duration<=start)break;if(candidate<end&&candidate+duration>start)candidate=Math.ceil(end/step)*step}
   return timeFromMinutes(candidate);
 };
-export const buildAppointment=({patient,start,duration,procedure,status='waiting',id='',now=Date.now()})=>{
-  const identity=validatePatient(patient),end=addMinutes(start,duration);
+export const buildAppointment=({patient,start,duration,procedure,status='waiting',id='',now=Date.now(),allowNoFile=false})=>{
+  const identity=validatePatient(patient,{allowNoFile}),end=addMinutes(start,duration);
   if(!identity.complete)throw Object.assign(new Error('INCOMPLETE_PATIENT'),{code:'INCOMPLETE_PATIENT',fields:identity.errors});
   if(!end)throw Object.assign(new Error('INVALID_TIME'),{code:'INVALID_TIME'});
   return{id:id||globalThis.crypto?.randomUUID?.()||`patient-${now}`,name:identity.patient.name,file:identity.patient.file,phone:identity.patient.phone,nationalId:identity.patient.nationalId,start,end,procedure:String(procedure||'').trim().slice(0,180),status,addedAt:Number(now),adminUpdatedAt:Number(now)};
