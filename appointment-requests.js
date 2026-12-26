@@ -1,13 +1,17 @@
 (()=>{
   const $=id=>document.getElementById(id);
   const STATUS={new:'جديد',contacted:'تم التواصل',booked:'تم الحجز',closed:'مغلق'};
-  const SERVICE={examination:'فحص وتشخيص',pain:'ألم أو حالة عاجلة',restorative:'حشوات وعلاج تحفظي',root_canal:'علاج عصب',prosthodontics:'تركيبات وعدسات',implants:'زراعة أسنان',cosmetic:'تجميل الأسنان والابتسامة',cleaning:'تنظيف الأسنان',other:'خدمة أخرى'};
+  const SERVICE={examination:'فحص وتشخيص',pain:'ألم أو حالة عاجلة',restorative:'حشوات وعلاج تحفظي',root_canal:'علاج عصب',prosthodontics:'تركيبات وعدسات',implants:'زراعة أسنان',cosmetic:'تجميل الأسنان والابتسامة',cleaning:'تنظيف الأسنان',consultation:'استشارة',continue_plan:'إكمال خطة علاجية سابقة',other:'خدمة أخرى'};
   const SOURCE={'dr-yahyahadi':'الموقع الشخصي',direct:'الرابط المباشر',doctor_earliest:'طلب عاجل من الطبيب ⚡'};
   const state={items:[],busy:false,timer:null};
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const format=value=>value?new Date(value).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',dateStyle:'medium',timeStyle:'short'}):'—';
   const waPhone=value=>`966${String(value||'').replace(/\D/g,'').replace(/^0/,'')}`;
   const service=item=>item.service==='other'?(item.serviceOther||SERVICE.other):(SERVICE[item.service]||SERVICE.other);
+  const PERIOD={morning:'صباحًا',evening:'مساءً',any:'أي وقت'};
+  const dayText=key=>/^\d{4}-\d{2}-\d{2}$/.test(key||'')?new Date(key+'T12:00:00Z').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}):'';
+  const preferred=item=>{const day=dayText(item.preferredDate),period=item.preferredPeriod&&item.preferredPeriod!=='any'?PERIOD[item.preferredPeriod]:'';return day?[day,period].filter(Boolean).join(' · '):(item.preferredPeriod?`أي يوم مناسب${period?' · '+period:''}`:'')};
+  /* اختيار صباح/مساء أُلغي (2026-12-26): الطبيب متواجد 5 عصرًا–10 مساءً؛ الحقل يبقى للطلبات القديمة فقط */
   const latestHistory=item=>Array.isArray(item.history)&&item.history.length?item.history[item.history.length-1]:null;
   function render(){
     const query=$('searchInput').value.trim().toLowerCase(),status=$('statusFilter').value,source=$('sourceFilter').value;
@@ -23,7 +27,7 @@
       return `<article class="request-card ${item.status==='new'?'is-new':''} ${item.source==='doctor_earliest'?'is-earliest':''}" id="request-${escape(item.id)}" ${focus?'data-focus="true"':''}>
         <div class="request-main">
           <section class="patient"><h2>${item.source==='doctor_earliest'?'⚡ ':''}${escape(item.name)}</h2><div class="contact">${item.phone?`<a class="pill phone" href="https://wa.me/${waPhone(item.phone)}" target="_blank" rel="noopener">واتساب ${escape(item.phone)}</a>`:`<span class="pill">${escape(reference)}</span>`}${item.file?`<span class="pill">ملف ${escape(item.file)}</span>`:''}${item.identity?`<span class="pill">هوية ${escape(item.identity)}</span>`:''}<span class="pill status-${escape(item.status)}">${escape(STATUS[item.status]||STATUS.new)}</span></div>${item.note?`<p class="note">${escape(item.note)}</p>`:''}</section>
-          <section class="request-meta"><p>الخدمة<strong>${escape(service(item))}</strong></p><p class="source">المصدر<strong>${escape(SOURCE[item.source]||'رابط خارجي')}</strong></p><p>تاريخ الطلب<strong>${escape(format(item.createdAt))}</strong></p>${latest?`<p>آخر إجراء<strong>${escape(STATUS[latest.status]||'تحديث')} · ${escape(latest.by||'النظام')}</strong></p>`:''}</section>
+          <section class="request-meta"><p>الخدمة<strong>${escape(service(item))}</strong></p>${preferred(item)?`<p class="pref">اليوم المفضل (غير نهائي)<strong>📅 ${escape(preferred(item))}</strong></p>`:''}<p class="source">المصدر<strong>${escape(SOURCE[item.source]||'رابط خارجي')}</strong></p><p>تاريخ الطلب<strong>${escape(format(item.createdAt))}</strong></p>${latest?`<p>آخر إجراء<strong>${escape(STATUS[latest.status]||'تحديث')} · ${escape(latest.by||'النظام')}</strong></p>`:''}</section>
           <section class="action-box">
             <label>حالة الطلب<select data-status="${escape(item.id)}">${Object.entries(STATUS).map(([value,label])=>`<option value="${value}" ${item.status===value?'selected':''}>${label}</option>`).join('')}</select></label>
             <label>ملاحظة الإجراء<input data-note="${escape(item.id)}" maxlength="220" placeholder="مثال: تم الاتصال وتأكيد الوقت"></label>
@@ -67,6 +71,32 @@
     return working?(document.hidden?120000:30000):(document.hidden?900000:180000);
   }
   function schedule(){clearTimeout(state.timer);state.timer=setTimeout(()=>load({silent:true}),cadence())}
+  /* أيام الإجازة/الإغلاق (طلب د. يحيى 2026-12-26): تُحفظ في الخادم وتنعكس فورًا على صفحة طلب الموعد */
+  const closed={days:[],calendar:[],busy:false};
+  function renderClosed(){
+    const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10),upcoming=closed.days.filter(entry=>entry.date>=today),set=new Set(closed.days.map(entry=>entry.date));
+    $('closedDaysCount').textContent=upcoming.length;
+    $('closedQuick').innerHTML=closed.calendar.map(day=>`<button type="button" class="cd-day ${set.has(day.date)?'is-closed':''}" data-toggle-day="${escape(day.date)}" aria-pressed="${set.has(day.date)}"><small>${escape((dayText(day.date).split(' ')[0]||'').replace('،',''))}</small><b>${escape(String(Number(day.date.slice(8))))}</b><i>${set.has(day.date)?'مغلق':'متاح'}</i></button>`).join('')||'<p class="empty">تعذر تحميل أيام العمل.</p>';
+    $('closedList').innerHTML=upcoming.length?upcoming.map(entry=>`<li><span>🚫 <strong>${escape(dayText(entry.date))}</strong>${entry.reason?` — ${escape(entry.reason)}`:''}</span><button type="button" class="btn" data-open-day="${escape(entry.date)}">إعادة فتح</button></li>`).join(''):'<li class="empty">لا توجد أيام مغلقة قادمة.</li>';
+  }
+  async function loadClosed(){
+    try{const response=await fetch('/api/appointment-requests?settings=closed-days',{cache:'no-store',credentials:'include'});const data=await response.json();if(!response.ok)throw new Error(data.error||'');closed.days=Array.isArray(data.closedDays)?data.closedDays:[];closed.calendar=Array.isArray(data.calendar?.days)?data.calendar.days:[];renderClosed()}
+    catch{$('closedStatus').textContent='تعذر تحميل أيام الإغلاق.'}
+  }
+  async function saveClosed(next,text){
+    if(closed.busy)return;closed.busy=true;$('closedStatus').textContent='جارٍ الحفظ…';
+    try{const response=await fetch('/api/appointment-requests?settings=closed-days',{method:'PUT',headers:{'content-type':'application/json'},credentials:'include',body:JSON.stringify({closedDays:next})});const data=await response.json();if(!response.ok)throw new Error(data.error||'');closed.days=data.closedDays||[];closed.calendar=data.calendar?.days||closed.calendar;$('closedStatus').textContent=text;renderClosed()}
+    catch{$('closedStatus').textContent='تعذر الحفظ. حاول مرة أخرى.'}
+    finally{closed.busy=false}
+  }
+  const closeDay=(date,reason='')=>saveClosed([...closed.days.filter(entry=>entry.date!==date),{date,reason}],`أُغلق ${dayText(date)} — لن يظهر متاحًا في صفحة طلب الموعد.`);
+  const openDay=date=>saveClosed(closed.days.filter(entry=>entry.date!==date),`أُعيد فتح ${dayText(date)}.`);
+  $('closedQuick').addEventListener('click',event=>{const button=event.target.closest('[data-toggle-day]');if(!button)return;const date=button.dataset.toggleDay;if(closed.days.some(entry=>entry.date===date))openDay(date);else closeDay(date,$('closedReason').value.trim())});
+  $('closedList').addEventListener('click',event=>{const button=event.target.closest('[data-open-day]');if(button)openDay(button.dataset.openDay)});
+  $('closedAdd').addEventListener('click',()=>{const from=$('closedFrom').value,to=$('closedTo').value||from,reason=$('closedReason').value.trim();if(!from||to<from){$('closedStatus').textContent='اختر تاريخ البداية (والنهاية إن وُجدت) بشكل صحيح.';return}
+    const dates=[];for(let d=new Date(from+'T00:00:00Z');d.toISOString().slice(0,10)<=to&&dates.length<60;d.setUTCDate(d.getUTCDate()+1))dates.push(d.toISOString().slice(0,10));
+    const keep=closed.days.filter(entry=>!dates.includes(entry.date));saveClosed([...keep,...dates.map(date=>({date,reason}))],`أُغلق ${dates.length} يوم — لن تظهر متاحة في صفحة طلب الموعد.`);$('closedFrom').value='';$('closedTo').value=''});
+  loadClosed();
   $('refreshBtn').addEventListener('click',()=>load());
   $('searchInput').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('sourceFilter').addEventListener('change',render);
   $('openRequestPage').addEventListener('click',()=>window.open('./appointment-request.html','_blank','noopener'));

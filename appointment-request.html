@@ -1,70 +1,95 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="light" data-force-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
   <script src="./theme-boot.js"></script>
   <meta name="theme-color" content="#176344">
-  <title>طلب موعد | عيادات أفضل عناية الاستشارية</title>
+  <title>حجز موعد مع د. يحيى هادي | عيادات أفضل عناية</title>
+  <meta name="description" content="احجز موعدك مع د. يحيى هادي، استشاري إصلاح وتجميل الأسنان — عيادات أفضل عناية، أبها. الأحد إلى الأربعاء، 5 عصرًا – 10 مساءً.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_SA">
+  <meta property="og:site_name" content="عيادات أفضل عناية الاستشارية للأسنان">
+  <meta property="og:title" content="احجز موعدك مع د. يحيى هادي">
+  <meta property="og:description" content="استشاري إصلاح وتجميل الأسنان — أبها. اختر الخدمة واليوم المناسب في أقل من دقيقة.">
+  <meta property="og:url" content="https://bestcaredentalclinicsdash.netlify.app/book">
+  <meta property="og:image" content="https://bestcaredentalclinicsdash.netlify.app/assets/og-booking.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="حجز موعد مع د. يحيى هادي — عيادات أفضل عناية">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://bestcaredentalclinicsdash.netlify.app/book">
   <link rel="icon" href="./assets/icons/icon-192.png">
-  <style>
-    @font-face{font-family:BCArabic;src:url("./assets/fonts/IBMPlexSansArabic-Regular.woff2") format("woff2"),url("./assets/fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");font-display:swap}@font-face{font-family:BCArabic;src:url("./assets/fonts/IBMPlexSansArabic-Bold.woff2") format("woff2"),url("./assets/fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");font-weight:700 950;font-display:swap}
-    :root{--green:#176344;--green-2:#2b8b64;--ink:#173d30;--muted:#667b72;--line:#d4e5dd;--soft:#edf7f2;--danger:#a82940}
-    *{box-sizing:border-box}[hidden]{display:none!important}
-    html{min-width:320px;background:#eef7f2}
-    body{margin:0;min-height:100svh;padding:clamp(16px,4vw,48px);font-family:BCArabic,Tahoma,Arial,sans-serif;color:var(--ink);background:radial-gradient(circle at 86% 0,#d6eee2 0,transparent 34%),radial-gradient(circle at 4% 100%,#e1f1e9 0,transparent 30%),linear-gradient(145deg,#fbfdfc,#eef6f2)}
-    main{width:min(760px,100%);margin:auto}
-    .card{overflow:hidden;border:1px solid var(--line);border-radius:30px;background:rgba(255,255,255,.97);box-shadow:0 26px 70px rgba(20,77,55,.14)}
-    .hero{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:18px;padding:26px 28px;background:linear-gradient(135deg,#124b37,#176344 52%,#2b8b64);color:#fff}
-    .hero img{width:88px;height:88px;padding:8px;border-radius:24px;background:#fff;object-fit:contain;box-shadow:0 13px 28px rgba(0,0,0,.16)}
-    h1,p{margin:0}h1{font-size:clamp(25px,5vw,38px);line-height:1.25}.hero p{margin-top:7px;color:#d9eee5;line-height:1.7}
-    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:15px 28px;border-bottom:1px solid #e2eee8;background:#f8fcfa}
-    .step{display:flex;align-items:center;gap:8px;color:#5a7569;font-size:11px;font-weight:800}.step b{display:grid;place-items:center;flex:0 0 25px;height:25px;border-radius:9px;background:#dff0e7;color:var(--green)}
-    form{display:grid;grid-template-columns:1fr 1fr;gap:15px;padding:24px 28px}
-    .intro{grid-column:1/-1;padding:14px 16px;border:1px solid #c9e3d6;border-radius:16px;background:var(--soft);color:#315f4f;line-height:1.8}
-    .field{display:grid;gap:7px;min-width:0}.field.full{grid-column:1/-1}label{font-size:13px;font-weight:900}
-    input,select,textarea,button{font:inherit}input,select,textarea{width:100%;min-width:0;min-height:52px;padding:11px 13px;border:1px solid #cbded5;border-radius:13px;background:#fff;color:var(--ink);font-size:16px}
-    textarea{min-height:92px;resize:vertical}input:focus,select:focus,textarea:focus{outline:3px solid rgba(40,139,99,.17);border-color:#2e8d67}
-    .consent{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;padding:13px;border:1px solid #e1ebe6;border-radius:13px;background:#fbfcfb;color:#506b60;font-size:11px;line-height:1.75}.consent input{width:19px;min-height:19px;margin-top:2px;accent-color:var(--green)}
-    .hp{position:fixed!important;inset-block-start:-100px!important;inset-inline-start:0!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
-    .submit{grid-column:1/-1;min-height:56px;border:1px solid var(--green);border-radius:15px;background:linear-gradient(135deg,var(--green),var(--green-2));color:#fff;font-size:16px;font-weight:950;box-shadow:0 13px 28px rgba(23,99,68,.2);cursor:pointer}.submit:disabled{opacity:.65;cursor:wait}
-    .message{grid-column:1/-1;display:none;padding:15px 16px;border-radius:14px;font-weight:800;line-height:1.75}.message.show{display:block}.message.ok{border:1px solid #95d5b5;background:#ebf9f1;color:var(--green)}.message.error{border:1px solid #e5adb6;background:#fff1f3;color:var(--danger)}
-    footer{padding:0 28px 24px;color:#6c8178;font-size:10px;text-align:center}
-    @media(max-width:720px),(max-device-width:720px){
-      body{padding:10px}.card{border-radius:24px}.hero{grid-template-columns:70px minmax(0,1fr);gap:13px;padding:19px}.hero img{width:68px;height:68px;border-radius:18px}h1{font-size:27px}.hero p{font-size:12px}
-      .steps{padding:12px 17px}.step{display:grid;justify-items:center;gap:4px;text-align:center;font-size:9px}
-      form{grid-template-columns:1fr;padding:18px;gap:13px}.field,.field.full,.intro,.consent,.submit,.message{grid-column:1}.intro{font-size:12px}.submit{position:sticky;bottom:8px;z-index:2}
-    }
-    .mobile-device body{padding:0}.mobile-device main{width:100%;max-width:none}.mobile-device .card{min-height:100svh;border:0;border-radius:0;box-shadow:none}.mobile-device .hero{padding-top:max(18px,env(safe-area-inset-top))}
-    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
-  </style>
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./appointment-request.css?v=20261226b9">
 </head>
 <body>
 <main>
   <section class="card">
-    <header class="hero"><img src="./best-care-logo.webp" width="613" height="900" alt="شعار عيادات أفضل عناية"><div><h1>طلب موعد</h1><p>عيادات أفضل عناية الاستشارية للأسنان</p></div></header>
-    <div class="steps" aria-label="خطوات طلب الموعد">
-      <span class="step"><b>١</b>أدخل بياناتك</span>
-      <span class="step"><b>٢</b>أرسل الطلب</span>
-      <span class="step"><b>٣</b>نتواصل معك</span>
-    </div>
+    <header class="hero">
+      <span class="avatar"><img class="me" src="./assets/dr-yahya.webp" width="360" height="360" alt="د. يحيى هادي"><img class="badge" src="./best-care-logo.webp" width="613" height="900" alt="شعار عيادات أفضل عناية"></span>
+      <div><h1 id="heroTitle">طلب موعد</h1><p id="heroSub">عيادات أفضل عناية الاستشارية للأسنان</p></div>
+      <button id="langBtn" class="lang" type="button" aria-label="English">English</button>
+    </header>
+    <p class="doctor" id="doctorLine"></p>
+    <div class="facts" id="facts"></div>
+    <div class="progress" id="progress" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"><span id="progressBar"></span></div>
+    <p class="stepline" id="stepLine" aria-live="polite"></p>
     <form id="requestForm" novalidate>
-      <p class="intro">أدخل بياناتك باختصار، وسيقوم فريق العيادة بالتواصل معك لتحديد أقرب موعد متاح للفحص والتشخيص، مع إعطاء الحالات العاجلة أولوية بحسب التقييم.</p>
-      <label class="field">الاسم الكامل<input id="name" name="name" autocomplete="name" maxlength="80" required placeholder="اكتب الاسم الكامل"></label>
-      <label class="field">رقم الجوال<input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" required placeholder="05xxxxxxxx"></label>
-      <label class="field">رقم الهوية أو الإقامة<input id="identity" name="identity" inputmode="numeric" maxlength="10" required placeholder="10 أرقام"></label>
-      <label class="field">الخدمة المطلوبة<select id="service" name="service" required><option value="examination">فحص وتشخيص</option><option value="pain">ألم أو حالة عاجلة</option><option value="restorative">حشوات وعلاج تحفظي</option><option value="root_canal">علاج عصب</option><option value="prosthodontics">تركيبات وعدسات</option><option value="implants">زراعة أسنان</option><option value="cosmetic">تجميل الأسنان والابتسامة</option><option value="cleaning">تنظيف الأسنان</option><option value="other">خدمة أخرى</option></select></label>
-      <label id="serviceOtherField" class="field full" hidden>حدد الخدمة<input id="serviceOther" name="serviceOther" maxlength="100" placeholder="اكتب الخدمة المطلوبة"></label>
-      <label class="field full">ملاحظة مختصرة (اختياري)<textarea id="note" name="note" maxlength="220" placeholder="صف المشكلة أو الوقت المناسب للتواصل"></textarea></label>
-      <label class="hp" aria-hidden="true">Website<input id="website" name="website" tabindex="-1" autocomplete="off"></label>
-      <label class="consent"><input id="consent" type="checkbox" required><span>أوافق على استخدام هذه البيانات للتواصل بخصوص طلب الموعد. هذه الصفحة لا تُستخدم للحالات الطبية الطارئة؛ عند الطوارئ اتصل بالجهة الطبية المختصة.</span></label>
-      <button id="submitBtn" class="submit" type="submit">إرسال طلب الموعد</button>
+      <section class="step" data-step="0">
+        <h2 id="t0"></h2><p class="hint" id="h0"></p>
+        <div class="tiles" id="serviceTiles" role="radiogroup" aria-labelledby="t0"></div>
+        <label class="field" id="serviceOtherField" hidden><span id="lOther"></span><input id="serviceOther" name="serviceOther" maxlength="100"></label>
+      </section>
+      <section class="step" data-step="1" hidden>
+        <h2 id="t1"></h2>
+        <p class="notice" id="notFinal" role="note"></p>
+        <div class="days" id="dayGrid" role="radiogroup" aria-labelledby="t1"></div>
+        <p class="hint" id="closedHint" hidden></p>
+        <p class="hours" id="hoursNote" role="note"></p>
+      </section>
+      <section class="step" data-step="2" hidden>
+        <h2 id="t2"></h2><p class="hint" id="h2"></p>
+        <label class="field"><span id="lName"></span><input id="name" name="name" autocomplete="name" maxlength="80" required></label>
+        <label class="field"><span id="lPhone"></span><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" required placeholder="05xxxxxxxx" dir="ltr"><small id="phoneState" aria-live="polite"></small></label>
+        <button type="button" class="linkbtn" id="idToggle"></button>
+        <label class="field" id="identityField" hidden><span id="lIdentity"></span><input id="identity" name="identity" inputmode="numeric" maxlength="10" dir="ltr"></label>
+        <label class="field"><span id="lNote"></span><textarea id="note" name="note" maxlength="220" rows="2"></textarea></label>
+        <label class="hp" aria-hidden="true">Website<input id="website" name="website" tabindex="-1" autocomplete="off"></label>
+      </section>
+      <section class="step" data-step="3" hidden>
+        <h2 id="t3"></h2>
+        <dl class="review" id="review"></dl>
+        <p class="hours" id="hoursNote2" role="note"></p>
+        <p class="notice" id="notFinal2" role="note"></p>
+        <label class="consent"><input id="consent" type="checkbox" required><span id="consentText"></span></label>
+      </section>
+      <section class="step done" data-step="4" hidden>
+        <div class="tick" aria-hidden="true">✓</div>
+        <h2 id="t4"></h2><p id="doneText"></p>
+        <p class="notice" id="notFinal3" role="note"></p>
+        <div class="links"><a class="linkbtn" id="locationLink" href="/location" target="_blank" rel="noopener"></a><a class="linkbtn" id="siteLink" href="https://dr-yahyahadi.netlify.app" target="_blank" rel="noopener"></a></div>
+        <button type="button" class="ghost" id="againBtn"></button>
+      </section>
       <p id="message" class="message" role="status" aria-live="polite"></p>
+      <div class="nav" id="nav">
+        <button type="button" class="ghost" id="backBtn"></button>
+        <button type="button" class="primary" id="nextBtn"></button>
+      </div>
     </form>
-    <footer>تُستخدم بياناتك لتنسيق الموعد فقط، ويتم التعامل معها ضمن نطاق العمل الإداري للعيادة.</footer>
+    <footer id="footText">تُستخدم بياناتك لتنسيق الموعد فقط، ويتم التعامل معها ضمن نطاق العمل الإداري للعيادة.</footer>
   </section>
 </main>
-<script src="./appointment-request.js"></script>
+<button type="button" class="ba-fab" id="baFab" aria-expanded="false" aria-controls="baPanel">💬</button>
+<section class="ba-panel" id="baPanel" role="dialog" aria-labelledby="baTitle" hidden>
+  <header class="ba-head"><div><b id="baTitle"></b><small id="baSub"></small></div><button type="button" class="ba-close" id="baClose">✕</button></header>
+  <div class="ba-log" id="baLog" aria-live="polite"></div>
+  <form class="ba-form" id="baForm" autocomplete="off"><input id="baInput" type="text" maxlength="160" enterkeyhint="send"><button type="submit" id="baSend"></button></form>
+</section>
+<script src="./appointment-request.js?v=20261226b9"></script>
+<script src="./booking-assistant.js?v=20261226b9"></script>
 </body>
 </html>
