@@ -39,41 +39,77 @@ async function readClosedDays(store) {
    لا يخرج للصفحة العامة إلا العدد المتبقي؛ لا أسماء ولا أي بيانات مرضى. */
 const CAPACITY_KEY = 'settings/booking-capacity';
 const capacityClinicPattern = /^clinic-([1-9]|1[0-5])$/;
+/* السعة تُحسب من جدول اليوم نفسه (قرار د. يحيى 2026-12-26): دوام الدكتور 5 عصرًا – 10 مساءً،
+   واليوم «ممتلئ» إذا لم يبقَ في جدوله فراغ يكفي موعدًا واحدًا (30 دقيقة). الحد العددي اختياري فوق ذلك. */
+const CLINIC_OPEN_MIN = 17 * 60, CLINIC_CLOSE_MIN = 22 * 60, SLOT_MIN = 30;
 const cleanCapacity = value => ({
   clinicId: capacityClinicPattern.test(String(value?.clinicId || '')) ? String(value.clinicId) : '',
   perDay: Math.max(0, Math.min(60, Math.floor(Number(value?.perDay) || 0))),
 });
+/* إن لم تحدد الإدارة شيئًا بعد: عيادة الدكتور يحيى تُعرف من اسم الطبيب في إعدادات العيادات (إذا كانت عيادة واحدة فقط) */
+async function detectDoctorClinic() {
+  const saved = await getStore({ name: 'clinic-dashboard-config', consistency: 'strong' }).get('clinics', { type: 'json', consistency: 'strong' }).catch(() => null);
+  const matches = (Array.isArray(saved?.clinics) ? saved.clinics : []).filter(clinic => clinic && clinic.active !== false && capacityClinicPattern.test(String(clinic.id || '')) && /يحيى|يحيي|yahya/i.test(String(clinic.doctorName || '')));
+  return matches.length === 1 ? String(matches[0].id) : '';
+}
 async function readCapacity(store) {
-  return cleanCapacity(await store.get(CAPACITY_KEY, { type: 'json', consistency: 'strong' }));
+  const saved = await store.get(CAPACITY_KEY, { type: 'json', consistency: 'strong' });
+  if (saved && typeof saved === 'object') return { ...cleanCapacity(saved), auto: false };
+  return { clinicId: await detectDoctorClinic(), perDay: 0, auto: true };
 }
 const dayStateKey = (clinicId, date) => (clinicId === 'clinic-1' ? `days/${date}` : `clinics/${clinicId}/days/${date}`);
+const minutesOf = value => {
+  const match = /^\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m|[صم])?/i.exec(String(value || ''));
+  if (!match) return -1;
+  let hour = Number(match[1]); const minute = Number(match[2]), mark = (match[3] || '').toLowerCase();
+  if (mark === 'pm' || mark === 'م') { if (hour < 12) hour += 12; } else if (mark === 'am' || mark === 'ص') { if (hour === 12) hour = 0; }
+  return hour > 23 || minute > 59 ? -1 : hour * 60 + minute;
+};
+/* كم موعدًا (30 دقيقة) ما زال يتسع له جدول اليوم داخل دوام الدكتور. الملغى لا يُحسب. */
+function scheduleLoad(patients) {
+  const active = (Array.isArray(patients) ? patients : []).filter(patient => patient && patient.status !== 'cancel');
+  const spans = []; let untimed = 0;
+  for (const patient of active) {
+    const start = minutesOf(patient.start);
+    if (start < 0) { untimed += 1; continue; }
+    const end = minutesOf(patient.end), from = Math.max(CLINIC_OPEN_MIN, start), to = Math.min(CLINIC_CLOSE_MIN, end > start ? end : start + SLOT_MIN);
+    if (to > from) spans.push([from, to]);
+  }
+  spans.sort((left, right) => left[0] - right[0]);
+  let cursor = CLINIC_OPEN_MIN, free = 0;
+  for (const [from, to] of spans) { if (from > cursor) free += Math.floor((from - cursor) / SLOT_MIN); cursor = Math.max(cursor, to); }
+  if (cursor < CLINIC_CLOSE_MIN) free += Math.floor((CLINIC_CLOSE_MIN - cursor) / SLOT_MIN);
+  return { booked: active.length, slotsLeft: Math.max(0, free - untimed) };
+}
 async function bookedCounts(capacity, dates) {
-  const counts = {};
-  if (!capacity.clinicId || !capacity.perDay || !dates.length) return counts;
+  const loads = {};
+  if (!capacity.clinicId || !dates.length) return loads;
   const days = getStore({ name: 'clinic-dashboard-days', consistency: 'strong' });
   await Promise.all(dates.map(async date => {
     const state = await days.get(dayStateKey(capacity.clinicId, date), { type: 'json', consistency: 'strong' }).catch(() => null);
-    counts[date] = (Array.isArray(state?.patients) ? state.patients : []).filter(patient => patient && patient.status !== 'cancel').length;
+    loads[date] = scheduleLoad(state?.patients);
   }));
-  return counts;
+  return loads;
 }
-function applyCapacity(calendar, capacity, counts) {
-  const linked = Boolean(capacity.clinicId && capacity.perDay);
+function applyCapacity(calendar, capacity, loads) {
+  const linked = Boolean(capacity.clinicId);
   return {
     ...calendar,
     capacityLinked: linked,
     days: calendar.days.map(day => {
       if (!linked || day.closed) return day;
-      const booked = counts[day.date] || 0;
-      return { ...day, full: booked >= capacity.perDay, left: Math.max(0, capacity.perDay - booked) };
+      const load = loads[day.date] || { booked: 0, slotsLeft: Math.floor((CLINIC_CLOSE_MIN - CLINIC_OPEN_MIN) / SLOT_MIN) };
+      const left = capacity.perDay ? Math.min(load.slotsLeft, Math.max(0, capacity.perDay - load.booked)) : load.slotsLeft;
+      return { ...day, full: left <= 0, left };
     }),
   };
 }
 async function liveCalendar(store, now = Date.now()) {
   const [closedDays, capacity] = await Promise.all([readClosedDays(store), readCapacity(store)]);
   const calendar = bookingCalendar(closedDays, now);
-  const counts = await bookedCounts(capacity, calendar.days.filter(day => !day.closed).map(day => day.date));
-  return { calendar: applyCapacity(calendar, capacity, counts), capacity, counts, closedDays };
+  const loads = await bookedCounts(capacity, calendar.days.filter(day => !day.closed).map(day => day.date));
+  const counts = Object.fromEntries(Object.entries(loads).map(([date, load]) => [date, load.booked]));
+  return { calendar: applyCapacity(calendar, capacity, loads), capacity, counts, closedDays };
 }
 
 /* الأيام القابلة للطلب: أيام العمل القادمة من الغد، مع تعليم المغلق منها. اليوم المفضل «غير نهائي» ويؤكده الاستقبال. */
@@ -380,4 +416,4 @@ export default async request => {
   return reply({ error: 'Method not allowed' }, 405);
 };
 
-export const __test = { applyCapacity, cleanCapacity, dayStateKey, bookingCalendar, cleanClosedDays, riyadhDateKey, validDateKey, WORK_WEEKDAYS, periodValues, cleanPhone, cleanIdentity, publicRecord, submissionFingerprint, internalRequestFingerprint, statusValues, serviceValues };
+export const __test = { scheduleLoad, minutesOf, applyCapacity, cleanCapacity, dayStateKey, bookingCalendar, cleanClosedDays, riyadhDateKey, validDateKey, WORK_WEEKDAYS, periodValues, cleanPhone, cleanIdentity, publicRecord, submissionFingerprint, internalRequestFingerprint, statusValues, serviceValues };
