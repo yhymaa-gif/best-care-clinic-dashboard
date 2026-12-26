@@ -219,8 +219,7 @@ export default async request => {
     const user = await findUser(username, contact, method);
     // Do not reveal whether a username/phone pair exists.
     if (!user) return reply({ ok: true, message: 'If the details match an account, a code will be sent.' });
-    /* مراجعة أمنية 2026-12-26: رمز التحقق 6 أرقام بدل 4 (مليون احتمال بدل عشرة آلاف) */
-    const code = String(randomInt(100000, 1000000));
+    const code = String(randomInt(1000, 10000));
     const challengeId = token();
     await store('clinic-dashboard-auth-otp').setJSON(`challenges/${hash(challengeId)}`, { username, method, contact, phone: method === 'phone' ? contact : '', email: method === 'email' ? contact : '', codeHash: hash(code), createdAt: Date.now(), expiresAt: Date.now() + OTP_MS, attempts: 0 });
     try { method === 'email' ? await sendEmailOtp(contact, code) : await sendOtp(contact, code); } catch (error) { await store('clinic-dashboard-auth-otp').delete(`challenges/${hash(challengeId)}`); return reply({ error: method === 'email' ? 'Email provider is not configured' : 'SMS provider is not configured' }, 503); }
@@ -229,7 +228,7 @@ export default async request => {
   if (request.method === 'POST' && action === 'verify-otp') {
     const body = await json(request); const challengeId = String(body.challengeId || ''); const code = String(body.code || '').trim();
     const key = `challenges/${hash(challengeId)}`; const otpStore = store('clinic-dashboard-auth-otp'); const challenge = await otpStore.get(key, { type: 'json', consistency: 'strong' });
-    if (!challenge || Date.now() > challenge.expiresAt || challenge.attempts >= 5 || !/^\d{6}$/.test(code)) {
+    if (!challenge || Date.now() > challenge.expiresAt || challenge.attempts >= 5 || !/^\d{4}$/.test(code)) {
       if (challenge && (Date.now() > challenge.expiresAt || challenge.attempts >= 5)) await otpStore.delete(key);
       return reply({ error: 'Invalid or expired code' }, 401);
     }

@@ -22,7 +22,7 @@ doc.head.append(style);
   const otpSubmit=async()=>{
     if(otpBusy)return;otpBusy=true;loginView.update();
     const e=doc.documentElement.lang==='en';
-    if(otpStage==='contact'){const r=await B.requestLoginCode(user.value,contact.value);otpBusy=false;if(r.ok){otpStage='code';otpNote=e?'If the details match an account, a 6-digit code was emailed (check spam). Not received? Tap «Email code» to request again.':'إن طابقت البيانات حسابًا فقد أُرسل رمز من 6 أرقام إلى بريدك (راجع الرسائل غير المرغوبة). لم يصل؟ اضغط «رمز تحقق بالبريد» لطلبه مجددًا.';code.value=''}else otpNote='⚠ '+arError(r.error)}
+    if(otpStage==='contact'){const r=await B.requestLoginCode(user.value,contact.value);otpBusy=false;if(r.ok){otpStage='code';otpNote=e?'If the details match an account, a 4-digit code was emailed (check spam). Not received? Tap «Email code» to request again.':'إن طابقت البيانات حسابًا فقد أُرسل رمز من 4 أرقام إلى بريدك (راجع الرسائل غير المرغوبة). لم يصل؟ اضغط «رمز تحقق بالبريد» لطلبه مجددًا.';code.value=''}else otpNote='⚠ '+arError(r.error)}
     else{const r=await B.verifyLoginCode(code.value);otpBusy=false;if(!r.ok)otpNote='⚠ '+arError(r.error)}
     loginView.update();place();if(otpStage==='code')code.focus();
   };
