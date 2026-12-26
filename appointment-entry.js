@@ -63,6 +63,7 @@ function showError(id,message=''){const node=$(id);node.hidden=!message;node.tex
 function appointmentUrl(){const query=new URLSearchParams({date:$('entryDate').value,clinic:$('entryClinic').value});return`./?view=admin&${query.toString()}`}
 
 function applyLanguage(){
+  const scanLink=$('scanLink');if(scanLink)scanLink.textContent=L('من كشف المواعيد','From report');
   document.documentElement.lang=lang;document.documentElement.dir=lang==='en'?'ltr':'rtl';document.title=`${copy.title} | Best Care`;
   const texts={pageKicker:'workspace',pageTitle:'title',pageSubtitle:'subtitle',requestsLink:'requests',adminLink:'admin',contextKicker:'contextKicker',contextTitle:'contextTitle',dateLabel:'date',clinicLabel:'clinic',todayBtn:'today',tomorrowBtn:'tomorrow',finderKicker:'finderKicker',finderTitle:'finderTitle',finderHelp:'finderHelp',correctionKicker:'correctionKicker',correctionTitle:'correctionTitle',correctionHelp:'correctionHelp',selectedLabel:'selected',changePatient:'change',composerKicker:'composerKicker',composerTitle:'composerTitle',startLabel:'start',durationLabel:'duration',minuteLabel:'minute',endLabel:'end',procedureLabel:'procedure',conflictTitle:'conflictTitle',allowOverlapLabel:'allowOverlap',saveAppointmentHelp:'saveHelp',boardKicker:'boardKicker',boardTitle:'boardTitle',boardHelp:'boardHelp',countLabel:'count',availableLabel:'available'};
   Object.entries(texts).forEach(([id,key])=>{if($(id))$(id).textContent=copy[key]});

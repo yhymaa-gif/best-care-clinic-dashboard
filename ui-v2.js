@@ -410,8 +410,12 @@ if(switcher){
     addBtn.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span></span>';
     addBtn.addEventListener('click',event=>{const top=doc.getElementById('appointmentEntryTopLink');if(top){event.preventDefault();top.click()}});
     const syncAdd=()=>{addBtn.hidden=reqCenter.hidden;addBtn.querySelector('span').textContent=T('إضافة موعد','Add appointment');addBtn.title=T('إضافة موعد إلى الجدول','Add an appointment to the list')};
-    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);reqBtn.after(addBtn);syncReq();syncAdd();
-    new MutationObserver(syncAdd).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});new MutationObserver(syncAdd).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+    /* «من كشف المواعيد»: قراءة صورة الكشف وإضافة مواعيده دفعة واحدة (طلب د. يحيى 2026-12-26) */
+    const scanBtn=doc.createElement('a');scanBtn.id='v2ScanAppt';scanBtn.className='v2-add-top v2-scan-top';scanBtn.href='./schedule-scan.html';
+    scanBtn.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M7 12h10"/></svg><span></span>';
+    const syncScan=()=>{scanBtn.hidden=reqCenter.hidden;scanBtn.querySelector('span').textContent=T('من كشف المواعيد','From report');scanBtn.title=T('إضافة مواعيد اليوم من صورة كشف المواعيد','Add the day’s appointments from a report image')};
+    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);reqBtn.after(addBtn);addBtn.after(scanBtn);syncReq();syncAdd();syncScan();
+    const syncTop=()=>{syncAdd();syncScan()};new MutationObserver(syncTop).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});new MutationObserver(syncTop).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
     new MutationObserver(syncReq).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});
     new MutationObserver(syncReq).observe(reqCount,{childList:true,characterData:true,subtree:true});
     new MutationObserver(syncReq).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
