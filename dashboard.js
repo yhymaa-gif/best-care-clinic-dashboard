@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-bookwizr4';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-otp6digit';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -337,7 +337,7 @@ function lockApp(message='انتهت الجلسة بسبب الخمول. سجّ�
 }
 async function initAuth(){document.body.classList.add('auth-checking');document.body.classList.remove('auth-locked');$('authGate').hidden=true;try{const {response,data}=await authRequest('?action=session');if(!data.enabled){lockApp(lang==='en'?'Protection is not enabled yet. AUTH_ENABLED must be configured before using the app.':'الحماية غير مفعّلة بعد. يجب ضبط AUTH_ENABLED في Netlify قبل استخدام التطبيق.');return}if(data.authenticated){unlockApp(data.user);return}lockApp('')}catch(error){lockApp(error.message||(lang==='en'?'Could not verify the session':'تعذر التحقق من الجلسة'))}}
 async function requestAuthOtp(){prepareAudio();const username=$('authUsername').value.trim(),password=$('authPassword').value;if(!username||!password){authErrorMessage(lang==='en'?'Enter the username and password.':'أدخل اسم المستخدم وكلمة المرور.');return}authErrorMessage(lang==='en'?'Signing in…':'جارٍ تسجيل الدخول…');try{const {data}=await authRequest('?action=password-login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password})});if(!data.ok){if($('authPassword'))$('authPassword').value='';authErrorMessage(data.error||(lang==='en'?'Incorrect username or password. Enter the current password manually.':'اسم المستخدم أو كلمة المرور غير صحيحة. أعد كتابة كلمة المرور الجديدة يدويًا.'));return}if($('authPassword'))$('authPassword').value='';unlockApp(data.user)}catch(error){if($('authPassword'))$('authPassword').value='';authErrorMessage(error.message)}}
-async function verifyAuthOtp(){const code=$('authCode').value.trim();if(!/^\d{4}$/.test(code)){authErrorMessage('أدخل رمز التحقق المكوّن من 4 أرقام.');return}authErrorMessage('جارٍ التحقق…');try{const {data}=await authRequest('?action=verify-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({challengeId:authChallenge,code})});if(!data.ok){authErrorMessage(data.error||'الرمز غير صحيح أو منتهي.');return}unlockApp(data.user)}catch(error){authErrorMessage(error.message)}}
+async function verifyAuthOtp(){const code=$('authCode').value.trim();if(!/^\d{6}$/.test(code)){authErrorMessage('أدخل رمز التحقق المكوّن من 6 أرقام.');return}authErrorMessage('جارٍ التحقق…');try{const {data}=await authRequest('?action=verify-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({challengeId:authChallenge,code})});if(!data.ok){authErrorMessage(data.error||'الرمز غير صحيح أو منتهي.');return}unlockApp(data.user)}catch(error){authErrorMessage(error.message)}}
 function openUsersModal(){openModal('usersModal');$('usersError').textContent='';mountUserJobTitleField();loadUsersList()}
 function mountUserJobTitleField(){
   if($('newJobTitle'))return;const role=$('newRole');if(!role)return;
@@ -5894,7 +5894,7 @@ window.BestCareBridge=Object.freeze({
   async verifyLoginCode(code){
     const value=String(code||'').trim();
     if(!authChallenge)return {ok:false,error:lang==='en'?'If the details match an account, a code was sent. Request it again if it did not arrive.':'إن طابقت البيانات حسابًا فقد أُرسل الرمز. اطلبه مرة أخرى إن لم يصل.'};
-    if(!/^\d{4}$/.test(value))return {ok:false,error:lang==='en'?'Enter the 4-digit code.':'أدخل رمز التحقق المكوّن من 4 أرقام.'};
+    if(!/^\d{6}$/.test(value))return {ok:false,error:lang==='en'?'Enter the 6-digit code.':'أدخل رمز التحقق المكوّن من 6 أرقام.'};
     try{const {data}=await authRequest('?action=verify-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({challengeId:authChallenge,code:value})});if(!data.ok)return {ok:false,error:localizeAuthError(data.error||'')};authChallenge='';unlockApp(data.user);return {ok:true}}catch(error){return {ok:false,error:localizeAuthError(error.message||'')}}
   },
   async listUsers(){if(authUser?.role!=='admin')return[];const {response,data}=await authRequest('?action=users-list');if(!response.ok)throw new Error(data.error||'');return Array.isArray(data.users)?data.users:[]},
@@ -6650,7 +6650,7 @@ async function preparePatientDirectoryImport(file){
   try{
     const extension=String(file.name||'').split('.').pop().toLowerCase();let csv='';
     if(['xlsx','xls'].includes(extension)){
-      await ensureExcelReader();const buffer=await readLocalFile(file,'array'),workbook=window.XLSX.read(buffer,{type:'array'}),worksheet=workbook.Sheets[workbook.SheetNames[0]];csv=window.XLSX.utils.sheet_to_csv(worksheet,{FS:',',RS:'\n'});
+      csv=await excelToCsv(await readLocalFile(file,'array'));
     }else csv=String(await readLocalFile(file));
     const parsed=parsePatientDirectoryCsv(csv);
     if(parsed.reason==='headers')throw new Error('يلزم وجود عمود للاسم الكامل، وعمود واحد على الأقل لرقم الملف أو الجوال أو الهوية.');
@@ -6768,18 +6768,25 @@ function loadOptionalScript(src,ready){
   optionalScriptLoads.set(src,pending);
   return pending;
 }
-const ensureExcelReader=()=>loadOptionalScript('./assets/vendor/xlsx.full.min.js?v=7.9',()=>Boolean(window.XLSX));
+/* مراجعة أمنية 2026-12-26: مكتبة Excel المحلية (0.18.5) فيها ثغرات معروفة عند قراءة ملف خبيث.
+   لذلك لا تُحمَّل في الصفحة إطلاقًا؛ يُقرأ الملف داخل Worker معزول يُنهى بعد كل ملف، ولا يخرج منه إلا نص CSV. */
+const excelToCsv=buffer=>new Promise((resolve,reject)=>{
+  let worker;
+  try{worker=new Worker('./excel-worker.js?v=20261226a')}catch(error){reject(new Error(lang==='en'?'Excel reader unavailable':'قارئ Excel غير متاح'));return}
+  const timer=setTimeout(()=>{worker.terminate();reject(new Error(lang==='en'?'Excel file took too long to read':'تعذر قراءة ملف Excel في الوقت المحدد'))},20000);
+  const finish=(ok,value)=>{clearTimeout(timer);worker.terminate();ok?resolve(value):reject(new Error(value))};
+  worker.onmessage=event=>event.data&&event.data.ok?finish(true,String(event.data.csv||'')):finish(false,String(event.data&&event.data.error||'Excel'));
+  worker.onerror=()=>finish(false,lang==='en'?'Excel reader failed':'تعذر تشغيل قارئ Excel');
+  worker.postMessage({buffer});
+});
 async function importPatientFile(file){
   const extension=String(file.name||'').split('.').pop().toLowerCase();
   const reader=new FileReader();
   reader.onerror=()=>toast(lang==='en'?'Import failed':'تعذر الاستيراد',lang==='en'?'The file could not be read.':'تعذرت قراءة الملف.');
   if(['xlsx','xls'].includes(extension)){
-    try{await ensureExcelReader()}catch(error){toast(lang==='en'?'Excel reader unavailable':'قارئ Excel غير متاح',lang==='en'?'Check the connection and try again.':String(error.message||error));els.csvInput.value='';return}
-    reader.onload=()=>{
+    reader.onload=async()=>{
       try{
-        const workbook=window.XLSX.read(reader.result,{type:'array'});
-        const worksheet=workbook.Sheets[workbook.SheetNames[0]];
-        const csv=window.XLSX.utils.sheet_to_csv(worksheet,{FS:',',RS:'\n'});
+        const csv=await excelToCsv(reader.result);
         acceptPatientImport(parsePatientCsv(csv));
       }catch(error){toast(lang==='en'?'Excel import failed':'تعذر استيراد Excel',String(error.message||error));els.csvInput.value=''}
     };

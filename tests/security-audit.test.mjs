@@ -82,3 +82,14 @@ test('the public calendar is cached briefly so anonymous traffic cannot multiply
     assert.equal(refused.status, 400);
   } finally { process.env.BOOKING_CALENDAR_CACHE_MS = '0'; }
 });
+
+test('sign-in codes are six digits, and Excel files are only parsed inside an isolated worker', async () => {
+  const auth = await read('netlify/functions/auth.mjs'), dash = await read('dashboard.js'), worker = await read('excel-worker.js'), index = await read('index.html');
+  assert.match(auth, /randomInt\(100000, 1000000\)/); assert.match(auth, /!\/\^\\d\{6\}\$\/\.test\(code\)/);
+  assert.doesNotMatch(auth, /randomInt\(1000, 10000\)/);
+  assert.match(dash, /\/\^\\d\{6\}\$\/\.test\(code\)/); assert.match(dash, /Enter the 6-digit code/);
+  assert.doesNotMatch(dash, /window\.XLSX|xlsx\.full\.min\.js/, 'the page itself never loads the spreadsheet library');
+  assert.doesNotMatch(index, /xlsx\.full\.min\.js/);
+  assert.match(dash, /new Worker\('\.\/excel-worker\.js\?v=/); assert.match(dash, /worker\.terminate\(\)/);
+  assert.match(worker, /importScripts\('\.\/assets\/vendor\/xlsx\.full\.min\.js/);
+});
