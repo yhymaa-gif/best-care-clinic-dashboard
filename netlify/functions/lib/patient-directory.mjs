@@ -568,6 +568,65 @@ export async function correctDirectoryPatient(lookupAliases, value, meta = {}) {
   return { canonical, record: next, revision: nextRegistry.revision };
 }
 
+// دمج سجل مكرر في سجله الكامل (2026-12-26، بطلب الإدارة صراحة لكل حالة):
+// المصدر بلا رقم ملف ولا هوية، والهدف له رقم ملف أو هوية، والجوال نفسه، واسم المصدر جزء أول من اسم الهدف.
+// لا يُدمج سجلان لكل منهما رقم ملف أو هوية، ولا يُدمج بالاسم وحده أو بالجوال وحده.
+export const validateDirectoryMerge = (records = {}, sourceCanonical = '', targetCanonical = '') => {
+  const source = records[sourceCanonical], target = records[targetCanonical];
+  if (!source || !target) return { valid: false, reason: 'not_found' };
+  if (sourceCanonical === targetCanonical) return { valid: false, reason: 'same_record' };
+  if (strongAliasesFor(source).length) return { valid: false, reason: 'source_has_identity' };
+  if (!strongAliasesFor(target).length) return { valid: false, reason: 'target_without_identity' };
+  const sourcePhone = normalizePatientPhone(source.mobile), targetPhone = normalizePatientPhone(target.mobile);
+  if (!sourcePhone || sourcePhone !== targetPhone) return { valid: false, reason: 'phone_mismatch' };
+  if (!namesCompatible(source.fullName, target.authoritativeFullName || target.fullName)) return { valid: false, reason: 'name_mismatch' };
+  return { valid: true };
+};
+
+export async function mergeDirectoryDuplicate(sourceCanonical, targetCanonical, meta = {}) {
+  const store = directoryStore();
+  const { registry, etag } = await readRegistrySnapshot(store);
+  const records = { ...(registry.records || {}) };
+  const aliases = { ...(registry.aliases || {}) };
+  const sourceKey = cleanText(sourceCanonical, 128), targetKey = cleanText(targetCanonical, 128);
+  const validation = validateDirectoryMerge(records, sourceKey, targetKey);
+  if (!validation.valid) throw new Error(validation.reason);
+  const source = records[sourceKey], target = records[targetKey];
+  const now = Date.now();
+  const merged = mergeRecords(target, source);
+  const next = {
+    ...merged,
+    canonical: targetKey,
+    fullName: target.fullName,
+    authoritativeFullName: target.authoritativeFullName || '',
+    fileNo: target.fileNo || '',
+    nationalId: target.nationalId || '',
+    mobile: target.mobile || '',
+    lockedFields: [...new Set(target.lockedFields || [])],
+    lastSeenAt: Math.max(Number(target.lastSeenAt || 0), Number(source.lastSeenAt || 0)),
+    mergedFrom: [...(target.mergedFrom || []), { canonical: sourceKey, fullName: literalPatientName(source.fullName), at: now, by: cleanText(meta.actor, 120) }].slice(-20),
+    updatedAt: now,
+    updatedBy: cleanText(meta.actor, 120)
+  };
+  const latest = (next.recentAppointments || [])[0];
+  if (latest) {
+    next.lastAppointmentDate = latest.date || next.lastAppointmentDate;
+    next.latestClinicId = latest.clinicId || next.latestClinicId;
+  }
+  next.dataQualityFlags = reviewFlagsFor({ ...next, notesReviewed: Boolean(next.notesReviewedAt) });
+  next.reviewRequired = next.dataQualityFlags.length > 0;
+  records[targetKey] = next;
+  delete records[sourceKey];
+  Object.keys(aliases).forEach(alias => { if (aliases[alias] === sourceKey) aliases[alias] = targetKey; });
+  const nextRegistry = { records, aliases, revision: Number(registry.revision || 0) + 1, updatedAt: now };
+  const saved = await saveRegistrySnapshot(store, nextRegistry, etag);
+  if (!saved.modified) {
+    if (Number(meta._casAttempt || 0) >= 2) throw new Error('Directory revision conflict');
+    return mergeDirectoryDuplicate(sourceCanonical, targetCanonical, { ...meta, _casAttempt: Number(meta._casAttempt || 0) + 1 });
+  }
+  return { canonical: targetKey, record: next, revision: nextRegistry.revision };
+}
+
 export async function importPatientDirectory(values, meta = {}) {
   const input = Array.isArray(values) ? values.slice(0, 3000) : [];
   const store = directoryStore();

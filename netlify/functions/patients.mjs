@@ -1,6 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
-import { correctDirectoryPatient, getPatientDirectory, importPatientDirectory, reconcilePatientDirectoryNames, upsertPatientDirectory } from './lib/patient-directory.mjs';
+import { correctDirectoryPatient, mergeDirectoryDuplicate, getPatientDirectory, importPatientDirectory, reconcilePatientDirectoryNames, upsertPatientDirectory } from './lib/patient-directory.mjs';
 import { normalizePatientPhone, patientIdentityKeys } from './lib/patient-identity.mjs';
 
 const headers = apiHeaders('GET,POST,PATCH,OPTIONS');
@@ -124,6 +124,36 @@ export default async request => {
       const reconciled = await reconcilePatientDirectoryNames({ actor: String(auth.user?.displayName || auth.user?.username || 'admin').slice(0, 120) });
       const { registry: _registry, ...summary } = reconciled;
       return reply({ ok: true, ...summary });
+    }
+    if (body?.action === 'merge_duplicate') {
+      const source = String(body?.source || '').trim(), target = String(body?.target || '').trim();
+      if (![source, target].every(value => /^[A-Za-z0-9:_-]{1,128}$/.test(value))) return reply({ error: 'Invalid patient record' }, 400);
+      // شرط المالك (2026-12-26): يُزال السجل المختصر فقط إن لم تكن عليه خطة أو وصفة أو معمل أو تواصل.
+      const directory = await getPatientDirectory();
+      const sourceRecord = directory.records?.[source];
+      if (sourceRecord) {
+        const external = await externalPatients(false);
+        const linked = [external.plans, external.prescriptions, external.labs, external.communications]
+          .reduce((total, registry) => total + countMatches(sourceRecord, summaryIndex(registry)).length, 0);
+        if (linked) return reply({ error: 'على السجل المكرر خطة أو وصفة أو تفاصيل؛ لا يُدمج تلقائيًا / The duplicate has plans or details', reason: 'source_has_records' }, 409);
+      }
+      try {
+        const merged = await mergeDirectoryDuplicate(source, target, { actor: String(auth.user?.displayName || auth.user?.username || 'admin').slice(0, 120) });
+        return reply({ ok: true, canonical: merged.canonical, record: { ...merged.record, canonical: merged.canonical, fullName: directoryDisplayName(merged.record) }, revision: merged.revision });
+      } catch (error) {
+        const reason = String(error?.message || '');
+        const messages = {
+          not_found: ['السجل غير موجود / Record not found', 404],
+          same_record: ['لا يمكن دمج السجل مع نفسه / Cannot merge a record into itself', 409],
+          source_has_identity: ['السجل المكرر له رقم ملف أو هوية؛ صحّحه بدل الدمج / The duplicate has a file or ID; correct it instead', 409],
+          target_without_identity: ['السجل الكامل بلا رقم ملف أو هوية / The full record has no file or ID', 409],
+          phone_mismatch: ['الجوال مختلف بين السجلين / The mobiles differ', 409],
+          name_mismatch: ['الاسمان غير متوافقين / The names do not match', 409],
+          'Directory revision conflict': ['تعارض حفظ؛ أعد المحاولة / Save conflict, retry', 409]
+        };
+        if (messages[reason]) return reply({ error: messages[reason][0], reason }, messages[reason][1]);
+        throw error;
+      }
     }
     if (!Array.isArray(body?.patients) || !body.patients.length || body.patients.length > 3000) return reply({ error: 'Invalid patient import' }, 400);
     const clinicId = validClinic(body.clinicId) ? body.clinicId : '';
