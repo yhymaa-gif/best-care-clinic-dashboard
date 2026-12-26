@@ -131,7 +131,7 @@ test('الصفحة والسياسة الأمنية: كل شيء محلي، وا�
   assert.match(js, /data\.user\?\.role!=='admin'/);
   assert.match(js, /L\('[^']+','[^']+'\)/); assert.match(html, /الصورة تُقرأ داخل هذا الجهاز ولا تُرفع لأي خادم/);
   for (const file of ['./schedule-scan.html', './schedule-scan.css', './schedule-scan.js', './schedule-scan-core.js']) assert.ok(worker.includes(`'${file}'`), file);
-  assert.match(worker, /url\.pathname\.startsWith\('\/assets\/ocr\/'\)\)return/); assert.match(worker, /-scan1'/);
+  assert.match(worker, /url\.pathname\.startsWith\('\/assets\/ocr\/'\)\)return/); assert.match(worker, /-scan1[^']*'/);
   assert.match(ui, /scanBtn\.id='v2ScanAppt'/); assert.match(ui, /scanBtn\.hidden=reqCenter\.hidden/); assert.match(ui, /T\('من كشف المواعيد','From report'\)/);
   assert.match(read('appointment-entry.html'), /id="scanLink" href="\.\/schedule-scan\.html"/);
 });

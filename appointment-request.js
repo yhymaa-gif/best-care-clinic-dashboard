@@ -33,10 +33,49 @@
   const digits=value=>String(value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'').slice(0,10);
   const dayLabel=key=>{const d=new Date(key+'T00:00:00Z');return `${WEEKDAYS[d.getUTCDay()][lang==='en'?1:0]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()][lang==='en'?1:0]}`};
   const serviceLabel=()=>{const s=SERVICES.find(x=>x[0]===state.service);if(!s)return'—';return state.service==='other'&&$('serviceOther').value.trim()?$('serviceOther').value.trim():T(s[1],s[2])};
+  /* متابعة الطلب: الجهاز يحتفظ برمز سري ورقم المتابعة فقط (بلا اسم ولا جوال)، فيرى المريض حالة طلبه عند فتح الرابط مجددًا. */
+  const TRACK_KEY='bestcare_booking_track_v1';let track=null,wizardOpen=true,trackQuery=null;
+  const readTrack=()=>{try{const v=JSON.parse(localStorage.getItem(TRACK_KEY)||'null');return v&&/^\d{8}$/.test(v.code||'')?v:null}catch{return null}};
+  const saveTrack=value=>{try{localStorage.setItem(TRACK_KEY,JSON.stringify({id:value.id,token:value.token,code:value.code,at:Date.now()}))}catch{}};
+  const clearTrack=()=>{try{localStorage.removeItem(TRACK_KEY)}catch{}};
+  const spaced=code=>String(code||'').replace(/^(\d{4})(\d{4})$/,'$1 $2');
+  async function fetchStatus(payload){
+    try{const response=await fetch('/api/appointment-requests',{method:'POST',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'status',...payload})});if(response.status===429)return{limited:true};const data=await response.json();return response.ok?data:null}catch{return null}
+  }
   const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node};
   /* احتياط إن تعذر جلب التقويم: أيام العمل (الأحد–الأربعاء) من الغد؛ الخادم يتحقق عند الإرسال في كل الأحوال */
   const fallbackDays=()=>{const out=[],base=new Date(Date.now()+3*3600000);for(let i=1;i<=28&&out.length<12;i++){const d=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth(),base.getUTCDate()+i));if(d.getUTCDay()<=3)out.push({date:d.toISOString().slice(0,10),weekday:d.getUTCDay(),closed:false})}return out};
 
+  const stamp=ms=>{try{return new Intl.DateTimeFormat(lang==='en'?'en-GB':'ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',weekday:'long',day:'numeric',month:'long'}).format(new Date(ms))}catch{return''}};
+  function renderTrack(){
+    const card=$('trackCard'),open=track&&(track.status==='new'||track.status==='contacted');
+    card.textContent='';card.hidden=!track;$('trackOpen').hidden=Boolean(track)||state.step===4;
+    $('wizard').hidden=Boolean(track)&&!wizardOpen&&state.step!==4;
+    if(!track)return;
+    const stage={new:0,contacted:1,booked:2,closed:-1}[track.status]??0;
+    card.className=`track ${track.status}`;
+    const head=el('div','track-head');head.append(el('small','',T('طلبك السابق','Your previous request')),el('b','',T('رقم المتابعة ','Follow-up no. ')));head.lastChild.append(el('span','',spaced(track.code)));head.lastChild.lastChild.dir='ltr';card.append(head);
+    if(stage>=0){
+      const steps=el('ol','track-steps');[[T('استلمنا طلبك','Received')],[T('تواصلنا معك','We contacted you')],[T('تم حجز موعدك','Appointment booked')]].forEach(([label],index)=>{const li=el('li',index<stage?'done':index===stage?'now':'');li.append(el('i','',index<=stage?'✓':String(index+1)),el('span','',label));steps.append(li)});card.append(steps);
+    }
+    const text={new:T('طلبك عند فريق الاستقبال، وسنتصل بك على جوالك لتحديد الموعد. لا حاجة لإرسال طلب جديد.','Your request is with reception. We will call your mobile to set the appointment. No need to send a new request.'),contacted:T('تواصل معك فريق الاستقبال بخصوص طلبك. إن لم يصلك اتصالنا فاتصل بالعيادة.','Reception has contacted you about your request. If you missed our call, please call the clinic.'),booked:T('تم حجز موعدك. تفاصيل اليوم والوقت كما أبلغك بها الاستقبال.','Your appointment is booked. The day and time are as reception told you.'),closed:T('أُغلق هذا الطلب. يمكنك إرسال طلب جديد أو الاتصال بالعيادة.','This request was closed. You can send a new request or call the clinic.')}[track.status];
+    card.append(el('p','track-text',text));
+    const meta=[track.createdAt?T('أُرسل: ','Sent: ')+stamp(track.createdAt):'',track.preferredDate&&open?T('اليوم المفضل: ','Preferred day: ')+dayLabel(track.preferredDate):'',track.updatedAt&&track.updatedAt!==track.createdAt?T('آخر تحديث: ','Last update: ')+stamp(track.updatedAt):''].filter(Boolean);
+    if(meta.length)card.append(el('p','track-meta',meta.join(' · ')));
+    const actions=el('div','track-actions'),button=(act,label,cls)=>{const b=el('button',cls,label);b.type='button';b.dataset.track=act;actions.append(b)};
+    const call=el('a','primary',T('اتصل بالعيادة','Call the clinic'));call.href='tel:+966557352255';if(track.status!=='booked')actions.append(call);
+    button('refresh',T('تحديث الحالة','Refresh status'),'ghost');
+    if(!wizardOpen)button('new',open?T('طلب جديد لشخص آخر','New request for someone else'):T('إرسال طلب جديد','Send a new request'),'ghost');
+    card.append(actions);
+    if(!open){const forget=el('button','linkbtn track-forget',T('إخفاء هذا الطلب من جهازي','Hide this request on my device'));forget.type='button';forget.dataset.track='forget';card.append(forget)}
+  }
+  async function loadTrack(manual){
+    const saved=readTrack();
+    const query=saved?.token?{id:saved.id,token:saved.token}:trackQuery,data=query?await fetchStatus(query):null;
+    if(data?.found){track=data;if(!manual)wizardOpen=!(data.status==='new'||data.status==='contacted')}
+    else if(data&&data.found===false&&saved?.token){clearTrack();track=null;wizardOpen=true}
+    renderTrack();
+  }
   function showError(text){message.textContent=text;message.className='message show error';message.scrollIntoView({behavior:'smooth',block:'center'})}
   function clearError(){message.className='message';message.textContent=''}
 
@@ -91,11 +130,13 @@
     $('doneText').textContent=T('سيتواصل معك فريق عيادة د. يحيى هادي على جوالك لتحديد الموعد.','Dr. Yahya Hadi’s clinic team will contact you on your mobile to set the appointment.');
     $('notFinal3').textContent=T('الموعد غير مؤكد حتى يتصل بك الاستقبال ويؤكده.','The appointment is not confirmed until reception contacts you.');
     $('againBtn').textContent=T('إرسال طلب آخر','Send another request');
+    $('codeLabel').textContent=T('رقم المتابعة','Follow-up number');$('codeHint').textContent=T('احتفظ به. افتح هذا الرابط من جوالك في أي وقت لترى حالة طلبك.','Keep it. Open this link from your phone any time to see your request status.');
+    $('trackOpen').textContent=T('لديك طلب سابق؟ تابع حالته','Already sent a request? Check its status');$('lTrackPhone').textContent=T('رقم الجوال','Mobile number');$('lTrackCode').textContent=T('رقم المتابعة (8 أرقام)','Follow-up number (8 digits)');$('trackSubmit').textContent=T('عرض حالة الطلب','Show request status');
     $('locationLink').textContent=T('📍 موقع العيادة','📍 Clinic location');$('siteLink').textContent=T('🌐 موقع الدكتور','🌐 Doctor’s website');
     const facts=$('facts');facts.textContent='';[[T('الأحد – الأربعاء','Sun – Wed'),'📅'],[T('5 عصرًا – 10 مساءً','5 – 10 pm'),'🕔']].forEach(([text,icon])=>{const c=el('span','fact');c.append(el('i','',icon),el('b','',text));facts.append(c)});
     const where=el('a','fact');where.href='/location';where.target='_blank';where.rel='noopener';where.className='fact fact-map';where.append(el('i','','📍'),el('b','',T('موقع العيادة','Clinic map')));facts.append(where);
     $('footText').textContent=T('تُستخدم بياناتك لتنسيق الموعد فقط، ويتم التعامل معها ضمن نطاق العمل الإداري للعيادة.','Your details are used only to arrange the appointment, within the clinic’s administrative work.');
-    renderServices();renderDays();if(state.step===3)renderReview();paint();
+    renderServices();renderDays();if(state.step===3)renderReview();paint();renderTrack();
   }
   function paint(){
     form.querySelectorAll('.step').forEach(section=>{section.hidden=Number(section.dataset.step)!==state.step});
@@ -130,6 +171,8 @@
         if(/closed|working day/i.test(error)){state.date='';await loadCalendar();go(1);showError(T('اليوم المختار لم يعد متاحًا. اختر يومًا آخر.','The chosen day is no longer available. Choose another day.'));return}
         throw new Error(error.includes('mobile')?T('تحقق من رقم الجوال بصيغة 05xxxxxxxx.','Check the mobile number: 05xxxxxxxx.'):error.includes('identity')?T('تحقق من رقم الهوية أو الإقامة (10 أرقام).','Check the ID / Iqama number (10 digits).'):response.status===429?T('أُرسلت طلبات كثيرة من هذا الجهاز. حاول لاحقًا.','Too many requests from this device. Try again later.'):T('تعذر إرسال الطلب الآن. حاول مرة أخرى بعد قليل.','Could not send the request now. Please try again shortly.'));
       }
+      if(data.trackCode){const saved=readTrack();saveTrack({id:data.requestId||saved?.id||'',token:data.trackToken||(saved?.code===data.trackCode?saved.token:''),code:data.trackCode});$('codeValue').textContent=spaced(data.trackCode);$('codeBox').hidden=false}
+      $('trackCard').hidden=true;$('trackOpen').hidden=true;$('trackForm').hidden=true;
       go(4);
     }catch(error){showError(error.message||T('تعذر إرسال الطلب الآن. حاول مرة أخرى بعد قليل.','Could not send the request now. Please try again shortly.'))}
     finally{state.sending=false;paint()}
@@ -148,7 +191,23 @@
   $('backBtn').addEventListener('click',()=>{if(state.step>0&&state.step<4)go(state.step-1)});
   $('nextBtn').addEventListener('click',()=>{const error=validate(state.step);if(error){showError(error);return}if(state.step===3){send();return}go(state.step+1)});
   form.addEventListener('submit',event=>{event.preventDefault();$('nextBtn').click()});
-  $('againBtn').addEventListener('click',()=>{location.reload()});
+  $('againBtn').addEventListener('click',()=>{try{sessionStorage.setItem('bestcare_booking_new','1')}catch{}location.reload()});
+  $('trackOpen').addEventListener('click',()=>{const f=$('trackForm');f.hidden=!f.hidden;if(!f.hidden)$('trackPhone').focus()});
+  $('trackForm').addEventListener('submit',async event=>{
+    event.preventDefault();const note=$('trackMessage'),phone=cleanPhone($('trackPhone').value),code=digits($('trackCode').value).slice(0,8);
+    note.className='message';note.textContent='';
+    if(!/^05\d{8}$/.test(phone)||code.length!==8){note.textContent=T('أدخل الجوال بصيغة 05xxxxxxxx ورقم المتابعة المكوّن من 8 أرقام.','Enter the mobile as 05xxxxxxxx and the 8-digit follow-up number.');note.className='message show error';return}
+    $('trackSubmit').disabled=true;const data=await fetchStatus({phone,code});$('trackSubmit').disabled=false;
+    if(data?.found){track=data;trackQuery={phone,code};wizardOpen=!(data.status==='new'||data.status==='contacted');$('trackForm').hidden=true;renderTrack();$('trackCard').scrollIntoView({behavior:'smooth',block:'start'})}
+    else{note.textContent=data?.limited?T('محاولات كثيرة. حاول لاحقًا.','Too many attempts. Try again later.'):data?T('لم نجد طلبًا بهذه البيانات. تأكد من الجوال ورقم المتابعة.','No request matches these details. Check the mobile and the follow-up number.'):T('تعذر الاتصال الآن. حاول بعد قليل.','Could not connect now. Try again shortly.');note.className='message show error'}
+  });
+  $('trackCard').addEventListener('click',event=>{
+    const act=event.target.closest('[data-track]')?.dataset.track;if(!act)return;
+    if(act==='new'){wizardOpen=true;renderTrack();$('wizard').scrollIntoView({behavior:'smooth',block:'start'})}
+    if(act==='refresh')loadTrack(true);
+    if(act==='forget'){clearTrack();track=null;wizardOpen=true;renderTrack()}
+  });
   $('langBtn').addEventListener('click',()=>{lang=lang==='en'?'ar':'en';try{localStorage.setItem('bestcare_lang',lang)}catch{}texts()});
-  state.days=fallbackDays();texts();loadCalendar().then(()=>setTimeout(()=>document.body.classList.add('settled'),900));
+  let fresh=false;try{fresh=sessionStorage.getItem('bestcare_booking_new')==='1';sessionStorage.removeItem('bestcare_booking_new')}catch{}
+  state.days=fallbackDays();texts();if(readTrack()?.token&&!fresh){wizardOpen=false;$('wizard').hidden=true}loadTrack(false).then(()=>{if(fresh){wizardOpen=true;renderTrack()}});loadCalendar().then(()=>setTimeout(()=>document.body.classList.add('settled'),900));
 })();
