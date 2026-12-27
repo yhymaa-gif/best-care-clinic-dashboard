@@ -191,3 +191,13 @@ test('اعتماد الخطة يعرض روابط حالة معمل مُعبّأ
   assert.match(lab,/function prefillNewCaseFromPlan\(\)/);
   assert.match(lab,/\^\[1-4\]\[1-8\]\$/);
 });
+
+test('أيقونات صف المريض بحجم الإصبع وحساسية لمس أعلى', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../ui-v2.css', import.meta.url), 'utf8');
+  assert.match(css, /body\.ui-v2 \.v2-root button,body\.ui-v2 \.v2-root a,body\.ui-v2 \.v2-root \[role="button"\]\{touch-action:manipulation;/);
+  assert.match(css, /\.v2g-row>:nth-child\(5\)>button::after\{content:"";position:absolute;inset:-5px;/);
+  assert.match(css, /@media\(pointer:coarse\)\{\s*body\.ui-v2 \.v2-root \.v2g-row>:nth-child\(5\)\{gap:11px!important;flex-wrap:wrap\}\s*body\.ui-v2 \.v2-root \.v2g-row>:nth-child\(5\)>button\{width:70px!important;min-width:70px!important;height:74px!important/);
+  assert.match(css, /body\.ui-v2\.v2-mobile-view \.v2-root \.v2g-row>:nth-child\(5\)\{display:grid!important;grid-template-columns:repeat\(4,minmax\(0,1fr\)\);gap:9px!important;width:100%\}/);
+  assert.match(css, /body\.ui-v2\.v2-mobile-view \.v2-root \.v2g-row>:nth-child\(5\)>button\{width:100%!important;min-width:0!important;height:60px!important/);
+});
