@@ -4638,8 +4638,9 @@ function syncCompletionLabOrderChoice(patient=patientById(pendingCompletionId)){
   const wasHidden=choice.hidden;
   choice.hidden=!shouldShow;
   if(!shouldShow)input.checked=false;
-  // طلب المالك 2026-12-12: نموذج المعمل لا يُفتح تلقائيًا مع أمر الدفع — خيار ظاهر غير محدد افتراضيًا
-  else if(wasHidden)input.checked=false;
+  /* طلب د. يحيى 2026-12-27 (يلغي قرار 2026-12-12): عند اختيار تاج أو أي تركيبة يتفعّل أمر المعمل مباشرة،
+     فيُفتح نموذجه بعد الحفظ معبّأً بنوع العمل والعدد والأسنان ويبقى اختيار المعمل فقط. يمكن إلغاء التحديد يدويًا. */
+  else if(wasHidden)input.checked=true;
 }
 function syncRootCanalAftercareRequirement(){
   const panel=$('rootCanalAftercareRequirement');if(!panel)return;
