@@ -203,3 +203,27 @@ test('أيقونات صف المريض: سطر واحد، مربعات أكبر�
   assert.match(ui, /const idle=\{plan:\[[^\]]+\],quick:\[[^\]]+\],rx:\[[^\]]+\],lab:\[[^\]]+\],endo:\[[^\]]+\],urgent:\[[^\]]+\]\};/);
   assert.match(ui, /l=v===0&&idle\[k\]\?idle\[k\]:look\[v\];/, 'ألوان الحالات كما هي');
 });
+
+test('صف المريض بأسلوب iOS: اسم مختصر، وقت بارز، شارة خطة واحدة، طيّ المكتمل، ترتيب بالحاجة، وبطاقة الآن/التالي', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const [ui, css, tpl, gen] = await Promise.all(['ui-v2.js', 'ui-v2.css', 'ui-v2-templates.js', 'tools/build-ui-v2-templates.py'].map(name => readFile(new URL(`../${name}`, import.meta.url), 'utf8')));
+  // منطق الاسم المختصر (بيانات مصطنعة)
+  const body = ui.slice(ui.indexOf('const NAME_JOIN='), ui.indexOf('function mainValues(){'));
+  const short = new Function(`${body};return shortPatientName;`)();
+  assert.equal(short('مريض تجريبي الأوسط الأخير'), 'مريض الأخير');
+  assert.equal(short('سارة محمد آل سعيد'), 'سارة آل سعيد', 'المركّب العائلي يبقى كاملًا');
+  assert.equal(short('عبد الله محمد صالح أبو علي'), 'عبد الله أبو علي');
+  assert.equal(short('نورة أحمد'), 'نورة أحمد'); assert.equal(short('  خالد  '), 'خالد'); assert.equal(short(''), '');
+  assert.match(tpl, /class=\\"v2-time\\"><b>\{\{p\.time\}\}<\/b><small>\{\{p\.n\}\}<\/small>/);
+  assert.match(tpl, /aria-label=\\"\{\{p\.name\}\}\\" title=\\"\{\{p\.name\}\}\\" aria-expanded=\\"\{\{ p\.open \}\}\\">\{\{p\.shortName\}\}<\/button>/, 'الاسم الكامل يبقى لقارئ الشاشة والعنوان');
+  assert.doesNotMatch(tpl, /v2-approval-badge/, 'شارة خطة واحدة');
+  assert.match(tpl, /data-open=\\"\{\{p\.open\}\}\\" data-fold=\\"\{\{p\.fold\}\}\\"/); assert.match(tpl, /class=\\"v2-nownext\\"/); assert.match(tpl, /class=\\"v2-sortbar\\"/);
+  assert.match(gen, /v2-nownext/); assert.match(gen, /v2-plan-chip/);
+  assert.match(ui, /fold:\(isDone\|\|isCancelled\)&&!open&&!pending,/, 'لا يُطوى صف فيه إجراء معلّق');
+  assert.match(ui, /const pending=|pending=Object\.values\(st\)\.some\(v=>v>=2\)\|\|payWarn\|\|Boolean\(p\.awaitingShare\)/);
+  assert.match(ui, /const needRank=p=>p\.status==='active'\?0:LIVE\.includes\(p\.status\)\?1:p\.status==='late'\?2:WAITING\.includes\(p\.status\)\?3:p\.status==='done'\?4:5;/);
+  assert.match(ui, /show:snapshot\.view==='clinic'&&Boolean\(current\|\|upcoming\)/, 'الآن/التالي لشاشة الطبيب فقط');
+  assert.doesNotMatch(ui.slice(ui.indexOf('function mainValues(){'), ui.indexOf('function mainValues(){') + 12000), /localStorage|sessionStorage/);
+  assert.match(css, /body\.ui-v2\.view-clinic \.v2-root \.v2-pt:not\(\[data-open="true"\]\) \.v2g-row>:nth-child\(5\)>button\.v2-profile-ib,/);
+  assert.match(css, /\.v2-pt\[data-fold="true"\] \.v2g-row>:nth-child\(5\)/); assert.match(css, /\.v2-sortbar button\{min-height:44px/); assert.match(css, /min-height:52px!important;min-width:108px/);
+});
