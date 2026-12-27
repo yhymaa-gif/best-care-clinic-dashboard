@@ -77,6 +77,9 @@ i=h.find('<sc-if value="{{ p.editing }}"');j=h.find('</sc-if>',h.find('حفظ</b
 assert i>0 and j>i;h=h[:i]+h[j:]
 # «التحصيل حسب الخطة الموقعة من المريض» بارز في بطاقة أمر الدفع بالاستقبال (طلب د. يحيى 2026-12-22)
 h=must(h,'<span style="font-size: 12px; color: #55695f">{{r.note}}</span>','<sc-if value="{{ r.planSigned }}" hint-placeholder-val="{{ false }}"><span class="v2-plan-signed" style="display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 6px 10px; border-radius: 10px; background: #e7f4ef; border: 1px solid #2a9d8f; color: #125c3b; font-size: 13px; font-weight: 800">📋 {{r.planSignedText}}</span></sc-if>\n<span style="font-size: 12px; color: #55695f">{{r.note}}</span>')
+# «ملخص الخطة المسعّرة» في صف المريض بالاستقبال (طلب د. يحيى 2026-12-27): زر عرض فقط قبل «تحديث البيانات»
+_k=h.find('<button type="button" class="tb" onClick="{{ p.toggleEdit }}"');assert _k>0
+h=h[:_k]+'<button type="button" class="tb v2-plan-sum" onClick="{{ p.planSum }}" aria-label="{{t.planSumAria}}" title="{{t.planSumAria}}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid {{p.planSumBd}}; background: {{p.planSumBg}}; color: #125c3b; font-size: 14px; font-weight: 700; margin-inline-start: auto">{{t.planSum}}</button>\n'+h[_k:].replace('font-weight: 700; margin-inline-start: auto">{{t.edit}}','font-weight: 700">{{t.edit}}',1)
 out['reception']=h
 # ---- شاشة العيادة: عرض الدور ----
 css,h=parts('Display');styles.append(css)

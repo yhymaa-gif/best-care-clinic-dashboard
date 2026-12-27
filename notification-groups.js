@@ -56,7 +56,12 @@
       if(typeof OffscreenCanvas==='undefined')return'';
       const meta=CATEGORIES[card.data.category]||CATEGORIES.update,color=meta.color,items=card.data.items||[];if(!items.length)return'';
       const family=await loadFont(),canvas=new OffscreenCanvas(W,H),ctx=canvas.getContext('2d');if(!ctx)return'';
-      const shown=items.slice(-MAX_ROWS),hidden=items.length-shown.length,head=78,cols=44,foot=hidden>0?34:0,rowH=Math.min(88,Math.floor((H-head-cols-foot)/shown.length));
+      /* الجدول يملأ الصورة دائمًا (لا مساحة فارغة): صف واحد أو اثنان يُعرضان بخط كبير على سطرين (الاسم ثم التحديث)،
+         والأعمدة تتبع المحتوى الفعلي — لا عمود «المريض» بلا اسم (طلب د. يحيى 2026-12-27: تنبيه غامض). */
+      const shown=items.slice(-MAX_ROWS),hidden=items.length-shown.length,head=78,cols=44,foot=hidden>0?34:0,rowH=Math.floor((H-head-cols-foot)/shown.length),big=rowH>=120;
+      const single=card.data.category==='add'?'name':'action';
+      const parts=shown.map(item=>{const part=cells(item.line);if(part.name&&!part.action&&single==='action')return{time:part.time,name:'',action:part.name};return part.time||part.name||part.action?part:{time:'',name:'',action:String(item.line||'')}});
+      const hasName=parts.some(part=>part.name),hasAction=parts.some(part=>part.action),hasTime=parts.some(part=>part.time);
       ctx.direction='rtl';ctx.textBaseline='middle';
       ctx.fillStyle=tint(color,.9);ctx.fillRect(0,0,W,H);
       ctx.fillStyle=color;ctx.fillRect(0,0,W,head);
@@ -64,19 +69,31 @@
       ctx.fillStyle='#ffffff';ctx.font=`700 31px ${family}`;
       const title=items.length>1?meta.many(items.length)[0]:meta.label[0];ctx.fillText(title,W-28,53,W-170);
       ctx.textAlign='center';ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(64,head/2,26,0,Math.PI*2);ctx.fill();ctx.fillStyle=color;ctx.font=`700 28px ${family}`;ctx.fillText(String(items.length),64,head/2+1);
+      const fs=big?Math.round(Math.min(46,rowH*.3)):26,sub=big?Math.round(fs*.74):22;
+      ctx.font=`700 ${fs}px ${family}`;
+      const xTime=W-28,xName=hasTime?xTime-Math.ceil(ctx.measureText('00:00').width)-34:xTime,xAct=250,wide=xName-24;
       /* رؤوس الأعمدة */
       ctx.fillStyle=tint(color,.72);ctx.fillRect(0,head,W,cols);ctx.fillStyle='#1f2937';ctx.font=`700 21px ${family}`;ctx.textAlign='right';
-      const xTime=W-28,xName=W-170,xAct=250;
-      ctx.fillText('الموعد',xTime,head+cols/2);ctx.fillText('المريض',xName,head+cols/2);ctx.fillText('التحديث',xAct,head+cols/2);
+      if(hasTime)ctx.fillText('الموعد',xTime,head+cols/2);
+      if(big||!hasName||!hasAction)ctx.fillText(hasName&&hasAction?'المريض · التحديث':hasName?'المريض':'التحديث',xName,head+cols/2);
+      else{ctx.fillText('المريض',xName,head+cols/2);ctx.fillText('التحديث',xAct,head+cols/2)}
       shown.forEach((item,index)=>{
-        const y=head+cols+index*rowH,part=cells(item.line);
+        const y=head+cols+index*rowH,part=parts[index],mid=y+rowH/2;
         ctx.fillStyle=index%2?tint(color,.84):tint(color,.94);ctx.fillRect(0,y,W,rowH);
         ctx.fillStyle=tint(color,.55);ctx.fillRect(0,y,W,1);
         ctx.fillStyle=color;ctx.fillRect(W-10,y,10,rowH);
-        ctx.textAlign='right';ctx.fillStyle='#111827';ctx.font=`700 26px ${family}`;
-        ctx.save();ctx.direction='ltr';ctx.fillText(part.time||'—',xTime,y+rowH/2);ctx.restore();
-        ctx.font=`700 25px ${family}`;ctx.fillText(part.name||(part.time?'':item.line),xName,y+rowH/2,xName-xAct-24);
-        if(part.action){ctx.fillStyle=color;ctx.font=`700 22px ${family}`;ctx.fillText(part.action,xAct,y+rowH/2,xAct-20)}
+        ctx.textAlign='right';ctx.fillStyle='#111827';ctx.font=`700 ${fs}px ${family}`;
+        if(hasTime){ctx.save();ctx.direction='ltr';ctx.fillText(part.time||'—',xTime,mid);ctx.restore()}
+        if(part.name&&part.action&&big){
+          ctx.fillText(part.name,xName,y+rowH*.36,wide);
+          ctx.fillStyle=color;ctx.font=`700 ${sub}px ${family}`;ctx.fillText(part.action,xName,y+rowH*.68,wide);
+        }else if(part.name&&part.action){
+          ctx.font=`700 25px ${family}`;ctx.fillText(part.name,xName,mid,xName-xAct-24);
+          ctx.fillStyle=color;ctx.font=`700 22px ${family}`;ctx.fillText(part.action,xAct,mid,xAct-20);
+        }else{
+          if(!part.name)ctx.fillStyle=color;
+          ctx.fillText(part.name||part.action,xName,mid,wide);
+        }
       });
       if(hidden>0){ctx.fillStyle=color;ctx.textAlign='center';ctx.font=`700 20px ${family}`;ctx.fillText(`+${hidden} سابقة — افتح السجل`,W/2,H-foot/2)}
       const blob=await canvas.convertToBlob({type:'image/png'}),bytes=new Uint8Array(await blob.arrayBuffer());

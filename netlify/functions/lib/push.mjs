@@ -187,18 +187,21 @@ export async function sendPushNotifications(event, { excludeClientId = '' } = {}
       ? ` ${event.patientName}${event.patientFile ? ` — ملف ${event.patientFile}` : ''}.`
       : '';
     const appointmentTime = /^\d{1,2}:\d{2}$/.test(String(event.appointmentTime || '')) ? String(event.appointmentTime) : '';
+    /* وضوح التنبيه (طلب د. يحيى 2026-12-27 «غامض ولا يفيد»): من لم يفعّل التفاصيل الكاملة يرى الاسم الأول فقط
+       (نفس قاعدة شاشة العيادة)، والاسم الكامل ورقم الملف يبقيان لمن فعّل showPatientDetails. */
+    const shownName = full => record.showPatientDetails === true ? String(full || '').trim() : (String(full || '').trim().split(/\s+/)[0] || '');
+    const eventName = shownName(event.patientName);
     const actionBody = event.actionLabel
-      ? (record.showPatientDetails && event.patientName
-        ? `المريض ${event.patientName}${appointmentTime ? ` — الساعة ${appointmentTime}` : ''} — ${event.actionLabel}.`
+      ? (eventName
+        ? `المريض ${eventName}${appointmentTime ? ` — الساعة ${appointmentTime}` : ''} — ${event.actionLabel}.`
         : `${appointmentTime ? `موعد الساعة ${appointmentTime} — ` : ''}${event.actionLabel}.`)
       : '';
     const targetClinic = event.clinicId || record.clinicId;
     /* تنظيم التنبيهات (طلب د. يحيى 2026-12-27): فئة لكل تنبيه بلون ورمز، وسطر مختصر يجمعه الجهاز مع ما يصله خلال 5 دقائق. الأسماء فقط لمن فعّل showPatientDetails. */
     const category = notificationCategory(event);
-    const named = record.showPatientDetails === true;
     const lines = Array.isArray(event.lines) && event.lines.length
-      ? event.lines.map(item => [item.time, named ? item.name : ''].filter(Boolean).join(' · ')).filter(Boolean)
-      : [[appointmentTime, named && event.patientName ? event.patientName : '', event.actionLabel || event.title].filter(Boolean).join(' · ') || event.title];
+      ? event.lines.map(item => [item.time, shownName(item.name)].filter(Boolean).join(' · ')).filter(Boolean)
+      : [[appointmentTime, eventName, event.actionLabel || event.title].filter(Boolean).join(' · ') || event.title];
     const payload = {
       title: `${event.title}${clinicLabel}`,
       body: Array.isArray(event.lines) && event.lines.length ? lines.slice(0, 8).join('\n') + (lines.length > 8 ? `\n+${lines.length - 8}` : '') : (actionBody || `${event.body}${detail}`),

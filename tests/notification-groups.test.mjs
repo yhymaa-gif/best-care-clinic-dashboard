@@ -49,12 +49,12 @@ test('الخادم: إضافة عدة مرضى في حفظ واحد = رسالة
   assert.equal(cancel.category, 'cancel'); assert.equal(cancel.color, '#dc2626'); assert.equal(cancel.appointmentTime, '16:00'); assert.equal(cancel.patientName, 'مريض تجريبي 1');
   assert.equal(notificationCategory({ type: 'lab' }), 'lab'); assert.equal(notificationCategory({ type: 'appointment_request' }), 'booking'); assert.equal(notificationCategory({ category: 'cancel' }), 'cancel');
   const lib = read('netlify/functions/lib/push.mjs');
-  assert.match(lib, /const named = record\.showPatientDetails === true;/); assert.match(lib, /event\.actionLabel \|\| event\.title\]\.filter\(Boolean\)\.join\(' · '\)/, 'السطر يذكر ما حدث دائمًا'); assert.match(lib, /\[item\.time, named \? item\.name : ''\]/);
+  assert.match(lib, /const shownName = full => record\.showPatientDetails === true \?/); assert.match(lib, /event\.actionLabel \|\| event\.title\]\.filter\(Boolean\)\.join\(' · '\)/, 'السطر يذكر ما حدث دائمًا'); assert.match(lib, /\[item\.time, shownName\(item\.name\)\]/);
 });
 
 test('التنبيهات المجمّعة موصولة في Service Worker وصفحة السجل، بلا استطلاع ولا استدعاءات جديدة', () => {
   const worker = read('service-worker.js'), groups = read('notification-groups.js'), page = read('notifications.js'), html = read('notifications.html'), ui = read('ui-v2.js');
-  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n3'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
+  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n4'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
   for (const file of ['./notification-groups.js', './notifications.html', './notifications.js']) assert.ok(worker.includes(`'${file}',`), file);
   assert.doesNotMatch(groups, /fetch\(|setInterval|XMLHttpRequest/); assert.doesNotMatch(page, /setInterval/);
   assert.match(page, /fetch\('\/api\/auth\?action=session'/); assert.match(page, /location\.replace\('\.\/'\)/, 'السجل لا يُعرض بلا تسجيل دخول');
@@ -88,4 +88,14 @@ test('لكل شاشة تنبيهاتها: الإدارة لا تصل الطبي�
   const lib = read('netlify/functions/lib/push.mjs'), dash = read('dashboard.js');
   assert.match(lib, /if \(!audience\.includes\(screenOf\(record\)\)\) \{ filtered \+= 1; return; \}/);
   assert.match(dash, /role:VIEW_MODE,screen:pushScreen\(\),/); assert.match(dash, /return document\.body\.classList\.contains\('screen-mode'\)\?'display':'doctor';/);
+});
+
+test('وضوح التنبيه: الاسم الأول لمن لم يفعّل التفاصيل، والجدول بلا عمود مريض فارغ', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const push = await readFile(new URL('../netlify/functions/lib/push.mjs', import.meta.url), 'utf8'), groups = await readFile(new URL('../notification-groups.js', import.meta.url), 'utf8');
+  assert.match(push, /const shownName = full => record\.showPatientDetails === true \? String\(full \|\| ''\)\.trim\(\) : \(String\(full \|\| ''\)\.trim\(\)\.split\(\/\\s\+\/\)\[0\] \|\| ''\);/);
+  assert.match(push, /\[appointmentTime, eventName, event\.actionLabel \|\| event\.title\]/);
+  assert.match(push, /record\.showPatientDetails && event\.patientName\s*\? ` \$\{event\.patientName\}\$\{event\.patientFile/);   // الاسم الكامل ورقم الملف لمن فعّل التفاصيل فقط
+  assert.match(groups, /const single=card\.data\.category==='add'\?'name':'action';/); assert.match(groups, /hasName&&hasAction\?'المريض · التحديث':hasName\?'المريض':'التحديث'/);
+  assert.match(groups, /rowH=Math\.floor\(\(H-head-cols-foot\)\/shown\.length\),big=rowH>=120/);
 });
