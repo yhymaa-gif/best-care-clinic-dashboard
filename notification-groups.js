@@ -109,6 +109,47 @@
       return`data:image/png;base64,${btoa(binary)}`;
     }catch{return''}
   }
+  /* ملخص الساعة (طلب د. يحيى 2026-12-27): غير العاجل يصل دفعة واحدة كجدول مرتب بالأقسام بدل تنبيه لكل حدث. */
+  const DIGEST_ORDER=['booking','payment','lab','plan','add','status','update'],DIGEST_COLOR='#264653',DIGEST_ROWS=7;
+  function digest(payload,now){
+    const known=category=>DIGEST_ORDER.includes(category)&&CATEGORIES[category];
+    const entries=(Array.isArray(payload?.entries)?payload.entries:[]).filter(entry=>Array.isArray(entry)&&known(entry[0])).map(entry=>({category:entry[0],line:clean(entry[1])})).filter(entry=>entry.line);
+    const counts={};for(const section of Array.isArray(payload?.sections)?payload.sections:[])if(known(section?.category))counts[section.category]=Math.max(1,Number(section.count)||1);
+    for(const entry of entries)counts[entry.category]=Math.max(counts[entry.category]||0,entries.filter(item=>item.category===entry.category).length);
+    const sections=DIGEST_ORDER.filter(category=>counts[category]).map(category=>({category,count:counts[category]}));
+    const total=sections.reduce((sum,section)=>sum+section.count,0);
+    const ordered=DIGEST_ORDER.flatMap(category=>entries.filter(entry=>entry.category===category));
+    const body=sections.map(section=>{const meta=CATEGORIES[section.category],mine=ordered.filter(entry=>entry.category===section.category).slice(-2);return`${meta.mark} ${meta.label[0]} (${section.count})${mine.map(entry=>`\n   ${entry.line}`).join('')}`}).join('\n');
+    const tag=clean(payload?.tag)||`bc-digest-${Math.floor(now/3600000)}`;
+    return{title:`🗂 ملخص الساعة — ${total} ${total>10?'تحديثًا':total>2?'تحديثات':total===2?'تحديثان':'تحديث'}`,body,color:DIGEST_COLOR,quiet:false,tag,total,sections,entries:ordered,
+      data:{group:'bc-digest',category:'digest',startedAt:now,tag,items:ordered.map(entry=>({line:entry.line,at:now,category:entry.category})),url:'./notifications.html'}};
+  }
+  async function digestImage(card){
+    try{
+      if(typeof OffscreenCanvas==='undefined'||!card?.sections?.length)return'';
+      const family=await loadFont(),canvas=new OffscreenCanvas(W,H),ctx=canvas.getContext('2d');if(!ctx)return'';
+      /* صف لكل قسم بلونه: اسم القسم وعدده، وبجانبه آخر تحديث فيه. الأقسام الزائدة عن المساحة تُذكر في التذييل. */
+      const shown=card.sections.slice(0,DIGEST_ROWS),hidden=card.sections.length-shown.length,head=70,foot=34,rowH=Math.floor((H-head-foot)/shown.length),fs=Math.round(Math.min(30,Math.max(20,rowH*.42)));
+      ctx.direction='rtl';ctx.textBaseline='middle';
+      ctx.fillStyle='#f4f7f6';ctx.fillRect(0,0,W,H);ctx.fillStyle=DIGEST_COLOR;ctx.fillRect(0,0,W,head);
+      ctx.fillStyle='#ffffff';ctx.textAlign='right';ctx.font=`700 30px ${family}`;ctx.fillText('ملخص الساعة',W-28,head/2+1);
+      ctx.textAlign='left';ctx.font=`700 22px ${family}`;ctx.fillText(`${card.total} تحديث`,28,head/2+1);
+      shown.forEach((section,index)=>{
+        const meta=CATEGORIES[section.category],y=head+index*rowH,mid=y+rowH/2,last=[...card.entries].reverse().find(entry=>entry.category===section.category);
+        ctx.fillStyle=tint(meta.color,index%2?.86:.93);ctx.fillRect(0,y,W,rowH);ctx.fillStyle=meta.color;ctx.fillRect(W-12,y,12,rowH);
+        const r=Math.min(24,rowH*.36);ctx.beginPath();ctx.arc(W-50,mid,r,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.font=`700 ${Math.round(r*.95)}px ${family}`;ctx.fillText(String(section.count),W-50,mid+1);
+        ctx.textAlign='right';ctx.fillStyle=meta.color;ctx.font=`700 ${fs}px ${family}`;ctx.fillText(meta.label[0],W-90,mid,190);
+        if(last){ctx.fillStyle='#111827';ctx.font=`700 ${Math.round(fs*.78)}px ${family}`;ctx.fillText(last.line,W-300,mid,W-324)}
+      });
+      ctx.fillStyle=DIGEST_COLOR;ctx.textAlign='center';ctx.font=`700 19px ${family}`;ctx.fillText(hidden>0?`+${hidden} أقسام أخرى — التفاصيل في سجل التنبيهات`:'اضغط لفتح سجل التنبيهات والتفاصيل كاملة',W/2,H-foot/2);
+      const blob=await canvas.convertToBlob({type:'image/png'}),bytes=new Uint8Array(await blob.arrayBuffer());
+      let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+      return`data:image/png;base64,${btoa(binary)}`;
+    }catch{return''}
+  }
+  /* يسجّل سطور الملخص في سجل الجهاز، كل سطر تحت قسمه */
+  async function recordDigest(card,now){for(const section of card.sections){const lines=card.entries.filter(entry=>entry.category===section.category).map(entry=>entry.line);if(lines.length)await record({category:section.category,title:'ملخص الساعة'},lines,now)}}
   /* سجل محلي على الجهاز (IndexedDB): آخر 24 ساعة، بحد أقصى 200 سطر. يُعرض في صفحة سجل التنبيهات كجداول ملوّنة. */
   const open=()=>new Promise((resolve,reject)=>{const request=indexedDB.open('bestcare-notify-log',1);request.onupgradeneeded=()=>request.result.createObjectStore('entries',{keyPath:'id',autoIncrement:true});request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
   const all=db=>new Promise((resolve,reject)=>{const request=db.transaction('entries').objectStore('entries').getAll();request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error)});
@@ -122,5 +163,5 @@
   }
   async function readLog(now=Date.now()){if(typeof indexedDB==='undefined')return[];const db=await open(),entries=await all(db);db.close();return entries.filter(entry=>now-entry.at<=LOG_AGE_MS).sort((a,b)=>b.at-a.at)}
   async function clearLog(){if(typeof indexedDB==='undefined')return;const db=await open();await new Promise(resolve=>{const tx=db.transaction('entries','readwrite');tx.objectStore('entries').clear();tx.oncomplete=resolve;tx.onerror=resolve});db.close()}
-  globalThis.BestCareNotifyGroups={WINDOW_MS,MAX_LINES,CATEGORIES,ORDER,build,categoryOf,record,readLog,clearLog,tableImage};
+  globalThis.BestCareNotifyGroups={WINDOW_MS,MAX_LINES,CATEGORIES,ORDER,DIGEST_ORDER,build,digest,digestImage,recordDigest,categoryOf,record,readLog,clearLog,tableImage};
 })();

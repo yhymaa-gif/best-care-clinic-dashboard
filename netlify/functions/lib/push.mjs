@@ -17,12 +17,20 @@ export function isNotificationDeliveryWindow(value = Date.now()) {
   return riyadh.getUTCDay() !== 5 && riyadh.getUTCHours() >= 14 && riyadh.getUTCHours() < 23;
 }
 
+/* ——— تنبيهات عاجلة فورًا، والباقي ملخص كل ساعة (طلب د. يحيى 2026-12-27) ———
+   فوري: وصول المريض، إلغاء الموعد، أمر دفع جديد (وتنبيه الإدارة اليدوي). الباقي (استلام/تنفيذ الدفع، معمل، خطط، حجوزات، بقية الحالات والإضافات)
+   يُحفظ في قائمة ويُرسل دفعة واحدة كجدول رأس كل ساعة داخل الدوام. الصفحات المفتوحة تتحدث بالمزامنة الدورية المعتادة،
+   ولا نرسل إشارة دفع صامتة: المتصفح يعرض بدلها تنبيهًا عامًا إن لم تكن الصفحة ظاهرة، وهذا عكس المطلوب. */
+const IMMEDIATE_STATUSES = new Set(['arrived', 'early_arrival']);
+const DIGEST_STORE = 'clinic-push-digest', DIGEST_MAX_AGE_MS = 24 * 60 * 60 * 1000, DIGEST_MAX_ITEMS = 300;
+const digestStore = () => getStore({ name: DIGEST_STORE, consistency: 'strong' });
+
 export const publicVapidKey = () => process.env.VAPID_PUBLIC_KEY || '';
 const vapid = () => webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:notifications@bestcare.sa', process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
 // Push services drop messages whose TTL expires while a phone sleeps. Keep
 // short-lived status alerts brief and give actionable work more time; the
 // topic header still collapses repeats so the phone shows only the latest one.
-const LONG_LIVED_TYPES = new Set(['payment', 'lab', 'appointment_request', 'treatment_plan', 'prescription']);
+const LONG_LIVED_TYPES = new Set(['payment', 'lab', 'appointment_request', 'treatment_plan', 'prescription', 'digest']);
 export const deliveryOptions = (type, tag) => ({
   TTL: LONG_LIVED_TYPES.has(type) ? 4 * 60 * 60 : 30 * 60,
   urgency: 'high',
@@ -164,8 +172,102 @@ export const notificationCategory = event => {
   return event?.quiet === true ? 'status' : 'update';
 };
 
+export const isImmediateEvent = event => {
+  if (event?.immediate === true) return true;
+  const category = notificationCategory(event);
+  return category === 'cancel' || (category === 'status' && IMMEDIATE_STATUSES.has(String(event?.statusKey || '')));
+};
+// من يستقبل الحدث: نفس قواعد الإرسال الفوري (العيادة، الدفع، طلبات المواعيد، شاشة القسم).
+const recordAccepts = (record, event, excludeClientId = '') => {
+  if (!record?.subscription?.endpoint) return false;
+  if (excludeClientId && record.clientId === excludeClientId) return false;
+  if (event.clinicId && record.role !== 'admin' && record.clinicId !== event.clinicId) return false;
+  if (event.type === 'payment' && record.role !== 'admin' && screenOf(record) !== 'reception') return false;
+  if (event.type === 'appointment_request' && record.role !== 'admin') return false;
+  return notificationAudience(event).includes(screenOf(record));
+};
+const firstOrFullName = (record, full) => record.showPatientDetails === true ? String(full || '').trim() : (String(full || '').trim().split(/\s+/)[0] || '');
+const eventLines = (record, event) => {
+  const time = /^\d{1,2}:\d{2}$/.test(String(event.appointmentTime || '')) ? String(event.appointmentTime) : '';
+  // الإدارة ترى كل العيادات: يُلحق اسم العيادة المختصر بالسطر ليُعرف مصدره
+  const clinic = record.role === 'admin' ? String(event.clinicLabel || '').split(' · ')[0].trim() : '';
+  if (Array.isArray(event.lines) && event.lines.length) return event.lines.map(item => [item.time, firstOrFullName(record, item.name), [event.actionLabel || 'أُضيف إلى الجدول', clinic].filter(Boolean).join(' — ')].filter(Boolean).join(' · ')).filter(Boolean);
+  return [[time, firstOrFullName(record, event.patientName), [event.actionLabel || event.title, clinic].filter(Boolean).join(' — ')].filter(Boolean).join(' · ') || String(event.title || '')];
+};
+const deliver = async (pushStore, key, record, payload, options) => {
+  try {
+    await webpush.sendNotification(record.subscription, JSON.stringify(payload), options);
+    if (Number(record.failures || 0) > 0) await pushStore.setJSON(key, { ...record, failures: 0, lastError: '', lastDeliveredAt: Date.now() }).catch(() => {});
+    return true;
+  } catch (error) {
+    const statusCode = Number(error?.statusCode || 0);
+    if (failureAction(statusCode, Number(record.failures || 0)) === 'delete') await pushStore.delete(key).catch(() => {});
+    else console.warn('Push delivery failed', statusCode || error?.message);
+    return false;
+  }
+};
+async function subscriptions(pushStore) {
+  const listed = await pushStore.list({ prefix: 'subscriptions/' });
+  const out = [];
+  await Promise.allSettled((Array.isArray(listed?.blobs) ? listed.blobs : []).map(async entry => {
+    const record = await pushStore.get(entry.key, { type: 'json', consistency: 'strong' });
+    if (record?.subscription?.endpoint) out.push({ key: entry.key, record });
+  }));
+  return out;
+}
+/* غير العاجل: يُحفظ للملخص فقط (كتابة واحدة لكل حدث، بلا قراءة قائمة المشتركين). */
+async function holdForDigest(event, excludeClientId) {
+  const now = Date.now();
+  const item = { at: now, excludeClientId: String(excludeClientId || '').slice(0, 100), event: { ...event, title: String(event.title || '').slice(0, 160), body: String(event.body || '').slice(0, 300), lines: Array.isArray(event.lines) ? event.lines.slice(0, 30) : undefined } };
+  await digestStore().setJSON(`queue/${String(now).padStart(15, '0')}-${crypto.randomBytes(5).toString('hex')}`, item);
+  return { sent: 0, queued: true };
+}
+const DIGEST_ORDER = ['booking', 'payment', 'lab', 'plan', 'add', 'status', 'update'];
+const DIGEST_LABEL = { booking: 'الحجوزات', payment: 'الدفع', lab: 'المعمل', plan: 'الخطط', add: 'الجدول', status: 'الحالات', update: 'أخرى' };
+/* يُستدعى رأس كل ساعة (push-digest.mjs). خارج الدوام لا يُرسل شيء وتبقى القائمة لأول ساعة دوام. */
+export async function sendDigest(now = Date.now()) {
+  if (!configured()) return { sent: 0, skipped: true };
+  const queue = digestStore(), listed = await queue.list({ prefix: 'queue/' });
+  const keys = (Array.isArray(listed?.blobs) ? listed.blobs : []).map(entry => entry.key).sort();
+  const items = [];
+  await Promise.allSettled(keys.map(async key => {
+    const item = await queue.get(key, { type: 'json', consistency: 'strong' });
+    if (!item?.event || now - Number(item.at || 0) > DIGEST_MAX_AGE_MS) { await queue.delete(key).catch(() => {}); return; }
+    items.push({ key, ...item });
+  }));
+  items.sort((a, b) => a.at - b.at);
+  if (!items.length) return { sent: 0, events: 0 };
+  if (!isNotificationDeliveryWindow(now)) return { sent: 0, events: items.length, held: true };
+  const batch = items.slice(-DIGEST_MAX_ITEMS);
+  vapid();
+  const pushStore = store();
+  let sent = 0;
+  await Promise.allSettled((await subscriptions(pushStore)).map(async ({ key, record }) => {
+    const rows = [];
+    for (const item of batch) {
+      if (!recordAccepts(record, item.event, item.excludeClientId)) continue;
+      const category = DIGEST_LABEL[notificationCategory(item.event)] ? notificationCategory(item.event) : 'update';
+      for (const line of eventLines(record, item.event)) rows.push([category, line]);
+    }
+    if (!rows.length) return;
+    const sections = DIGEST_ORDER.map(category => { const mine = rows.filter(row => row[0] === category); return mine.length ? { category, count: mine.length, last: mine[mine.length - 1][1].slice(0, 70) } : null; }).filter(Boolean);
+    const payload = {
+      category: 'digest', group: 'bc-digest', type: 'digest', tag: `bc-digest-${Math.floor(now / 3600000)}`,
+      title: `ملخص الساعة — ${rows.length} تحديثًا`,
+      body: sections.map(section => `${DIGEST_LABEL[section.category]}: ${section.count}`).join(' · '),
+      sections, entries: [], count: rows.length, updatedAt: now, color: '#264653', url: '/notifications.html',
+    };
+    // حمولة الدفع محدودة (~4KB): نرسل أحدث السطور التي تسعها، والبقية تبقى أعدادًا في الأقسام.
+    for (const row of [...rows].reverse()) { payload.entries.unshift(row); if (Buffer.byteLength(JSON.stringify(payload)) > 2900) { payload.entries.shift(); break; } }
+    if (await deliver(pushStore, key, record, payload, deliveryOptions('digest', payload.tag))) sent += 1;
+  }));
+  await Promise.allSettled(items.map(item => queue.delete(item.key)));
+  return { sent, events: items.length };
+}
+
 export async function sendPushNotifications(event, { excludeClientId = '' } = {}) {
   if (!configured() || !event?.title) return { sent: 0, skipped: true };
+  if (!isImmediateEvent(event)) return holdForDigest(event, excludeClientId);
   vapid();
   const pushStore = store();
   const listed = await pushStore.list({ prefix: 'subscriptions/' });

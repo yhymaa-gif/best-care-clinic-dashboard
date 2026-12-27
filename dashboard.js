@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-plansumm1';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-bigicons1';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -4638,8 +4638,9 @@ function syncCompletionLabOrderChoice(patient=patientById(pendingCompletionId)){
   const wasHidden=choice.hidden;
   choice.hidden=!shouldShow;
   if(!shouldShow)input.checked=false;
-  // طلب المالك 2026-12-12: نموذج المعمل لا يُفتح تلقائيًا مع أمر الدفع — خيار ظاهر غير محدد افتراضيًا
-  else if(wasHidden)input.checked=false;
+  /* طلب د. يحيى 2026-12-27 (يلغي قرار 2026-12-12): عند اختيار تاج أو أي تركيبة يتفعّل أمر المعمل مباشرة،
+     فيُفتح نموذجه بعد الحفظ معبّأً بنوع العمل والعدد والأسنان ويبقى اختيار المعمل فقط. يمكن إلغاء التحديد يدويًا. */
+  else if(wasHidden)input.checked=true;
 }
 function syncRootCanalAftercareRequirement(){
   const panel=$('rootCanalAftercareRequirement');if(!panel)return;

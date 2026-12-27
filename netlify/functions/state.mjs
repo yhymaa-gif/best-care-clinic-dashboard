@@ -110,7 +110,7 @@ const pushEvents=(before=[],after=[],previousAlert={},nextAlert={},clinic={})=>{
  for(const patient of after){
   const old=oldMap.get(String(patient.id));
   if(!old){added.push(patient);continue}
-  if(Number(patient.paymentRequestedAt||0)>Number(old.paymentRequestedAt||0))events.push(decorate({type:'payment',title:'أمر دفع جديد',body:'يوجد أمر دفع جديد بانتظار الإدارة.',tag:`payment-request-${patient.id}`},patient));
+  if(Number(patient.paymentRequestedAt||0)>Number(old.paymentRequestedAt||0))events.push(decorate({type:'payment',immediate:true,title:'أمر دفع جديد',body:'يوجد أمر دفع جديد بانتظار الإدارة.',tag:`payment-request-${patient.id}`},patient));
   else if(Number(patient.paymentAcknowledgedAt||0)>Number(old.paymentAcknowledgedAt||0))events.push(decorate({type:'payment',title:'تم استلام أمر الدفع',body:'أكدت الإدارة استلام طلب الدفع.',tag:`payment-ack-${patient.id}`},patient));
   else if(Number(patient.paymentCompletedAt||0)>Number(old.paymentCompletedAt||0))events.push(decorate({type:'payment',title:'تم تنفيذ الدفع',body:'اكتمل تنفيذ أحد أوامر الدفع.',tag:`payment-done-${patient.id}`},patient));
   else if(Math.max(0,...(patient.paymentReceipts||[]).map(item=>Number(item.updatedAt||item.recordedAt||0)))>Math.max(0,...(old.paymentReceipts||[]).map(item=>Number(item.updatedAt||item.recordedAt||0))))events.push(decorate({type:'payment',title:'تم تحديث دفعة',body:'حدّثت الإدارة سجل تحصيل أحد أوامر الدفع.',tag:`payment-receipt-${patient.id}`},patient));

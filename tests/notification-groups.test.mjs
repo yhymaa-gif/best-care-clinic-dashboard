@@ -54,7 +54,7 @@ test('الخادم: إضافة عدة مرضى في حفظ واحد = رسالة
 
 test('التنبيهات المجمّعة موصولة في Service Worker وصفحة السجل، بلا استطلاع ولا استدعاءات جديدة', () => {
   const worker = read('service-worker.js'), groups = read('notification-groups.js'), page = read('notifications.js'), html = read('notifications.html'), ui = read('ui-v2.js');
-  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n5'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
+  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n6'\)/); assert.match(worker, /G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
   for (const file of ['./notification-groups.js', './notifications.html', './notifications.js']) assert.ok(worker.includes(`'${file}',`), file);
   assert.doesNotMatch(groups, /fetch\(|setInterval|XMLHttpRequest/); assert.doesNotMatch(page, /setInterval/);
   assert.match(page, /fetch\('\/api\/auth\?action=session'/); assert.match(page, /location\.replace\('\.\/'\)/, 'السجل لا يُعرض بلا تسجيل دخول');
@@ -115,4 +115,32 @@ test('تجميع أدق: تحديث جديد لنفس المريض يستبدل 
   assert.match(push, /if \(event\.type === 'payment' && record\.role !== 'admin' && screenOf\(record\) !== 'reception'\) return;/);
   assert.match(push, /if \(event\.type === 'appointment_request' && record\.role !== 'admin'\) return;/);
   assert.match(push, /safeScreen\(base && !screen \? base\.screen : \(screen \|\| existing\?\.screen\), safeRole\(user\.role\), String\(user\.jobTitle \|\| ''\)\)/);
+});
+
+test('عاجل فورًا والباقي ملخص كل ساعة: التصنيف، الحفظ في القائمة، وبطاقة الملخص على الجهاز', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { isImmediateEvent } = await import('../netlify/functions/lib/push.mjs');
+  assert.equal(isImmediateEvent({ type: 'patient', category: 'status', statusKey: 'arrived' }), true, 'وصول المريض فوري');
+  assert.equal(isImmediateEvent({ type: 'patient', category: 'status', statusKey: 'early_arrival' }), true);
+  assert.equal(isImmediateEvent({ type: 'patient', category: 'cancel', statusKey: 'cancel' }), true, 'الإلغاء فوري');
+  assert.equal(isImmediateEvent({ type: 'payment', immediate: true, title: 'أمر دفع جديد' }), true, 'أمر الدفع الجديد فوري');
+  for (const event of [{ type: 'payment', title: 'تم تنفيذ الدفع' }, { type: 'lab' }, { type: 'appointment_request' }, { type: 'patient', category: 'plan' }, { type: 'patient', category: 'add' }, { type: 'patient', category: 'status', statusKey: 'done' }, { type: 'patient', category: 'status', statusKey: 'late' }])
+    assert.equal(isImmediateEvent(event), false, JSON.stringify(event));
+  const [lib, state, alerts, fn, worker, groups] = await Promise.all(['netlify/functions/lib/push.mjs', 'netlify/functions/state.mjs', 'netlify/functions/alerts.mjs', 'netlify/functions/push-digest.mjs', 'service-worker.js', 'notification-groups.js'].map(name => readFile(new URL(`../${name}`, import.meta.url), 'utf8')));
+  assert.match(lib, /if \(!isImmediateEvent\(event\)\) return holdForDigest\(event, excludeClientId\);/);
+  assert.match(lib, /if \(!isNotificationDeliveryWindow\(now\)\) return \{ sent: 0, events: items\.length, held: true \};/, 'خارج الدوام تبقى القائمة لأول ساعة دوام');
+  assert.doesNotMatch(lib, /syncOnly|PRESENCE_STORE/, 'لا إشارة دفع صامتة');
+  assert.match(state, /type:'payment',immediate:true,title:'أمر دفع جديد'/); assert.match(alerts, /immediate: true,/);
+  assert.match(fn, /export const config = \{ schedule: '0 \* \* \* \*' \};/); assert.match(fn, /sendDigest/);
+  assert.match(worker, /payload\.category==='digest'&&G\.digest\?hourly\(\)\.catch\(legacy\)/);
+  await import('../notification-groups.js');
+  const G = globalThis.BestCareNotifyGroups;
+  const card = G.digest({ category: 'digest', tag: 'bc-digest-1', sections: [{ category: 'payment', count: 3 }, { category: 'lab', count: 1 }, { category: 'bogus', count: 9 }], entries: [['lab', '17:00 · فهد · سُلّمت الحالة للمعمل'], ['payment', '17:20 · سارة · تم تنفيذ الدفع'], ['payment', '17:40 · نورة · تم استلام أمر الدفع'], ['bogus', 'x']] }, 5000);
+  assert.equal(card.total, 4); assert.equal(card.title, '🗂 ملخص الساعة — 4 تحديثات'); assert.equal(card.tag, 'bc-digest-1'); assert.equal(card.quiet, false);
+  assert.deepEqual(card.sections, [{ category: 'payment', count: 3 }, { category: 'lab', count: 1 }], 'ترتيب ثابت للأقسام، والمجهول يُهمل');
+  assert.deepEqual(card.entries.map(entry => entry.category), ['payment', 'payment', 'lab']);
+  assert.match(card.body, /🟡 الدفع \(3\)\n   17:20 · سارة · تم تنفيذ الدفع\n   17:40 · نورة · تم استلام أمر الدفع\n🟣 المعمل \(1\)/);
+  assert.equal(card.data.url, './notifications.html');
+  assert.equal(G.digest({ sections: [{ category: 'plan', count: 12 }], entries: [] }, 1).title, '🗂 ملخص الساعة — 12 تحديثًا');
+  assert.match(groups, /async function recordDigest\(card,now\)/);
 });

@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const read = name => readFileSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), 'utf8');
 await import('../booking-reminder.js');
-const R = globalThis.BestCareBookingReminder, MIN = 60 * 1000, now = 1_800_000_000_000;
+const R = globalThis.BestCareBookingReminder, MIN = 60 * 1000, now = Date.UTC(2027, 0, 16, 12, 0);   // السبت 15:00 بتوقيت الرياض (داخل الدوام)
 
-test('التذكير المنبثق: التنشيط والعاجل فورًا، والجديد العادي بعد 15 دقيقة، ولا تذكير لما تم التعامل معه', () => {
+test('التذكير المنبثق: التنشيط فورًا، والجديد العادي بعد 15 دقيقة، وعاجل الطبيب من اليوم التالي، ولا تذكير لما تم التعامل معه', () => {
   const items = [
     { id: 'a', name: 'مريض تجريبي ١', status: 'new', at: now - 5 * MIN },
     { id: 'b', name: 'مريض تجريبي ٢', status: 'new', at: now - 20 * MIN },
@@ -18,8 +18,15 @@ test('التذكير المنبثق: التنشيط والعاجل فورًا، 
     { id: 'g', name: 'مريض تجريبي ٧', status: 'booked', urgent: true, at: now - 90 * MIN },
   ];
   const list = R.due(items, now, {});
-  assert.deepEqual(list.map(entry => [entry.id, entry.kind]), [['d', 'urgent'], ['c', 'reactivated'], ['b', 'waiting']]);
-  assert.deepEqual(R.due(items, now, {}, 'd').map(entry => entry.id), ['c', 'b'], 'الطلب المفتوح حاليًا لا يُنبَّه عنه');
+  assert.deepEqual(list.map(entry => [entry.id, entry.kind]), [['c', 'reactivated'], ['b', 'waiting']], 'عاجل الطبيب لا يُذكَّر به في يوم إرساله');
+  assert.deepEqual(R.due(items, now, {}, 'c').map(entry => entry.id), ['b'], 'الطلب المفتوح حاليًا لا يُنبَّه عنه');
+  const DAY = 24 * 60 * MIN, next = now + DAY;
+  assert.deepEqual(R.due(items, next, {}).map(entry => entry.id)[0], 'd', 'عاجل الطبيب يتصدر التذكير من اليوم التالي');
+  assert.equal(R.due(items, next - 2 * 60 * MIN, {}).length, 0, 'قبل 2 ظهرًا (13:00) لا تذكير');
+  assert.equal(R.due(items, next - 61 * MIN, {}).length, 0, '13:59 لا تذكير'); assert.ok(R.due(items, next - 60 * MIN, {}).some(entry => entry.id === 'd'), '14:00 يبدأ التذكير');
+  const seenUrgent = R.remember({}, items, R.due(items, next, {}), next);
+  assert.equal(R.due(items, next + 29 * MIN, seenUrgent).length, 0); assert.ok(R.due(items, next + 31 * MIN, seenUrgent).some(entry => entry.id === 'd'), 'يتكرر كل 30 دقيقة');
+  assert.equal(R.START_HOUR, 14);
 });
 
 test('التذكير المنبثق: يتأجل 30 دقيقة بعد عرضه، ويعود فورًا عند تنشيط جديد، وتُنظَّف الذاكرة', () => {
@@ -42,7 +49,7 @@ test('التذكير المنبثق: مربوط بصفحة الإدارة وشا
   assert.match(js, /T\('ذكّرني بعد 30 دقيقة','Remind me in 30 min'\)/); assert.match(js, /data:\{url:'\/appointment-requests\.html'\}/);
   assert.match(dash, /'ui-v2-quickplan-logic\.js','booking-reminder\.js','ui-v2\.js'/);
   assert.match(ui, /window\.BestCareBookingReminder\?\.check\(open\.map\(/);
-  assert.match(page, /<script src="\.\/booking-reminder\.js\?v=20261226r1"><\/script>\n<script src="\.\/appointment-requests\.js/);
+  assert.match(page, /<script src="\.\/booking-reminder\.js\?v=20261227r2"><\/script>\n<script src="\.\/appointment-requests\.js/);
   assert.match(admin, /R\?\.check\(state\.items\.map\(/); assert.match(admin, /skipId:state\.detailId/);
   assert.match(worker, /'\.\/booking-reminder\.js',/); assert.match(worker, /-hub-screen-attn[^']*'/);
 });

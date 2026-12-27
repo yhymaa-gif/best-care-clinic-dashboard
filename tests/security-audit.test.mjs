@@ -16,6 +16,8 @@ test('every server function requires a signed-in user, except the service-token 
     const source = await read(`netlify/functions/${name}`);
     if (serviceToken.has(name)) { assert.match(await read('netlify/functions/lib/appointment-import-handler.mjs'), /secret\.length < 32[\s\S]*timingSafeEqual|timingSafeEqual[\s\S]*secret\.length < 32/); continue; }
     if (ownSession.has(name)) continue;
+    // دالة مجدولة (ملخص التنبيهات كل ساعة): تُشغَّل بالجدولة فقط، بلا مسار عام ولا قراءة لأي مدخلات من الطلب
+    if (name === 'push-digest.mjs') { assert.match(source, /export const config = \{ schedule: '0 \* \* \* \*' \};/); assert.doesNotMatch(source, /path:|request\.|searchParams|\.json\(\)/); continue; }
     assert.match(source, /requireUser\(/, `${name} must call requireUser`);
   }
 });

@@ -1,19 +1,24 @@
 /* تذكير منبثق للإدارة (طلب د. يحيى 2026-12-26): أي حجز لم يُتعامل معه، وأي تنشيط من المريض.
    - لا استطلاع جديد: الصفحة تمرّر القائمة التي حمّلتها أصلًا عند كل تحديث.
-   - التنشيط والطلب العاجل من الطبيب يظهران فورًا؛ الطلب الجديد العادي بعد 15 دقيقة بلا إجراء.
+   - التذكير يبدأ 2 ظهرًا مع بداية الدوام كل يوم (توقيت الرياض)، ولا شيء قبلها (طلب د. يحيى 2026-12-27).
+   - «عاجل من الطبيب» لا يُذكَّر به في يوم إرساله: يبدأ تذكيره من اليوم التالي 2 ظهرًا ثم كل 30 دقيقة.
+   - التنشيط يظهر فورًا داخل الدوام؛ الطلب الجديد العادي بعد 15 دقيقة بلا إجراء.
    - يتكرر كل 30 دقيقة ما دام الطلب بلا إجراء، و«ذكّرني لاحقًا» يؤجله 30 دقيقة.
    - الحالة في هذا الجهاز فقط (localStorage)، وبلا بيانات مرضى: معرّف الطلب ووقت آخر تنبيه. */
 (()=>{
-  const KEY='bestcare_booking_reminder_v1',WAIT_MS=15*60*1000,REPEAT_MS=30*60*1000,MAX_ROWS=3;
+  const KEY='bestcare_booking_reminder_v1',WAIT_MS=15*60*1000,REPEAT_MS=30*60*1000,MAX_ROWS=3,RIYADH_MS=3*60*60*1000,START_HOUR=14;
+  const riyadhDay=ms=>Math.floor((Number(ms)+RIYADH_MS)/86400000),riyadhHour=ms=>new Date(Number(ms)+RIYADH_MS).getUTCHours();
   /* منطق خالص: أي الطلبات يستحق تنبيهًا الآن؟ item={id,name,status,reactivated,urgent,at} */
   function due(items,now,seen,skipId){
     const out=[];
+    if(riyadhHour(now)<START_HOUR)return out;   // قبل بداية الدوام: لا تذكير
     for(const item of Array.isArray(items)?items:[]){
       if(!item||!item.id||item.id===skipId)continue;
       const kind=item.reactivated?'reactivated':item.status!=='new'?'':item.urgent?'urgent':'waiting';
       if(!kind)continue;
       const at=Number(item.at||0);
       if(kind==='waiting'&&now-at<WAIT_MS)continue;
+      if(kind==='urgent'&&riyadhDay(now)<=riyadhDay(at))continue;   // عاجل الطبيب: من اليوم التالي
       const key=`${kind}:${at}`,last=seen&&seen[item.id];
       if(last&&last.key===key&&now-Number(last.at||0)<REPEAT_MS)continue;
       out.push({id:String(item.id),name:String(item.name||''),kind,at,key});
@@ -28,7 +33,7 @@
     for(const entry of shown||[])next[entry.id]={key:entry.key,at:now};
     return next;
   }
-  const api={due,remember,WAIT_MS,REPEAT_MS};
+  const api={due,remember,WAIT_MS,REPEAT_MS,START_HOUR};
   globalThis.BestCareBookingReminder=api;
   if(typeof document==='undefined')return;
 
