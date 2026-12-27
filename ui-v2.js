@@ -414,7 +414,11 @@ if(switcher){
     const scanBtn=doc.createElement('a');scanBtn.id='v2ScanAppt';scanBtn.className='v2-add-top v2-scan-top';scanBtn.href='./schedule-scan.html';
     scanBtn.innerHTML='<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.4-2h5.2L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.4"/></svg><span></span>';
     const syncScan=()=>{scanBtn.hidden=reqCenter.hidden;scanBtn.querySelector('span').textContent=T('قراءة صورة الكشف','Read report image');scanBtn.title=T('إضافة مواعيد اليوم من صورة كشف المواعيد','Add the day’s appointments from a report image')};
-    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);reqBtn.after(scanBtn);scanBtn.after(addBtn);syncReq();syncAdd();syncScan();
+    reqBtn.classList.add('v2-req-top');switcher.prepend(reqBtn);reqBtn.after(scanBtn);scanBtn.after(addBtn);
+    /* سجل التنبيهات المجمّعة على هذا الجهاز */
+    const logBtn=doc.createElement('a');logBtn.id='v2NotifyLog';logBtn.className='v2-log-top';logBtn.href='./notifications.html';addBtn.after(logBtn);
+    const syncLog=()=>{logBtn.textContent=T('🔔 سجل التنبيهات','🔔 Notifications log');logBtn.hidden=scanBtn.hidden};
+    new MutationObserver(syncLog).observe(scanBtn,{attributes:true,attributeFilter:['hidden']});new MutationObserver(syncLog).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});syncLog();syncReq();syncAdd();syncScan();
     const syncTop=()=>{syncAdd();syncScan()};new MutationObserver(syncTop).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});new MutationObserver(syncTop).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
     new MutationObserver(syncReq).observe(reqCenter,{attributes:true,attributeFilter:['hidden','class']});
     new MutationObserver(syncReq).observe(reqCount,{childList:true,characterData:true,subtree:true});

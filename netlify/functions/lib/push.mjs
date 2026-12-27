@@ -127,6 +127,15 @@ export async function deletePushSubscription(endpoint, user = null) {
   return true;
 }
 
+/* فئات التنبيهات: الإلغاء أحمر، الإضافة أخضر، الحجوزات برتقالي، المعمل بنفسجي، الدفع ذهبي، الخطط أزرق، الباقي تركوازي. */
+export const notificationCategory = event => {
+  if (event?.category) return String(event.category).replace(/[^a-z_]/g, '').slice(0, 20) || 'update';
+  if (event?.type === 'lab') return 'lab';
+  if (event?.type === 'payment') return 'payment';
+  if (event?.type === 'appointment_request') return 'booking';
+  return event?.quiet === true ? 'status' : 'update';
+};
+
 export async function sendPushNotifications(event, { excludeClientId = '' } = {}) {
   if (!configured() || !event?.title) return { sent: 0, skipped: true };
   vapid();
@@ -156,9 +165,20 @@ export async function sendPushNotifications(event, { excludeClientId = '' } = {}
         : `${appointmentTime ? `موعد الساعة ${appointmentTime} — ` : ''}${event.actionLabel}.`)
       : '';
     const targetClinic = event.clinicId || record.clinicId;
+    /* تنظيم التنبيهات (طلب د. يحيى 2026-12-27): فئة لكل تنبيه بلون ورمز، وسطر مختصر يجمعه الجهاز مع ما يصله خلال 5 دقائق. الأسماء فقط لمن فعّل showPatientDetails. */
+    const category = notificationCategory(event);
+    const named = record.showPatientDetails === true;
+    const lines = Array.isArray(event.lines) && event.lines.length
+      ? event.lines.map(item => [item.time, named ? item.name : ''].filter(Boolean).join(' · ')).filter(Boolean)
+      : [[appointmentTime, named && event.patientName ? event.patientName : '', event.actionLabel || event.title].filter(Boolean).join(' · ') || event.title];
     const payload = {
       title: `${event.title}${clinicLabel}`,
-      body: actionBody || `${event.body}${detail}`,
+      body: Array.isArray(event.lines) && event.lines.length ? lines.slice(0, 8).join('\n') + (lines.length > 8 ? `\n+${lines.length - 8}` : '') : (actionBody || `${event.body}${detail}`),
+      category,
+      lines: lines.slice(0, 30),
+      count: Math.max(1, Number(event.count || lines.length || 1)),
+      clinicLabel: String(event.clinicLabel || '').slice(0, 120),
+      group: `bc-${category}-${event.clinicId || 'all'}`,
       type: event.type || 'patient',
       tag: event.tag || `bestcare-${event.type || 'update'}`,
       clinicId: event.clinicId || '',

@@ -685,3 +685,7 @@ html[data-theme="dark"] body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-coll
 
 /* صندوق اعتماد الخطط المسعّرة يظهر شريطًا فارغًا عندما لا يحتوي شيئًا: يُخفى (2026-12-26) */
 body.ui-v2 #adminCostedApprovalBox:empty{display:none!important}
+
+/* رابط سجل التنبيهات في الشريط العلوي (2026-12-27) */
+body.ui-v2 .view-switch>#v2NotifyLog.v2-log-top{min-height:44px;display:inline-flex!important;align-items:center;padding:0 14px!important;border-radius:999px!important;text-decoration:none;white-space:nowrap;color:inherit;font-weight:700}
+body.ui-v2 .view-switch>#v2NotifyLog.v2-log-top[hidden]{display:none!important}

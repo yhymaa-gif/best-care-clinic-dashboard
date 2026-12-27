@@ -1,0 +1,99 @@
+/* تنظيم التنبيهات وتجميعها (طلب د. يحيى 2026-12-27).
+   - كل تنبيه له فئة بلون ورمز: 🔴 إلغاء، 🟢 إضافة، 🟠 حجوزات، 🟣 معمل، 🟡 دفع، 🔵 خطط، ⚪ حالة المرضى.
+   - ما يصل من الفئة نفسها والعيادة نفسها خلال 5 دقائق يُجمع في بطاقة واحدة تُحدَّث، بدل بطاقة لكل حدث.
+   - البطاقة المجمّعة تُحدَّث بصمت، إلا الإلغاء وطلبات الحجز فتنبّه في كل مرة.
+   - السطر المكرر حرفيًا داخل النافذة لا يُضاف مرتين.
+   يُحمَّل في Service Worker (importScripts) وفي صفحة سجل التنبيهات، ولا يتصل بالخادم. */
+(()=>{
+  const WINDOW_MS=5*60*1000,MAX_LINES=7,LOG_MAX=200,LOG_AGE_MS=24*60*60*1000;
+  const CATEGORIES={
+    cancel:{mark:'🔴',color:'#dc2626',label:['الإلغاءات','Cancellations'],many:n=>[`${n} إلغاءات مواعيد`,`${n} cancelled appointments`],alert:true},
+    add:{mark:'🟢',color:'#15803d',label:['الإضافات إلى الجدول','Added to schedule'],many:n=>[`إضافة ${n} مرضى إلى الجدول`,`${n} patients added to the schedule`]},
+    booking:{mark:'🟠',color:'#e76f51',label:['طلبات المواعيد','Booking requests'],many:n=>[`${n} تحديثات لطلبات المواعيد`,`${n} booking request updates`],alert:true},
+    lab:{mark:'🟣',color:'#7c3aed',label:['المعمل','Lab'],many:n=>[`${n} تحديثات للمعمل`,`${n} lab updates`]},
+    payment:{mark:'🟡',color:'#b7791f',label:['الدفع','Payments'],many:n=>[`${n} تحديثات للدفع`,`${n} payment updates`]},
+    plan:{mark:'🔵',color:'#2563eb',label:['الخطط العلاجية','Treatment plans'],many:n=>[`${n} تحديثات للخطط العلاجية`,`${n} treatment plan updates`]},
+    status:{mark:'⚪',color:'#176344',label:['حالة المرضى','Patient status'],many:n=>[`${n} تحديثات لحالة المرضى`,`${n} patient status updates`]},
+    update:{mark:'🟢',color:'#176344',label:['تحديثات أخرى','Other updates'],many:n=>[`${n} تحديثات`,`${n} updates`]}
+  };
+  const ORDER=['cancel','booking','add','lab','payment','plan','status','update'];
+  const categoryOf=payload=>CATEGORIES[payload?.category]?payload.category:'update';
+  const clean=value=>String(value??'').replace(/\s+/g,' ').trim().slice(0,160);
+  const linesOf=payload=>{const list=(Array.isArray(payload?.lines)?payload.lines:[]).map(clean).filter(Boolean);return list.length?list:[clean(payload?.body||payload?.title)].filter(Boolean)};
+  const shortClinic=label=>clean(label).split(' · د.')[0].split(' · الدكتور')[0];
+  /* منطق خالص: يبني البطاقة من التنبيه الجديد والبطاقة السابقة لنفس المجموعة (إن وُجدت داخل النافذة). */
+  function build(payload,previous,now){
+    const category=categoryOf(payload),meta=CATEGORIES[category],group=clean(payload.group)||`bc-${category}`;
+    const incoming=linesOf(payload),within=Boolean(previous&&previous.group===group&&now-Number(previous.startedAt||0)<WINDOW_MS);
+    const old=within?(previous.items||[]):[],seen=new Set(old.map(item=>item.line));
+    const fresh=incoming.filter(line=>!seen.has(line)&&seen.add(line)).map(line=>({line,at:now}));
+    const items=[...old,...fresh],merged=within&&old.length>0;
+    const startedAt=within?Number(previous.startedAt):now,clinic=shortClinic(payload.clinicLabel);
+    const single=!merged&&items.length<=1;
+    const title=single?`${meta.mark} ${clean(payload.title)||meta.label[0]}`:`${meta.mark} ${meta.many(items.length)[0]}${clinic?` — ${clinic}`:''}`;
+    const shown=items.slice(-MAX_LINES),hidden=items.length-shown.length;
+    const body=single?(clean(payload.body)||items[0]?.line||''):`${hidden>0?`+${hidden} سابقة\n`:''}${shown.map(item=>item.line).join('\n')}`;
+    const quiet=payload.quiet===true||(merged&&(!meta.alert||!fresh.length));
+    return{
+      title,
+      tag:within&&previous.tag?previous.tag:`${group}-${startedAt}`,
+      body,color:meta.color,quiet,
+      data:{group,category,startedAt,items,tag:within&&previous.tag?previous.tag:`${group}-${startedAt}`,clinicLabel:clean(payload.clinicLabel),url:single?(payload.url||'./'):'./notifications.html'},
+      fresh:fresh.map(item=>item.line),merged
+    };
+  }
+  /* أقصى تلوين متاح في إشعار الجوال (طلب د. يحيى 2026-12-27): جدول ملوّن يُرسم على الجهاز كصورة ويُرفق بالإشعار.
+     يظهر عند توسيع الإشعار في Android/Chrome. iOS لا يعرض صورًا في إشعارات الويب، فيبقى النص والرمز اللوني.
+     لا يُرسل شيء للخادم: الرسم محلي على OffscreenCanvas. */
+  const W=800,H=400,MAX_ROWS=6;
+  let fontReady=null;
+  const loadFont=()=>fontReady||(fontReady=(async()=>{try{if(typeof FontFace==='undefined'||!self.fonts)return'sans-serif';const face=new FontFace('BCNotify',"url(./assets/fonts/IBMPlexSansArabic-Bold.woff2)");await face.load();self.fonts.add(face);return'BCNotify, sans-serif'}catch{return'sans-serif'}})());
+  const tint=(hex,amount)=>{const n=parseInt(hex.slice(1),16),mix=v=>Math.round(v+(255-v)*amount);return`rgb(${mix(n>>16&255)},${mix(n>>8&255)},${mix(n&255)})`};
+  const cells=line=>{const bits=String(line||'').split(' · ').map(text=>text.trim()).filter(Boolean),time=/^\d{1,2}:\d{2}$/.test(bits[0]||'')?bits.shift():'';const action=bits.length>1?bits.pop():'';return{time,name:bits.join(' · '),action}};
+  async function tableImage(card){
+    try{
+      if(typeof OffscreenCanvas==='undefined')return'';
+      const meta=CATEGORIES[card.data.category]||CATEGORIES.update,color=meta.color,items=card.data.items||[];if(!items.length)return'';
+      const family=await loadFont(),canvas=new OffscreenCanvas(W,H),ctx=canvas.getContext('2d');if(!ctx)return'';
+      const shown=items.slice(-MAX_ROWS),hidden=items.length-shown.length,head=78,cols=44,foot=hidden>0?34:0,rowH=Math.min(88,Math.floor((H-head-cols-foot)/shown.length));
+      ctx.direction='rtl';ctx.textBaseline='middle';
+      ctx.fillStyle=tint(color,.9);ctx.fillRect(0,0,W,H);
+      ctx.fillStyle=color;ctx.fillRect(0,0,W,head);
+      ctx.fillStyle='#ffffff';ctx.textAlign='right';ctx.font=`700 34px ${family}`;
+      const title=items.length>1?meta.many(items.length)[0]:meta.label[0];ctx.fillText(title,W-28,head/2,W-170);
+      ctx.textAlign='center';ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(64,head/2,26,0,Math.PI*2);ctx.fill();ctx.fillStyle=color;ctx.font=`700 28px ${family}`;ctx.fillText(String(items.length),64,head/2+1);
+      /* رؤوس الأعمدة */
+      ctx.fillStyle=tint(color,.72);ctx.fillRect(0,head,W,cols);ctx.fillStyle='#1f2937';ctx.font=`700 21px ${family}`;ctx.textAlign='right';
+      const xTime=W-28,xName=W-170,xAct=250;
+      ctx.fillText('الموعد',xTime,head+cols/2);ctx.fillText('المريض',xName,head+cols/2);ctx.fillText('التحديث',xAct,head+cols/2);
+      shown.forEach((item,index)=>{
+        const y=head+cols+index*rowH,part=cells(item.line);
+        ctx.fillStyle=index%2?tint(color,.84):tint(color,.94);ctx.fillRect(0,y,W,rowH);
+        ctx.fillStyle=tint(color,.55);ctx.fillRect(0,y,W,1);
+        ctx.fillStyle=color;ctx.fillRect(W-10,y,10,rowH);
+        ctx.textAlign='right';ctx.fillStyle='#111827';ctx.font=`700 26px ${family}`;
+        ctx.save();ctx.direction='ltr';ctx.fillText(part.time||'—',xTime,y+rowH/2);ctx.restore();
+        ctx.font=`700 25px ${family}`;ctx.fillText(part.name||(part.time?'':item.line),xName,y+rowH/2,xName-xAct-24);
+        if(part.action){ctx.fillStyle=color;ctx.font=`700 22px ${family}`;ctx.fillText(part.action,xAct,y+rowH/2,xAct-20)}
+      });
+      if(hidden>0){ctx.fillStyle=color;ctx.textAlign='center';ctx.font=`700 20px ${family}`;ctx.fillText(`+${hidden} سابقة — افتح السجل`,W/2,H-foot/2)}
+      const blob=await canvas.convertToBlob({type:'image/png'}),bytes=new Uint8Array(await blob.arrayBuffer());
+      let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+      return`data:image/png;base64,${btoa(binary)}`;
+    }catch{return''}
+  }
+  /* سجل محلي على الجهاز (IndexedDB): آخر 24 ساعة، بحد أقصى 200 سطر. يُعرض في صفحة سجل التنبيهات كجداول ملوّنة. */
+  const open=()=>new Promise((resolve,reject)=>{const request=indexedDB.open('bestcare-notify-log',1);request.onupgradeneeded=()=>request.result.createObjectStore('entries',{keyPath:'id',autoIncrement:true});request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
+  const all=db=>new Promise((resolve,reject)=>{const request=db.transaction('entries').objectStore('entries').getAll();request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error)});
+  async function record(payload,lines,now){
+    if(typeof indexedDB==='undefined'||!lines.length)return;
+    const db=await open(),category=categoryOf(payload);
+    await new Promise((resolve,reject)=>{const tx=db.transaction('entries','readwrite'),store=tx.objectStore('entries');for(const line of lines)store.add({at:now,category,line,clinicLabel:clean(payload.clinicLabel),title:clean(payload.title)});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
+    const entries=await all(db),stale=entries.filter((entry,index)=>now-entry.at>LOG_AGE_MS||index<entries.length-LOG_MAX);
+    if(stale.length)await new Promise(resolve=>{const tx=db.transaction('entries','readwrite');for(const entry of stale)tx.objectStore('entries').delete(entry.id);tx.oncomplete=resolve;tx.onerror=resolve});
+    db.close();
+  }
+  async function readLog(now=Date.now()){if(typeof indexedDB==='undefined')return[];const db=await open(),entries=await all(db);db.close();return entries.filter(entry=>now-entry.at<=LOG_AGE_MS).sort((a,b)=>b.at-a.at)}
+  async function clearLog(){if(typeof indexedDB==='undefined')return;const db=await open();await new Promise(resolve=>{const tx=db.transaction('entries','readwrite');tx.objectStore('entries').clear();tx.oncomplete=resolve;tx.onerror=resolve});db.close()}
+  globalThis.BestCareNotifyGroups={WINDOW_MS,MAX_LINES,CATEGORIES,ORDER,build,categoryOf,record,readLog,clearLog,tableImage};
+})();
