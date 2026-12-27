@@ -58,5 +58,6 @@ test('التنبيهات المجمّعة موصولة في Service Worker وص�
   for (const file of ['./notification-groups.js', './notifications.html', './notifications.js']) assert.ok(worker.includes(`'${file}',`), file);
   assert.doesNotMatch(groups, /fetch\(|setInterval|XMLHttpRequest/); assert.doesNotMatch(page, /setInterval/);
   assert.match(page, /fetch\('\/api\/auth\?action=session'/); assert.match(page, /location\.replace\('\.\/'\)/, 'السجل لا يُعرض بلا تسجيل دخول');
-  assert.match(html, /section\.cancel th\{background:#fbd5d5/); assert.match(html, /min-height:44px/); assert.match(ui, /logBtn\.href='\.\/notifications\.html'/);
+  assert.match(html, /section\.cancel th\{background:#fbd5d5/); assert.match(html, /section h2\{[^}]*background:var\(--c\);color:#fff\}/, 'رأس كل بطاقة بلون فئتها'); assert.match(html, /section\{background:color-mix\(in srgb,var\(--c\) 9%,var\(--card\)\);border:2px solid var\(--c\)/);
+  assert.match(worker, /icon:`\.\/assets\/icons\/notify-\$\{card\.data\.category\}\.png`/); for (const key of Object.keys(globalThis.BestCareNotifyGroups.CATEGORIES)) assert.ok(worker.includes(`'./assets/icons/notify-${key}.png',`), key); assert.match(html, /min-height:44px/); assert.match(ui, /logBtn\.href='\.\/notifications\.html'/);
 });

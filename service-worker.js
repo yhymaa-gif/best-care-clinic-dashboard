@@ -1,4 +1,4 @@
-const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1-addreq-from2pm-scan1-track1-dates-react-noans-hub-screen-attn-scan-newpt-plans-need-notif';
+const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1-addreq-from2pm-scan1-track1-dates-react-noans-hub-screen-attn-scan-newpt-plans-need-notif-color';
 const APP_SHELL=[
   './',
   './index.html',
@@ -63,6 +63,14 @@ const APP_SHELL=[
   './appointment-requests.js',
   './booking-reminder.js',
   './notification-groups.js',
+  './assets/icons/notify-cancel.png',
+  './assets/icons/notify-add.png',
+  './assets/icons/notify-booking.png',
+  './assets/icons/notify-lab.png',
+  './assets/icons/notify-payment.png',
+  './assets/icons/notify-plan.png',
+  './assets/icons/notify-status.png',
+  './assets/icons/notify-update.png',
   './notifications.html',
   './notifications.js',
   './patients-db.html',
@@ -217,7 +225,7 @@ self.addEventListener('push',event=>{
     await G.record(payload,card.fresh,now).catch(()=>{});
     return self.registration.showNotification(card.title,{
       body:card.body,
-      icon:'./assets/icons/icon-192.png',
+      icon:`./assets/icons/notify-${card.data.category}.png`,
       badge:'./assets/icons/icon-192.png',
       color:card.color,
       tag:card.tag,
