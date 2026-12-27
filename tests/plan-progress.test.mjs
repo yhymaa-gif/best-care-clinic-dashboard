@@ -109,7 +109,7 @@ test('القالب: رسم «progress» مستخرج آليًا من «done» (�
 test('شاشة الطبيب: «تقدم الخطة العلاجية» تُجلب عند الفتح فقط (?mrn= + سجل المريض) ولا تفقد إضافة الخطة السريعة', () => {
   assert.match(ui, /quick:\(\)=>openPlanProgress\(p\.id\)/);
   const open = between(ui, 'function openPlanProgress(id){', '\n}\n');
-  assert.match(open, /import\('\.\/plan-progress-view\.js\?v=20261212-progress'\)/);
+  assert.match(open, /import\('\.\/plan-progress-view\.js\?v=20261227-progress'\)/);
   assert.match(open, /addPlan:fallback/); assert.match(open, /\.catch\(fallback\)/);
   assert.doesNotMatch(open, /setInterval|setTimeout/);
   const ctx = between(dash, '  async planProgressContext(id){', '  openQuickPlanReview(');
@@ -127,7 +127,7 @@ test('صفحة المراجعة: نصوص «معتمدة للتسعير» بدل
   assert.match(reviewHtml, /الخطط العلاجية السريعة — التقدم والمراجعة/);
   assert.match(reviewHtml, /معتمدة للتسعير — يُتابع تقدمها من الزيارات المكتملة/);
   assert.match(reviewHtml, /id="planProgressSection"[\s\S]*class="short-note"[\s\S]*<details id="itemsFold"/, 'progress → note → folded items');
-  assert.match(reviewHtml, /plan-progress-view\.css\?v=20261212-progress/);
+  assert.match(reviewHtml, /plan-progress-view\.css\?v=20261227-progress/);
   assert.match(reviewJs, /data-review-locked/); assert.match(reviewJs, /if\(isDoneItem\(index\)\)return;active\.items\.splice\(index,1\)/);
   assert.match(reviewJs, /\$\{editable&&!done\?'':'disabled'\}/);
 });
@@ -186,6 +186,39 @@ test('الإصدارات: الملف المشترك في APP_SHELL ولاحقة 
   assert.match(sw, /const CACHE_NAME='[^']*-progress[^']*';/);
   assert.match(sw, /'\.\/plan-progress-view\.js',\n  '\.\/plan-progress-view\.css',/);
   assert.match(reviewHtml, /quick-plan-review\.js\?v=2026121[23]-(?:progress|editappr|easyedit)/);
-  assert.match(reviewJs, /from '\.\/plan-progress-view\.js\?v=20261212-progress';/);
-  assert.match(dash, /const V='20261(?:21[23569]|22[0236])-ui-v2-(progress|weekdays|viewfloat|reqfloat|planprice|partfree|patientsdb|desknavfix|profileibn|adminalrt|paydiscnt|plansignd|plansign2|declutter|alertsgrp|sametooth|endoadmin|bookwizrd|bookwizr2|bookwizr3|bookwizr4|otp6digit|addfromrq|schedscan|noanswer1|bookhub01|bookscrn1|bookattn1|scanclear|newpatnt1|planscntr|needcount|notifgrp1|plansumm1|bigicons1|rowicons2|iosrows1)'/);
+  assert.match(reviewJs, /from '\.\/plan-progress-view\.js\?v=20261227-progress';/);
+  assert.match(dash, /const V='20261(?:21[23569]|22[0236])-ui-v2-(progress|weekdays|viewfloat|reqfloat|planprice|partfree|patientsdb|desknavfix|profileibn|adminalrt|paydiscnt|plansignd|plansign2|declutter|alertsgrp|sametooth|endoadmin|bookwizrd|bookwizr2|bookwizr3|bookwizr4|otp6digit|addfromrq|schedscan|noanswer1|bookhub01|bookscrn1|bookattn1|scanclear|newpatnt1|planscntr|needcount|notifgrp1|plansumm1|bigicons1|rowicons2|iosrows1|costedpp1)'/);
+});
+
+test('الخطة المسعّرة المعتمدة تُربط بالتقدم من أوامر الدفع — للعرض فقط، وبلا أرقام أسنان تُطابَق بالإجراء والعدد', async () => {
+  const { readFile } = await import('node:fs/promises');
+  // بيانات مصطنعة
+  const plan = { meta: { planNo: 'TP-TEST-9', status: 'approved' }, phases: [
+    { kind: 'initial', items: [
+      { code: 'cosmetic-filling', service: 'حشوة تجميلية', teeth: [], qty: 3, type: 'billable' },
+      { code: 'root-canal', service: 'علاج عصب', teeth: ['16'], qty: 1, type: 'billable' },
+      { code: 'xray', service: 'أشعة', teeth: [], qty: 1, type: 'included' },
+      { code: '', service: '', teeth: [], qty: 1 } ] },
+    { kind: 'prosthetic', items: [{ code: 'ceramic-crown', service: 'تركيب تاج', teeth: ['16', '26'], qty: 2, type: 'billable' }] } ] };
+  const items = pp.costedPlanItems(plan);
+  assert.deepEqual(items.map(item => `${item.procedureId}:${item.toothNumber}`), ['cosmetic-filling:', 'cosmetic-filling:', 'cosmetic-filling:', 'root-canal:16', 'ceramic-crown:16', 'ceramic-crown:26'], 'المشمول والفارغ خارج العد، وبلا سن يتكرر بعدده');
+  const visits = [
+    { date: '2026-11-01', paymentItems: [{ code: 'cosmetic-filling', teeth: [], quantity: 1 }] },          // قبل الخطة: لا يُحتسب
+    { date: '2026-12-01', paymentItems: [{ code: 'cosmetic-filling', teeth: [], quantity: 2 }, { code: 'root-canal', teeth: [], quantity: 1 }] },
+    { date: '2026-12-10', paymentItems: [{ code: 'ceramic-crown', teeth: ['26'], quantity: 1 }] } ];
+  const model = pp.buildCostedProgress(plan, visits, '2026-11-20');
+  assert.equal(model.total, 6); assert.equal(model.done, 4, 'حشوتان بالعدد + عصب بلا سن (مطابقة مرنة) + تاج على السن 26');
+  assert.deepEqual(model.entries.map(entry => entry.done), [true, true, false, true, false, true]);
+  assert.equal(pp.buildCostedProgress(plan, [], '2026-11-20').done, 0, 'بلا أمر دفع لا يتغير شيء');
+  assert.deepEqual(pp.COSTED_APPROVED, ['approved', 'approved_signed']);
+  // الخطة السريعة تبقى مطابقتها صارمة بالسن، وبلا سن تُحتسب بالعدد
+  const strict = core.quickPlanProgress([{ procedureId: 'root-canal', toothNumber: '16' }], [{ date: '2026-12-01', entries: [{ code: 'root-canal', teeth: [] }] }]);
+  assert.equal(strict.done, 0);
+  assert.equal(core.quickPlanProgress([{ procedureId: 'cosmetic-filling', toothNumber: 'FULL' }, { procedureId: 'cosmetic-filling', toothNumber: 'FULL' }], [{ date: '2026-12-01', entries: [{ code: 'cosmetic-filling', teeth: [], quantity: 2 }] }]).done, 2);
+  const [dash, ui, view] = await Promise.all(['dashboard.js', 'ui-v2.js', 'plan-progress-view.js'].map(name => readFile(new URL(`../${name}`, import.meta.url), 'utf8')));
+  const bridge = dash.slice(dash.indexOf('async planProgressContext(id)'), dash.indexOf('openQuickPlanReview(id,plan)'));
+  assert.match(bridge, /\['approved','approved_signed'\]\.includes\(status\)/, 'المعتمدة فقط'); assert.match(bridge, /costed:true/);
+  assert.doesNotMatch(bridge, /method:'(?:POST|PUT|PATCH|DELETE)'|phone|mobile/, 'قراءة فقط وبلا جوال');
+  assert.match(ui, /costed:\(\)=>B\.openPlan\(id\)/); assert.match(ui, /plan-progress-view\.js\?v=20261227-progress/);
+  assert.match(view, /المصدر: الخطة المسعّرة المعتمدة/); assert.doesNotMatch(view, /fetch\(|localStorage|sessionStorage/);
 });

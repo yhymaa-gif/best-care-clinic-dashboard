@@ -80,9 +80,9 @@ function openPlanProgress(id){
   const lang=en()?'en':'ar';
   const fallback=()=>B.openQuickPlan(id);
   if(!B.planProgressContext){fallback();return}
-  import('./plan-progress-view.js?v=20261212-progress').then(m=>m.openProgressPanel({lang,load:()=>B.planProgressContext(id),
+  import('./plan-progress-view.js?v=20261227-progress').then(m=>m.openProgressPanel({lang,load:()=>B.planProgressContext(id),
     onProgress:value=>{progressCache.set(id,value);refresh()},
-    actions:{addPlan:fallback,review:plan=>B.openQuickPlanReview&&B.openQuickPlanReview(id,plan),record:B.snapshot().view==='clinic'?()=>B.openPayment(id):null}})).catch(fallback);
+    actions:{addPlan:fallback,costed:()=>B.openPlan(id),review:plan=>B.openQuickPlanReview&&B.openQuickPlanReview(id,plan),record:B.snapshot().view==='clinic'?()=>B.openPayment(id):null}})).catch(fallback);
 }
 const pad=v=>String(v).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;

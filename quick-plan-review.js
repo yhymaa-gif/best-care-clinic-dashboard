@@ -1,5 +1,5 @@
 import { normalizeToothOrScope, procedureDisplayLabel, generateTreatmentPlanText, generateClinicalNote, generateWhatsAppText, TREATMENT_PHASES, treatmentPhase, treatmentPhaseLabel, toothLabel, isJawScope, DRAFT_NOTICE, quickPlanProgress } from './quick-plan-core.js';
-import { progressModel, progressNoteLines, progressSummaryHtml, progressListsHtml, legendHtml, mountChart } from './plan-progress-view.js?v=20261212-progress';
+import { progressModel, progressNoteLines, progressSummaryHtml, progressListsHtml, legendHtml, mountChart } from './plan-progress-view.js?v=20261227-progress';
 
 // ===== Language (Arabic default, RTL; follows ?lang= and the shared app toggle) =====
 const urlParams=new URLSearchParams(location.search);

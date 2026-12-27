@@ -109,10 +109,10 @@ test('مراجعة الخطة السريعة: «أُنجز X من Y» و«✓ م
   assert.match(review, /L\(`أُنجز \$\{result\.done\} من \$\{result\.total\}`,`\$\{result\.done\} of \$\{result\.total\} done`\)/);
   assert.match(review, /✓ \$\{esc\(L\('منجز','Done'\)\)\} · <bdi>\$\{esc\(entry\.date\)\}<\/bdi>/);
   assert.match(review, /if\(!samePlan\|\|progressState\.planId!==plan\.id\)void loadPlanProgress\(plan\);/);
-  assert.match(core, /export function quickPlanProgress\(items, visits, \{ sinceDate = '' \} = \{\}\)/);
+  assert.match(core, /export function quickPlanProgress\(items, visits, \{ sinceDate = '', looseTeeth = false \} = \{\}\)/);
 });
 
 test('index.html ضمن ميزانية الحجم بعد إضافة قاعدة الاعتماد المشتركة', () => {
   assert.ok(Buffer.byteLength(indexHtml, 'utf8') < 80_000);
-  assert.match(indexHtml, /<script src="\.\/costed-approval-rule\.js\?v=20261212df"><\/script>\n<script src="\.\/dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr|20261216pf|20261219db|20261220dn|20261222pd|20261222ps|20261222p2|20261223ea|20261226s6|20261226sc|20261226na|20261226bh|20261226(?:bs|ba|sn|np|pc|nc|ng|au|pq|dg|bi|ri|io))"><\/script>/);
+  assert.match(indexHtml, /<script src="\.\/costed-approval-rule\.js\?v=20261212df"><\/script>\n<script src="\.\/dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr|20261216pf|20261219db|20261220dn|20261222pd|20261222ps|20261222p2|20261223ea|20261226s6|20261226sc|20261226na|20261226bh|20261226(?:bs|ba|sn|np|pc|nc|ng|au|pq|dg|bi|ri|io|cp))"><\/script>/);
 });

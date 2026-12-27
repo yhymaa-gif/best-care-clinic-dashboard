@@ -4,7 +4,7 @@
      مع حالة «منجز ✓» (alldone) و«متبقٍ» و«محتمل». لا مكتبات ولا طلبات: البيانات تُمرَّر من المستدعي. */
 import { quickPlanProgress, TREATMENT_PHASES, treatmentPhase, treatmentPhaseLabel, procedureDisplayLabel, toothLabel, isJawScope } from './quick-plan-core.js';
 
-export const PROGRESS_ASSET_VERSION = '20261212-progress';
+export const PROGRESS_ASSET_VERSION = '20261227-progress';
 // رمز الإجراء في قائمة العيادة ← اسم الإجراء في مسودة الرسم (نفس جدول ui-v2.js / ui-v2-quickplan.js)
 export const DRAFT_NAMES = Object.freeze({ 'cosmetic-filling': 'حشوة تجميلية', 'post-rct-filling': 'حشوة بعد علاج العصب', 'root-canal': 'علاج عصب', 'root-canal-retreatment': 'إعادة علاج عصب', 'ceramic-crown': 'تركيب تاج سيراميك', 'implant-crown': 'تاج سيراميك فوق الزرعة', temporary: 'تركيب مؤقت', 'ceramic-veneer': 'فينير سيراميك', 'remove-crown': 'إزالة تاج', 'place-post': 'تركيب وتد', 'remove-post': 'إزالة وتد', extraction: 'خلع', 'implant-surgery': 'زراعة — الجزء الجراحي', 'implant-prosthetic-abutment': 'دعامة زراعة', 'bone-graft': 'تطعيم عظمي', 'sinus-lift': 'رفع جيب أنفي', 'periodontal-treatment': 'علاج لثة', 'prosthesis-old-implant': 'تركيبة على زرعة قديمة', 'implant-removal': 'إزالة زرعة', 'fix-previous-procedure': 'حل مشكلة إجراء سابق' });
 const PHASE_NO = { initial: 1, implant: 2, prosthetic: 3, all: 1 };
@@ -46,6 +46,30 @@ export function toothState(node) {
   if (!node || !node.total) return node && node.optional && node.optional.length ? 'possible' : 'none';
   if (node.done >= node.total) return 'done';
   return node.done > 0 ? 'partial' : 'remaining';
+}
+/* ربط الخطة المسعّرة المعتمدة بالتقدم (طلب د. يحيى 2026-12-27): مريض بلا خطة سريعة تُعرض له خطته المسعّرة المعتمدة،
+   والمنجز يُشتق من أوامر الدفع كما في الخطة السريعة — للعرض فقط، بلا إنشاء خطط ولا كتابة على سجل المريض.
+   البند بلا رقم سن يُكرَّر بعدده ويُطابَق بالإجراء والعدد؛ البنود المشمولة (بلا سعر) لا تدخل في العد. */
+export const COSTED_APPROVED = Object.freeze(['approved', 'approved_signed']);
+export function costedPlanItems(plan) {
+  const out = [];
+  for (const phase of Array.isArray(plan?.phases) ? plan.phases : []) {
+    const category = ['initial', 'implant', 'prosthetic'].includes(phase?.kind) ? phase.kind : '';
+    for (const item of Array.isArray(phase?.items) ? phase.items : []) {
+      const code = String(item?.code || '').trim();
+      if (!code || item?.type === 'included') continue;
+      const name = [String(item?.customService || item?.service || '').trim(), String(item?.variant || '').trim()].filter(Boolean).join(' — ');
+      const base = { procedureId: code, procedureCode: code, officialName: name || code, officialNameEn: '', category: item?.category || category, source: 'costed' };
+      const teeth = [...new Set((Array.isArray(item?.teeth) ? item.teeth : []).map(String).filter(tooth => FDI.test(tooth)))];
+      if (teeth.length) teeth.forEach(tooth => out.push({ ...base, toothNumber: tooth }));
+      else for (let copy = Math.max(1, Math.min(60, Math.floor(Number(item?.qty) || 1))); copy > 0; copy -= 1) out.push({ ...base, toothNumber: '' });
+    }
+  }
+  return out.slice(0, 120);
+}
+export function buildCostedProgress(plan, appointments, sinceDate = '') {
+  const items = costedPlanItems(plan);
+  return progressModel(items, quickPlanProgress(items, visitsFromAppointments(appointments), { sinceDate: /^\d{4}-\d{2}-\d{2}$/.test(String(sinceDate)) ? sinceDate : '', looseTeeth: true }), []);
 }
 export function buildProgress(plan, appointments) {
   const items = Array.isArray(plan?.items) ? plan.items : [];
@@ -225,10 +249,20 @@ export async function openProgressPanel({ load, lang = 'ar', actions = {}, onPro
     body.innerHTML = `<div class="pp-none-state"><p>${esc(L('لا توجد خطة علاجية سريعة لهذا المريض بعد.', 'This patient has no quick treatment plan yet.'))}</p></div>`;
     foot.innerHTML = button('addPlan', L('＋ إضافة خطة سريعة', '＋ Add quick plan'), true); onProgress?.(null); return null;
   }
-  const model = progressModel(context.plan.items || [], quickPlanProgress(context.plan.items || [], visitsFromAppointments(context.appointments), { sinceDate: riyadhDay(context.plan.createdAt) }), context.plan.optionalItems);
+  const costed = context.costed === true;
+  const model = costed ? buildCostedProgress(context.plan, context.appointments, context.sinceDate)
+    : progressModel(context.plan.items || [], quickPlanProgress(context.plan.items || [], visitsFromAppointments(context.appointments), { sinceDate: riyadhDay(context.plan.createdAt) }), context.plan.optionalItems);
+  if (costed && !model.total) {
+    body.innerHTML = `<div class="pp-none-state"><p>${esc(L('الخطة المسعّرة المعتمدة لا تحتوي إجراءات قابلة للمتابعة.', 'The approved costed plan has no procedures to track.'))}</p></div>`;
+    foot.innerHTML = `${actions.costed ? button('costed', L('فتح الخطة المسعّرة', 'Open the costed plan')) : ''}${button('addPlan', L('＋ إضافة خطة سريعة', '＋ Add quick plan'), true)}`; onProgress?.(null); return null;
+  }
   onProgress?.({ done: model.done, total: model.total });
-  body.innerHTML = `${context.historyError ? `<p class="pp-note pp-error" role="alert">${esc(L('تعذّر تحميل الزيارات السابقة — قد يكون المنجز ناقصًا.', 'Previous visits could not be loaded — completed work may be incomplete.'))}</p>` : ''}${progressSummaryHtml(model, lang)}<div class="pp-chart-host" data-pp-chart></div>${legendHtml(lang)}${progressListsHtml(model, lang)}`;
-  foot.innerHTML = `${button('review', L('فتح المراجعة الكاملة', 'Open full review'))}${actions.record ? button('record', L('تسجيل منجز (مكتمل)', 'Record completed work'), true) : ''}`;
+  const untoothed = costed ? model.entries.filter(entry => !entry.tooth).length : 0;
+  const bd = value => `<bdi dir="ltr">${esc(value)}</bdi>`;
+  const sourceNote = costed ? `<p class="pp-note pp-source" role="note">${esc(L('المصدر: الخطة المسعّرة المعتمدة', 'Source: approved costed plan'))}${context.planNo ? ` ${esc(L('رقم', 'no.'))} ${bd(context.planNo)}` : ''}. ${esc(L('المنجز محسوب من أوامر الدفع المسجلة منذ', 'Completed work is derived from payment orders recorded since'))} ${context.sinceDate ? bd(context.sinceDate) : esc(L('إنشاء الخطة', 'the plan was created'))}.${untoothed ? ` ${esc(L(`بنود بلا رقم سن: ${untoothed} — تُطابَق بالإجراء والعدد.`, `${untoothed} item(s) without a tooth number are matched by procedure and count.`))}` : ''}</p>` : '';
+  body.innerHTML = `${sourceNote}${context.historyError ? `<p class="pp-note pp-error" role="alert">${esc(L('تعذّر تحميل الزيارات السابقة — قد يكون المنجز ناقصًا.', 'Previous visits could not be loaded — completed work may be incomplete.'))}</p>` : ''}${progressSummaryHtml(model, lang)}<div class="pp-chart-host" data-pp-chart></div>${legendHtml(lang)}${progressListsHtml(model, lang)}`;
+  foot.innerHTML = `${costed ? (actions.costed ? button('costed', L('فتح الخطة المسعّرة', 'Open the costed plan')) : '') : button('review', L('فتح المراجعة الكاملة', 'Open full review'))}${actions.record ? button('record', L('تسجيل منجز (مكتمل)', 'Record completed work'), true) : ''}`;
+  if (costed && !Object.keys(model.teeth).length) { body.querySelector('[data-pp-chart]').hidden = true; body.querySelector('.pp-legend')?.setAttribute('hidden', ''); return model; }
   try { await mountChart(body.querySelector('[data-pp-chart]'), model, lang); } catch { body.querySelector('[data-pp-chart]').hidden = true; }
   return model;
 }
