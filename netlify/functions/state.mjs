@@ -104,12 +104,12 @@ const cleanPatient=p=>({
  adminUpdatedAt:Number(p?.adminUpdatedAt||0)
 });
 const pushEvents=(before=[],after=[],previousAlert={},nextAlert={},clinic={})=>{
- const oldMap=new Map(before.map(patient=>[String(patient.id),patient])),events=[];
+ const oldMap=new Map(before.map(patient=>[String(patient.id),patient])),events=[],added=[];
  const doctorName=String(clinic.doctorName||'').trim(),doctorLabel=/^(?:د\.?|الدكتور)\s*/.test(doctorName)?doctorName:`د. ${doctorName}`;
  const decorate=(event,patient)=>({...event,patientName:String(patient?.name||'').slice(0,80),patientFile:String(patient?.file||'').slice(0,40),clinicId:clinic.id,clinicLabel:`${clinic.name||'العيادة'} · رقم ${clinic.roomNumber||''}${doctorName?` · ${doctorLabel}`:''}`});
  for(const patient of after){
   const old=oldMap.get(String(patient.id));
-  if(!old){events.push(decorate({type:'patient',title:'تحديث جديد على المرضى',body:'تمت إضافة مريض إلى قائمة اليوم.',tag:`patient-${patient.id}`},patient));continue}
+  if(!old){added.push(patient);continue}
   if(Number(patient.paymentRequestedAt||0)>Number(old.paymentRequestedAt||0))events.push(decorate({type:'payment',title:'أمر دفع جديد',body:'يوجد أمر دفع جديد بانتظار الإدارة.',tag:`payment-request-${patient.id}`},patient));
   else if(Number(patient.paymentAcknowledgedAt||0)>Number(old.paymentAcknowledgedAt||0))events.push(decorate({type:'payment',title:'تم استلام أمر الدفع',body:'أكدت الإدارة استلام طلب الدفع.',tag:`payment-ack-${patient.id}`},patient));
   else if(Number(patient.paymentCompletedAt||0)>Number(old.paymentCompletedAt||0))events.push(decorate({type:'payment',title:'تم تنفيذ الدفع',body:'اكتمل تنفيذ أحد أوامر الدفع.',tag:`payment-done-${patient.id}`},patient));
@@ -124,13 +124,19 @@ const pushEvents=(before=[],after=[],previousAlert={},nextAlert={},clinic={})=>{
     rejected:{title:'الخطة العلاجية تحتاج تعديل',body:'أعادت الإدارة الخطة إلى العيادة للمراجعة والتعديل.'},
     cancelled:{title:'تم إلغاء الخطة العلاجية',body:'ألغت الإدارة الخطة، وبقيت محفوظة في السجل للرجوع إليها.'}
    }[planStatus]||{title:'تم تحديث الخطة العلاجية',body:'توجد حالة جديدة للخطة العلاجية.'};
-   events.push(decorate({type:'patient',title:statusCopy.title,body:statusCopy.body,tag:`treatment-plan-${patient.id}`},patient));
+   events.push(decorate({type:'patient',category:'plan',title:statusCopy.title,body:statusCopy.body,tag:`treatment-plan-${patient.id}`},patient));
   }
   else if(Number(patient.treatmentPlanPrintedAt||0)>Number(old.treatmentPlanPrintedAt||0))events.push(decorate({type:'patient',quiet:true,title:'تمت طباعة الخطة العلاجية',body:'اكتمل اعتماد الخطة وتسجيل طباعتها لدى الإدارة.',tag:`treatment-plan-printed-${patient.id}`},patient));
    else if(String(patient.status||'')!==String(old.status||'')){
     const status=patientStatusPush[patient.status]||{title:'تحديث حالة مريض',actionLabel:'تم تحديث حالة المريض',color:'#176344'};
-    events.push(decorate({type:'patient',title:status.title,body:`موعد الساعة ${patient.start||'غير محددة'} — ${status.actionLabel}.`,actionLabel:status.actionLabel,quiet:QUIET_PATIENT_STATUSES.has(String(patient.status||'')),appointmentTime:String(patient.start||''),color:status.color,tag:`patient-${patient.id}`},patient));
+    events.push(decorate({type:'patient',title:status.title,body:`موعد الساعة ${patient.start||'غير محددة'} — ${status.actionLabel}.`,actionLabel:status.actionLabel,category:patient.status==='cancel'?'cancel':'status',quiet:QUIET_PATIENT_STATUSES.has(String(patient.status||'')),appointmentTime:String(patient.start||''),color:status.color,tag:`patient-${patient.id}`},patient));
    }
+ }
+ /* الإضافة (طلب د. يحيى 2026-12-27): مريض واحد = سطر واحد؛ عدة مرضى في حفظ واحد = رسالة واحدة بجدول مختصر (الوقت والاسم) بدل تنبيه لكل مريض. */
+ if(added.length===1)events.unshift(decorate({type:'patient',category:'add',title:'إضافة مريض إلى الجدول',body:`موعد الساعة ${added[0].start||'غير محددة'} — أُضيف إلى قائمة اليوم.`,actionLabel:'أُضيف إلى قائمة اليوم',appointmentTime:String(added[0].start||''),color:'#15803d',tag:`patient-${added[0].id}`},added[0]));
+ else if(added.length>1){
+  const sorted=[...added].sort((a,b)=>String(a.start||'').localeCompare(String(b.start||'')));
+  events.unshift({...decorate({type:'patient',category:'add',title:`إضافة ${added.length} مرضى إلى الجدول`,body:`أُضيف ${added.length} مرضى إلى قائمة اليوم.`,color:'#15803d',tag:`patients-added-${clinic.id}-${Date.now()}`},{}),lines:sorted.slice(0,30).map(patient=>({time:String(patient.start||'').slice(0,5),name:String(patient.name||'').slice(0,80)})),count:added.length});
  }
  if(!events.length&&nextAlert?.active&&Number(nextAlert.updatedAt||0)>Number(previousAlert?.updatedAt||0))events.push(decorate({type:String(nextAlert.kind||'').startsWith('payment')?'payment':'patient',title:'تنبيه جديد من أفضل عناية',body:'يوجد تحديث جديد داخل لوحة المتابعة.',tag:`alert-${nextAlert.kind||'update'}`},after.find(patient=>String(nextAlert.message||'').includes(String(patient.name||'')))||{}));
  return events.slice(0,4);

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script src="./theme-boot.js"></script>
+  <meta name="theme-color" content="#174d3a">
+  <meta name="robots" content="noindex">
+  <title>سجل التنبيهات | أفضل عناية</title>
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <style>
+    @font-face{font-family:BCArabic;src:url("./assets/fonts/IBMPlexSansArabic-Regular.woff2") format("woff2"),url("./assets/fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");font-display:swap}
+    :root{--ink:#183d31;--muted:#6a7d75;--line:#d7e6df;--bg:#f4f8f6;--card:#fff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:BCArabic,system-ui,sans-serif;line-height:1.55}
+    main{width:min(900px,100%);margin:0 auto;padding:14px 12px 40px}
+    header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    header h1{margin:0;font-size:21px;flex:1;min-width:0}header small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+    .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 15px;border-radius:13px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:800 14px/1.2 inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+    .chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+    .chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);font-size:13px;font-weight:800}
+    .chip b{min-width:22px;height:22px;padding:0 5px;border-radius:999px;display:grid;place-items:center;color:#fff;font-size:12px;background:var(--c)}
+    section{background:var(--card);border:1.5px solid var(--line);border-inline-start:7px solid var(--c);border-radius:18px;margin:0 0 14px;overflow:hidden}
+    section h2{margin:0;padding:11px 14px;font-size:16px;display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--c) 10%,var(--card))}
+    section h2 b{margin-inline-start:auto;min-width:28px;height:28px;padding:0 7px;border-radius:999px;display:grid;place-items:center;background:var(--c);color:#fff;font-size:14px}
+    .wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{padding:9px 12px;text-align:start;border-top:1px solid var(--line);vertical-align:top}
+    th{font-size:12px;color:var(--muted);font-weight:800;white-space:nowrap}td.t{white-space:nowrap;font-weight:800;direction:ltr;text-align:end}td.w{color:var(--muted);font-size:12.5px;white-space:nowrap}
+    section.cancel{border-color:#f0b4b4;border-inline-start-color:#dc2626}section.cancel h2{background:#fde8e8;color:#991b1b}
+    section.cancel th{background:#fbd5d5;color:#7f1d1d}section.cancel td{background:#fff5f5;border-color:#f5c2c2}section.cancel td.n{font-weight:800;color:#991b1b}
+    .empty{padding:26px 14px;text-align:center;color:var(--muted);background:var(--card);border:1.5px dashed var(--line);border-radius:18px}
+    .note{color:var(--muted);font-size:12.5px;margin:14px 2px 0}
+    html[data-theme="dark"]{--ink:#e6f0eb;--muted:#a9bdb4;--line:#30423a;--bg:#101a16;--card:#18251f}
+    html[data-theme="dark"] section.cancel{border-color:#7f2a2a}html[data-theme="dark"] section.cancel h2{background:#3a1717;color:#fecaca}html[data-theme="dark"] section.cancel th{background:#4a1c1c;color:#fecaca}html[data-theme="dark"] section.cancel td{background:#2a1414;border-color:#5a2424}html[data-theme="dark"] section.cancel td.n{color:#fecaca}
+  </style>
+</head>
+<body>
+<main>
+  <header><h1 id="title"></h1><a class="btn" id="back" href="./"></a><button class="btn" type="button" id="clear"></button></header>
+  <div class="chips" id="chips"></div>
+  <div id="list"><p class="empty" id="loading"></p></div>
+  <p class="note" id="note"></p>
+</main>
+<script src="./notification-groups.js?v=20261227n1"></script>
+<script src="./notifications.js?v=20261227n1"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1-addreq-from2pm-scan1-track1-dates-react-noans-hub-screen-attn-scan-newpt-plans-need';
+const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1-addreq-from2pm-scan1-track1-dates-react-noans-hub-screen-attn-scan-newpt-plans-need-notif';
 const APP_SHELL=[
   './',
   './index.html',
@@ -62,6 +62,9 @@ const APP_SHELL=[
   './appointment-requests.html',
   './appointment-requests.js',
   './booking-reminder.js',
+  './notification-groups.js',
+  './notifications.html',
+  './notifications.js',
   './patients-db.html',
   './patients-db.js',
   './patients-db.css',
@@ -191,23 +194,39 @@ self.addEventListener('fetch',event=>{
   }
 });
 
+try{importScripts('./notification-groups.js?v=20261227n1')}catch{}
 self.addEventListener('push',event=>{
   let payload={};
   try{payload=event.data?.json?.()||{}}catch{payload={title:'تنبيه من أفضل عناية',body:event.data?.text?.()||''}}
-  const title=payload.title||'تنبيه من أفضل عناية';
-  const options={
+  /* التنبيهات المصنّفة تُجمع في بطاقة واحدة لكل فئة وعيادة خلال 5 دقائق (notification-groups.js). ما لا يحمل فئة (كالاختبار) يبقى كما كان. */
+  const G=self.BestCareNotifyGroups;
+  const legacy=()=>self.registration.showNotification(payload.title||'تنبيه من أفضل عناية',{
     body:payload.body||'يوجد تحديث جديد داخل لوحة المتابعة.',
     icon:'./assets/icons/icon-192.png',
     badge:'./assets/icons/icon-192.png',
     color:payload.color||'#176344',
     tag:payload.tag||`bestcare-${payload.type||'update'}`,
-    // Routine progress arrives quietly (no sound or vibration); anything else
-    // with a repeated tag must still alert instead of replacing silently.
     timestamp:Number(payload.updatedAt||Date.now()),
-    ...(payload.quiet===true?{renotify:false,silent:true,vibrate:[]}:{renotify:true,vibrate:[160,70,180]}),
+    ...(payload.quiet===true?{renotify:false,silent:true}:{renotify:true,vibrate:[160,70,180]}),
     data:{url:payload.url||'./'}
+  });
+  const grouped=async()=>{
+    const now=Date.now(),open=await self.registration.getNotifications();
+    const previous=open.map(item=>item.data).filter(data=>data&&data.group===payload.group).sort((a,b)=>Number(b.startedAt||0)-Number(a.startedAt||0))[0]||null;
+    const card=G.build(payload,previous,now);
+    await G.record(payload,card.fresh,now).catch(()=>{});
+    return self.registration.showNotification(card.title,{
+      body:card.body,
+      icon:'./assets/icons/icon-192.png',
+      badge:'./assets/icons/icon-192.png',
+      color:card.color,
+      tag:card.tag,
+      timestamp:now,
+      ...(card.quiet?{renotify:false,silent:true}:{renotify:true,vibrate:[160,70,180]}),
+      data:card.data
+    });
   };
-  const notify=self.registration.showNotification(title,options);
+  const notify=G&&payload.group&&payload.category?grouped().catch(legacy):legacy();
   const wakeOpenPages=self.clients.matchAll({type:'window',includeUncontrolled:true}).then(openClients=>{
     const message={type:'BESTCARE_REMOTE_SYNC',payload:{...payload,receivedAt:Date.now()}};
     openClients.forEach(client=>client.postMessage(message));

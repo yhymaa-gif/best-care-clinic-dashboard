@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+await import('../notification-groups.js');
+const G = globalThis.BestCareNotifyGroups, MIN = 60 * 1000, now = 1_800_000_000_000;
+const push = (category, lines, extra = {}) => ({ category, group: `bc-${category}-clinic-3`, title: 'عنوان', body: lines.join('\n'), lines, clinicLabel: 'عياده 3 · رقم 1 · د. طبيب تجريبي', url: '/?view=admin', ...extra });
+
+test('تجميع التنبيهات: ما يصل من الفئة والعيادة نفسها خلال 5 دقائق يصير بطاقة واحدة، وبعدها بطاقة جديدة', () => {
+  const first = G.build(push('lab', ['سُلّمت الحالة للمعمل']), null, now);
+  assert.equal(first.merged, false); assert.equal(first.quiet, false); assert.match(first.title, /^🟣 /); assert.equal(first.data.url, '/?view=admin');
+  const second = G.build(push('lab', ['أُعيدت الحالة للمعمل']), first.data, now + 2 * MIN);
+  assert.equal(second.merged, true); assert.equal(second.tag, first.tag, 'تُحدَّث البطاقة نفسها');
+  assert.equal(second.title, '🟣 2 تحديثات للمعمل — عياده 3 · رقم 1'); assert.equal(second.body, 'سُلّمت الحالة للمعمل\nأُعيدت الحالة للمعمل');
+  assert.equal(second.quiet, true, 'تحديث البطاقة المجمّعة صامت'); assert.equal(second.data.url, './notifications.html');
+  const later = G.build(push('lab', ['حالة أخرى']), second.data, now + 6 * MIN);
+  assert.equal(later.merged, false); assert.notEqual(later.tag, first.tag, 'بعد 5 دقائق من أول تنبيه: بطاقة جديدة ولا تُمسح القديمة');
+  const other = G.build(push('lab', ['حالة']), { ...first.data, group: 'bc-lab-clinic-1' }, now + MIN);
+  assert.equal(other.merged, false, 'عيادة أخرى لا تُدمج');
+});
+
+test('تجميع التنبيهات: السطر المكرر لا يُضاف مرتين، والإلغاء ينبّه في كل مرة، والقائمة الطويلة تُختصر', () => {
+  const first = G.build(push('lab', ['سُلّمت الحالة للمعمل']), null, now);
+  const dup = G.build(push('lab', ['سُلّمت الحالة للمعمل']), first.data, now + 1000);
+  assert.equal(dup.data.items.length, 1); assert.deepEqual(dup.fresh, []); assert.equal(dup.quiet, true);
+  const c1 = G.build(push('cancel', ['17:00 · مريض تجريبي أ · أُلغي الموعد'], { title: 'إلغاء موعد مريض' }), null, now);
+  assert.match(c1.title, /^🔴 إلغاء موعد مريض/); assert.equal(c1.color, '#dc2626');
+  const c2 = G.build(push('cancel', ['18:00 · مريض تجريبي ب · أُلغي الموعد']), c1.data, now + MIN);
+  assert.equal(c2.quiet, false, 'إلغاء جديد ينبّه حتى داخل النافذة'); assert.equal(c2.title, '🔴 2 إلغاءات مواعيد — عياده 3 · رقم 1');
+  assert.equal(G.build(push('status', ['x'], { quiet: true }), null, now).quiet, true, 'التنبيه الهادئ يبقى هادئًا');
+  let data = null; for (let i = 0; i < 10; i += 1) data = G.build(push('add', [`1${i}:00 · مريض ${i}`]), data, now + i * 1000).data;
+  const long = G.build(push('add', ['20:00 · مريض أخير']), data, now + 20000);
+  assert.equal(long.data.items.length, 11); assert.equal(long.body.split('\n').length, G.MAX_LINES + 1); assert.match(long.body, /^\+4 سابقة\n/);
+  assert.equal(G.WINDOW_MS, 5 * MIN);
+});
+
+test('الخادم: إضافة عدة مرضى في حفظ واحد = رسالة واحدة بجدول مختصر، والأسماء فقط لمن فعّل إظهارها', async () => {
+  const { __test: state } = await import('../netlify/functions/state.mjs'), { notificationCategory } = await import('../netlify/functions/lib/push.mjs');
+  const clinic = { id: 'clinic-3', name: 'عياده 3', roomNumber: '1', doctorName: 'طبيب تجريبي' };
+  const p = (id, start, status = 'waiting') => ({ id, name: `مريض تجريبي ${id}`, file: `${id}00`, start, status });
+  const bulk = state.pushEvents([p('1', '16:00')], [p('1', '16:00'), p('3', '18:00'), p('2', '17:00')], {}, {}, clinic);
+  assert.equal(bulk.length, 1, 'رسالة واحدة لا رسالتان'); assert.equal(bulk[0].category, 'add'); assert.equal(bulk[0].count, 2);
+  assert.deepEqual(bulk[0].lines, [{ time: '17:00', name: 'مريض تجريبي 2' }, { time: '18:00', name: 'مريض تجريبي 3' }]);
+  assert.equal(bulk[0].patientName, '', 'لا اسم مريض في الحدث المجمّع نفسه');
+  const one = state.pushEvents([], [p('1', '16:00')], {}, {}, clinic);
+  assert.equal(one.length, 1); assert.equal(one[0].category, 'add'); assert.equal(one[0].appointmentTime, '16:00');
+  const cancel = state.pushEvents([p('1', '16:00')], [p('1', '16:00', 'cancel')], {}, {}, clinic)[0];
+  assert.equal(cancel.category, 'cancel'); assert.equal(cancel.color, '#dc2626'); assert.equal(cancel.appointmentTime, '16:00'); assert.equal(cancel.patientName, 'مريض تجريبي 1');
+  assert.equal(notificationCategory({ type: 'lab' }), 'lab'); assert.equal(notificationCategory({ type: 'appointment_request' }), 'booking'); assert.equal(notificationCategory({ category: 'cancel' }), 'cancel');
+  const lib = read('netlify/functions/lib/push.mjs');
+  assert.match(lib, /const named = record\.showPatientDetails === true;/); assert.match(lib, /event\.actionLabel \|\| event\.title\]\.filter\(Boolean\)\.join\(' · '\)/, 'السطر يذكر ما حدث دائمًا'); assert.match(lib, /\[item\.time, named \? item\.name : ''\]/);
+});
+
+test('التنبيهات المجمّعة موصولة في Service Worker وصفحة السجل، بلا استطلاع ولا استدعاءات جديدة', () => {
+  const worker = read('service-worker.js'), groups = read('notification-groups.js'), page = read('notifications.js'), html = read('notifications.html'), ui = read('ui-v2.js');
+  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n1'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
+  for (const file of ['./notification-groups.js', './notifications.html', './notifications.js']) assert.ok(worker.includes(`'${file}',`), file);
+  assert.doesNotMatch(groups, /fetch\(|setInterval|XMLHttpRequest/); assert.doesNotMatch(page, /setInterval/);
+  assert.match(page, /fetch\('\/api\/auth\?action=session'/); assert.match(page, /location\.replace\('\.\/'\)/, 'السجل لا يُعرض بلا تسجيل دخول');
+  assert.match(html, /section\.cancel th\{background:#fbd5d5/); assert.match(html, /min-height:44px/); assert.match(ui, /logBtn\.href='\.\/notifications\.html'/);
+});
