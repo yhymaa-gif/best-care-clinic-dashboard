@@ -309,6 +309,7 @@ function lockApp(message='انتهت الجلسة بسبب الخمول. سجّ�
   stopAppointmentRequests();
   stopOperationsPrescriptionPolling();
   authReady=false;
+  authLastActivity=0;authKeepAliveAt=0;
   authUser=null;
   patientSummaryOpen=null;patientSummaryCache.clear();patientSummaryRequest=Promise.resolve();
   purgeSensitiveLocalData();
@@ -768,7 +769,8 @@ function mountLogoutAllButton(){
   if(modernLogout&&!document.querySelector('[data-modern-action="logout-all"]')){const modern=modernLogout.cloneNode(false);modern.dataset.modernAction='logout-all';modern.removeAttribute('id');modernLogout.insertAdjacentElement('afterend',modern);labelLogoutAllButton(button)}
 }
 function isProtectedWorkWindow(value=Date.now()){const hour=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',hour:'2-digit',hourCycle:'h23'}).format(new Date(value)));return hour>=14&&hour<23}
-function startAuthIdleProtection(){if(window.__authIdleStarted)return;window.__authIdleStarted=true;const touch=()=>{authLastActivity=Date.now()};['click','keydown','touchstart','pointermove'].forEach(type=>window.addEventListener(type,touch,{passive:true}));setInterval(async()=>{if(!authLastActivity)return;if(isProtectedWorkWindow()){authLastActivity=Date.now()}else if(Date.now()-authLastActivity>=72*60*60*1000){try{await authRequest('?action=logout',{method:'POST'})}finally{lockApp();return}}if(Date.now()-authKeepAliveAt>10*60*1000){authKeepAliveAt=Date.now();try{const {response}=await authRequest('?action=session');if(response.status===401)lockApp()}catch{}}},60000)}
+/* 2026-12-27: الجلسة المقفلة لا تُفحص ولا تُنعش؛ المؤقّت يعمل فقط بعد unlockApp، وإلا يتكرر 401 كل بضع دقائق طوال الليل */
+function startAuthIdleProtection(){if(window.__authIdleStarted)return;window.__authIdleStarted=true;const touch=()=>{if(authReady)authLastActivity=Date.now()};['click','keydown','touchstart','pointermove'].forEach(type=>window.addEventListener(type,touch,{passive:true}));setInterval(async()=>{if(!authReady||!authLastActivity)return;if(isProtectedWorkWindow()){authLastActivity=Date.now()}else if(Date.now()-authLastActivity>=72*60*60*1000){try{await authRequest('?action=logout',{method:'POST'})}finally{lockApp();return}}if(Date.now()-authKeepAliveAt>10*60*1000){authKeepAliveAt=Date.now();try{const {response}=await authRequest('?action=session');if(response.status===401)lockApp()}catch{}}},60000)}
 const statusText=status=>(lang==='en'?EN[status]:STATUS[status])||status;
 let sync={
   revision:0,
