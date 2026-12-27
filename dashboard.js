@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-iosrows1';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-costedpp1';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -5725,7 +5725,19 @@ window.BestCareBridge=Object.freeze({
     ]);
     if(plans.status==='rejected')return {...base,error:true};
     const plan=plans.value.filter(item=>!item.deletedAt&&item.status!=='rejected'&&normalizedPlanFile(toLatinDigits(item.patientMrn))===fileKey).sort((a,b)=>Number(b.updatedAt||b.createdAt||0)-Number(a.updatedAt||a.createdAt||0))[0]||null;
-    return {...base,plan,appointments:profile.status==='fulfilled'?profile.value:[],historyError:profile.status==='rejected'};
+    const history={appointments:profile.status==='fulfilled'?profile.value:[],historyError:profile.status==='rejected'};
+    if(plan)return {...base,plan,...history};
+    /* لا خطة سريعة: تُعرض الخطة المسعّرة المعتمدة والمنجز منها حسب أوامر الدفع (طلب د. يحيى 2026-12-27). قراءة فقط، طلب واحد عند فتح النافذة،
+       بحث برقم الملف أو الهوية فقط، ولا تُنشأ خطة سريعة ولا يُكتب شيء. غير المعتمدة لا تُعرض. */
+    try{
+      const nationalId=String(identity.nationalId||patient.nationalId||'').replace(/\D/g,''),params=new URLSearchParams({patientId:String(patient.id),date:selectedDate,clinic:ACTIVE_CLINIC_ID,fileNo:raw});
+      if(nationalId.length===10)params.set('nationalId',nationalId);
+      const response=await request(`/api/treatment-plan?${params.toString()}`,{},15000),data=await response.json().catch(()=>({}));
+      const status=String(data?.plan?.meta?.status||'');
+      if(response.ok&&data.exists&&data.plan&&['approved','approved_signed'].includes(status))
+        return {...base,plan:data.plan,costed:true,planNo:String(data.plan.meta?.planNo||''),sinceDate:/^\d{4}-\d{2}-\d{2}$/.test(String(data.date||''))?String(data.date):'',...history};
+    }catch{}
+    return {...base,plan:null,...history};
   },
   openQuickPlanReview(id,plan){
     const params=new URLSearchParams({clinic:ACTIVE_CLINIC_ID,lang});if(plan?.id)params.set('id',String(plan.id));
