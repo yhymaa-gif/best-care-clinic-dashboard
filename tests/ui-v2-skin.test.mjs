@@ -192,12 +192,14 @@ test('اعتماد الخطة يعرض روابط حالة معمل مُعبّأ
   assert.match(lab,/\^\[1-4\]\[1-8\]\$/);
 });
 
-test('أيقونات صف المريض بحجم الإصبع وحساسية لمس أعلى', async () => {
+test('أيقونات صف المريض: سطر واحد، مربعات أكبر، لون مميز لكل أيقونة، وحساسية لمس أعلى', async () => {
   const { readFile } = await import('node:fs/promises');
-  const css = await readFile(new URL('../ui-v2.css', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../ui-v2.css', import.meta.url), 'utf8'), ui = await readFile(new URL('../ui-v2.js', import.meta.url), 'utf8');
   assert.match(css, /body\.ui-v2 \.v2-root button,body\.ui-v2 \.v2-root a,body\.ui-v2 \.v2-root \[role="button"\]\{touch-action:manipulation;/);
-  assert.match(css, /\.v2g-row>:nth-child\(5\)>button::after\{content:"";position:absolute;inset:-5px;/);
-  assert.match(css, /@media\(pointer:coarse\)\{\s*body\.ui-v2 \.v2-root \.v2g-row>:nth-child\(5\)\{gap:11px!important;flex-wrap:wrap\}\s*body\.ui-v2 \.v2-root \.v2g-row>:nth-child\(5\)>button\{width:70px!important;min-width:70px!important;height:74px!important/);
-  assert.match(css, /body\.ui-v2\.v2-mobile-view \.v2-root \.v2g-row>:nth-child\(5\)\{display:grid!important;grid-template-columns:repeat\(4,minmax\(0,1fr\)\);gap:9px!important;width:100%\}/);
-  assert.match(css, /body\.ui-v2\.v2-mobile-view \.v2-root \.v2g-row>:nth-child\(5\)>button\{width:100%!important;min-width:0!important;height:60px!important/);
+  assert.match(css, /\.v2g-row>:nth-child\(5\)>button::after\{content:"";position:absolute;inset:-6px -3px;/);
+  assert.match(css, /\.v2g-row>:nth-child\(5\)\{display:flex!important;flex-wrap:nowrap!important;/, 'سطر واحد بلا انكسار');
+  assert.match(css, /flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:72px!important;height:auto!important;min-height:0!important;aspect-ratio:1\/1;/, 'مربعات');
+  assert.doesNotMatch(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\);gap:9px/, 'شبكة 4×2 أُلغيت');
+  assert.match(ui, /const idle=\{plan:\[[^\]]+\],quick:\[[^\]]+\],rx:\[[^\]]+\],lab:\[[^\]]+\],endo:\[[^\]]+\],urgent:\[[^\]]+\]\};/);
+  assert.match(ui, /l=v===0&&idle\[k\]\?idle\[k\]:look\[v\];/, 'ألوان الحالات كما هي');
 });

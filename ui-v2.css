@@ -690,26 +690,22 @@ body.ui-v2 #adminCostedApprovalBox:empty{display:none!important}
 body.ui-v2 .view-switch>#v2NotifyLog.v2-log-top{min-height:44px;display:inline-flex!important;align-items:center;padding:0 14px!important;border-radius:999px!important;text-decoration:none;white-space:nowrap;color:inherit;font-weight:700}
 body.ui-v2 .view-switch>#v2NotifyLog.v2-log-top[hidden]{display:none!important}
 
-/* أيقونات صف المريض بحجم الإصبع وحساسية لمس أعلى (طلب د. يحيى 2026-12-27):
-   - touch-action:manipulation يلغي مهلة «النقر المزدوج للتكبير» (واضحة في عرض سطح المكتب على الجوال) فتستجيب الضغطة فورًا.
-   - على الجوال: شبكة من 4 أيقونات في الصف بعرض الصف كله (بدل 8 صغيرة في سطر واحد).
-   - ::after يوسّع مساحة اللمس حول كل أيقونة دون تغيير شكلها، والمسافة بين الأيقونات تمنع تداخل المساحات. */
+/* أيقونات صف المريض (طلب د. يحيى 2026-12-27، بعد رفض شبكة 4×2): سطر واحد كما كان، مربعات أكبر قليلًا، ولون مميز لكل أيقونة.
+   - المربعات تتقاسم عرض السطر بالتساوي حتى 72px، فلا تنكسر لسطر ثانٍ على الشاشات الضيقة.
+   - touch-action:manipulation يلغي مهلة «النقر المزدوج للتكبير» فتستجيب الضغطة فورًا، و::after يوسّع مساحة اللمس دون تغيير الشكل.
+   - الألوان المميزة للحالة العادية فقط (ui-v2.js)؛ ألوان الحالات (مطلوب/عاجل/مكتمل) تبقى كما هي. */
 body.ui-v2 .v2-root button,body.ui-v2 .v2-root a,body.ui-v2 .v2-root [role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:rgba(23,99,68,.16)}
-body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button::after{content:"";position:absolute;inset:-5px;border-radius:inherit}
-body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button:active{transform:scale(.94);filter:brightness(.94)}
-@media(pointer:coarse){
-  body.ui-v2 .v2-root .v2g-row>:nth-child(5){gap:11px!important;flex-wrap:wrap}
-  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button{width:70px!important;min-width:70px!important;height:74px!important;min-height:74px!important;border-radius:16px!important;gap:4px!important}
-  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>svg{width:27px!important;height:27px!important}
-  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>span:not([class]){font-size:13.5px!important}
-}
+body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button::after{content:"";position:absolute;inset:-6px -3px;border-radius:inherit}
+body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button{position:relative}
+body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button:active{transform:scale(.93);filter:brightness(.93)}
 @media(max-width:1000px){
-  body.ui-v2 .v2-root .v2g-row>:nth-child(5){display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px!important;width:100%}
-  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button{width:100%!important;min-width:0!important;height:60px!important;min-height:60px!important;padding:2px!important;font-size:12px!important;border-radius:14px!important;gap:3px!important}
-  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>svg{width:25px!important;height:25px!important}
-  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>span:not([class]){font-size:12px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5){display:flex!important;flex-wrap:nowrap!important;gap:clamp(3px,1vw,10px)!important;width:100%}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:72px!important;height:auto!important;min-height:0!important;aspect-ratio:1/1;padding:2px!important;border-radius:clamp(10px,2vw,16px)!important;gap:2px!important;border-width:1.5px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>svg{width:clamp(16px,3.4vw,27px)!important;height:clamp(16px,3.4vw,27px)!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>span:not([class]){font-size:clamp(8.5px,1.75vw,12.5px)!important;line-height:1.1!important}
 }
-body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5){display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px!important;width:100%}
-body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button{width:100%!important;min-width:0!important;height:60px!important;min-height:60px!important;padding:2px!important;font-size:12px!important;border-radius:14px!important;gap:3px!important}
-body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button>svg{width:25px!important;height:25px!important}
-body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button>span:not([class]){font-size:12px!important}
+body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5){display:flex!important;flex-wrap:nowrap!important;gap:clamp(3px,1vw,10px)!important;width:100%}
+body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:72px!important;height:auto!important;min-height:0!important;aspect-ratio:1/1;padding:2px!important;border-radius:clamp(10px,2vw,16px)!important;gap:2px!important;border-width:1.5px!important}
+body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button>svg{width:clamp(16px,3.4vw,27px)!important;height:clamp(16px,3.4vw,27px)!important}
+body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button>span:not([class]){font-size:clamp(8.5px,1.75vw,12.5px)!important;line-height:1.1!important}
+@media(min-width:1001px){body.ui-v2:not(.v2-mobile-view) .v2-root .v2g-row>:nth-child(5)>button{width:56px!important;height:62px!important;border-width:1.5px!important}}
