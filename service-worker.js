@@ -1,4 +1,4 @@
-const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1-addreq-from2pm-scan1-track1-dates-react-noans-hub-screen-attn-scan-newpt-plans-need-notif-color-table';
+const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1-addreq-from2pm-scan1-track1-dates-react-noans-hub-screen-attn-scan-newpt-plans-need-notif-color-table-aud-plansum-route';
 const APP_SHELL=[
   './',
   './index.html',
@@ -44,12 +44,15 @@ const APP_SHELL=[
   './waiting-display.js',
   './prayer-times.js',
   './waiting-display-timer.js',
+  './waiting-display-fit.js',
   './procedure-catalog-defaults.js',
   './quick-plan-review.html',
   './quick-plan-review.css',
   './quick-plan-review.js',
   './plan-progress-view.js',
   './plan-progress-view.css',
+  './plan-summary-view.js',
+  './plan-summary-view.css',
   './quick-plan-share-image.js',
   './lab-followups.js',
   './quick-plan-center.js',
@@ -202,7 +205,7 @@ self.addEventListener('fetch',event=>{
   }
 });
 
-try{importScripts('./notification-groups.js?v=20261227n2')}catch{}
+try{importScripts('./notification-groups.js?v=20261227n5')}catch{}
 self.addEventListener('push',event=>{
   let payload={};
   try{payload=event.data?.json?.()||{}}catch{payload={title:'تنبيه من أفضل عناية',body:event.data?.text?.()||''}}

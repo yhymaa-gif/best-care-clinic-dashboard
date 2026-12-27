@@ -37,7 +37,34 @@ export const failureAction = (statusCode, failures = 0) => {
   return 'record';
 };
 
-export async function savePushSubscription(subscription, { user = null, clientId = '', clinicId = 'clinic-1', showPatientDetails = false, allowOutsideWorkHours = false, oldEndpoint = '', inherit = false } = {}) {
+/* لكل شاشة تنبيهاتها (طلب د. يحيى 2026-12-27):
+   الشاشات: admin (الإدارة)، reception (الاستقبال)، doctor (صفحة الطبيب)، display (شاشة العيادة — لا تنبيهات).
+   - تنبيهات الإدارة (الدفع، طلبات المواعيد، خطة تنتظر إجراء الإدارة) لا تصل الطبيب.
+   - تنبيهات الاستقبال (وصول/تأخر/مغادرة) تصل الطبيب والإدارة، ولا تصل شاشة العيادة.
+   - المعمل للطبيب والإدارة فقط؛ الاستقبال لا يصله.
+   المستخدم غير الإداري لا يستطيع تسجيل جهازه كإدارة أو استقبال. */
+export const SCREENS = ['admin', 'reception', 'doctor', 'display'];
+/* مسار التنبيهات (ضبط 2026-12-27): حساب وظيفته «استقبال» يُعامل كشاشة استقبال من حسابه نفسه (لا من ادعاء الجهاز)،
+   فلا تصله تنبيهات المعمل وتصله أوامر دفع عيادته. غير الإداري لا يصير إدارة أبدًا. */
+export const safeScreen = (screen, role, jobTitle = '') => {
+  const value = SCREENS.includes(String(screen)) ? String(screen) : '';
+  if (role === 'admin') return value === 'reception' ? 'reception' : value === 'doctor' || value === 'display' ? value : 'admin';
+  if (value === 'display') return 'display';
+  return jobTitle === 'reception' ? 'reception' : 'doctor';
+};
+export const screenOf = record => SCREENS.includes(record?.screen) ? record.screen : (record?.role === 'admin' ? 'admin' : 'doctor');
+const RECEPTION_STATUSES = new Set(['arrived', 'early_arrival', 'late', 'asks_delay', 'left']);
+const ADMIN_PLAN_STATUSES = new Set(['submitted', 'patient_accepted']);
+export const notificationAudience = event => {
+  const category = notificationCategory(event);
+  if (category === 'payment' || category === 'booking') return ['admin', 'reception'];
+  if (category === 'lab') return ['admin', 'doctor'];
+  if (category === 'plan') return ADMIN_PLAN_STATUSES.has(String(event?.planStatus || '')) ? ['admin'] : ['admin', 'doctor'];
+  if (category === 'status') return RECEPTION_STATUSES.has(String(event?.statusKey || '')) ? ['admin', 'doctor'] : ['admin', 'reception'];
+  return ['admin', 'reception', 'doctor'];   // إلغاء، إضافة، تحديث عام
+};
+
+export async function savePushSubscription(subscription, { user = null, clientId = '', clinicId = 'clinic-1', showPatientDetails = false, allowOutsideWorkHours = false, oldEndpoint = '', inherit = false, screen = '' } = {}) {
   if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) throw new Error('Invalid push subscription');
   if (!user?.username) throw new Error('Authenticated user required');
   const pushStore = store();
@@ -53,6 +80,7 @@ export async function savePushSubscription(subscription, { user = null, clientId
     subscription,
     username: String(user.username).slice(0, 48),
     role: safeRole(user.role),
+    screen: safeScreen(base && !screen ? base.screen : (screen || existing?.screen), safeRole(user.role), String(user.jobTitle || '')),
     clientId: String((base ? base.clientId : clientId) || '').slice(0, 100),
     clinicId: safeClinic(base ? base.clinicId : clinicId),
     showPatientDetails: Boolean(base ? base.showPatientDetails : showPatientDetails),
@@ -143,7 +171,8 @@ export async function sendPushNotifications(event, { excludeClientId = '' } = {}
   const listed = await pushStore.list({ prefix: 'subscriptions/' });
   const entries = Array.isArray(listed?.blobs) ? listed.blobs : [];
   const withinDeliveryWindow = isNotificationDeliveryWindow();
-  let sent = 0, suppressed = 0;
+  let sent = 0, suppressed = 0, filtered = 0;
+  const audience = notificationAudience(event);
   await Promise.allSettled(entries.map(async entry => {
     const record = await pushStore.get(entry.key, { type: 'json', consistency: 'strong' });
     if (!record?.subscription?.endpoint) return;
@@ -152,25 +181,31 @@ export async function sendPushNotifications(event, { excludeClientId = '' } = {}
     // Administration receives alerts from every active clinic. Clinic users only
     // receive alerts belonging to their own clinic.
     if (event.clinicId && record.role !== 'admin' && record.clinicId !== event.clinicId) return;
-    if (event.type === 'payment' && record.role !== 'admin') return;
+    // أوامر الدفع: الإدارة، واستقبال العيادة نفسها (فحص العيادة أعلاه يمنع عيادة أخرى). طلبات المواعيد للإدارة فقط (واجهتها إدارية).
+    if (event.type === 'payment' && record.role !== 'admin' && screenOf(record) !== 'reception') return;
     if (event.type === 'appointment_request' && record.role !== 'admin') return;
+    // كل شاشة تستقبل فئاتها فقط؛ شاشة العيادة لا تستقبل شيئًا. تنبيه الاختبار لا يمر من هنا.
+    if (!audience.includes(screenOf(record))) { filtered += 1; return; }
     const clinicLabel = event.clinicLabel ? ` — ${event.clinicLabel}` : '';
     const detail = record.showPatientDetails && event.patientName
       ? ` ${event.patientName}${event.patientFile ? ` — ملف ${event.patientFile}` : ''}.`
       : '';
     const appointmentTime = /^\d{1,2}:\d{2}$/.test(String(event.appointmentTime || '')) ? String(event.appointmentTime) : '';
+    /* وضوح التنبيه (طلب د. يحيى 2026-12-27 «غامض ولا يفيد»): من لم يفعّل التفاصيل الكاملة يرى الاسم الأول فقط
+       (نفس قاعدة شاشة العيادة)، والاسم الكامل ورقم الملف يبقيان لمن فعّل showPatientDetails. */
+    const shownName = full => record.showPatientDetails === true ? String(full || '').trim() : (String(full || '').trim().split(/\s+/)[0] || '');
+    const eventName = shownName(event.patientName);
     const actionBody = event.actionLabel
-      ? (record.showPatientDetails && event.patientName
-        ? `المريض ${event.patientName}${appointmentTime ? ` — الساعة ${appointmentTime}` : ''} — ${event.actionLabel}.`
+      ? (eventName
+        ? `المريض ${eventName}${appointmentTime ? ` — الساعة ${appointmentTime}` : ''} — ${event.actionLabel}.`
         : `${appointmentTime ? `موعد الساعة ${appointmentTime} — ` : ''}${event.actionLabel}.`)
       : '';
     const targetClinic = event.clinicId || record.clinicId;
     /* تنظيم التنبيهات (طلب د. يحيى 2026-12-27): فئة لكل تنبيه بلون ورمز، وسطر مختصر يجمعه الجهاز مع ما يصله خلال 5 دقائق. الأسماء فقط لمن فعّل showPatientDetails. */
     const category = notificationCategory(event);
-    const named = record.showPatientDetails === true;
     const lines = Array.isArray(event.lines) && event.lines.length
-      ? event.lines.map(item => [item.time, named ? item.name : ''].filter(Boolean).join(' · ')).filter(Boolean)
-      : [[appointmentTime, named && event.patientName ? event.patientName : '', event.actionLabel || event.title].filter(Boolean).join(' · ') || event.title];
+      ? event.lines.map(item => [item.time, shownName(item.name)].filter(Boolean).join(' · ')).filter(Boolean)
+      : [[appointmentTime, eventName, event.actionLabel || event.title].filter(Boolean).join(' · ') || event.title];
     const payload = {
       title: `${event.title}${clinicLabel}`,
       body: Array.isArray(event.lines) && event.lines.length ? lines.slice(0, 8).join('\n') + (lines.length > 8 ? `\n+${lines.length - 8}` : '') : (actionBody || `${event.body}${detail}`),

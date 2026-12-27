@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-notifgrp1';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-plansumm1';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -996,6 +996,11 @@ function sameServerKey(subscription,publicKey){
     return a.length===b.length&&a.every((value,index)=>value===b[index]);
   }catch{return true}
 }
+/* الشاشة التي يسجَّل بها هذا الجهاز للتنبيهات: لكل شاشة تنبيهاتها (طلب د. يحيى 2026-12-27) */
+function pushScreen(){
+  if(VIEW_MODE==='admin')return new URLSearchParams(location.search).get('desk')==='reception'?'reception':'admin';
+  return document.body.classList.contains('screen-mode')?'display':'doctor';
+}
 async function ensurePushSubscription(){
   if(IS_DEPLOY_PREVIEW||!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator)||!('PushManager' in window))return false;
   const registration=await navigator.serviceWorker.ready;
@@ -1017,7 +1022,7 @@ async function ensurePushSubscription(){
     subscription=null;
   }
   if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(publicKey)});
-  const saved=await fetch(PUSH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:subscription.toJSON(),role:VIEW_MODE,clientId:CLIENT_ID,clinicId:ACTIVE_CLINIC_ID,showPatientDetails:VIEW_MODE==='admin',allowOutsideWorkHours:outsideHoursNotificationsEnabled()})});
+  const saved=await fetch(PUSH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:subscription.toJSON(),role:VIEW_MODE,screen:pushScreen(),clientId:CLIENT_ID,clinicId:ACTIVE_CLINIC_ID,showPatientDetails:VIEW_MODE==='admin',allowOutsideWorkHours:outsideHoursNotificationsEnabled()})});
   if(!saved.ok)throw new Error('Subscription save failed');
   localStorage.setItem('bestcare_push_registered','enabled');localStorage.setItem('bestcare_push_refreshed_at',String(Date.now()));pushSubscriptionActive=true;return true;
 }
@@ -5733,6 +5738,21 @@ window.BestCareBridge=Object.freeze({
   requestUrgent(id,button){return requestEarliestAppointment(id,button)},
   openPayment(id){if(VIEW_MODE==='clinic')finishPatient(id);else openMissingPaymentOrder(id)},
   editPatient(id){openPatient(id)},
+  /* «ملخص الخطة المسعّرة» للاستقبال (طلب د. يحيى 2026-12-27): قراءة فقط، طلب واحد عند فتح النافذة (لا استطلاع).
+     البحث برقم ملف غير صفري أو هوية فقط — لا يُرسل الجوال ولا يُربط بالاسم. الصلاحية يفرضها الخادم (canAccessClinic). */
+  async planSummaryContext(id){
+    const patient=patientById(id);if(!patient)return {error:true};
+    const identity=patientWithDirectoryIdentity(patient),rawFile=String(identity.file||patient.file||'').trim(),file=rawFile&&!isZeroFileNumber(rawFile)?rawFile:'';
+    const nationalId=String(identity.nationalId||patient.nationalId||'').replace(/\D/g,''),base={name:String(identity.name||patient.name||''),file};
+    if(!file&&nationalId.length!==10)return {...base,noIdentity:true};
+    const params=new URLSearchParams({patientId:String(patient.id),date:selectedDate,clinic:ACTIVE_CLINIC_ID});
+    if(file)params.set('fileNo',file);if(nationalId.length===10)params.set('nationalId',nationalId);
+    try{
+      const response=await request(`/api/treatment-plan?${params.toString()}`,{},15000),data=await response.json().catch(()=>({}));
+      if(!response.ok)return {...base,error:true};
+      return {...base,plan:data.exists&&data.plan?data.plan:null};
+    }catch{return {...base,error:true}}
+  },
   addPatient(){openPatient()},
   editNote(id){updatePatientDailyNote(id)},
   requestReview(id){openReviewComposer(id)},
@@ -6928,11 +6948,13 @@ function setupAdminDateSwipe(){
 }
 function enterScreen(){
   document.body.classList.add('screen-mode');
+  if(pushSubscriptionActive)ensurePushSubscription().catch(()=>{});   // شاشة العيادة لا تستقبل تنبيهات
   renderDoctorWorkspace();
   document.documentElement.requestFullscreen?.().catch(()=>{});
 }
 function exitScreen(){
   document.body.classList.remove('screen-mode');
+  if(pushSubscriptionActive)ensurePushSubscription().catch(()=>{});
   $('doctorFloatingAlertPeek').hidden=true;
   renderDoctorWorkspace();
   if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});

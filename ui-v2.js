@@ -273,6 +273,13 @@ function mainValues(){
     clock:pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds()),speedLabel:T('عرض بالوقت الحقيقي','Real time'),toggleSpeed:()=>{},toggleRing:()=>{}};
 }
 
+/* «ملخص الخطة المسعّرة» للاستقبال (طلب د. يحيى 2026-12-27): نافذة عرض فقط تُحمَّل عند الطلب */
+function openPlanSummaryFor(id){
+  const lang=en()?'en':'ar';
+  const failed=()=>B.notify(T('ملخص الخطة','Plan summary'),T('تعذر فتح الملخص. حاول مرة أخرى.','Could not open the summary. Try again.'));
+  if(!B.planSummaryContext){failed();return}
+  import('./plan-summary-view.js?v=20261227-plansum').then(m=>m.openPlanSummary({lang,load:()=>B.planSummaryContext(id),openFull:()=>B.openPlan(id)})).catch(failed);
+}
 function deskValues(){
   const snapshot=B.snapshot(),nowMs=Date.now(),selected=parseIso(snapshot.date);
   const money=v=>Math.round(v).toLocaleString('en-US')+T(' ر.س',' SAR');
@@ -285,7 +292,7 @@ function deskValues(){
       status:d[0],stripe:d[1],rowBg:d[2],badgeFg:d[3],icon:d[4],rowBd:d[5],rowCls:p.st==='in'?'row-doc':'row-in',strike:p.st==='cancel'?'line-through':'none',nameFg:p.st==='cancel'||p.st==='noshow'?'#7d8f86':'#173d30',
       canArrive:p.st==='wait'||p.st==='late',canCancel:p.st==='wait'||p.st==='late'||p.st==='arrived',canUndo:p.st==='arrived'||p.st==='noshow'||p.st==='cancel',editing:false,editBg:'#ffffff',editFg:'#173d30',
       arrive:()=>setSt(p,'arrived'),late:()=>setSt(p,'late'),noShow:()=>setSt(p,'left'),cancel:()=>setSt(p,'cancel'),
-      undo:()=>{const back=prev&&prev!==p.rawStatus&&prev!=='done'?prev:'waiting';ui.previous.delete(p.id);B.setStatus(p.id,back)},toggleEdit:()=>B.editPatient(p.id)}});
+      undo:()=>{const back=prev&&prev!==p.rawStatus&&prev!=='done'?prev:'waiting';ui.previous.delete(p.id);B.setStatus(p.id,back)},toggleEdit:()=>B.editPatient(p.id),planSum:()=>openPlanSummaryFor(p.id),planSumBg:p.planStatus?'#e2f5ea':'#ffffff',planSumBd:p.planStatus?'#176344':'#9fb3a9'}});
   const count=(...k)=>pts.filter(p=>k.includes(p.st)).length;
   const orders=snapshot.patients.filter(p=>p.paymentRequired&&p.paymentStage).sort((a,b)=>b.paymentRequestedAt-a.paymentRequestedAt);
   const pays=orders.map(p=>{const stage=p.paymentStage==='completed'?2:p.paymentStage==='received'?1:0,t=Math.max(0,Math.floor((nowMs-p.paymentRequestedAt)/1000)),late=stage<2&&t>=600;
@@ -308,7 +315,7 @@ function deskValues(){
   const flt=ui.deskFilter,filters=FL.map(([k,label,tn,set])=>({label,tone:tn,n:set?pts.filter(p=>set.includes(p.st)).length:pts.length,on:flt===k,bg:flt===k?tn:'#ffffff',fg:flt===k?'#ffffff':tn,pick:()=>{ui.deskFilter=k;refresh()}}));
   const fset=FL.find(f=>f[0]===flt)[3],fresh=pays.filter(r=>r.stage===0);
   const kpis=[{n:count('wait','late'),label:T('بانتظار الوصول','Awaiting arrival'),bg:'#eef2f0',fg:'#55695f'},{n:count('arrived'),label:T('في الانتظار','Waiting'),bg:'#e8f6ee',fg:'#125c3b'},{n:count('in'),label:T('عند الطبيب','With dentist'),bg:'#e6f0fb',fg:'#1d4f91'},{n:pays.filter(r=>r.stage<2).length,label:T('أوامر دفع مفتوحة','Open payment orders'),bg:'#fff4df',fg:'#7a4b06'}];
-  const t={title:T('الاستقبال','Reception'),queue:T('مرضى اليوم — الدور والحالة','Today’s patients — queue and status'),orders:T('أوامر الدفع','Payment orders'),arrive:T('✓ وصل','✓ Arrived'),late:T('متأخر','Late'),left:T('↩ غادر','↩ Left'),cancel:T('✕ إلغاء الموعد','✕ Cancel appointment'),undo:T('تراجع','Undo'),edit:T('✎ تحديث البيانات','✎ Update details'),paidBy:T('المدفوع من المريض','Paid by patient'),full:T('كامل المبلغ','Full amount'),paid:T('✓ مدفوع','✓ Paid')};
+  const t={title:T('الاستقبال','Reception'),queue:T('مرضى اليوم — الدور والحالة','Today’s patients — queue and status'),orders:T('أوامر الدفع','Payment orders'),arrive:T('✓ وصل','✓ Arrived'),late:T('متأخر','Late'),left:T('↩ غادر','↩ Left'),cancel:T('✕ إلغاء الموعد','✕ Cancel appointment'),undo:T('تراجع','Undo'),edit:T('✎ تحديث البيانات','✎ Update details'),planSum:T('📋 ملخص الخطة','📋 Plan summary'),planSumAria:T('ملخص الخطة المسعّرة','Costed plan summary'),paidBy:T('المدفوع من المريض','Paid by patient'),full:T('كامل المبلغ','Full amount'),paid:T('✓ مدفوع','✓ Paid')};
   return {t,filters,hasNew:fresh.length>0,newText:fresh.length===1?T('وصل طلب دفع جديد — أكّد استلامه','New payment order — confirm receipt'):T(`وصلت ${fresh.length} طلبات دفع جديدة`,`${fresh.length} new payment orders`),rows:rows.filter(r=>!fset||fset.includes(r.st)),pays,kpis,
     dateLine:`${dayName(selected.getDay())} ${selected.getDate()} ${monthName(selected.getMonth())} ${selected.getFullYear()} · ${snapshot.clinicContext||snapshot.clinicName}`,
     collected:`${T('حُصّل اليوم','Collected today')} ${money(pays.filter(r=>r.stage===2).reduce((a,r)=>a+r.paidAmt,0))}`};

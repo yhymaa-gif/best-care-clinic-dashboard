@@ -124,12 +124,12 @@ const pushEvents=(before=[],after=[],previousAlert={},nextAlert={},clinic={})=>{
     rejected:{title:'الخطة العلاجية تحتاج تعديل',body:'أعادت الإدارة الخطة إلى العيادة للمراجعة والتعديل.'},
     cancelled:{title:'تم إلغاء الخطة العلاجية',body:'ألغت الإدارة الخطة، وبقيت محفوظة في السجل للرجوع إليها.'}
    }[planStatus]||{title:'تم تحديث الخطة العلاجية',body:'توجد حالة جديدة للخطة العلاجية.'};
-   events.push(decorate({type:'patient',category:'plan',title:statusCopy.title,body:statusCopy.body,tag:`treatment-plan-${patient.id}`},patient));
+   events.push(decorate({type:'patient',category:'plan',planStatus:String(planStatus||''),title:statusCopy.title,body:statusCopy.body,tag:`treatment-plan-${patient.id}`},patient));
   }
   else if(Number(patient.treatmentPlanPrintedAt||0)>Number(old.treatmentPlanPrintedAt||0))events.push(decorate({type:'patient',quiet:true,title:'تمت طباعة الخطة العلاجية',body:'اكتمل اعتماد الخطة وتسجيل طباعتها لدى الإدارة.',tag:`treatment-plan-printed-${patient.id}`},patient));
    else if(String(patient.status||'')!==String(old.status||'')){
     const status=patientStatusPush[patient.status]||{title:'تحديث حالة مريض',actionLabel:'تم تحديث حالة المريض',color:'#176344'};
-    events.push(decorate({type:'patient',title:status.title,body:`موعد الساعة ${patient.start||'غير محددة'} — ${status.actionLabel}.`,actionLabel:status.actionLabel,category:patient.status==='cancel'?'cancel':'status',quiet:QUIET_PATIENT_STATUSES.has(String(patient.status||'')),appointmentTime:String(patient.start||''),color:status.color,tag:`patient-${patient.id}`},patient));
+    events.push(decorate({type:'patient',title:status.title,body:`موعد الساعة ${patient.start||'غير محددة'} — ${status.actionLabel}.`,actionLabel:status.actionLabel,category:patient.status==='cancel'?'cancel':'status',statusKey:String(patient.status||''),quiet:QUIET_PATIENT_STATUSES.has(String(patient.status||'')),appointmentTime:String(patient.start||''),color:status.color,tag:`patient-${patient.id}`},patient));
    }
  }
  /* الإضافة (طلب د. يحيى 2026-12-27): مريض واحد = سطر واحد؛ عدة مرضى في حفظ واحد = رسالة واحدة بجدول مختصر (الوقت والاسم) بدل تنبيه لكل مريض. */
