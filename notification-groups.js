@@ -26,9 +26,17 @@
   function build(payload,previous,now){
     const category=categoryOf(payload),meta=CATEGORIES[category],group=clean(payload.group)||`bc-${category}`;
     const incoming=linesOf(payload),within=Boolean(previous&&previous.group===group&&now-Number(previous.startedAt||0)<WINDOW_MS);
-    const old=within?(previous.items||[]):[],seen=new Set(old.map(item=>item.line));
-    const fresh=incoming.filter(line=>!seen.has(line)&&seen.add(line)).map(line=>({line,at:now}));
-    const items=[...old,...fresh],merged=within&&old.length>0;
+    /* تجميع أدق (طلب د. يحيى 2026-12-27): تحديث جديد لنفس المريض (نفس الوقت والاسم) داخل النافذة يستبدل سطره
+       بدل إضافة سطر ثانٍ — «وصل» ثم «عند الطبيب» يبقيان صفًا واحدًا بآخر حالة. */
+    const subject=line=>{const bits=String(line).split(' · ');return bits.length>=3&&/^\d{1,2}:\d{2}$/.test(bits[0])?bits.slice(0,-1).join(' · '):''};
+    const old=within?(previous.items||[]).map(item=>({...item})):[],seen=new Set(old.map(item=>item.line)),fresh=[];
+    for(const line of incoming){
+      if(seen.has(line))continue;seen.add(line);
+      const who=subject(line),same=who?old.find(item=>subject(item.line)===who):null;
+      if(same){same.line=line;same.at=now}else old.push({line,at:now,isNew:true});
+      fresh.push({line,at:now});
+    }
+    const hadOld=within&&(previous.items||[]).length>0,items=old.map(({isNew,...item})=>item),merged=hadOld;
     const startedAt=within?Number(previous.startedAt):now,clinic=shortClinic(payload.clinicLabel);
     const single=!merged&&items.length<=1;
     const title=single?`${meta.mark} ${meta.section[0]} · ${clean(payload.title)||meta.label[0]}`:`${meta.mark} ${meta.section[0]} · ${meta.many(items.length)[0]}${clinic?` — ${clinic}`:''}`;

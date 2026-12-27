@@ -54,7 +54,7 @@ test('الخادم: إضافة عدة مرضى في حفظ واحد = رسالة
 
 test('التنبيهات المجمّعة موصولة في Service Worker وصفحة السجل، بلا استطلاع ولا استدعاءات جديدة', () => {
   const worker = read('service-worker.js'), groups = read('notification-groups.js'), page = read('notifications.js'), html = read('notifications.html'), ui = read('ui-v2.js');
-  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n4'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
+  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n5'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
   for (const file of ['./notification-groups.js', './notifications.html', './notifications.js']) assert.ok(worker.includes(`'${file}',`), file);
   assert.doesNotMatch(groups, /fetch\(|setInterval|XMLHttpRequest/); assert.doesNotMatch(page, /setInterval/);
   assert.match(page, /fetch\('\/api\/auth\?action=session'/); assert.match(page, /location\.replace\('\.\/'\)/, 'السجل لا يُعرض بلا تسجيل دخول');
@@ -82,7 +82,7 @@ test('لكل شاشة تنبيهاتها: الإدارة لا تصل الطبي�
   assert.deepEqual(aud({ category: 'status', statusKey: 'done' }), ['admin', 'reception'], 'اكتمال الإجراء (من الطبيب) للاستقبال والإدارة');
   assert.deepEqual(aud({ category: 'cancel' }), ['admin', 'reception', 'doctor']); assert.deepEqual(aud({ category: 'add' }), ['admin', 'reception', 'doctor']);
   for (const event of [{ type: 'payment' }, { type: 'lab' }, { category: 'cancel' }, { category: 'add' }, { category: 'status', statusKey: 'arrived' }, {}]) assert.ok(!aud(event).includes('display'), 'شاشة العيادة لا تستقبل شيئًا');
-  assert.equal(safeScreen('admin', 'clinic'), 'doctor', 'غير الإداري لا يسجَّل كإدارة'); assert.equal(safeScreen('reception', 'clinic'), 'doctor'); assert.equal(safeScreen('display', 'clinic'), 'display');
+  assert.equal(safeScreen('admin', 'clinic'), 'doctor', 'غير الإداري لا يسجَّل كإدارة'); assert.equal(safeScreen('reception', 'clinic'), 'doctor', 'ادعاء الجهاز وحده لا يكفي'); assert.equal(safeScreen('', 'clinic', 'reception'), 'reception', 'حساب الاستقبال'); assert.equal(safeScreen('admin', 'clinic', 'reception'), 'reception'); assert.equal(safeScreen('display', 'clinic', 'reception'), 'display'); assert.equal(safeScreen('', 'clinic', 'nurse'), 'doctor'); assert.equal(safeScreen('display', 'clinic'), 'display');
   assert.equal(safeScreen('reception', 'admin'), 'reception'); assert.equal(safeScreen('', 'admin'), 'admin');
   assert.equal(screenOf({ role: 'admin' }), 'admin', 'اشتراك قديم بلا شاشة: إدارة'); assert.equal(screenOf({ role: 'clinic' }), 'doctor'); assert.equal(screenOf({ role: 'clinic', screen: 'display' }), 'display');
   const lib = read('netlify/functions/lib/push.mjs'), dash = read('dashboard.js');
@@ -98,4 +98,21 @@ test('وضوح التنبيه: الاسم الأول لمن لم يفعّل ال
   assert.match(push, /record\.showPatientDetails && event\.patientName\s*\? ` \$\{event\.patientName\}\$\{event\.patientFile/);   // الاسم الكامل ورقم الملف لمن فعّل التفاصيل فقط
   assert.match(groups, /const single=card\.data\.category==='add'\?'name':'action';/); assert.match(groups, /hasName&&hasAction\?'المريض · التحديث':hasName\?'المريض':'التحديث'/);
   assert.match(groups, /rowH=Math\.floor\(\(H-head-cols-foot\)\/shown\.length\),big=rowH>=120/);
+});
+
+test('تجميع أدق: تحديث جديد لنفس المريض يستبدل سطره، ومسار الدفع يصل استقبال العيادة', async () => {
+  const { readFile } = await import('node:fs/promises');
+  await import('../notification-groups.js');
+  const G = globalThis.BestCareNotifyGroups, base = { category: 'status', group: 'bc-status-clinic-3', title: 'تحديث', clinicLabel: 'عياده 3 · رقم 1' };
+  let card = G.build({ ...base, lines: ['18:15 · فهد · وصل إلى العيادة'] }, null, 1000);
+  card = G.build({ ...base, lines: ['18:30 · سارة · وصل إلى العيادة'] }, card.data, 2000);
+  card = G.build({ ...base, lines: ['18:15 · فهد · عند الطبيب'] }, card.data, 3000);
+  assert.deepEqual(card.data.items.map(item => item.line), ['18:15 · فهد · عند الطبيب', '18:30 · سارة · وصل إلى العيادة']);
+  assert.deepEqual(card.fresh, ['18:15 · فهد · عند الطبيب']); assert.equal(card.merged, true);
+  card = G.build({ ...base, lines: ['18:15 · فهد · عند الطبيب'] }, card.data, 4000); assert.deepEqual(card.fresh, [], 'المكرر لا يُعاد');
+  const add = G.build({ category: 'add', group: 'bc-add-clinic-3', lines: ['16:00 · خالد', '16:30 · منى'] }, null, 1000); assert.equal(add.data.items.length, 2, 'سطور الإضافة لا تُستبدل');
+  const push = await readFile(new URL('../netlify/functions/lib/push.mjs', import.meta.url), 'utf8');
+  assert.match(push, /if \(event\.type === 'payment' && record\.role !== 'admin' && screenOf\(record\) !== 'reception'\) return;/);
+  assert.match(push, /if \(event\.type === 'appointment_request' && record\.role !== 'admin'\) return;/);
+  assert.match(push, /safeScreen\(base && !screen \? base\.screen : \(screen \|\| existing\?\.screen\), safeRole\(user\.role\), String\(user\.jobTitle \|\| ''\)\)/);
 });

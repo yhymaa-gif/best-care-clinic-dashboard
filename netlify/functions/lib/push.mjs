@@ -44,10 +44,13 @@ export const failureAction = (statusCode, failures = 0) => {
    - المعمل للطبيب والإدارة فقط؛ الاستقبال لا يصله.
    المستخدم غير الإداري لا يستطيع تسجيل جهازه كإدارة أو استقبال. */
 export const SCREENS = ['admin', 'reception', 'doctor', 'display'];
-export const safeScreen = (screen, role) => {
+/* مسار التنبيهات (ضبط 2026-12-27): حساب وظيفته «استقبال» يُعامل كشاشة استقبال من حسابه نفسه (لا من ادعاء الجهاز)،
+   فلا تصله تنبيهات المعمل وتصله أوامر دفع عيادته. غير الإداري لا يصير إدارة أبدًا. */
+export const safeScreen = (screen, role, jobTitle = '') => {
   const value = SCREENS.includes(String(screen)) ? String(screen) : '';
   if (role === 'admin') return value === 'reception' ? 'reception' : value === 'doctor' || value === 'display' ? value : 'admin';
-  return value === 'display' ? 'display' : 'doctor';
+  if (value === 'display') return 'display';
+  return jobTitle === 'reception' ? 'reception' : 'doctor';
 };
 export const screenOf = record => SCREENS.includes(record?.screen) ? record.screen : (record?.role === 'admin' ? 'admin' : 'doctor');
 const RECEPTION_STATUSES = new Set(['arrived', 'early_arrival', 'late', 'asks_delay', 'left']);
@@ -77,7 +80,7 @@ export async function savePushSubscription(subscription, { user = null, clientId
     subscription,
     username: String(user.username).slice(0, 48),
     role: safeRole(user.role),
-    screen: safeScreen(base && !screen ? base.screen : (screen || existing?.screen), safeRole(user.role)),
+    screen: safeScreen(base && !screen ? base.screen : (screen || existing?.screen), safeRole(user.role), String(user.jobTitle || '')),
     clientId: String((base ? base.clientId : clientId) || '').slice(0, 100),
     clinicId: safeClinic(base ? base.clinicId : clinicId),
     showPatientDetails: Boolean(base ? base.showPatientDetails : showPatientDetails),
@@ -178,7 +181,8 @@ export async function sendPushNotifications(event, { excludeClientId = '' } = {}
     // Administration receives alerts from every active clinic. Clinic users only
     // receive alerts belonging to their own clinic.
     if (event.clinicId && record.role !== 'admin' && record.clinicId !== event.clinicId) return;
-    if (event.type === 'payment' && record.role !== 'admin') return;
+    // أوامر الدفع: الإدارة، واستقبال العيادة نفسها (فحص العيادة أعلاه يمنع عيادة أخرى). طلبات المواعيد للإدارة فقط (واجهتها إدارية).
+    if (event.type === 'payment' && record.role !== 'admin' && screenOf(record) !== 'reception') return;
     if (event.type === 'appointment_request' && record.role !== 'admin') return;
     // كل شاشة تستقبل فئاتها فقط؛ شاشة العيادة لا تستقبل شيئًا. تنبيه الاختبار لا يمر من هنا.
     if (!audience.includes(screenOf(record))) { filtered += 1; return; }
