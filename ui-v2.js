@@ -232,7 +232,9 @@ function mainValues(){
     const labels={plan:[T('لا توجد خطة','No plan'),p.planLabel,p.planLabel,p.planLabel||T('أنشئ واعتمد الخطة','Create and approve the plan')],quick:[quickProgressText(p.id,true),T('اكتملت الخطة','Plan complete')],rx:[T('فتح الوصفات','Open prescriptions')],lab:[T('لا يوجد طلب','No request'),p.labStatus,p.labStatus,T('يلزم إضافة حالة معمل','Lab case required')],endo:[T('غير مطلوبة','Not required'),T('تمت المشاركة','Shared'),'',T('شاركها مع المريض الآن','Share with the patient now')],urgent:[T('لم يُطلب','Not requested'),'',T('أُرسل الطلب للإدارة','Sent to administration')]};
     const actions={plan:()=>B.openPlan(p.id),quick:()=>openPlanProgress(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id);else B.notify(T('تعليمات العصب','Root canal instructions'),T('غير مطلوبة لهذا المريض الآن.','Not required for this patient now.'))},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
     const svc={};
-    Object.keys(names).forEach(k=>{const v=st[k],l=look[v];
+    /* لون مميز لكل أيقونة في حالتها العادية (طلب د. يحيى 2026-12-27)؛ ألوان الحالات تبقى من look */
+    const idle={plan:['#e6f4f1','#9fd3ca','#1f7a6d'],quick:['#eceefb','#b9c0ee','#3f4bb5'],rx:['#fdeef4','#f1b9cf','#b0306a'],lab:['#f3ecfb','#cdb5ee','#6d3bb8'],endo:['#e8f5fb','#a9d7ec','#1c6f96'],urgent:['#eef1f6','#c3ccdb','#3b4a66']};
+    Object.keys(names).forEach(k=>{const v=st[k],l=v===0&&idle[k]?idle[k]:look[v];
       svc[k+'_bg']=l[0];svc[k+'_bd']=l[1];svc[k+'_fg']=l[2];svc[k+'_cls']=v===3?'ib ur':'ib';
       svc[k+'_done']=v===1;svc[k+'_dot']=v>=2;svc[k+'_dotc']=v===3?'#b3261e':'#d98a00';svc[k+'_dotcls']=v===3?'pd':'';
       svc[k+'_aria']=names[k]+': '+(labels[k][v]||labels[k][0]);svc[k+'_next']=actions[k]});
