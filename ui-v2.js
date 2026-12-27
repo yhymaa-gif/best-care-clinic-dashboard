@@ -95,7 +95,7 @@ const mins=ms=>Math.max(1,Math.round(ms/60000));
 const tone=ms=>ms>=3600000?'#b3261e':ms>=1800000?'#b26a00':'#176344';
 const isWork=d=>d.getDay()<=3; /* أيام الحضور المعتمدة في المسودة: الأحد إلى الأربعاء */
 const WAITING=['waiting','late'],LIVE=['arrived','early_arrival','active','asks_delay'],CANCELLED=['cancel','left'];
-const ui={sumOpen:false,statsOpen:false,filter:'all',period:'week',open:new Set(),stats:{},statsState:{},deskFilter:'all',previous:new Map(),paidTouched:new Set()};
+const ui={sort:'need',sumOpen:false,statsOpen:false,filter:'all',period:'week',open:new Set(),stats:{},statsState:{},deskFilter:'all',previous:new Map(),paidTouched:new Set()};
 let view=null;
 const refresh=()=>{if(view)view.update()};
 
@@ -173,10 +173,22 @@ function pickDateDialog(current){
   input.addEventListener('blur',done,{once:true});
   try{if(typeof input.showPicker==='function')input.showPicker();else{input.focus();input.click()}}catch{input.focus();input.click()}
 }
+/* اسم مختصر للعرض (اعتماد د. يحيى 2026-12-27): الأول والأخير، مع الحفاظ على المركّبات (عبد الله، آل هادي، أبو…). الاسم الكامل يبقى في العنوان وعند فتح الصف. */
+const NAME_JOIN=new Set(['ال','آل','أبو','ابو','أبا','بن','ابن','بنت','عبد','أم','ام']);
+function shortPatientName(full){
+  const parts=String(full||'').trim().split(/\s+/).filter(Boolean);if(parts.length<=2)return parts.join(' ');
+  const first=NAME_JOIN.has(parts[0])&&parts.length>3?parts.slice(0,2):parts.slice(0,1);
+  let from=parts.length-1;while(from>first.length&&NAME_JOIN.has(parts[from-1]))from--;
+  return [...first,...parts.slice(from)].join(' ');
+}
 function mainValues(){
   const snapshot=B.snapshot(),now=new Date(),nowMs=Date.now();
   loadStats(ui.period,snapshot);
-  const list=snapshot.patients.slice().sort((a,b)=>String(a.start).localeCompare(String(b.start)));
+  const byTime=snapshot.patients.slice().sort((a,b)=>String(a.start).localeCompare(String(b.start)));
+  const timeIndex=new Map(byTime.map((p,i)=>[p.id,i+1]));
+  /* ترتيب «حسب الحاجة»: عند الطبيب ← في العيادة ← متأخر ← منتظر ← مكتمل ← ملغي؛ وداخل كل فئة بالوقت. «حسب الوقت» كما كان. */
+  const needRank=p=>p.status==='active'?0:LIVE.includes(p.status)?1:p.status==='late'?2:WAITING.includes(p.status)?3:p.status==='done'?4:5;
+  const list=ui.sort==='time'?byTime:byTime.slice().sort((a,b)=>needRank(a)-needRank(b));
   const elapsed=p=>LIVE.includes(p.status)?(p.timerStart?Math.max(0,nowMs-p.timerStart):0):p.status==='done'&&p.timerStart&&p.completedAt>=p.timerStart?p.completedAt-p.timerStart:0;
   const inClinic=list.filter(p=>LIVE.includes(p.status)),waiting=list.filter(p=>WAITING.includes(p.status)),done=list.filter(p=>p.status==='done');
   const longest=inClinic.reduce((a,p)=>Math.max(a,elapsed(p)),0);
@@ -244,9 +256,13 @@ function mainValues(){
     Object.assign(svc,quickProgressRing(p.id));
     const planSummary=p.planStatus?`${T('الخطة','Plan')}: ${p.planLabel}`:'';
     const paySent=p.paymentRequired;
-    const payLabel=p.pendingSync?T('⏳ بانتظار المزامنة','⏳ Pending sync'):p.paymentStage==='completed'?T('تم تنفيذ الدفع','Payment completed'):p.paymentStage==='received'?T('استلمت الإدارة أمر الدفع','Payment order received'):p.paymentStage==='requested'?T('أُرسل أمر الدفع للإدارة','Payment order sent'):p.paymentNotRequired?T('لا توجد دفعة مطلوبة','No payment required'):live||isDone?T('لم يُحدد الدفع بعد','Payment not set yet'):T('لا يوجد أمر دفع','No payment order');
     const payDone=p.paymentStage==='completed'||p.paymentNotRequired,payWarn=!payDone&&(live||isDone);
-    return {...svc,n:i+1,name:p.name,approvalBadge:p.awaitingShare?T('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'):'',meta:[p.start,p.procedure].filter(Boolean).join(' · '),hasPlan:Boolean(planSummary),planSummary,
+    const payLabel=p.pendingSync?T('⏳ بانتظار المزامنة','⏳ Pending sync'):p.paymentStage==='completed'?T('تم تنفيذ الدفع','Payment completed'):p.paymentStage==='received'?T('استلمت الإدارة أمر الدفع','Payment order received'):p.paymentStage==='requested'?T('أُرسل أمر الدفع للإدارة','Payment order sent'):p.paymentNotRequired?T('لا توجد دفعة مطلوبة','No payment required'):live||isDone?T('لم يُحدد الدفع بعد','Payment not set yet'):T('لا يوجد أمر دفع','No payment order');
+    const shortName=shortPatientName(p.name),pending=Object.values(st).some(v=>v>=2)||payWarn||Boolean(p.awaitingShare);
+    /* شارة خطة واحدة: «بانتظار الإرسال» تتقدم، ثم حالة الخطة بلونها */
+    const planChip=p.awaitingShare?T('📤 الخطة: بانتظار الإرسال للمريض','📤 Plan: awaiting sending to the patient'):planSummary,planTone=p.awaitingShare?'wait':approved?'ok':p.planAlert?'bad':'info';
+    return {...svc,n:timeIndex.get(p.id)||i+1,name:p.name,shortName,showFull:open&&shortName!==String(p.name||'').trim(),time:p.start||'—',planChip,planTone,fold:(isDone||isCancelled)&&!open&&!pending,
+      approvalBadge:p.awaitingShare?T('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'):'',meta:p.procedure||'',hasPlan:Boolean(planSummary),planSummary,
       planText:names.plan+': '+(p.planLabel||T('لا توجد خطة','No plan')),planOn:true,labText:p.labNeeded?T('يلزم إضافة حالة معمل','Lab case required'):p.labStatus?`${T('المعمل','Lab')}: ${p.labStatus}`:T('لا يوجد طلب معمل','No lab request'),
       st:isCancelled?'cancel':isDone?'done':p.status==='active'?'active':live?'live':p.status==='late'?'late':'waiting',
       live,isDone,isCancelled,hasAction:live||waitingRow,canCancel:waitingRow,actClass:waitingRow?'ib pulse-g':'ib',
@@ -254,7 +270,7 @@ function mainValues(){
       pct:waitingRow||isCancelled?0:isDone?100:Math.max(3,Math.min(100,el/3600000*100)),
       lineColor:isDone?'#9fd1b8':tone(el),lineFg:isCancelled?'#b3261e':isDone?'#125c3b':waitingRow?'#55695f':tone(el),
       lineStart:isCancelled?(p.status==='left'?T('غادر المريض','Patient left'):T('ملغي الموعد','Cancelled')):waitingRow?(p.status==='late'?T('متأخر — لم يصل بعد','Late — not arrived'):T('لم يصل بعد','Not arrived yet')):isDone?T('مدة الزيارة','Visit duration'):T('منذ الوصول','Since arrival'),
-      lineValue:waitingRow||isCancelled?'—':isDone?(el?mins(el)+T(' د',' min'):'—'):fmt(el),
+      lineValue:waitingRow||isCancelled?'—':isDone?(el?mins(el)+T(' د',' min'):'—'):fmt(el),lineEmpty:waitingRow||isCancelled||(isDone&&!el),
       actionLabel:waitingRow?T('وصل','Arrived'):T('مكتمل','Complete'),btnBg:live?'#176344':'#ffffff',btnFg:live?'#ffffff':'#176344',
       // قرار المالك 2026-12-12: «مكتمل» يفتح نافذة الخيارات مباشرة؛ شاشة المنجز بعد اختيار الإجراء
       act:()=>B.setStatus(p.id,waitingRow?'arrived':'done'),
@@ -271,6 +287,11 @@ function mainValues(){
   return {...head,...sum,sumOpen:ui.sumOpen,sumLine:ui.sumOpen?sum.sumHint:sumLine,sumToggleLabel:ui.sumOpen?T('إخفاء ▴','Hide ▴'):T('التفاصيل ▾','Details ▾'),
     toggleSum:()=>{ui.sumOpen=!ui.sumOpen;refresh()},
     ringChipBg:head.ringColor==='#176344'?'#e7f4ef':'#f1f5f3',ringChipFg:head.ringColor==='#176344'?'#125c3b':'#5f7068',
+    /* بطاقة «الآن / التالي» لشاشة الطبيب، وأزرار الترتيب */
+    nn:(()=>{const current=inClinic.find(p=>p.status==='active')||inClinic.slice().sort((a,b)=>elapsed(b)-elapsed(a))[0]||null,upcoming=byTime.find(p=>WAITING.includes(p.status))||null;
+      return {show:snapshot.view==='clinic'&&Boolean(current||upcoming),nowLabel:current&&current.status==='active'?T('عند الطبيب الآن','With the doctor now'):T('في العيادة الآن','In the clinic now'),nowName:current?shortPatientName(current.name):T('لا أحد','Nobody'),nowMeta:current?`${T('منذ الوصول','Since arrival')} ${fmt(elapsed(current))}`:'—',
+        nextLabel:T('التالي','Next'),nextName:upcoming?shortPatientName(upcoming.name):T('لا أحد بالانتظار','Nobody waiting'),nextMeta:upcoming?[upcoming.start,upcoming.procedure].filter(Boolean).join(' · '):'—'}})(),
+    sort:{aria:T('ترتيب القائمة','List order'),needLabel:T('حسب الحاجة','By need'),timeLabel:T('حسب الوقت','By time'),needOn:ui.sort!=='time',timeOn:ui.sort==='time',byNeed:()=>{ui.sort='need';refresh()},byTime:()=>{ui.sort='time';refresh()}},
     t,statsOpen:ui.statsOpen,statsChev:ui.statsOpen?180:0,statsBadge:`${inClinic.length} ${T('في العيادة','in clinic')}`,toggleStats:()=>{ui.statsOpen=!ui.statsOpen;refresh()},items,tiles,
     clock:pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds()),speedLabel:T('عرض بالوقت الحقيقي','Real time'),toggleSpeed:()=>{},toggleRing:()=>{}};
 }
