@@ -54,10 +54,20 @@ test('الخادم: إضافة عدة مرضى في حفظ واحد = رسالة
 
 test('التنبيهات المجمّعة موصولة في Service Worker وصفحة السجل، بلا استطلاع ولا استدعاءات جديدة', () => {
   const worker = read('service-worker.js'), groups = read('notification-groups.js'), page = read('notifications.js'), html = read('notifications.html'), ui = read('ui-v2.js');
-  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n1'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
+  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n2'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
   for (const file of ['./notification-groups.js', './notifications.html', './notifications.js']) assert.ok(worker.includes(`'${file}',`), file);
   assert.doesNotMatch(groups, /fetch\(|setInterval|XMLHttpRequest/); assert.doesNotMatch(page, /setInterval/);
   assert.match(page, /fetch\('\/api\/auth\?action=session'/); assert.match(page, /location\.replace\('\.\/'\)/, 'السجل لا يُعرض بلا تسجيل دخول');
   assert.match(html, /section\.cancel th\{background:#fbd5d5/); assert.match(html, /section h2\{[^}]*background:var\(--c\);color:#fff\}/, 'رأس كل بطاقة بلون فئتها'); assert.match(html, /section\{background:color-mix\(in srgb,var\(--c\) 9%,var\(--card\)\);border:2px solid var\(--c\)/);
   assert.match(worker, /icon:`\.\/assets\/icons\/notify-\$\{card\.data\.category\}\.png`/); for (const key of Object.keys(globalThis.BestCareNotifyGroups.CATEGORIES)) assert.ok(worker.includes(`'./assets/icons/notify-${key}.png',`), key); assert.match(html, /min-height:44px/); assert.match(ui, /logBtn\.href='\.\/notifications\.html'/);
+});
+
+test('أقصى تلوين في إشعار الجوال: جدول ملوّن يُرسم على الجهاز ويُرفق كصورة، ويسقط بهدوء إن لم يدعمه الجهاز', async () => {
+  const worker = read('service-worker.js'), groups = read('notification-groups.js');
+  assert.match(worker, /const image=await G\.tableImage\(card\);/); assert.match(worker, /\.\.\.\(image\?\{image\}:\{\}\),/);
+  assert.match(groups, /if\(typeof OffscreenCanvas==='undefined'\)return'';/); assert.match(groups, /\}catch\{return''\}\n  \}/);
+  assert.match(groups, /return`data:image\/png;base64,\$\{btoa\(binary\)\}`;/, 'الصورة محلية (data URL)، لا رفع ولا خادم');
+  assert.doesNotMatch(groups, /fetch\(/);
+  const card = G.build(push('cancel', ['17:00 · مريض تجريبي · أُلغي الموعد']), null, now);
+  assert.equal(await G.tableImage(card), '', 'خارج المتصفح لا OffscreenCanvas: نص فقط بلا خطأ');
 });

@@ -42,6 +42,46 @@
       fresh:fresh.map(item=>item.line),merged
     };
   }
+  /* أقصى تلوين متاح في إشعار الجوال (طلب د. يحيى 2026-12-27): جدول ملوّن يُرسم على الجهاز كصورة ويُرفق بالإشعار.
+     يظهر عند توسيع الإشعار في Android/Chrome. iOS لا يعرض صورًا في إشعارات الويب، فيبقى النص والرمز اللوني.
+     لا يُرسل شيء للخادم: الرسم محلي على OffscreenCanvas. */
+  const W=800,H=400,MAX_ROWS=6;
+  let fontReady=null;
+  const loadFont=()=>fontReady||(fontReady=(async()=>{try{if(typeof FontFace==='undefined'||!self.fonts)return'sans-serif';const face=new FontFace('BCNotify',"url(./assets/fonts/IBMPlexSansArabic-Bold.woff2)");await face.load();self.fonts.add(face);return'BCNotify, sans-serif'}catch{return'sans-serif'}})());
+  const tint=(hex,amount)=>{const n=parseInt(hex.slice(1),16),mix=v=>Math.round(v+(255-v)*amount);return`rgb(${mix(n>>16&255)},${mix(n>>8&255)},${mix(n&255)})`};
+  const cells=line=>{const bits=String(line||'').split(' · ').map(text=>text.trim()).filter(Boolean),time=/^\d{1,2}:\d{2}$/.test(bits[0]||'')?bits.shift():'';const action=bits.length>1?bits.pop():'';return{time,name:bits.join(' · '),action}};
+  async function tableImage(card){
+    try{
+      if(typeof OffscreenCanvas==='undefined')return'';
+      const meta=CATEGORIES[card.data.category]||CATEGORIES.update,color=meta.color,items=card.data.items||[];if(!items.length)return'';
+      const family=await loadFont(),canvas=new OffscreenCanvas(W,H),ctx=canvas.getContext('2d');if(!ctx)return'';
+      const shown=items.slice(-MAX_ROWS),hidden=items.length-shown.length,head=78,cols=44,foot=hidden>0?34:0,rowH=Math.min(88,Math.floor((H-head-cols-foot)/shown.length));
+      ctx.direction='rtl';ctx.textBaseline='middle';
+      ctx.fillStyle=tint(color,.9);ctx.fillRect(0,0,W,H);
+      ctx.fillStyle=color;ctx.fillRect(0,0,W,head);
+      ctx.fillStyle='#ffffff';ctx.textAlign='right';ctx.font=`700 34px ${family}`;
+      const title=items.length>1?meta.many(items.length)[0]:meta.label[0];ctx.fillText(title,W-28,head/2,W-170);
+      ctx.textAlign='center';ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(64,head/2,26,0,Math.PI*2);ctx.fill();ctx.fillStyle=color;ctx.font=`700 28px ${family}`;ctx.fillText(String(items.length),64,head/2+1);
+      /* رؤوس الأعمدة */
+      ctx.fillStyle=tint(color,.72);ctx.fillRect(0,head,W,cols);ctx.fillStyle='#1f2937';ctx.font=`700 21px ${family}`;ctx.textAlign='right';
+      const xTime=W-28,xName=W-170,xAct=250;
+      ctx.fillText('الموعد',xTime,head+cols/2);ctx.fillText('المريض',xName,head+cols/2);ctx.fillText('التحديث',xAct,head+cols/2);
+      shown.forEach((item,index)=>{
+        const y=head+cols+index*rowH,part=cells(item.line);
+        ctx.fillStyle=index%2?tint(color,.84):tint(color,.94);ctx.fillRect(0,y,W,rowH);
+        ctx.fillStyle=tint(color,.55);ctx.fillRect(0,y,W,1);
+        ctx.fillStyle=color;ctx.fillRect(W-10,y,10,rowH);
+        ctx.textAlign='right';ctx.fillStyle='#111827';ctx.font=`700 26px ${family}`;
+        ctx.save();ctx.direction='ltr';ctx.fillText(part.time||'—',xTime,y+rowH/2);ctx.restore();
+        ctx.font=`700 25px ${family}`;ctx.fillText(part.name||(part.time?'':item.line),xName,y+rowH/2,xName-xAct-24);
+        if(part.action){ctx.fillStyle=color;ctx.font=`700 22px ${family}`;ctx.fillText(part.action,xAct,y+rowH/2,xAct-20)}
+      });
+      if(hidden>0){ctx.fillStyle=color;ctx.textAlign='center';ctx.font=`700 20px ${family}`;ctx.fillText(`+${hidden} سابقة — افتح السجل`,W/2,H-foot/2)}
+      const blob=await canvas.convertToBlob({type:'image/png'}),bytes=new Uint8Array(await blob.arrayBuffer());
+      let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+      return`data:image/png;base64,${btoa(binary)}`;
+    }catch{return''}
+  }
   /* سجل محلي على الجهاز (IndexedDB): آخر 24 ساعة، بحد أقصى 200 سطر. يُعرض في صفحة سجل التنبيهات كجداول ملوّنة. */
   const open=()=>new Promise((resolve,reject)=>{const request=indexedDB.open('bestcare-notify-log',1);request.onupgradeneeded=()=>request.result.createObjectStore('entries',{keyPath:'id',autoIncrement:true});request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
   const all=db=>new Promise((resolve,reject)=>{const request=db.transaction('entries').objectStore('entries').getAll();request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error)});
@@ -55,5 +95,5 @@
   }
   async function readLog(now=Date.now()){if(typeof indexedDB==='undefined')return[];const db=await open(),entries=await all(db);db.close();return entries.filter(entry=>now-entry.at<=LOG_AGE_MS).sort((a,b)=>b.at-a.at)}
   async function clearLog(){if(typeof indexedDB==='undefined')return;const db=await open();await new Promise(resolve=>{const tx=db.transaction('entries','readwrite');tx.objectStore('entries').clear();tx.oncomplete=resolve;tx.onerror=resolve});db.close()}
-  globalThis.BestCareNotifyGroups={WINDOW_MS,MAX_LINES,CATEGORIES,ORDER,build,categoryOf,record,readLog,clearLog};
+  globalThis.BestCareNotifyGroups={WINDOW_MS,MAX_LINES,CATEGORIES,ORDER,build,categoryOf,record,readLog,clearLog,tableImage};
 })();
