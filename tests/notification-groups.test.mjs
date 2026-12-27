@@ -12,7 +12,7 @@ test('تجميع التنبيهات: ما يصل من الفئة والعياد�
   assert.equal(first.merged, false); assert.equal(first.quiet, false); assert.match(first.title, /^🟣 /); assert.equal(first.data.url, '/?view=admin');
   const second = G.build(push('lab', ['أُعيدت الحالة للمعمل']), first.data, now + 2 * MIN);
   assert.equal(second.merged, true); assert.equal(second.tag, first.tag, 'تُحدَّث البطاقة نفسها');
-  assert.equal(second.title, '🟣 2 تحديثات للمعمل — عياده 3 · رقم 1'); assert.equal(second.body, 'سُلّمت الحالة للمعمل\nأُعيدت الحالة للمعمل');
+  assert.equal(second.title, '🟣 المعمل · 2 تحديثات — عياده 3 · رقم 1'); assert.equal(second.body, 'سُلّمت الحالة للمعمل\nأُعيدت الحالة للمعمل');
   assert.equal(second.quiet, true, 'تحديث البطاقة المجمّعة صامت'); assert.equal(second.data.url, './notifications.html');
   const later = G.build(push('lab', ['حالة أخرى']), second.data, now + 6 * MIN);
   assert.equal(later.merged, false); assert.notEqual(later.tag, first.tag, 'بعد 5 دقائق من أول تنبيه: بطاقة جديدة ولا تُمسح القديمة');
@@ -25,9 +25,9 @@ test('تجميع التنبيهات: السطر المكرر لا يُضاف م�
   const dup = G.build(push('lab', ['سُلّمت الحالة للمعمل']), first.data, now + 1000);
   assert.equal(dup.data.items.length, 1); assert.deepEqual(dup.fresh, []); assert.equal(dup.quiet, true);
   const c1 = G.build(push('cancel', ['17:00 · مريض تجريبي أ · أُلغي الموعد'], { title: 'إلغاء موعد مريض' }), null, now);
-  assert.match(c1.title, /^🔴 إلغاء موعد مريض/); assert.equal(c1.color, '#dc2626');
+  assert.match(c1.title, /^🔴 الاستقبال · إلغاء · إلغاء موعد مريض/); assert.equal(c1.color, '#dc2626');
   const c2 = G.build(push('cancel', ['18:00 · مريض تجريبي ب · أُلغي الموعد']), c1.data, now + MIN);
-  assert.equal(c2.quiet, false, 'إلغاء جديد ينبّه حتى داخل النافذة'); assert.equal(c2.title, '🔴 2 إلغاءات مواعيد — عياده 3 · رقم 1');
+  assert.equal(c2.quiet, false, 'إلغاء جديد ينبّه حتى داخل النافذة'); assert.equal(c2.title, '🔴 الاستقبال · إلغاء · 2 إلغاءات مواعيد — عياده 3 · رقم 1');
   assert.equal(G.build(push('status', ['x'], { quiet: true }), null, now).quiet, true, 'التنبيه الهادئ يبقى هادئًا');
   let data = null; for (let i = 0; i < 10; i += 1) data = G.build(push('add', [`1${i}:00 · مريض ${i}`]), data, now + i * 1000).data;
   const long = G.build(push('add', ['20:00 · مريض أخير']), data, now + 20000);
@@ -54,7 +54,7 @@ test('الخادم: إضافة عدة مرضى في حفظ واحد = رسالة
 
 test('التنبيهات المجمّعة موصولة في Service Worker وصفحة السجل، بلا استطلاع ولا استدعاءات جديدة', () => {
   const worker = read('service-worker.js'), groups = read('notification-groups.js'), page = read('notifications.js'), html = read('notifications.html'), ui = read('ui-v2.js');
-  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n2'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
+  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n3'\)/); assert.match(worker, /const notify=G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
   for (const file of ['./notification-groups.js', './notifications.html', './notifications.js']) assert.ok(worker.includes(`'${file}',`), file);
   assert.doesNotMatch(groups, /fetch\(|setInterval|XMLHttpRequest/); assert.doesNotMatch(page, /setInterval/);
   assert.match(page, /fetch\('\/api\/auth\?action=session'/); assert.match(page, /location\.replace\('\.\/'\)/, 'السجل لا يُعرض بلا تسجيل دخول');
@@ -70,4 +70,22 @@ test('أقصى تلوين في إشعار الجوال: جدول ملوّن يُ
   assert.doesNotMatch(groups, /fetch\(/);
   const card = G.build(push('cancel', ['17:00 · مريض تجريبي · أُلغي الموعد']), null, now);
   assert.equal(await G.tableImage(card), '', 'خارج المتصفح لا OffscreenCanvas: نص فقط بلا خطأ');
+});
+
+test('لكل شاشة تنبيهاتها: الإدارة لا تصل الطبيب، الاستقبال يصل الطبيب والإدارة، المعمل لا يصل الاستقبال، وشاشة العيادة بلا تنبيهات', async () => {
+  const { notificationAudience: aud, safeScreen, screenOf } = await import('../netlify/functions/lib/push.mjs');
+  assert.deepEqual(aud({ type: 'payment' }), ['admin', 'reception']); assert.deepEqual(aud({ type: 'appointment_request' }), ['admin', 'reception']);
+  assert.deepEqual(aud({ type: 'lab' }), ['admin', 'doctor'], 'الاستقبال لا دخل له بالمعمل');
+  assert.deepEqual(aud({ category: 'plan', planStatus: 'submitted' }), ['admin'], 'خطة تنتظر الإدارة لا تصل الطبيب');
+  assert.deepEqual(aud({ category: 'plan', planStatus: 'approved' }), ['admin', 'doctor']);
+  assert.deepEqual(aud({ category: 'status', statusKey: 'arrived' }), ['admin', 'doctor'], 'وصول مريض (من الاستقبال) للطبيب والإدارة');
+  assert.deepEqual(aud({ category: 'status', statusKey: 'done' }), ['admin', 'reception'], 'اكتمال الإجراء (من الطبيب) للاستقبال والإدارة');
+  assert.deepEqual(aud({ category: 'cancel' }), ['admin', 'reception', 'doctor']); assert.deepEqual(aud({ category: 'add' }), ['admin', 'reception', 'doctor']);
+  for (const event of [{ type: 'payment' }, { type: 'lab' }, { category: 'cancel' }, { category: 'add' }, { category: 'status', statusKey: 'arrived' }, {}]) assert.ok(!aud(event).includes('display'), 'شاشة العيادة لا تستقبل شيئًا');
+  assert.equal(safeScreen('admin', 'clinic'), 'doctor', 'غير الإداري لا يسجَّل كإدارة'); assert.equal(safeScreen('reception', 'clinic'), 'doctor'); assert.equal(safeScreen('display', 'clinic'), 'display');
+  assert.equal(safeScreen('reception', 'admin'), 'reception'); assert.equal(safeScreen('', 'admin'), 'admin');
+  assert.equal(screenOf({ role: 'admin' }), 'admin', 'اشتراك قديم بلا شاشة: إدارة'); assert.equal(screenOf({ role: 'clinic' }), 'doctor'); assert.equal(screenOf({ role: 'clinic', screen: 'display' }), 'display');
+  const lib = read('netlify/functions/lib/push.mjs'), dash = read('dashboard.js');
+  assert.match(lib, /if \(!audience\.includes\(screenOf\(record\)\)\) \{ filtered \+= 1; return; \}/);
+  assert.match(dash, /role:VIEW_MODE,screen:pushScreen\(\),/); assert.match(dash, /return document\.body\.classList\.contains\('screen-mode'\)\?'display':'doctor';/);
 });

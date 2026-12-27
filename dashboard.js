@@ -996,6 +996,11 @@ function sameServerKey(subscription,publicKey){
     return a.length===b.length&&a.every((value,index)=>value===b[index]);
   }catch{return true}
 }
+/* الشاشة التي يسجَّل بها هذا الجهاز للتنبيهات: لكل شاشة تنبيهاتها (طلب د. يحيى 2026-12-27) */
+function pushScreen(){
+  if(VIEW_MODE==='admin')return new URLSearchParams(location.search).get('desk')==='reception'?'reception':'admin';
+  return document.body.classList.contains('screen-mode')?'display':'doctor';
+}
 async function ensurePushSubscription(){
   if(IS_DEPLOY_PREVIEW||!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator)||!('PushManager' in window))return false;
   const registration=await navigator.serviceWorker.ready;
@@ -1017,7 +1022,7 @@ async function ensurePushSubscription(){
     subscription=null;
   }
   if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(publicKey)});
-  const saved=await fetch(PUSH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:subscription.toJSON(),role:VIEW_MODE,clientId:CLIENT_ID,clinicId:ACTIVE_CLINIC_ID,showPatientDetails:VIEW_MODE==='admin',allowOutsideWorkHours:outsideHoursNotificationsEnabled()})});
+  const saved=await fetch(PUSH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:subscription.toJSON(),role:VIEW_MODE,screen:pushScreen(),clientId:CLIENT_ID,clinicId:ACTIVE_CLINIC_ID,showPatientDetails:VIEW_MODE==='admin',allowOutsideWorkHours:outsideHoursNotificationsEnabled()})});
   if(!saved.ok)throw new Error('Subscription save failed');
   localStorage.setItem('bestcare_push_registered','enabled');localStorage.setItem('bestcare_push_refreshed_at',String(Date.now()));pushSubscriptionActive=true;return true;
 }
@@ -6928,11 +6933,13 @@ function setupAdminDateSwipe(){
 }
 function enterScreen(){
   document.body.classList.add('screen-mode');
+  if(pushSubscriptionActive)ensurePushSubscription().catch(()=>{});   // شاشة العيادة لا تستقبل تنبيهات
   renderDoctorWorkspace();
   document.documentElement.requestFullscreen?.().catch(()=>{});
 }
 function exitScreen(){
   document.body.classList.remove('screen-mode');
+  if(pushSubscriptionActive)ensurePushSubscription().catch(()=>{});
   $('doctorFloatingAlertPeek').hidden=true;
   renderDoctorWorkspace();
   if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});

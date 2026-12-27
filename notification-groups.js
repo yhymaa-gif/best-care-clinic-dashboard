@@ -6,15 +6,16 @@
    يُحمَّل في Service Worker (importScripts) وفي صفحة سجل التنبيهات، ولا يتصل بالخادم. */
 (()=>{
   const WINDOW_MS=5*60*1000,MAX_LINES=7,LOG_MAX=200,LOG_AGE_MS=24*60*60*1000;
+  /* لكل قسم تصميمه (طلب د. يحيى 2026-12-27): اسم القسم يتصدر العنوان والجدول، مع لونه وأيقونته. */
   const CATEGORIES={
-    cancel:{mark:'🔴',color:'#dc2626',label:['الإلغاءات','Cancellations'],many:n=>[`${n} إلغاءات مواعيد`,`${n} cancelled appointments`],alert:true},
-    add:{mark:'🟢',color:'#15803d',label:['الإضافات إلى الجدول','Added to schedule'],many:n=>[`إضافة ${n} مرضى إلى الجدول`,`${n} patients added to the schedule`]},
-    booking:{mark:'🟠',color:'#e76f51',label:['طلبات المواعيد','Booking requests'],many:n=>[`${n} تحديثات لطلبات المواعيد`,`${n} booking request updates`],alert:true},
-    lab:{mark:'🟣',color:'#7c3aed',label:['المعمل','Lab'],many:n=>[`${n} تحديثات للمعمل`,`${n} lab updates`]},
-    payment:{mark:'🟡',color:'#b7791f',label:['الدفع','Payments'],many:n=>[`${n} تحديثات للدفع`,`${n} payment updates`]},
-    plan:{mark:'🔵',color:'#2563eb',label:['الخطط العلاجية','Treatment plans'],many:n=>[`${n} تحديثات للخطط العلاجية`,`${n} treatment plan updates`]},
-    status:{mark:'⚪',color:'#176344',label:['حالة المرضى','Patient status'],many:n=>[`${n} تحديثات لحالة المرضى`,`${n} patient status updates`]},
-    update:{mark:'🟢',color:'#176344',label:['تحديثات أخرى','Other updates'],many:n=>[`${n} تحديثات`,`${n} updates`]}
+    cancel:{mark:'🔴',color:'#dc2626',section:['الاستقبال · إلغاء','Reception · Cancelled'],label:['الإلغاءات','Cancellations'],many:n=>[`${n} إلغاءات مواعيد`,`${n} cancelled appointments`],alert:true},
+    add:{mark:'🟢',color:'#15803d',section:['الجدول','Schedule'],label:['الإضافات إلى الجدول','Added to schedule'],many:n=>[`إضافة ${n} مرضى`,`${n} patients added`]},
+    booking:{mark:'🟠',color:'#e76f51',section:['الحجوزات','Bookings'],label:['طلبات المواعيد','Booking requests'],many:n=>[`${n} تحديثات لطلبات المواعيد`,`${n} booking request updates`],alert:true},
+    lab:{mark:'🟣',color:'#7c3aed',section:['المعمل','Lab'],label:['المعمل','Lab'],many:n=>[`${n} تحديثات`,`${n} updates`]},
+    payment:{mark:'🟡',color:'#b7791f',section:['الإدارة · الدفع','Admin · Payments'],label:['الدفع','Payments'],many:n=>[`${n} تحديثات`,`${n} updates`]},
+    plan:{mark:'🔵',color:'#2563eb',section:['الخطط العلاجية','Treatment plans'],label:['الخطط العلاجية','Treatment plans'],many:n=>[`${n} تحديثات`,`${n} updates`]},
+    status:{mark:'⚪',color:'#176344',section:['العيادة · حالة المرضى','Clinic · Patient status'],label:['حالة المرضى','Patient status'],many:n=>[`${n} تحديثات`,`${n} updates`]},
+    update:{mark:'🟢',color:'#176344',section:['أفضل عناية','Best Care'],label:['تحديثات أخرى','Other updates'],many:n=>[`${n} تحديثات`,`${n} updates`]}
   };
   const ORDER=['cancel','booking','add','lab','payment','plan','status','update'];
   const categoryOf=payload=>CATEGORIES[payload?.category]?payload.category:'update';
@@ -30,7 +31,7 @@
     const items=[...old,...fresh],merged=within&&old.length>0;
     const startedAt=within?Number(previous.startedAt):now,clinic=shortClinic(payload.clinicLabel);
     const single=!merged&&items.length<=1;
-    const title=single?`${meta.mark} ${clean(payload.title)||meta.label[0]}`:`${meta.mark} ${meta.many(items.length)[0]}${clinic?` — ${clinic}`:''}`;
+    const title=single?`${meta.mark} ${meta.section[0]} · ${clean(payload.title)||meta.label[0]}`:`${meta.mark} ${meta.section[0]} · ${meta.many(items.length)[0]}${clinic?` — ${clinic}`:''}`;
     const shown=items.slice(-MAX_LINES),hidden=items.length-shown.length;
     const body=single?(clean(payload.body)||items[0]?.line||''):`${hidden>0?`+${hidden} سابقة\n`:''}${shown.map(item=>item.line).join('\n')}`;
     const quiet=payload.quiet===true||(merged&&(!meta.alert||!fresh.length));
@@ -59,8 +60,9 @@
       ctx.direction='rtl';ctx.textBaseline='middle';
       ctx.fillStyle=tint(color,.9);ctx.fillRect(0,0,W,H);
       ctx.fillStyle=color;ctx.fillRect(0,0,W,head);
-      ctx.fillStyle='#ffffff';ctx.textAlign='right';ctx.font=`700 34px ${family}`;
-      const title=items.length>1?meta.many(items.length)[0]:meta.label[0];ctx.fillText(title,W-28,head/2,W-170);
+      ctx.fillStyle='rgba(255,255,255,.88)';ctx.textAlign='right';ctx.font=`700 19px ${family}`;ctx.fillText(meta.section[0],W-28,21,W-170);
+      ctx.fillStyle='#ffffff';ctx.font=`700 31px ${family}`;
+      const title=items.length>1?meta.many(items.length)[0]:meta.label[0];ctx.fillText(title,W-28,53,W-170);
       ctx.textAlign='center';ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(64,head/2,26,0,Math.PI*2);ctx.fill();ctx.fillStyle=color;ctx.font=`700 28px ${family}`;ctx.fillText(String(items.length),64,head/2+1);
       /* رؤوس الأعمدة */
       ctx.fillStyle=tint(color,.72);ctx.fillRect(0,head,W,cols);ctx.fillStyle='#1f2937';ctx.font=`700 21px ${family}`;ctx.textAlign='right';

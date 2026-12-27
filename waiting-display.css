@@ -106,3 +106,15 @@ body.wd-dark .wd-half-btn[aria-pressed="true"],body.wd-dark .wd-theme-btn[aria-p
 .v2-root .wd-arrival-alert{animation:wdPrayerGlow 1.6s ease-in-out infinite}
 body.wd-dark .v2-root .wd-arrival-alert{background:linear-gradient(90deg,#1d4ed8,#3b82f6,#1d4ed8)!important;background-size:200% 100%!important;animation:wdSweep 2.4s linear infinite!important;box-shadow:0 0 40px rgba(59,130,246,.55)!important}
 @media (prefers-reduced-motion:reduce){.v2-root .wd-arrival-alert{animation:none!important}}
+
+/* المؤقتان (دقيقة و15 ثانية) مدمجان بجانب شريحة الصلاة (طلب د. يحيى 2026-12-27) */
+.wd-prayer-row{display:flex!important;align-items:center;gap:10px;flex-wrap:wrap}
+.wd-timer.is-inline{position:static;transform:none;width:auto;margin:0;padding:6px 12px;border-radius:18px;display:inline-flex;align-items:center;flex:none}
+.wd-timer.is-inline .wd-timer-title{display:none}
+.wd-timer.is-inline .wd-timer-row{display:flex;gap:12px}
+.wd-timer.is-inline .wd-timer-dial{flex-direction:row;gap:8px;padding:0;border-radius:14px}
+.wd-timer.is-inline .wd-timer-face{width:62px;height:62px}
+.wd-timer.is-inline .wd-timer-num{font-size:24px}
+.wd-timer.is-inline .wd-timer-unit{display:none}
+.wd-timer.is-inline .wd-timer-name{font-size:14px;white-space:nowrap}
+@media(max-width:520px){.wd-timer.is-inline .wd-timer-face{width:50px;height:50px}.wd-timer.is-inline .wd-timer-num{font-size:19px}.wd-timer.is-inline .wd-timer-name{font-size:12px}.wd-timer.is-inline{padding:5px 8px}.wd-timer.is-inline .wd-timer-row{gap:8px}}
