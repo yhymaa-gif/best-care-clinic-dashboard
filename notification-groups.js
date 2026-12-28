@@ -109,6 +109,60 @@
       return`data:image/png;base64,${btoa(binary)}`;
     }catch{return''}
   }
+  /* بطاقة واحدة متجددة للتنبيهات الفورية (اعتماد د. يحيى 2026-12-28): الوصول والإلغاء وأمر الدفع تدخل كلها في تنبيه واحد
+     يتحدّث بدل أن يتراكم. الأيقونة تحمل كلمة آخر حدث (وصول/إلغاء/دفع)، والعنوان يبدأ بالمهم: «وصول · فهد · 18:15».
+     البطاقة تبقى مجمِّعة 3 ساعات من أول حدث فيها؛ بعدها أو بعد مسحها تبدأ بطاقة جديدة. */
+  const LIVE_GROUP='bc-live',LIVE_AGE_MS=3*60*60*1000,LIVE_KEEP=12,LIVE_ROWS=5;
+  const WORDS={status:{word:'وصول',color:'#15803d',icon:'arrive'},cancel:{word:'إلغاء',color:'#dc2626',icon:'cancel'},payment:{word:'أمر دفع',color:'#b7791f',icon:'payment'},add:{word:'إضافة',color:'#15803d',icon:'add'},booking:{word:'حجز',color:'#e76f51',icon:'booking'},lab:{word:'معمل',color:'#7c3aed',icon:'lab'},plan:{word:'خطة',color:'#2563eb',icon:'plan'},update:{word:'تحديث',color:'#176344',icon:'update'}};
+  function live(payload,previous,now){
+    const category=categoryOf(payload),clinic=shortClinic(payload.clinicLabel).split(' · ')[0];
+    const kept=previous&&previous.group===LIVE_GROUP&&now-Number(previous.startedAt||0)<LIVE_AGE_MS?(previous.items||[]).map(item=>({...item})):[];
+    const seen=new Set(kept.map(item=>`${item.category}|${item.line}`)),fresh=[];
+    for(const line of linesOf(payload)){
+      if(seen.has(`${category}|${line}`))continue;seen.add(`${category}|${line}`);
+      let part=cells(line);if(part.name&&!part.action&&category!=='add')part={time:part.time,name:'',action:part.name};
+      const item={category,line,time:part.time,name:part.name,action:part.action,clinic,at:now};
+      const same=item.name?kept.findIndex(old=>old.category===category&&old.name===item.name&&old.time===item.time):-1;
+      if(same>=0)kept.splice(same,1);
+      kept.push(item);fresh.push(item);
+    }
+    const items=kept.slice(-LIVE_KEEP),latest=fresh[fresh.length-1]||items[items.length-1]||{category,name:'',time:'',action:clean(payload.title)},meta=WORDS[latest.category]||WORDS.update;
+    const label=item=>[(WORDS[item.category]||WORDS.update).word,item.name||item.action,item.time].filter(Boolean).join(' ');
+    const others=items.filter(item=>item!==latest).slice(-3).reverse();
+    const title=[meta.word,latest.name||latest.action,latest.time].filter(Boolean).join(' · ');
+    const body=others.length?`+ ${others.map(label).join(' · ')}`:[latest.name?latest.action:'',clinic].filter(Boolean).join(' — ')||clean(payload.body);
+    const startedAt=kept.length>fresh.length&&previous?Number(previous.startedAt)||now:now;
+    return{title,body,color:meta.color,icon:meta.icon,tag:LIVE_GROUP,quiet:payload.quiet===true||!fresh.length,fresh:fresh.map(item=>item.line),count:items.length,
+      data:{group:LIVE_GROUP,category:latest.category,startedAt,items,tag:LIVE_GROUP,clinicLabel:clean(payload.clinicLabel),url:items.length>1?'./notifications.html':(payload.url||'./')}};
+  }
+  /* جدول البطاقة المتجددة: الأحدث أولًا، كل صف بلون نوعه وكلمته */
+  async function liveImage(card){
+    try{
+      const all=Array.isArray(card?.data?.items)?card.data.items:[];
+      if(typeof OffscreenCanvas==='undefined'||!all.length)return'';
+      const family=await loadFont(),canvas=new OffscreenCanvas(W,H),ctx=canvas.getContext('2d');if(!ctx)return'';
+      const shown=all.slice(-LIVE_ROWS).reverse(),hidden=all.length-shown.length,head=70,foot=hidden>0?32:0,rowH=Math.floor((H-head-foot)/shown.length),fs=Math.round(Math.min(40,Math.max(22,rowH*.34)));
+      ctx.direction='rtl';ctx.textBaseline='middle';
+      ctx.fillStyle='#f4f7f6';ctx.fillRect(0,0,W,H);ctx.fillStyle=card.color;ctx.fillRect(0,0,W,head);
+      ctx.fillStyle='#ffffff';ctx.textAlign='right';ctx.font=`700 29px ${family}`;ctx.fillText(['آخر التحديثات',shown[0].clinic].filter(Boolean).join(' · '),W-28,head/2+1,W-150);
+      ctx.textAlign='center';ctx.beginPath();ctx.arc(60,head/2,24,0,Math.PI*2);ctx.fill();ctx.fillStyle=card.color;ctx.font=`700 26px ${family}`;ctx.fillText(String(all.length),60,head/2+1);
+      shown.forEach((item,index)=>{
+        const meta=WORDS[item.category]||WORDS.update,y=head+index*rowH,mid=y+rowH/2;
+        ctx.fillStyle=tint(meta.color,index%2?.86:.93);ctx.fillRect(0,y,W,rowH);ctx.fillStyle=meta.color;ctx.fillRect(W-12,y,12,rowH);
+        ctx.font=`700 ${fs}px ${family}`;ctx.textAlign='right';ctx.fillStyle='#111827';
+        let x=W-30;
+        if(item.time){ctx.save();ctx.direction='ltr';ctx.fillText(item.time,x,mid);ctx.restore();x-=Math.ceil(ctx.measureText('00:00').width)+26}
+        const chipFont=Math.round(fs*.7);ctx.font=`700 ${chipFont}px ${family}`;const chipW=Math.ceil(ctx.measureText(meta.word).width)+34,chipH=Math.round(chipFont*1.9);
+        ctx.fillStyle=meta.color;if(ctx.roundRect){ctx.beginPath();ctx.roundRect(24,mid-chipH/2,chipW,chipH,chipH/2);ctx.fill()}else ctx.fillRect(24,mid-chipH/2,chipW,chipH);
+        ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.fillText(meta.word,24+chipW/2,mid+1);
+        ctx.textAlign='right';ctx.fillStyle='#111827';ctx.font=`700 ${fs}px ${family}`;ctx.fillText(item.name||item.action||'',x,mid,x-chipW-48);
+      });
+      if(hidden>0){ctx.fillStyle=card.color;ctx.textAlign='center';ctx.font=`700 19px ${family}`;ctx.fillText(`+${hidden} أقدم — في سجل التنبيهات`,W/2,H-foot/2)}
+      const blob=await canvas.convertToBlob({type:'image/png'}),bytes=new Uint8Array(await blob.arrayBuffer());
+      let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+      return`data:image/png;base64,${btoa(binary)}`;
+    }catch{return''}
+  }
   /* ملخص الساعة (طلب د. يحيى 2026-12-27): غير العاجل يصل دفعة واحدة كجدول مرتب بالأقسام بدل تنبيه لكل حدث. */
   const DIGEST_ORDER=['booking','payment','lab','plan','add','status','update'],DIGEST_COLOR='#264653',DIGEST_ROWS=7;
   function digest(payload,now){
@@ -119,9 +173,11 @@
     const sections=DIGEST_ORDER.filter(category=>counts[category]).map(category=>({category,count:counts[category]}));
     const total=sections.reduce((sum,section)=>sum+section.count,0);
     const ordered=DIGEST_ORDER.flatMap(category=>entries.filter(entry=>entry.category===category));
-    const body=sections.map(section=>{const meta=CATEGORIES[section.category],mine=ordered.filter(entry=>entry.category===section.category).slice(-2);return`${meta.mark} ${meta.label[0]} (${section.count})${mine.map(entry=>`\n   ${entry.line}`).join('')}`}).join('\n');
+    /* السطر الأول يكفي وحده والتنبيه مطوي: «دفع 3 · معمل 1 · خطط 1»، ثم آخر سطر من كل قسم عند الفتح */
+    const SHORT={booking:'حجوزات',payment:'دفع',lab:'معمل',plan:'خطط',add:'إضافة',status:'حالات',update:'أخرى'};
+    const body=[sections.map(section=>`${SHORT[section.category]} ${section.count}`).join(' · '),...sections.map(section=>{const last=ordered.filter(entry=>entry.category===section.category).slice(-1)[0];return last?`${CATEGORIES[section.category].mark} ${last.line}`:''}).filter(Boolean)].join('\n');
     const tag=clean(payload?.tag)||`bc-digest-${Math.floor(now/3600000)}`;
-    return{title:`🗂 ملخص الساعة — ${total} ${total>10?'تحديثًا':total>2?'تحديثات':total===2?'تحديثان':'تحديث'}`,body,color:DIGEST_COLOR,quiet:false,tag,total,sections,entries:ordered,
+    return{title:`ملخص الساعة · ${total} ${total>10?'تحديثًا':total>2?'تحديثات':total===2?'تحديثان':'تحديث'}`,body,color:DIGEST_COLOR,quiet:false,tag,total,sections,entries:ordered,
       data:{group:'bc-digest',category:'digest',startedAt:now,tag,items:ordered.map(entry=>({line:entry.line,at:now,category:entry.category})),url:'./notifications.html'}};
   }
   async function digestImage(card){
@@ -163,5 +219,5 @@
   }
   async function readLog(now=Date.now()){if(typeof indexedDB==='undefined')return[];const db=await open(),entries=await all(db);db.close();return entries.filter(entry=>now-entry.at<=LOG_AGE_MS).sort((a,b)=>b.at-a.at)}
   async function clearLog(){if(typeof indexedDB==='undefined')return;const db=await open();await new Promise(resolve=>{const tx=db.transaction('entries','readwrite');tx.objectStore('entries').clear();tx.oncomplete=resolve;tx.onerror=resolve});db.close()}
-  globalThis.BestCareNotifyGroups={WINDOW_MS,MAX_LINES,CATEGORIES,ORDER,DIGEST_ORDER,build,digest,digestImage,recordDigest,categoryOf,record,readLog,clearLog,tableImage};
+  globalThis.BestCareNotifyGroups={WINDOW_MS,MAX_LINES,CATEGORIES,ORDER,DIGEST_ORDER,LIVE_GROUP,WORDS,build,live,liveImage,digest,digestImage,recordDigest,categoryOf,record,readLog,clearLog,tableImage};
 })();

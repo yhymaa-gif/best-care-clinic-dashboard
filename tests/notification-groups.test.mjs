@@ -54,7 +54,7 @@ test('الخادم: إضافة عدة مرضى في حفظ واحد = رسالة
 
 test('التنبيهات المجمّعة موصولة في Service Worker وصفحة السجل، بلا استطلاع ولا استدعاءات جديدة', () => {
   const worker = read('service-worker.js'), groups = read('notification-groups.js'), page = read('notifications.js'), html = read('notifications.html'), ui = read('ui-v2.js');
-  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261227n6'\)/); assert.match(worker, /G&&payload\.group&&payload\.category\?grouped\(\)\.catch\(legacy\):legacy\(\);/);
+  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261228n7'\)/); assert.match(worker, /G&&payload\.group&&payload\.category\?\(G\.live\?rolling\(\)\.catch\(\(\)=>grouped\(\)\):grouped\(\)\)\.catch\(legacy\):legacy\(\);/);
   for (const file of ['./notification-groups.js', './notifications.html', './notifications.js']) assert.ok(worker.includes(`'${file}',`), file);
   assert.doesNotMatch(groups, /fetch\(|setInterval|XMLHttpRequest/); assert.doesNotMatch(page, /setInterval/);
   assert.match(page, /fetch\('\/api\/auth\?action=session'/); assert.match(page, /location\.replace\('\.\/'\)/, 'السجل لا يُعرض بلا تسجيل دخول');
@@ -136,11 +136,36 @@ test('عاجل فورًا والباقي ملخص كل ساعة: التصنيف�
   await import('../notification-groups.js');
   const G = globalThis.BestCareNotifyGroups;
   const card = G.digest({ category: 'digest', tag: 'bc-digest-1', sections: [{ category: 'payment', count: 3 }, { category: 'lab', count: 1 }, { category: 'bogus', count: 9 }], entries: [['lab', '17:00 · فهد · سُلّمت الحالة للمعمل'], ['payment', '17:20 · سارة · تم تنفيذ الدفع'], ['payment', '17:40 · نورة · تم استلام أمر الدفع'], ['bogus', 'x']] }, 5000);
-  assert.equal(card.total, 4); assert.equal(card.title, '🗂 ملخص الساعة — 4 تحديثات'); assert.equal(card.tag, 'bc-digest-1'); assert.equal(card.quiet, false);
+  assert.equal(card.total, 4); assert.equal(card.title, 'ملخص الساعة · 4 تحديثات'); assert.equal(card.tag, 'bc-digest-1'); assert.equal(card.quiet, false);
   assert.deepEqual(card.sections, [{ category: 'payment', count: 3 }, { category: 'lab', count: 1 }], 'ترتيب ثابت للأقسام، والمجهول يُهمل');
   assert.deepEqual(card.entries.map(entry => entry.category), ['payment', 'payment', 'lab']);
-  assert.match(card.body, /🟡 الدفع \(3\)\n   17:20 · سارة · تم تنفيذ الدفع\n   17:40 · نورة · تم استلام أمر الدفع\n🟣 المعمل \(1\)/);
+  assert.equal(card.body, 'دفع 3 · معمل 1\n🟡 17:40 · نورة · تم استلام أمر الدفع\n🟣 17:00 · فهد · سُلّمت الحالة للمعمل');
   assert.equal(card.data.url, './notifications.html');
-  assert.equal(G.digest({ sections: [{ category: 'plan', count: 12 }], entries: [] }, 1).title, '🗂 ملخص الساعة — 12 تحديثًا');
+  assert.equal(G.digest({ sections: [{ category: 'plan', count: 12 }], entries: [] }, 1).title, 'ملخص الساعة · 12 تحديثًا');
   assert.match(groups, /async function recordDigest\(card,now\)/);
+});
+
+test('بطاقة واحدة متجددة للفوري: العنوان يبدأ بالمهم، الأيقونة بكلمة آخر حدث، ولا تتراكم', async () => {
+  const { readFile, stat } = await import('node:fs/promises');
+  await import('../notification-groups.js');
+  const G = globalThis.BestCareNotifyGroups, clinicLabel = 'عياده 3 · رقم 1 · د. طبيب تجريبي';
+  let card = G.live({ category: 'status', group: 'bc-status-clinic-3', title: 'وصول مريض', clinicLabel, lines: ['18:15 · فهد · وصل إلى العيادة'] }, null, 1000);
+  assert.equal(card.title, 'وصول · فهد · 18:15'); assert.equal(card.body, 'وصل إلى العيادة — عياده 3'); assert.equal(card.icon, 'arrive'); assert.equal(card.tag, 'bc-live'); assert.equal(card.quiet, false);
+  card = G.live({ category: 'cancel', group: 'bc-cancel-clinic-3', clinicLabel, lines: ['19:00 · سارة · أُلغي الموعد'] }, card.data, 2000);
+  assert.equal(card.title, 'إلغاء · سارة · 19:00'); assert.equal(card.icon, 'cancel'); assert.equal(card.body, '+ وصول فهد 18:15'); assert.equal(card.tag, 'bc-live', 'البطاقة نفسها تتحدث');
+  card = G.live({ category: 'payment', group: 'bc-payment-clinic-3', clinicLabel, lines: ['نورة · أمر دفع جديد'] }, card.data, 3000);
+  assert.equal(card.title, 'أمر دفع · نورة'); assert.equal(card.icon, 'payment'); assert.equal(card.body, '+ إلغاء سارة 19:00 · وصول فهد 18:15'); assert.equal(card.count, 3);
+  assert.deepEqual(card.data.items.map(item => item.category), ['status', 'cancel', 'payment']);
+  const again = G.live({ category: 'payment', clinicLabel, lines: ['نورة · أمر دفع جديد'] }, card.data, 4000);
+  assert.equal(again.quiet, true, 'المكرر لا ينبّه'); assert.equal(again.count, 3);
+  const stale = G.live({ category: 'status', clinicLabel, lines: ['20:00 · خالد · وصل إلى العيادة'] }, card.data, 1000 + 3 * 60 * 60 * 1000 + 1);
+  assert.equal(stale.count, 1, 'بعد 3 ساعات تبدأ بطاقة جديدة');
+  const nameless = G.live({ category: 'status', clinicLabel, lines: ['18:15 · وصل إلى العيادة'] }, null, 1);
+  assert.equal(nameless.title, 'وصول · وصل إلى العيادة · 18:15');
+  const digest = G.digest({ sections: [{ category: 'payment', count: 3 }, { category: 'lab', count: 1 }], entries: [['payment', '17:20 · سارة · تم تنفيذ الدفع'], ['lab', 'فهد · سُلّمت الحالة للمعمل']] }, 5);
+  assert.equal(digest.title, 'ملخص الساعة · 4 تحديثات'); assert.equal(digest.body.split('\n')[0], 'دفع 3 · معمل 1');
+  const worker = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
+  assert.match(worker, /icon:`\.\/assets\/icons\/notify-\$\{card\.icon\}\.png`/); assert.match(worker, /notify-digest\.png/);
+  assert.match(worker, /G\.live\?rolling\(\)\.catch\(\(\)=>grouped\(\)\):grouped\(\)/);
+  for (const key of [...new Set(Object.values(G.WORDS).map(item => item.icon)), 'digest']) { assert.ok(worker.includes(`'./assets/icons/notify-${key}.png',`), key); assert.ok((await stat(new URL(`../assets/icons/notify-${key}.png`, import.meta.url))).size > 500, key); }
 });
