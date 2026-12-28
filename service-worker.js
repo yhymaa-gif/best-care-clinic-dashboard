@@ -1,4 +1,4 @@
-const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1-addreq-from2pm-scan1-track1-dates-react-noans-hub-screen-attn-scan-newpt-plans-need-notif-color-table-aud-plansum-route-digest-icons-line-ios-costedpp';
+const CACHE_NAME='bestcare-dashboard-v1-20261013-appointment-duplicate-delete-safety-root-canal-aftercare-pdf-whatsapp-message-20261017-introduction-prescription-whatsapp-pdf-20261020-20261121-admin-ui-v4-perf1-ui1-pulse-trends-types-alltime-insights-visual-20261204-plan-needed-flag-pulse-until-signed-20261208-session14d-20261209-completion-review-guidance-notes-procedures-20261210-visit-timer-quiet-alerts-jaw-scope-logout-all-menu-tooth-marks-payment-teeth-stage-colors-entry-autofix-waiting-display-lab-teeth-users-nurse-addendum-login-plan-prices-reliable-ui-v2-draft-exact-otp-progress-lab-qa1-swpages-desk-nurse-en-update-timer-auto-light-clock80-alerts-adminlink-prayer-doctor-r3-dark-lab-qpreview-quickadd-labworks-followup-qpshare-donechart-keep-nomodes-qpteeth-exactfile-qa2-all-qa3-qa4-qa5-qa6-arrival-silent-rctgroup-simple-approval-back-shellfix-donefix-backall-lab-progress-weekdays-tools-sessionstop-viewfloat-reqfloat-editapproved-easyedit-screenfallback-planprice-partfree-patientsdb-desknav-profile-adminalerts-paydiscount-plansigned2-declutter-alertsgrp-sametooth-endoadmin-bookwizard9-capacity2-sec1-addreq-from2pm-scan1-track1-dates-react-noans-hub-screen-attn-scan-newpt-plans-need-notif-color-table-aud-plansum-route-digest-icons-line-ios-costedpp-onecard';
 const APP_SHELL=[
   './',
   './index.html',
@@ -74,6 +74,8 @@ const APP_SHELL=[
   './assets/icons/notify-plan.png',
   './assets/icons/notify-status.png',
   './assets/icons/notify-update.png',
+  './assets/icons/notify-arrive.png',
+  './assets/icons/notify-digest.png',
   './notifications.html',
   './notifications.js',
   './patients-db.html',
@@ -205,7 +207,7 @@ self.addEventListener('fetch',event=>{
   }
 });
 
-try{importScripts('./notification-groups.js?v=20261227n6')}catch{}
+try{importScripts('./notification-groups.js?v=20261228n7')}catch{}
 self.addEventListener('push',event=>{
   let payload={};
   try{payload=event.data?.json?.()||{}}catch{payload={title:'تنبيه من أفضل عناية',body:event.data?.text?.()||''}}
@@ -239,14 +241,24 @@ self.addEventListener('push',event=>{
       data:card.data
     });
   };
+  /* التنبيهات الفورية (وصول، إلغاء، أمر دفع): بطاقة واحدة متجددة بدل بطاقة لكل حدث (اعتماد د. يحيى 2026-12-28) */
+  const rolling=async()=>{
+    const now=Date.now(),open=await self.registration.getNotifications();
+    const previous=open.map(item=>item.data).filter(data=>data&&data.group===G.LIVE_GROUP).sort((a,b)=>Number(b.startedAt||0)-Number(a.startedAt||0))[0]||null;
+    const card=G.live(payload,previous,now);
+    await G.record(payload,card.fresh,now).catch(()=>{});
+    const image=await G.liveImage(card);
+    return self.registration.showNotification(card.title,{body:card.body,icon:`./assets/icons/notify-${card.icon}.png`,...(image?{image}:{}),badge:'./assets/icons/icon-192.png',color:card.color,tag:card.tag,timestamp:now,
+      ...(card.quiet?{renotify:false,silent:true}:{renotify:true,vibrate:[160,70,180]}),data:card.data});
+  };
   /* ملخص الساعة: تنبيه واحد بجدول الأقسام بدل تنبيه لكل حدث غير عاجل */
   const hourly=async()=>{
     const now=Date.now(),card=G.digest(payload,now);
     await G.recordDigest(card,now).catch(()=>{});
     const image=await G.digestImage(card);
-    return self.registration.showNotification(card.title,{body:card.body,icon:'./assets/icons/notify-update.png',...(image?{image}:{}),badge:'./assets/icons/icon-192.png',color:card.color,tag:card.tag,timestamp:now,renotify:true,vibrate:[160,70,180],data:card.data});
+    return self.registration.showNotification(card.title,{body:card.body,icon:'./assets/icons/notify-digest.png',...(image?{image}:{}),badge:'./assets/icons/icon-192.png',color:card.color,tag:card.tag,timestamp:now,renotify:true,vibrate:[160,70,180],data:card.data});
   };
-  const notify=G&&payload.category==='digest'&&G.digest?hourly().catch(legacy):G&&payload.group&&payload.category?grouped().catch(legacy):legacy();
+  const notify=G&&payload.category==='digest'&&G.digest?hourly().catch(legacy):G&&payload.group&&payload.category?(G.live?rolling().catch(()=>grouped()):grouped()).catch(legacy):legacy();
   const wakeOpenPages=self.clients.matchAll({type:'window',includeUncontrolled:true}).then(openClients=>{
     const message={type:'BESTCARE_REMOTE_SYNC',payload:{...payload,receivedAt:Date.now()}};
     openClients.forEach(client=>client.postMessage(message));
