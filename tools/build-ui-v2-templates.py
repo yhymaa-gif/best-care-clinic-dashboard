@@ -63,7 +63,7 @@ h=must(h,'font-family: inherit">{{p.name}}</button>','font-family: inherit" aria
 h=must(h,'<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>','<span class="v2-meta" style="font-size: 13px; color: #55695f">{{p.meta}}</span>\n<sc-if value="{{ p.showFull }}" hint-placeholder-val="{{ false }}"><span class="v2-fullname">{{p.name}}</span></sc-if>')
 # 3) حالة الخطة في شارة واحدة ملوّنة بدل شارة «بانتظار الإرسال» + سطر «الخطة: …»
 _a=h.index('<sc-if value="{{ p.approvalBadge }}"');_b=h.index('{{p.planSummary}}</span>\n</sc-if>',_a)+len('{{p.planSummary}}</span>\n</sc-if>')
-h=h[:_a]+'<sc-if value="{{ p.planChip }}" hint-placeholder-val="{{ false }}"><span class="v2-plan-chip" data-tone="{{p.planTone}}" role="status">{{p.planChip}}</span></sc-if>'+h[_b:]
+h=h[:_a]+'<sc-if value="{{ p.planChip }}" hint-placeholder-val="{{ false }}"><button type="button" class="v2-plan-chip" data-tone="{{p.planTone}}" onClick="{{ p.planSum }}" title="{{p.planSumAria}}">{{p.planChip}}</button></sc-if>'+h[_b:]
 # 5) طيّ صف المكتمل بلا إجراء معلّق، و10) مدة الانتظار كشارة ملوّنة
 h=must(h,'<div class="v2-pt" data-st="{{p.st}}"','<div class="v2-pt" data-st="{{p.st}}" data-open="{{p.open}}" data-fold="{{p.fold}}"')
 h=must(h,'<span style="font-size: 14px; font-weight: 700; color: {{p.lineFg}}; font-variant-numeric: tabular-nums">{{p.lineValue}}</span>','<span class="v2-wait" data-empty="{{p.lineEmpty}}" style="font-size: 14px; font-weight: 700; color: {{p.lineFg}}; font-variant-numeric: tabular-nums">{{p.lineValue}}</span>')
@@ -223,6 +223,21 @@ logic=logic.replace(old,""", act: () => toggleToday(l, selT) }; }), ...(() => { 
 old="L(' · في الخطة — ما المنجز اليوم؟', ' · in plan — done today?')"
 assert logic.count(old)==1
 logic=logic.replace(old,"L(' · حدد المنجز اليوم، أو أضف إجراء آخر لنفس السن', ' · mark done today, or add another procedure')")
+# أكثر من سن بإجراء واحد في «مكتمل» (طلب د. يحيى 2026-12-29): تحديد عدة أسنان ثم إجراء واحد يُسجَّل لها كلها.
+# بعد تعليم بند مخطط لسن واحد، الضغط على سن آخر يبدأ تحديدًا جديدًا (لا يتراكم التحديد دون قصد).
+old="pick: () => set(dm ? { more: [], sel: on ? [] : [n] } : { more: [], sel: on ? sel.filter((x) => x !== n) : [...sel, n] })"
+assert logic.count(old)==1
+logic=logic.replace(old,"pick: () => set(dm ? { more: [], selAct: false, sel: on ? sel.filter((x) => x !== n) : s.selAct ? [n] : [...sel, n] } : { more: [], sel: on ? sel.filter((x) => x !== n) : [...sel, n] })")
+old="this.setState({ sel, lines, sent: false, st: st2 }); };"
+assert logic.count(old)==1
+logic=logic.replace(old,"this.setState({ sel, lines, sent: false, st: st2, selAct: true }); };")
+old="const donePop = !selT ? [] : [{"
+assert logic.count(old)==1
+logic=logic.replace(old,"""const selM = dm && sel.length > 1 ? [...sel].sort((a, b) => a - b) : [], lastM = selM.length ? sel[sel.length - 1] : 0;
+    const donePopM = !selM.length ? [] : [{ up: lastM < 30, left: leftOf(lastM), text: selM.length + L(' أسنان: ', ' teeth: ') + selM.join(sep) + L(' · اختر إجراءً واحدًا فيُسجَّل لها كلها', ' · pick one procedure for all of them'), done: () => set({ sel: [] }),
+      chips: [...lines.filter((l) => !l.opt && selM.some((t) => l.teeth.includes(t) && !st[l.id + ':' + t])).map((l) => l.proc), ...catalog.map((c) => c[0])].filter((name, i, a) => a.indexOf(name) === i && !SURG.includes(name)).slice(0, 5).map((name) => ({ label: '+ ' + tr(name), bg: '#ffffff', fg: '#173d30', bd: '#9fb3a9', act: () => { const st2 = { ...st }; lines.filter((l) => !l.opt && l.proc === name).forEach((l) => selM.forEach((t) => { if (l.teeth.includes(t) && !st2[l.id + ':' + t]) st2[l.id + ':' + t] = 'today'; }));
+        const ok = fresh(name, selM).ok; set({ sel: [], st: st2, ...(ok.length ? { lines: [...lines, { id: nid(), proc: name, teeth: ok, ph: (catalog0.find((c) => c[0] === name) || [0, 0, 1])[2] }] } : {}) }); } })) }];
+    const donePop = !selT ? donePopM : [{""")
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)

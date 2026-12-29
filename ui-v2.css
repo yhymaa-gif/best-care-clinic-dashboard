@@ -798,3 +798,43 @@ html[data-theme="dark"] body.ui-v2 .v2-root .v2-nn-cell b{color:#e6f0eb}
 html[data-theme="dark"] body.ui-v2 .v2-root .v2-nn-cell small,html[data-theme="dark"] body.ui-v2 .v2-root .v2-nn-cell span{color:#a9bdb3}
 html[data-theme="dark"] body.ui-v2 .v2-root .v2-unfold{background:#22332c!important;color:#e6f0eb!important}
 @media(prefers-reduced-motion:reduce){body.ui-v2 .v2-root .v2-pt,body.ui-v2 .v2-root .v2g-row>:nth-child(4) button{transition:none;transform:none!important}}
+/* خط «مكتمل» السريع (2026-12-29): زرّان كبيران، الباقي تحت «المزيد»، والنافذة القديمة مخفية في مسار المخطط */
+#paymentModal.fast-done .modal-card>.completion-choice-grid{grid-template-columns:1fr 1fr;gap:12px}
+#paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{min-height:104px;align-items:center;border-width:2px;border-radius:20px}
+#paymentModal.fast-done .payment-choice strong,#paymentModal.fast-done .no-payment-choice strong{font-size:18px}
+#paymentModal.fast-done .payment-choice{border-color:#176344;background:#eaf7f0}
+#paymentModal.fast-done .no-payment-choice{border-color:#8aa39a;background:#f5f8f6}
+.completion-more{margin:4px 0 12px;padding:0 12px;border:1px solid #d5dfda;border-radius:14px;background:#fbfdfc}
+.completion-more>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:800;color:#175f42;font-size:14px}
+.completion-more .completion-more-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 10px}
+.completion-more .completion-flow-note{margin:0 0 10px}
+#paymentModal.chart-flow #paymentActionField,#paymentModal.chart-flow #labOrderChoice,#paymentModal.chart-flow #rootCanalAftercareRequirement{display:none!important}
+@media(max-width:680px){.completion-more .completion-more-grid{grid-template-columns:1fr}#paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{min-height:92px;padding:12px}#paymentModal.fast-done .payment-choice small,#paymentModal.fast-done .no-payment-choice small{display:none}}
+.completion-review-extras{display:grid;gap:8px;margin-top:10px}
+.completion-review-toggle{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:10px 12px;border-radius:14px;border:1px solid #cdb5ee;background:#f6f0fd;cursor:pointer}
+.completion-review-toggle.is-info{cursor:default;border-color:#a9d7ec;background:#eef8fc}
+.completion-review-toggle input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#176344}
+.completion-review-toggle b{display:block;font-size:14px}.completion-review-toggle small{display:block;color:#5b6f66;font-size:12px;font-weight:700}
+.completion-review-note{display:grid;gap:8px;padding:10px 12px;border-radius:14px;border:1px solid #d5dfda;background:#fbfdfc}
+.completion-review-note b{font-size:14px}.completion-review-chips{display:flex;flex-wrap:wrap;gap:6px}
+.completion-review-note input{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #c9d6d0;background:#fff;color:#173d30;font:600 14px inherit;font-family:inherit;width:100%;box-sizing:border-box}
+html[data-theme="dark"] .completion-more,html[data-theme="dark"] .completion-review-note{background:#16261f;border-color:#2c4338}
+html[data-theme="dark"] .completion-more>summary{color:#9fe0c0}
+html[data-theme="dark"] #paymentModal.fast-done .payment-choice{background:#173a2b;border-color:#3f9a6c}
+html[data-theme="dark"] #paymentModal.fast-done .no-payment-choice{background:#1b2a24;border-color:#4d665b}
+html[data-theme="dark"] .completion-review-toggle{background:#2a2140;border-color:#5a4690;color:#e9e1fb}
+html[data-theme="dark"] .completion-review-toggle.is-info{background:#16303b;border-color:#2f6a85}
+html[data-theme="dark"] .completion-review-toggle small{color:#b9c8c1}
+html[data-theme="dark"] .completion-review-note input{background:#0f1a15;border-color:#2c4338;color:#e3f2ea}
+/* نموذج المعمل: المعامل والمواد أزرار ظاهرة */
+.lab-select-chipped{position:absolute!important;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+.lab-name-chips,.lab-material-chips{grid-column:1/-1;align-items:center;margin:0}
+.lab-chips-label{flex:0 0 100%;font-size:13px;font-weight:800;color:#175f42}
+html[data-theme="dark"] .lab-chips-label{color:#9fe0c0}
+/* شارة الخطة زر يفتح الملخص */
+body.ui-v2 .v2-root button.v2-plan-chip{border:0;cursor:pointer;font-family:inherit;min-height:28px;position:relative}
+body.ui-v2 .v2-root button.v2-plan-chip::after{content:"";position:absolute;inset:-9px -4px}
+#paymentModal.fast-done .payment-choice>input,#paymentModal.fast-done .no-payment-choice>input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+#paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{grid-template-columns:44px minmax(0,1fr);cursor:pointer}
+#paymentModal.fast-done .payment-choice:focus-within,#paymentModal.fast-done .no-payment-choice:focus-within{outline:3px solid #2a9d8f;outline-offset:2px}
+@media(max-width:680px){#paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{grid-template-columns:1fr;justify-items:center;text-align:center;gap:6px}#paymentModal.fast-done .payment-choice strong,#paymentModal.fast-done .no-payment-choice strong{font-size:16px}}

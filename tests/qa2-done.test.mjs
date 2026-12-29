@@ -88,7 +88,7 @@ test('QA2-2: ما أُرسل اليوم يظهر منجزًا «أُرسل ال�
 
 test('QA2-3: الإغلاق بـ✕ يحفظ التحديد الحالي، والإرسال الناجح يمسحه',async()=>{
   const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  assert.match(ui,/const close=\(\)=>\{keepDone\(\);host\.hidden=true;/);
+  assert.match(ui,/const close=byUser=>\{const was=current;keepDone\(\);host\.hidden=true;/);
   assert.match(ui,/window\.addEventListener\('bestcare:completion-saved',event=>\{const id=String\(event\.detail\?\.patientId\|\|''\);if\(kept&&\(!id\|\|kept\.patientId===id\)\)kept=null\}\)/);
   assert.match(dash,/window\.dispatchEvent\(new CustomEvent\('bestcare:completion-saved',\{detail:\{patientId:String\(p\.id\)\}\}\)\)/);
 });
@@ -212,7 +212,7 @@ test('QA2 ميزة (مبسّطة 2026-12-12): الخطة المسعّرة من �
   assert.match(dash,/const COSTED_APPROVAL_BOX_RETIRED=true;/);
   assert.match(ui,/approvalBadge:p\.awaitingShare\?T\('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'\):''/);
   assert.doesNotMatch(ui,/خطة بانتظار اعتماد الإدارة/);
-  assert.match(T.main,/<sc-if value="\{\{ p\.planChip \}\}" hint-placeholder-val="\{\{ false \}\}"><span class="v2-plan-chip" data-tone="\{\{p\.planTone\}\}" role="status">\{\{p\.planChip\}\}<\/span><\/sc-if>/);
+  assert.match(T.main,/<sc-if value="\{\{ p\.planChip \}\}" hint-placeholder-val="\{\{ false \}\}"><button type="button" class="v2-plan-chip" data-tone="\{\{p\.planTone\}\}" onClick="\{\{ p\.planSum \}\}" title="\{\{p\.planSumAria\}\}">\{\{p\.planChip\}\}<\/button><\/sc-if>/);
   assert.match(css,/\.admin-costed-approval-list a\{[^}]*min-height:44px/);
   assert.match(css,/html\[data-theme="dark"\] \.admin-costed-approval\{/);
 });
