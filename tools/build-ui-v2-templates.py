@@ -238,6 +238,15 @@ logic=logic.replace(old,"""const selM = dm && sel.length > 1 ? [...sel].sort((a,
       chips: [...lines.filter((l) => !l.opt && selM.some((t) => l.teeth.includes(t) && !st[l.id + ':' + t])).map((l) => l.proc), ...catalog.map((c) => c[0])].filter((name, i, a) => a.indexOf(name) === i && !SURG.includes(name)).slice(0, 5).map((name) => ({ label: '+ ' + tr(name), bg: '#ffffff', fg: '#173d30', bd: '#9fb3a9', act: () => { const st2 = { ...st }; lines.filter((l) => !l.opt && l.proc === name).forEach((l) => selM.forEach((t) => { if (l.teeth.includes(t) && !st2[l.id + ':' + t]) st2[l.id + ':' + t] = 'today'; }));
         const ok = fresh(name, selM).ok; set({ sel: [], st: st2, ...(ok.length ? { lines: [...lines, { id: nid(), proc: name, teeth: ok, ph: (catalog0.find((c) => c[0] === name) || [0, 0, 1])[2] }] } : {}) }); } })) }];
     const donePop = !selT ? donePopM : [{""")
+# إجراءات ظاهرة أكثر في «مكتمل» (طلب د. يحيى 2026-12-29): 8 بدل 4 في الشائعة وفي نافذة السن، حتى يقل فتح «كل الإجراءات»
+old="const procs = catalog.slice(0, 4).map(entry)";assert logic.count(old)==1
+logic=logic.replace(old,"const procs = catalog.slice(0, dm ? 8 : 4).map(entry)")
+old="fresh(name, [selT]).ok.length).slice(0, 4);";assert logic.count(old)==1
+logic=logic.replace(old,"fresh(name, [selT]).ok.length).slice(0, 8);")
+old=": catalog.slice(0, 4).map(([name, , ph]) => ({ label: '+ ' + tr(name)";assert logic.count(old)==1
+logic=logic.replace(old,": catalog.slice(0, 8).map(([name, , ph]) => ({ label: '+ ' + tr(name)")
+old="!SURG.includes(name)).slice(0, 5).map((name) => ({ label: '+ ' + tr(name)";assert logic.count(old)==1
+logic=logic.replace(old,"!SURG.includes(name)).slice(0, 8).map((name) => ({ label: '+ ' + tr(name)")
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)

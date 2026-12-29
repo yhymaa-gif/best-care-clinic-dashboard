@@ -99,3 +99,14 @@ test('الواجهة السريعة: الخيارات الثانوية تحت «
   assert.match(dash, /'More: treatment plan · prescription':'المزيد: خطة علاجية · وصفة'/);
   assert.doesNotMatch(ui, /localStorage|sessionStorage/);
 });
+
+test('شاشة المنجز تعرض 8 إجراءات ظاهرة (الشائعة ونافذة السن)، وشاشة الخطة تبقى 4', () => {
+  const win = {}; vm.runInNewContext(logicSrc, { window: win });
+  const logic = new win.BestCareQuickPlan();
+  logic.state = { lang: 'ar', mode: 'done', lines: [], sel: [], st: {}, sent: false };
+  assert.equal(logic.renderVals().procs.length, 8);
+  [...logic.renderVals().upper].find(t => t.n === 16).pick();
+  assert.equal([...logic.renderVals().upPop][0].chips.length, 8);
+  logic.state = { lang: 'ar', mode: 'plan', lines: [], sel: [], st: {}, sent: false };
+  assert.equal(logic.renderVals().procs.length, 4);
+});
