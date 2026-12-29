@@ -75,11 +75,21 @@ test('نموذج المعمل: المعامل والمواد أزرار ظاهر
   assert.match(dash, /select\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
   assert.match(dash, /if\(!\$\('labNameSelect'\)\.value\)\{let last='';try\{last=localStorage\.getItem\(LAST_LAB_KEY\)/);
   assert.match(css, /\.lab-select-chipped\{position:absolute!important;/);
+  // عدد الوحدات أزرار 1–6 مع ± للأكثر، ومعامل سبق إدخالها يدويًا تظهر أزرارًا وتُحفظ كـ«معمل آخر» باسمها، وزر «معمل جديد»
+  assert.match(dash, /\[1,2,3,4,5,6\]\.map\(n=>`<button type="button" class="lab-work-chip lab-unit-chip/);
+  assert.match(dash, /unitBox\.append\(stepper\)/);
+  assert.match(dash, /if\(item\?\.labName==='other'\)add\(item\.customLabName\)/);
+  assert.match(dash, /select\.value=same\?'':'other';custom\.value=same\?'':chip\.dataset\.labExtra/);
+  assert.match(dash, /data-lab-new aria-pressed=/); assert.match(dash, /data-lab-work="other"/);
 });
 
 test('ملخص الخطة منبثق من أيقونة وشارة الخطة للطبيب والإدارة، والمفصلة من داخله', () => {
-  assert.match(ui, /plan:\(\)=>p\.planStatus\?openPlanSummaryFor\(p\.id\):B\.openPlan\(p\.id\)/);
-  assert.match(ui, /planSum:\(\)=>\{if\(p\.planStatus\)openPlanSummaryFor\(p\.id\);else B\.openPlan\(p\.id\)\}/);
+  assert.match(ui, /plan:\(\)=>p\.planStatus\?openPlanChoice\(p\.id\):B\.openPlan\(p\.id\)/);
+  assert.match(ui, /planSum:\(\)=>\{if\(p\.planStatus\)openPlanChoice\(p\.id\);else B\.openPlan\(p\.id\)\}/);
+  // خياران واضحان: «ملخص الخطة» و«الخطة المسعّرة»، بلغتين وبأهداف لمس كافية
+  assert.match(ui, /data-plan-choice="summary">.*?T\('ملخص الخطة','Plan summary'\)/); assert.match(ui, /data-plan-choice="full">.*?T\('الخطة المسعّرة','Costed plan'\)/);
+  assert.match(ui, /if\(choice==='summary'\)openPlanSummaryFor\(id\);else if\(choice==='full'\)B\.openPlan\(id\)/);
+  assert.match(css, /\.v2-plan-choice-row button\{[^}]*min-height:112px/);
   assert.match(ui, /openFull:\(\)=>B\.openPlan\(id\)/);
   assert.ok(tpl.includes('class=\\"v2-plan-chip\\" data-tone=\\"{{p.planTone}}\\" onClick=\\"{{ p.planSum }}\\"'));
 });

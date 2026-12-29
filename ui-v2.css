@@ -838,3 +838,30 @@ body.ui-v2 .v2-root button.v2-plan-chip::after{content:"";position:absolute;inse
 #paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{grid-template-columns:44px minmax(0,1fr);cursor:pointer}
 #paymentModal.fast-done .payment-choice:focus-within,#paymentModal.fast-done .no-payment-choice:focus-within{outline:3px solid #2a9d8f;outline-offset:2px}
 @media(max-width:680px){#paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{grid-template-columns:1fr;justify-items:center;text-align:center;gap:6px}#paymentModal.fast-done .payment-choice strong,#paymentModal.fast-done .no-payment-choice strong{font-size:16px}}
+/* بطاقة المعمل بالضغط فقط (2026-12-29) */
+.lab-units-chips,.lab-more-details{grid-column:1/-1}
+.lab-units-chips{align-items:center;margin:0}
+.lab-units-quick{display:flex;flex-wrap:wrap;gap:6px}
+.lab-unit-chip{min-width:48px;padding:0 10px;font-size:17px}
+.lab-units-chips .lab-payment-units{margin-inline-start:6px}
+.lab-chip-add{border-style:dashed!important}
+.lab-more-details{border:1px dashed #c9d6d0;border-radius:14px;padding:0 12px}
+.lab-more-details>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-size:13px;font-weight:800;color:#175f42}
+.lab-more-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:12px}
+@media(max-width:680px){.lab-more-grid{grid-template-columns:1fr}}
+html[data-theme="dark"] .lab-more-details{border-color:#2c4338}html[data-theme="dark"] .lab-more-details>summary{color:#9fe0c0}
+/* اختيار الخطة: ملخص أو مسعّرة */
+.v2-plan-choice{position:fixed;inset:0;z-index:4000;display:grid;place-items:center;padding:16px;background:rgba(15,30,24,.45)}
+.v2-plan-choice-card{width:min(440px,100%);display:grid;gap:12px;padding:18px;border-radius:22px;background:#fff;color:#173d30;box-shadow:0 24px 60px rgba(0,0,0,.28);font-family:inherit}
+.v2-plan-choice-card>strong{font-size:18px;font-weight:800}
+.v2-plan-choice-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v2-plan-choice-row button{display:grid;justify-items:center;gap:4px;min-height:112px;padding:14px 8px;border-radius:18px;border:2px solid #9fd3ca;background:#e6f4f1;color:#173d30;font-family:inherit;cursor:pointer}
+.v2-plan-choice-row button[data-plan-choice="full"]{border-color:#e8c38f;background:#fff6e6}
+.v2-plan-choice-row button span{font-size:28px}.v2-plan-choice-row button b{font-size:16px}.v2-plan-choice-row button small{font-size:12px;color:#55695f;font-weight:700}
+.v2-plan-choice-cancel{min-height:44px;border-radius:14px;border:1px solid #d5dfda;background:#fff;color:#173d30;font:700 14px inherit;font-family:inherit;cursor:pointer}
+html[data-theme="dark"] .v2-plan-choice-card{background:#13211b;color:#e3f2ea}
+html[data-theme="dark"] .v2-plan-choice-row button{background:#173a2b;border-color:#3f9a6c;color:#e3f2ea}
+html[data-theme="dark"] .v2-plan-choice-row button[data-plan-choice="full"]{background:#3d2f12;border-color:#a8792c}
+html[data-theme="dark"] .v2-plan-choice-row button small{color:#b9c8c1}
+html[data-theme="dark"] .v2-plan-choice-cancel{background:#16261f;border-color:#2c4338;color:#e3f2ea}
+.lab-units-chips .lab-payment-units{flex:0 0 150px;width:150px;max-width:100%}

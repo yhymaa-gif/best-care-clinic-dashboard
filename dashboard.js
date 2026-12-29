@@ -4269,7 +4269,7 @@ function openLabCaseEditor(patientId,{paymentItems=[]}={}){
   const assignment=$('labAssignedDoctor');
   if(assignment)assignment.textContent=labAssignmentText();
   applyLabPrefill(patient.id);
-  if(!$('labNameSelect').value){let last='';try{last=localStorage.getItem(LAST_LAB_KEY)||''}catch{}if(last&&[...$('labNameSelect').options].some(option=>option.value===last&&option.value!=='other'))$('labNameSelect').value=last}
+  if(!$('labNameSelect').value){let last='';try{last=localStorage.getItem(LAST_LAB_KEY)||''}catch{}if(last&&[...$('labNameSelect').options].some(option=>option.value===last&&option.value!=='other'))$('labNameSelect').value=last;else if(last&&last!=='other'){$('labNameSelect').value='other';$('labCustomNameInput').value=last.slice(0,100)}}
   renderLabWorkChips();
   openModal('labCaseModal');
 }
@@ -4305,31 +4305,70 @@ function renderLabFollowUp(){
 }
 /* نموذج المعمل الأبسط (طلب د. يحيى 2026-12-29): المعامل والمواد أزرار ظاهرة بدل القائمة المنسدلة؛ القائمة نفسها تبقى مصدر القيمة والتحقق */
 const LAB_MATERIAL_CHIPS=[['زركون','Zirconia'],['E-max','E-max'],['PFM','PFM'],['مؤقت','Temporary']];
+/* معامل أُدخلت يدويًا من قبل (من حالات المعمل المحمّلة + آخر معمل على هذا الجهاز): تظهر أزرارًا جاهزة؛ تُحفظ كـ«معمل آخر» باسمها كما كانت */
+function extraLabNames(){
+  const select=$('labNameSelect'),known=new Set([...(select?.options||[])].map(option=>option.value)),counts=new Map();
+  const add=name=>{const clean=String(name||'').trim().slice(0,100);if(clean&&!known.has(clean))counts.set(clean,(counts.get(clean)||0)+1)};
+  [...(labCasesState?.cases||[]),...((typeof operationsCenter!=='undefined'&&operationsCenter?.labCases)||[])].forEach(item=>{if(item?.labName==='other')add(item.customLabName)});
+  try{add(localStorage.getItem(LAST_LAB_KEY))}catch{}
+  return [...counts.entries()].sort((x,y)=>y[1]-x[1]).slice(0,6).map(entry=>entry[0]);
+}
+function setLabUnits(value){labUnitsManuallyChanged=true;$('labUnitsInput').value=String(Math.max(1,Math.min(99,Number(value)||1)));renderLabNameChips()}
 function renderLabNameChips(){
-  const select=$('labNameSelect'),material=$('labMaterialInput');if(!select||!material)return;
-  const en=lang==='en';
+  const select=$('labNameSelect'),material=$('labMaterialInput'),units=$('labUnitsInput');if(!select||!material||!units)return;
+  const en=lang==='en',custom=$('labCustomNameInput');
   let box=$('labNameChips');
   if(!box){
     box=document.createElement('div');box.id='labNameChips';box.className='lab-work-chips lab-name-chips';box.setAttribute('role','group');
-    select.closest('label').insertAdjacentElement('afterend',box);select.closest('label').classList.add('lab-select-chipped');
-    box.addEventListener('click',event=>{const chip=event.target.closest('[data-lab-name]');if(!chip)return;select.value=select.value===chip.dataset.labName?'':chip.dataset.labName;select.dispatchEvent(new Event('change',{bubbles:true}))});
+    select.closest('label').insertAdjacentElement('afterend',box);select.closest('label').classList.add('lab-select-chipped');$('labWorkType')?.closest('label')?.classList.add('lab-select-chipped');
+    box.addEventListener('click',event=>{
+      const chip=event.target.closest('[data-lab-name],[data-lab-extra],[data-lab-new]');if(!chip)return;
+      if(chip.dataset.labName!==undefined){select.value=select.value===chip.dataset.labName?'':chip.dataset.labName;custom.value=''}
+      else if(chip.dataset.labExtra!==undefined){const same=select.value==='other'&&custom.value.trim()===chip.dataset.labExtra;select.value=same?'':'other';custom.value=same?'':chip.dataset.labExtra}
+      else{select.value='other';custom.value=''}
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      if(chip.dataset.labNew!==undefined)custom.focus();
+    });
+    custom.addEventListener('input',renderLabNameChips);
   }
+  const extras=extraLabNames(),typed=custom.value.trim(),isOther=select.value==='other';
   box.setAttribute('aria-label',en?'Laboratory':'المعمل');
-  box.innerHTML=`<span class="lab-chips-label">🏭 ${en?'Laboratory':'المعمل'}</span>`+[...select.options].filter(option=>option.value).map(option=>`<button type="button" class="lab-work-chip${option.value===select.value?' on':''}" data-lab-name="${escapeHtml(option.value)}" aria-pressed="${option.value===select.value}">${escapeHtml(option.textContent)}</button>`).join('');
+  box.innerHTML=`<span class="lab-chips-label">🏭 ${en?'Laboratory':'المعمل'}</span>`
+    +[...select.options].filter(option=>option.value&&option.value!=='other').map(option=>`<button type="button" class="lab-work-chip${option.value===select.value?' on':''}" data-lab-name="${escapeHtml(option.value)}" aria-pressed="${option.value===select.value}">${escapeHtml(option.textContent)}</button>`).join('')
+    +extras.map(name=>{const on=isOther&&typed===name;return `<button type="button" class="lab-work-chip${on?' on':''}" data-lab-extra="${escapeHtml(name)}" aria-pressed="${on}">${escapeHtml(name)}</button>`}).join('')
+    +`<button type="button" class="lab-work-chip lab-chip-add${isOther&&!extras.includes(typed)?' on':''}" data-lab-new aria-pressed="${isOther&&!extras.includes(typed)}">＋ ${en?'New lab':'معمل جديد'}</button>`;
+  // اسم المعمل الجديد يظهر فقط عند «معمل جديد» (لا عند اختيار معمل محفوظ من الأزرار)
+  $('labCustomNameLabel').hidden=!(isOther&&!extras.includes(typed));
+  let unitBox=$('labUnitsChips');
+  if(!unitBox){
+    unitBox=document.createElement('div');unitBox.id='labUnitsChips';unitBox.className='lab-work-chips lab-units-chips';unitBox.setAttribute('role','group');
+    const label=units.closest('label'),stepper=label.querySelector('.lab-payment-units');
+    label.insertAdjacentElement('beforebegin',unitBox);unitBox.innerHTML='<span class="lab-chips-label"></span><span class="lab-units-quick"></span>';if(stepper)unitBox.append(stepper);label.classList.add('lab-select-chipped');
+    unitBox.addEventListener('click',event=>{const chip=event.target.closest('[data-lab-units]');if(chip)setLabUnits(chip.dataset.labUnits)});
+    $('labUnitsMinus')?.addEventListener('click',()=>queueMicrotask(renderLabNameChips));$('labUnitsPlus')?.addEventListener('click',()=>queueMicrotask(renderLabNameChips));
+  }
+  unitBox.setAttribute('aria-label',en?'Units':'عدد الوحدات');
+  unitBox.querySelector('.lab-chips-label').textContent=`🦷 ${en?'Units (teeth)':'عدد الوحدات (الأسنان)'}`;
+  unitBox.querySelector('.lab-units-quick').innerHTML=[1,2,3,4,5,6].map(n=>`<button type="button" class="lab-work-chip lab-unit-chip${Number(units.value)===n?' on':''}" data-lab-units="${n}" aria-pressed="${Number(units.value)===n}">${n}</button>`).join('');
   let mats=$('labMaterialChips');
   if(!mats){
     mats=document.createElement('div');mats.id='labMaterialChips';mats.className='lab-work-chips lab-material-chips';mats.setAttribute('role','group');
-    material.closest('label').insertAdjacentElement('beforebegin',mats);
+    const matLabel=material.closest('label'),shadeLabel=$('labShadeInput')?.closest('label');
+    matLabel.insertAdjacentElement('beforebegin',mats);
+    // المادة الأخرى واللون اختياريان: تحت «تفاصيل اختيارية» حتى تبقى البطاقة ضغطات فقط
+    const more=document.createElement('details');more.id='labMoreDetails';more.className='lab-more-details';more.innerHTML='<summary id="labMoreSummary"></summary><div class="lab-more-grid"></div>';
+    mats.insertAdjacentElement('afterend',more);more.querySelector('.lab-more-grid').append(matLabel,...(shadeLabel?[shadeLabel]:[]));
     mats.addEventListener('click',event=>{const chip=event.target.closest('[data-lab-material]');if(!chip)return;material.value=material.value.trim()===chip.dataset.labMaterial?'':chip.dataset.labMaterial;renderLabNameChips()});
     material.addEventListener('input',renderLabNameChips);
   }
   mats.setAttribute('aria-label',en?'Material':'المادة');
-  mats.innerHTML=`<span class="lab-chips-label">🦷 ${en?'Material':'المادة'}</span>`+LAB_MATERIAL_CHIPS.map(([ar,english])=>`<button type="button" class="lab-work-chip${material.value.trim()===ar?' on':''}" data-lab-material="${escapeHtml(ar)}" aria-pressed="${material.value.trim()===ar}">${escapeHtml(en?english:ar)}</button>`).join('');
+  $('labMoreSummary').textContent=en?'Optional details: other material · shade':'تفاصيل اختيارية: مادة أخرى · درجة اللون';
+  mats.innerHTML=`<span class="lab-chips-label">💎 ${en?'Material':'المادة'}</span>`+LAB_MATERIAL_CHIPS.map(([ar,english])=>`<button type="button" class="lab-work-chip${material.value.trim()===ar?' on':''}" data-lab-material="${escapeHtml(ar)}" aria-pressed="${material.value.trim()===ar}">${escapeHtml(en?english:ar)}</button>`).join('');
 }
 function renderLabWorkChips(){
   ensureLabWorkOptions();renderLabFollowUp();renderLabNameChips();
   const box=$('labWorkChips');if(!box)return;box.setAttribute('aria-label',lang==='en'?'Quick case type':'اختيار سريع لنوع الحالة');const current=$('labWorkType').value,label=v=>lang==='en'?(LAB_WORK_EN[v]||v):v;
-  box.innerHTML=labWorkTypesByUsage().map(v=>`<button type="button" class="lab-work-chip${v===current?' on':''}" data-lab-work="${escapeHtml(v)}" aria-pressed="${v===current}">${escapeHtml(label(v))}</button>`).join('');
+  box.innerHTML=labWorkTypesByUsage().map(v=>`<button type="button" class="lab-work-chip${v===current?' on':''}" data-lab-work="${escapeHtml(v)}" aria-pressed="${v===current}">${escapeHtml(label(v))}</button>`).join('')+`<button type="button" class="lab-work-chip${current==='other'?' on':''}" data-lab-work="other" aria-pressed="${current==='other'}">${lang==='en'?'Other':'آخر'}</button>`;
 }
 function applyLabPrefill(patientId){
   // التعبئة المباشرة لنفس المريض أولًا، وإلا المحفوظة له بعد استكمال خلفي (تُستهلك مرة واحدة)
@@ -8034,7 +8073,7 @@ $('paymentActionField').addEventListener('change',event=>{if(event.target.matche
 [$('paymentOtherCheck'),$('paymentOtherQuantity'),$('paymentOtherFree')].forEach(input=>input.addEventListener('change',()=>{if(input!==$('paymentOtherCheck'))$('paymentOtherCheck').checked=true;syncCompletionLabOrderChoice()}));
 $('labUnitsMinus').addEventListener('click',()=>changeLabUnits(-1));
 $('labUnitsPlus').addEventListener('click',()=>changeLabUnits(1));
-$('labNameSelect').addEventListener('change',()=>{renderLabNameChips();$('labCustomNameLabel').hidden=$('labNameSelect').value!=='other';if(!$('labCustomNameLabel').hidden)$('labCustomNameInput').focus()});
+$('labNameSelect').addEventListener('change',()=>{queueMicrotask(renderLabNameChips);$('labCustomNameLabel').hidden=$('labNameSelect').value!=='other';if(!$('labCustomNameLabel').hidden)$('labCustomNameInput').focus()});
 $('labWorkType').addEventListener('change',()=>{$('labCustomWorkLabel').hidden=$('labWorkType').value!=='other';if(!$('labCustomWorkLabel').hidden)$('labCustomWorkInput').focus();renderLabWorkChips()});
 ensureLabWorkOptions();
 $('saveLabCaseBtn').addEventListener('click',saveLabCase);

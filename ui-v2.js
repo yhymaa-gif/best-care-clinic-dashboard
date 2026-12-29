@@ -242,7 +242,7 @@ function mainValues(){
       urgent:p.urgentRequested?2:0
     };
     const labels={plan:[T('لا توجد خطة','No plan'),p.planLabel,p.planLabel,p.planLabel||T('أنشئ واعتمد الخطة','Create and approve the plan')],quick:[quickProgressText(p.id,true),T('اكتملت الخطة','Plan complete')],rx:[T('فتح الوصفات','Open prescriptions')],lab:[T('لا يوجد طلب','No request'),p.labStatus,p.labStatus,T('يلزم إضافة حالة معمل','Lab case required')],endo:[T('غير مطلوبة','Not required'),T('تمت المشاركة','Shared'),'',T('شاركها مع المريض الآن','Share with the patient now')],urgent:[T('لم يُطلب','Not requested'),'',T('أُرسل الطلب للإدارة','Sent to administration')]};
-    const actions={plan:()=>p.planStatus?openPlanSummaryFor(p.id):B.openPlan(p.id),quick:()=>openPlanProgress(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id);else B.notify(T('تعليمات العصب','Root canal instructions'),T('غير مطلوبة لهذا المريض الآن.','Not required for this patient now.'))},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
+    const actions={plan:()=>p.planStatus?openPlanChoice(p.id):B.openPlan(p.id),quick:()=>openPlanProgress(p.id),rx:()=>B.openPrescription(p.id),lab:()=>B.openLab(p.id),endo:()=>{if(p.aftercare)B.openAftercare(p.id);else B.notify(T('تعليمات العصب','Root canal instructions'),T('غير مطلوبة لهذا المريض الآن.','Not required for this patient now.'))},urgent:(event,target)=>{B.requestUrgent(p.id,target)}};
     const svc={};
     /* لون مميز لكل أيقونة في حالتها العادية (طلب د. يحيى 2026-12-27)؛ ألوان الحالات تبقى من look */
     const idle={plan:['#e6f4f1','#9fd3ca','#1f7a6d'],quick:['#eceefb','#b9c0ee','#3f4bb5'],rx:['#fdeef4','#f1b9cf','#b0306a'],lab:['#f3ecfb','#cdb5ee','#6d3bb8'],endo:['#e8f5fb','#a9d7ec','#1c6f96'],urgent:['#eef1f6','#c3ccdb','#3b4a66']};
@@ -262,7 +262,7 @@ function mainValues(){
     /* شارة خطة واحدة: «بانتظار الإرسال» تتقدم، ثم حالة الخطة بلونها */
     const planChip=p.awaitingShare?T('📤 الخطة: بانتظار الإرسال للمريض','📤 Plan: awaiting sending to the patient'):planSummary,planTone=p.awaitingShare?'wait':approved?'ok':p.planAlert?'bad':'info';
     return {...svc,n:timeIndex.get(p.id)||i+1,name:p.name,shortName,showFull:open&&shortName!==String(p.name||'').trim(),time:p.start||'—',planChip,planTone,fold:(isDone||isCancelled)&&!open&&!pending,
-      approvalBadge:p.awaitingShare?T('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'):'',meta:p.procedure||'',hasPlan:Boolean(planSummary),planSummary,planSum:()=>{if(p.planStatus)openPlanSummaryFor(p.id);else B.openPlan(p.id)},planSumAria:T('ملخص الخطة','Plan summary'),
+      approvalBadge:p.awaitingShare?T('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'):'',meta:p.procedure||'',hasPlan:Boolean(planSummary),planSummary,planSum:()=>{if(p.planStatus)openPlanChoice(p.id);else B.openPlan(p.id)},planSumAria:T('الخطة: ملخص أو مسعّرة','Plan: summary or costed'),
       planText:names.plan+': '+(p.planLabel||T('لا توجد خطة','No plan')),planOn:true,labText:p.labNeeded?T('يلزم إضافة حالة معمل','Lab case required'):p.labStatus?`${T('المعمل','Lab')}: ${p.labStatus}`:T('لا يوجد طلب معمل','No lab request'),
       st:isCancelled?'cancel':isDone?'done':p.status==='active'?'active':live?'live':p.status==='late'?'late':'waiting',
       live,isDone,isCancelled,hasAction:live||waitingRow,canCancel:waitingRow,actClass:waitingRow?'ib pulse-g':'ib',
@@ -302,6 +302,16 @@ function openPlanSummaryFor(id){
   const failed=()=>B.notify(T('ملخص الخطة','Plan summary'),T('تعذر فتح الملخص. حاول مرة أخرى.','Could not open the summary. Try again.'));
   if(!B.planSummaryContext){failed();return}
   import('./plan-summary-view.js?v=20261227-plansum').then(m=>m.openPlanSummary({lang,load:()=>B.planSummaryContext(id),openFull:()=>B.openPlan(id)})).catch(failed);
+}
+/* الضغط على الخطة في صفحة الطبيب والإدارة (طلب د. يحيى 2026-12-29): خياران واضحان — «ملخص الخطة» نافذة منبثقة، و«الخطة المسعّرة» الصفحة المفصلة كما هي */
+function openPlanChoice(id){
+  doc.getElementById('v2PlanChoice')?.remove();
+  const overlay=doc.createElement('div');overlay.id='v2PlanChoice';overlay.className='v2-plan-choice';overlay.dir=en()?'ltr':'rtl';
+  overlay.innerHTML=`<div class="v2-plan-choice-card" role="dialog" aria-modal="true" aria-labelledby="v2PlanChoiceTitle"><strong id="v2PlanChoiceTitle">${T('الخطة العلاجية','Treatment plan')}</strong><div class="v2-plan-choice-row"><button type="button" data-plan-choice="summary"><span aria-hidden="true">🧾</span><b>${T('ملخص الخطة','Plan summary')}</b><small>${T('عرض سريع: الإجراءات والإجمالي','Quick view: procedures and total')}</small></button><button type="button" data-plan-choice="full"><span aria-hidden="true">📋</span><b>${T('الخطة المسعّرة','Costed plan')}</b><small>${T('الخطة المفصلة كاملة','The full detailed plan')}</small></button></div><button type="button" class="v2-plan-choice-cancel" data-plan-choice="cancel">${T('إلغاء','Cancel')}</button></div>`;
+  const previous=doc.activeElement,close=()=>{doc.removeEventListener('keydown',onKey,true);overlay.remove();if(previous&&typeof previous.focus==='function')previous.focus()};
+  const onKey=event=>{if(event.key==='Escape'){event.stopPropagation();close()}};
+  overlay.addEventListener('click',event=>{const choice=event.target.closest('[data-plan-choice]')?.dataset.planChoice;if(!choice&&event.target!==overlay)return;close();if(choice==='summary')openPlanSummaryFor(id);else if(choice==='full')B.openPlan(id)});
+  doc.addEventListener('keydown',onKey,true);body.appendChild(overlay);overlay.querySelector('[data-plan-choice="summary"]').focus();
 }
 function deskValues(){
   const snapshot=B.snapshot(),nowMs=Date.now(),selected=parseIso(snapshot.date);
