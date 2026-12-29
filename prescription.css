@@ -27,3 +27,10 @@
 .print-sheet #printMedicines li{margin:0 0 10px;line-height:1.7}
 .print-sheet .print-doctor>div b{display:block;margin-bottom:6px}
 @media print{.print-sheet.is-official .print-warning{display:none!important}.print-doctor{break-inside:avoid}}
+/* يكمل البرنامج + التنبيه بخط عريض + نموذج صغير */
+.rx-auto{padding:10px 12px;border-radius:12px;background:#eef8f4;border:1px solid #b9dcd0;font-size:14px;line-height:1.7;color:var(--ink)}
+.rx-caution,.print-caution{color:#8a2f1c;font-weight:800}
+.selected-medicine .rx-caution{display:block;margin-top:2px}
+.safety-notice{padding:8px 14px}.safety-notice p{font-size:13px;margin:2px 0}.safety-notice b{font-size:10px}
+.print-sheet{max-width:600px;margin-inline:auto;padding:22px}
+.print-sheet #printMedicines li{font-size:14px}

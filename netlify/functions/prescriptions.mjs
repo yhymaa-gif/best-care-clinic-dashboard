@@ -23,7 +23,7 @@ const cleanMedicine=value=>({
   category:categoryValues.has(value?.category)?value.category:'legacy',
   template:text(value?.template,60)||'custom',
   name:text(value?.name,100),strength:text(value?.strength,60),dose:text(value?.dose,80),
-  frequency:text(value?.frequency,100),duration:text(value?.duration,60),instructions:text(value?.instructions,500)
+  frequency:text(value?.frequency,100),duration:text(value?.duration,60),instructions:text(value?.instructions,500),caution:text(value?.caution,300)
 });
 const cleanPatient=value=>({id:text(value?.id,80),name:text(value?.name,120),file:text(value?.file,40),phone:text(value?.phone,20),nationalId:text(value?.nationalId,10)});
 const cleanPrescription=value=>({

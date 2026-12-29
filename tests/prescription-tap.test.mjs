@@ -26,6 +26,10 @@ test('القوالب: Augmentin وMetronidazole بخيار افتراضي ظاه
   const find = (cat, id) => catalog[cat].find(item => item.id === id);
   const aug = find('antibiotic', 'augmentin'), met = find('antibiotic', 'metronidazole'), pred = find('steroid', 'prednisone-taper'), dex = find('steroid', 'dexamethasone-im');
   assert.equal(aug.defaults.strength, '625 mg'); assert.equal(aug.defaults.frequency, 'كل 8 ساعات'); assert.equal(aug.defaults.duration, '5 أيام');
+  // تعليمات وتنبيهات المضادين حسب النشرات: Augmentin مع بداية الوجبة؛ Metronidazole يمنع الكحول ويذكر التداخلات
+  assert.equal(aug.defaults.instructions, 'مع بداية الوجبة'); assert.match(aug.defaults.caution, /حساسية البنسلين/); assert.match(aug.defaults.caution, /وارفارين/); assert.match(aug.defaults.caution, /ألوبيورينول/);
+  assert.match(met.defaults.instructions, /أثناء الأكل أو بعده/); assert.match(met.defaults.caution, /يُمنع الكحول أثناء العلاج و3 أيام بعده/); assert.match(met.defaults.caution, /الليثيوم/); assert.match(met.defaults.caution, /ديسلفيرام/);
+  [aug.defaults.caution, met.defaults.caution].forEach(text => assert.ok(js.includes(`'${text}':'`), 'caution translated'));
   assert.equal(aug.pair['1 g'], 'كل 12 ساعة');
   assert.equal(met.defaults.strength, '500 mg'); assert.equal(met.defaults.frequency, 'كل 8 ساعات');
   assert.equal(pred.name, 'Prednisone Tab'); assert.equal(pred.defaults.strength, '5 mg'); assert.equal(pred.defaults.duration, '4 أيام');
@@ -44,15 +48,18 @@ test('الإدخال بالضغط: أزرار للنوع والعلاج والت
   assert.match(css, /\.rx-chip\{min-height:46px/); assert.match(css, /\.rx-select-chipped\{position:absolute!important/);
   // تأكيد المراجعة واعتماد الطبيب باقيان إلزاميين
   assert.match(html, /id="medicalReview" type="checkbox" required/); assert.match(html, /id="doctorConfirm" type="checkbox" required/);
-  assert.match(html, /prescription\.js\?v=20261229-tap2/);
+  assert.match(html, /prescription\.js\?v=20261229-tap3/);
 });
 
 test('النموذج الرسمي: الخادم يقبل «كورتيزون» واسم الطبيب، وPDF يصدر باسم الطبيب ومربع التوقيع', async () => {
   assert.ok(__test.categoryValues.has('steroid'));
   const clean = __test.cleanPrescription({ doctor: 'طبيب تجريبي', patient: { name: 'مريض تجريبي' }, medicines: [{ category: 'steroid', name: 'Prednisone Tab', strength: '5 mg', dose: 'جرعة تنازلية', frequency: 'مرة يوميًا', duration: '4 أيام' }] });
   assert.equal(clean.doctor, 'طبيب تجريبي'); assert.equal(clean.medicines[0].category, 'steroid');
+  assert.equal(__test.cleanMedicine({ name: 'X', caution: 'تنبيه تجريبي' }).caution, 'تنبيه تجريبي');
+  assert.match(js, /instructions:\$\('medicineInstructions'\)\.value\.trim\(\),\.\.\.\(activeCaution\?\{caution:activeCaution\}:\{\}\)/);
+  assert.match(js, /class="print-caution"/);
   const pdf = await generatePrescriptionPdf({ ...clean, diagnosis: 'تشخيص تجريبي', issuedAt: '2026-12-29T18:00:00Z' }, 'ar');
-  assert.ok(pdf.length > 3000); assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  assert.ok(pdf.length > 3000); assert.match((await read('netlify/functions/lib/prescription-pdf.mjs')), /size:'A5'/); assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   const en = await generatePrescriptionPdf({ ...clean, doctor: '' }, 'en'); assert.equal(en.subarray(0, 5).toString(), '%PDF-');
   assert.match(js, /classList\.toggle\('is-official',Boolean\(data\.doctorConfirmed\)\)/);
   assert.match(css, /\.print-sheet\.is-official \.print-warning\{display:none\}/);
