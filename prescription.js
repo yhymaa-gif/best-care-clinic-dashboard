@@ -78,7 +78,7 @@ function renderTapUi(){
   $('rxManualSummary').textContent=tr('تعديل يدوي للحقول');
   const preset=activePreset||{};
   const many=list=>Array.isArray(list)&&list.length>1?list:null,auto=[$('medicineDuration').value,$('medicineInstructions').value].map(value=>value.trim()).filter(Boolean).join(' · ');
-  box.innerHTML=chipRow('الجرعة',many(preset.strengths),$('medicineStrength').value,'data-rx-strength')+chipRow('الجرعة',many(preset.doses),$('medicineDose').value,'data-rx-dose')+chipRow('التكرار',many(preset.frequencies),$('medicineFrequency').value,'data-rx-frequency')
+  box.innerHTML=chipRow(many(preset.doses)?'التركيز':'الجرعة',many(preset.strengths),$('medicineStrength').value,'data-rx-strength')+chipRow('الجرعة',many(preset.doses),$('medicineDose').value,'data-rx-dose')+chipRow('التكرار',many(preset.frequencies),$('medicineFrequency').value,'data-rx-frequency')
     +(preset.name?`<div class="rx-auto"><b>${esc(tr('يكمل البرنامج'))}:</b> ${esc([$('medicineStrength').value,$('medicineDose').value,$('medicineFrequency').value].map(value=>value.trim()).filter(Boolean).join(' · '))}${auto?` · ${esc(auto)}`:''}${activeCaution?`<br><b class="rx-caution">⚠ ${esc(tr('تنبيه'))}: ${esc(tr(activeCaution))}</b>`:''}</div>`:'')
     +chipRow('المدة — تلقائية',many(preset.durations),$('medicineDuration').value,'data-rx-duration');
   // قالب بلا خيارات جاهزة (علاج آخر) أو تعديل علاج محفوظ: الحقول تظهر مباشرة
