@@ -12,7 +12,7 @@ const catalog = vm.runInNewContext(`${js.slice(js.indexOf('const CATALOG={'), js
 
 test('الأقسام بالترتيب المطلوب: مسكنات ← مضمضة كلورهيكسيدين ← مضادات ← كورتيزون، وكل قالب جاهز مكتمل ومترجم', () => {
   assert.equal(Object.keys(catalog).join(), 'analgesic,mouthwash,antibiotic,steroid');
-  assert.match(js, /const SECTION_LABELS=\{analgesic:'مسكنات',mouthwash:'مضمضة',antibiotic:'مضادات حيوية',steroid:'مضادات الالتهاب \(كورتيزون\)'\};/);
+  assert.match(js, /const SECTION_LABELS=\{analgesic:'مسكنات',mouthwash:'مضمضة ووقاية',antibiotic:'مضادات حيوية',steroid:'مضادات الالتهاب \(كورتيزون\)'\};/);
   const chx = catalog.mouthwash.find(item => item.id === 'chlorhexidine'); assert.equal(chx.defaults.strength, '0.12%'); assert.equal(chx.pairDose['0.2%'], '10 مل');
   assert.ok(catalog.analgesic.some(item => item.id === 'ibuprofen') && catalog.analgesic.some(item => item.id === 'paracetamol'));
   Object.values(catalog).flat().filter(item => item.name).forEach(item => {
@@ -48,7 +48,7 @@ test('الإدخال بالضغط: أزرار للنوع والعلاج والت
   assert.match(css, /\.rx-chip\{min-height:46px/); assert.match(css, /\.rx-select-chipped\{position:absolute!important/);
   // تأكيد المراجعة واعتماد الطبيب باقيان إلزاميين
   assert.match(html, /id="medicalReview" type="checkbox" required/); assert.match(html, /id="doctorConfirm" type="checkbox" required/);
-  assert.match(html, /prescription\.js\?v=20261229-tap3/);
+  assert.match(html, /prescription\.js\?v=20261229-tap4/);
 });
 
 test('النموذج الرسمي: الخادم يقبل «كورتيزون» واسم الطبيب، وPDF يصدر باسم الطبيب ومربع التوقيع', async () => {
@@ -70,4 +70,39 @@ test('PDF العربي: اسم الدواء اللاتيني وتركيزه يب
   assert.equal(visualRtl(['Amoxicillin', '/', 'Clavulanate', '(Augmentin)', '625', 'mg']).join(' '), 'Amoxicillin / Clavulanate (Augmentin) 625 mg');
   assert.equal(visualRtl(['الجرعة:', 'قرص', 'واحد']).join(' '), 'واحد قرص الجرعة:');
   assert.equal(visualRtl(['Prednisone', 'Tab', '5', 'mg', 'جرعة']).join(' '), 'جرعة Prednisone Tab 5 mg');
+});
+
+test('الإضافات الأربع: Amoxicillin أولًا، Clindamycin بديل الحساسية، فلورايد 5000، وزر الدواءين معًا — مشروحة ومترجمة', () => {
+  const ids = key => catalog[key].map(item => item.id).join();
+  assert.equal(ids('antibiotic'), 'amoxicillin,augmentin,metronidazole,clindamycin,custom-antibiotic');
+  assert.equal(ids('analgesic'), 'ibuprofen,paracetamol,ibuprofen-paracetamol,custom-analgesic');
+  assert.equal(ids('mouthwash'), 'chlorhexidine,fluoride-5000,custom-mouthwash');
+  const find = (cat, id) => catalog[cat].find(item => item.id === id);
+  const amox = find('antibiotic', 'amoxicillin'), clin = find('antibiotic', 'clindamycin'), fl = find('mouthwash', 'fluoride-5000'), combo = find('analgesic', 'ibuprofen-paracetamol');
+  assert.equal(amox.defaults.strength, '500 mg'); assert.equal(amox.defaults.frequency, 'كل 8 ساعات'); assert.match(amox.defaults.caution, /حساسية البنسلين/);
+  assert.equal(clin.defaults.strength, '300 mg'); assert.equal(clin.defaults.frequency, 'كل 6 ساعات'); assert.equal(clin.defaults.instructions, 'مع كوب ماء كامل'); assert.match(clin.defaults.caution, /إسهال شديد/);
+  assert.equal(fl.defaults.frequency, 'مرة يوميًا قبل النوم'); assert.match(fl.defaults.instructions, /30 دقيقة/); assert.match(fl.defaults.caution, /لا يُبلع/); assert.match(fl.defaults.caution, /دون 6 سنوات/);
+  assert.deepEqual([...combo.combo], ['ibuprofen', 'paracetamol']); assert.ok(!combo.name);
+  // كل علاج جاهز مشروح بسطر «متى يُستخدم»، والشرح والتنبيه مترجمان، والخادم يحفظ التنبيه كاملًا
+  Object.values(catalog).flat().filter(item => item.name || item.combo).forEach(item => { assert.ok(item.use, `${item.id}.use`); assert.ok(js.includes(`'${item.use}':'`), `use translated ${item.id}`); });
+  [amox, clin, fl].forEach(item => { assert.ok(js.includes(`'${item.defaults.caution}':'`), `caution translated ${item.id}`); assert.equal(__test.cleanMedicine({ name: item.name, caution: item.defaults.caution }).caution, item.defaults.caution); assert.equal(__test.cleanMedicine({ name: item.name, instructions: item.defaults.instructions }).instructions, item.defaults.instructions); });
+  assert.match(js, /if\(preset\?\.combo\)\{addCombo\(category,preset\);return\}/);
+  assert.match(js, /selectedMedicines\.some\(medicine=>medicine\.template===id\)/);
+  assert.match(js, /class=\\?"rx-use\\?"/); assert.match(css, /\.rx-use\{/);
+});
+
+test('الدخول من الاحتياج: كل حالة تعرض علاجاتها فقط، وكل علاج موجود ومشروح ومترجم', () => {
+  const needs = vm.runInNewContext(`${js.slice(js.indexOf('const NEEDS=['), js.indexOf('const DIAGNOSIS_CHIPS='))};NEEDS`);
+  const of = id => needs.find(item => item.id === id).items.map(([, drug]) => drug).join();
+  assert.equal(of('penicillin-allergy'), 'clindamycin,metronidazole');
+  assert.equal(of('pain-severe'), 'ibuprofen-paracetamol,ibuprofen');
+  assert.equal(of('infection'), 'amoxicillin,augmentin,metronidazole');
+  // حالة حساسية البنسلين لا تعرض أي دواء من فصيلة البنسلين
+  needs.find(item => item.id === 'penicillin-allergy').items.forEach(([key, id]) => assert.doesNotMatch(catalog[key].find(item => item.id === id).defaults.caution || '', /لا يُستخدم مع حساسية البنسلين/));
+  needs.forEach(need => { assert.ok(js.includes(`'${need.label}':'`), `need translated ${need.id}`); need.items.forEach(([key, id]) => { const item = catalog[key].find(entry => entry.id === id); assert.ok(item && item.use, `${need.id} → ${id}`); }); });
+  // كل علاج جاهز مربوط بحالة واحدة على الأقل
+  const linked = new Set(needs.flatMap(need => need.items.map(([, id]) => id)));
+  Object.values(catalog).flat().filter(item => item.name || item.combo).forEach(item => assert.ok(linked.has(item.id), `unlinked ${item.id}`));
+  assert.match(js, /if\(need\)\{activeNeed=activeNeed===need\.dataset\.rxNeed\?'':need\.dataset\.rxNeed;/);
+  assert.match(js, /if\(drug\.dataset\.rxIn\)\{\$\('medicineCategory'\)\.value=drug\.dataset\.rxIn;updatePresetList\(\)\}/);
 });
