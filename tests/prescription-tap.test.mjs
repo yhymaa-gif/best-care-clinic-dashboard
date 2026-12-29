@@ -48,7 +48,7 @@ test('الإدخال بالضغط: أزرار للنوع والعلاج والت
   assert.match(css, /\.rx-chip\{min-height:46px/); assert.match(css, /\.rx-select-chipped\{position:absolute!important/);
   // تأكيد المراجعة واعتماد الطبيب باقيان إلزاميين
   assert.match(html, /id="medicalReview" type="checkbox" required/); assert.match(html, /id="doctorConfirm" type="checkbox" required/);
-  assert.match(html, /prescription\.js\?v=20261229-tap4/);
+  assert.match(html, /prescription\.js\?v=20261229-tap5/);
 });
 
 test('النموذج الرسمي: الخادم يقبل «كورتيزون» واسم الطبيب، وPDF يصدر باسم الطبيب ومربع التوقيع', async () => {
@@ -74,7 +74,7 @@ test('PDF العربي: اسم الدواء اللاتيني وتركيزه يب
 
 test('الإضافات الأربع: Amoxicillin أولًا، Clindamycin بديل الحساسية، فلورايد 5000، وزر الدواءين معًا — مشروحة ومترجمة', () => {
   const ids = key => catalog[key].map(item => item.id).join();
-  assert.equal(ids('antibiotic'), 'amoxicillin,augmentin,metronidazole,clindamycin,custom-antibiotic');
+  assert.equal(ids('antibiotic'), 'amoxicillin,augmentin,metronidazole,clindamycin,amoxicillin-prophylaxis,azithromycin-prophylaxis,custom-antibiotic');
   assert.equal(ids('analgesic'), 'ibuprofen,paracetamol,ibuprofen-paracetamol,custom-analgesic');
   assert.equal(ids('mouthwash'), 'chlorhexidine,fluoride-5000,custom-mouthwash');
   const find = (cat, id) => catalog[cat].find(item => item.id === id);
@@ -105,4 +105,14 @@ test('الدخول من الاحتياج: كل حالة تعرض علاجاته�
   Object.values(catalog).flat().filter(item => item.name || item.combo).forEach(item => assert.ok(linked.has(item.id), `unlinked ${item.id}`));
   assert.match(js, /if\(need\)\{activeNeed=activeNeed===need\.dataset\.rxNeed\?'':need\.dataset\.rxNeed;/);
   assert.match(js, /if\(drug\.dataset\.rxIn\)\{\$\('medicineCategory'\)\.value=drug\.dataset\.rxIn;updatePresetList\(\)\}/);
+});
+
+test('الجرعة الوقائية: حالة مستقلة فيها Amoxicillin 2 g جرعة واحدة قبل الإجراء وبديل لحساسية البنسلين', () => {
+  const needs = vm.runInNewContext(`${js.slice(js.indexOf('const NEEDS=['), js.indexOf('const DIAGNOSIS_CHIPS='))};NEEDS`);
+  assert.equal(needs.find(item => item.id === 'prophylaxis').items.map(([, id]) => id).join(), 'amoxicillin-prophylaxis,azithromycin-prophylaxis');
+  const find = id => catalog.antibiotic.find(item => item.id === id), amox = find('amoxicillin-prophylaxis'), azi = find('azithromycin-prophylaxis');
+  assert.equal(amox.defaults.strength, '2 g'); assert.equal(amox.defaults.frequency, 'مرة واحدة قبل الإجراء بـ 30 إلى 60 دقيقة'); assert.equal(amox.defaults.duration, 'مرة واحدة'); assert.match(amox.defaults.caution, /حساسية البنسلين/);
+  assert.equal(azi.defaults.strength, '500 mg'); assert.equal(azi.defaults.duration, 'مرة واحدة'); assert.ok(!azi.defaults.caution);
+  assert.match(amox.use, /عالية الخطورة فقط/);
+  [amox.label, azi.label].forEach(text => assert.ok(js.includes(`'${text}':'`), `label translated ${text}`));
 });

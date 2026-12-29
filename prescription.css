@@ -39,3 +39,4 @@
 .safety-notice{padding:8px 14px}.safety-notice p{font-size:13px;margin:2px 0}.safety-notice b{font-size:10px}
 .print-sheet{max-width:600px;margin-inline:auto;padding:22px}
 .print-sheet #printMedicines li{font-size:14px}
+.editor-heading{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
