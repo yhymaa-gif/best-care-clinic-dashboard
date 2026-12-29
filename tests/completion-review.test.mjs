@@ -9,7 +9,7 @@ const read = file => readFile(new URL(file, root), 'utf8');
 test('approving a completion shows a review screen before saving', async () => {
   const [script, css] = await Promise.all([read('dashboard.js'), read('dashboard.css')]);
   const body = script.slice(script.indexOf('async function confirmPatientCompletion('));
-  const review = body.indexOf('const reviewed=await reviewCompletionChoices(');
+  const review = body.indexOf('await reviewCompletionChoices(');
   const save = body.indexOf('mutate(()=>{');
   assert.ok(review > 0 && review < save, 'review runs before any change is saved');
   assert.match(body, /p=patientById\(pendingCompletionId\);if\(!p\)return;/, 're-reads the patient after the review');

@@ -20,7 +20,7 @@ test('«مكتمل» يفتح نافذة الخيارات مباشرة، ولا 
 
 test('«يوجد أمر دفع» (نقرة المستخدم فقط) يفتح شاشة المنجز؛ الخيارات الثلاثة تسأل «هل تريد تسجيل إجراء منجز؟»', () => {
   assert.match(dash, /\$\('paymentRequiredCheck'\)\.addEventListener\('change',event=>\{if\(event\.isTrusted&&\$\('paymentRequiredCheck'\)\.checked\)\{[^}]*openDoneScreen\('payment'\)\}\}\);/);
-  assert.match(dash, /if\(event\.target\?\.id!==choice\.input\|\|!event\.isTrusted\)return;if\(event\.target\.checked\)askRecordDone\(key\)/);
+  assert.match(dash, /if\(event\.target\?\.id!==choice\.input\|\|!event\.isTrusted\)return;if\(event\.target\.checked\)\{if\(key==='noPayment'&&openDoneScreen\('record',key\)\)\{hideDoneAsk\(\);completionDoctorRequest=null;pendingDoneRecord=null\}else askRecordDone\(key\)\}/);
   for (const id of ['noPaymentRequiredCheck', 'planDraftCheck', 'planNeededCheck']) assert.match(dash, new RegExp(`input:'${id}'`));
   // الحوار ثنائي اللغة وأهداف لمس 44px
   const ask = between(dash, 'function askRecordDone(choice){', 'async function answerRecordDone(');
@@ -74,7 +74,7 @@ test('شاشة المنجز: زر واحد «إكمال أمر الدفع» أو
   assert.match(ui, /if\(mode==='record'\)\{busy=false;close\(\);await B\.recordDone\(patientId,items\.filter\(item=>item\.code\)\);return\}/);
   assert.match(ui, /const identity=\(B\.completionIdentity&&B\.completionIdentity\(patientId\)\)\|\|\{\};/);
   assert.match(ui, /let ctx=null;\n    try\{ctx=await B\.completionContext\(patientId,apply\)\}catch\{ctx=\{\.\.\.current,loading:false,errors:\['plan'\]\}\}/);
-  assert.match(dash, /if\(options\?\.complete\)\{if\(quiet\)showCompletionPrefillBusy\('review'\);await confirmPatientCompletion\(\)\}/);
+  assert.match(dash, /if\(options\?\.complete\)\{if\(quiet\)showCompletionPrefillBusy\('review'\);await confirmPatientCompletion\(\);/);
   // النافذة مفتوحة لهذا المريض: التعبئة لا تعيد تهيئتها
   assert.match(dash, /if\(!modalOpen\)\{if\(VIEW_MODE==='admin'&&paymentMissingAfterCompletion\(patient\)\)openMissingPaymentOrder\(id\);else finishPatient\(id\)\}/);
   // المنجز سابقًا = أوامر الدفع + doneItems
@@ -114,5 +114,5 @@ test('مراجعة الخطة السريعة: «أُنجز X من Y» و«✓ م
 
 test('index.html ضمن ميزانية الحجم بعد إضافة قاعدة الاعتماد المشتركة', () => {
   assert.ok(Buffer.byteLength(indexHtml, 'utf8') < 80_000);
-  assert.match(indexHtml, /<script src="\.\/costed-approval-rule\.js\?v=20261212df"><\/script>\n<script src="\.\/dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr|20261216pf|20261219db|20261220dn|20261222pd|20261222ps|20261222p2|20261223ea|20261226s6|20261226sc|20261226na|20261226bh|20261226(?:bs|ba|sn|np|pc|nc|ng|au|pq|dg|bi|ri|io|cp))"><\/script>/);
+  assert.match(indexHtml, /<script src="\.\/costed-approval-rule\.js\?v=20261212df"><\/script>\n<script src="\.\/dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr|20261216pf|20261219db|20261220dn|20261222pd|20261222ps|20261222p2|20261223ea|20261226s6|20261226sc|20261226na|20261226bh|20261226(?:bs|ba|sn|np|pc|nc|ng|au|pq|dg|bi|ri|io|cp|fd|fe))"><\/script>/);
 });
