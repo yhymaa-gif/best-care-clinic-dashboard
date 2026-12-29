@@ -13,9 +13,12 @@ const assetPath=(name,folder='fonts',required=true)=>{
 const safe=value=>String(value??'').replace(/\s+/g,' ').trim();
 const ink='#173f39',muted='#5d716d',green='#08745d',line='#c9ddd7',paper='#f7fbfa';
 const labels={
-  ar:{title:'الوصفة الطبية',patient:'اسم المريض',file:'رقم الملف',date:'تاريخ الإصدار',diagnosis:'التشخيص أو سبب الوصفة',medicines:'العلاجات الموصوفة',dose:'الجرعة',frequency:'التكرار',duration:'المدة',instructions:'تعليمات الاستخدام',notes:'ملاحظات',warning:'لا تُستخدم الأدوية إلا وفق تعليمات الطبيب المدوّنة في هذه الوصفة.',sender:'الجهة المرسلة: عيادات أفضل عناية'},
-  en:{title:'MEDICAL PRESCRIPTION',patient:'Patient name',file:'File number',date:'Issued',diagnosis:'Diagnosis / reason',medicines:'Prescribed medications',dose:'Dose',frequency:'Frequency',duration:'Duration',instructions:'Instructions',notes:'Notes',warning:'Use medicines only as directed by the clinician in this prescription.',sender:'Sent by: Best Care Dental Clinics'}
+  ar:{title:'الوصفة الطبية',patient:'اسم المريض',file:'رقم الملف',date:'تاريخ الإصدار',diagnosis:'التشخيص أو سبب الوصفة',medicines:'العلاجات الموصوفة',dose:'الجرعة',frequency:'التكرار',duration:'المدة',instructions:'تعليمات الاستخدام',notes:'ملاحظات',warning:'لا تُستخدم الأدوية إلا وفق تعليمات الطبيب المدوّنة في هذه الوصفة.',doctor:'الطبيب المعالج',sign:'التوقيع والختم',sender:'الجهة المرسلة: عيادات أفضل عناية'},
+  en:{title:'MEDICAL PRESCRIPTION',patient:'Patient name',file:'File number',date:'Issued',diagnosis:'Diagnosis / reason',medicines:'Prescribed medications',dose:'Dose',frequency:'Frequency',duration:'Duration',instructions:'Instructions',notes:'Notes',warning:'Use medicines only as directed by the clinician in this prescription.',doctor:'Treating dentist',sign:'Signature and stamp',sender:'Sent by: Best Care Dental Clinics'}
 };
+/* ترتيب بصري لسطر عربي: الكلمات تُعكس، لكن المقاطع اللاتينية/الرقمية المتتالية (اسم الدواء والتركيز) تبقى بترتيب قراءتها */
+const LTR_WORD=/^[A-Za-z0-9(][A-Za-z0-9.%/()+:,-]*$|^[/+-]$/;
+export const visualRtl=row=>{const out=[];let run=[];const flush=()=>{if(run.length){out.push(...run.reverse());run=[]}};[...row].reverse().forEach(word=>{if(LTR_WORD.test(word))run.push(word);else{flush();out.push(word)}});flush();return out};
 const displayDate=(value,language)=>{try{return new Intl.DateTimeFormat(language==='en'?'en-GB':'en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Riyadh'}).format(new Date(value||Date.now()))}catch{return'—'}};
 
 export function generatePrescriptionPdf(prescription,language='ar'){
@@ -34,7 +37,7 @@ export function generatePrescriptionPdf(prescription,language='ar'){
     const height=(value,width,size=9,bold=false)=>rows(value,width,size,bold).length*size*1.55;
     const write=(value,x,top,width,size=9,color=ink,bold=false)=>{
       const result=rows(value,width,size,bold),step=size*1.55;pdf.font(bold?'Bold':'Body').fontSize(size).fillColor(color);
-      result.forEach((row,index)=>pdf.text(rtl?[...row].reverse().join(' '):row.join(' '),x,top+index*step,{width:width-10,align:rtl?'right':'left',lineBreak:false}));
+      result.forEach((row,index)=>pdf.text(rtl?visualRtl(row).join(' '):row.join(' '),x,top+index*step,{width:width-10,align:rtl?'right':'left',lineBreak:false}));
       return top+result.length*step;
     };
     const box=(top,h,fill=paper,border=line)=>pdf.roundedRect(contentX,top,contentW,h,8).fillAndStroke(fill,border);
@@ -51,7 +54,7 @@ export function generatePrescriptionPdf(prescription,language='ar'){
 
     const diagnosis=safe(prescription?.diagnosis)||'—',diagnosisH=33+height(diagnosis,contentW-26,9.2);
     box(y,diagnosisH);write(t.diagnosis,contentX+13,y+9,contentW-26,9,green,true);write(diagnosis,contentX+13,y+29,contentW-26,9.2);y+=diagnosisH+13;
-    write(t.medicines,contentX,y,contentW,11,green,true);y+=25;
+    write(`Rx · ${t.medicines}`,contentX,y,contentW,11,green,true);y+=25;
     const medicines=Array.isArray(prescription?.medicines)?prescription.medicines:[];
     medicines.forEach((medicine,index)=>{
       const name=[safe(medicine.name),safe(medicine.strength)].filter(Boolean).join(' '),details=[`${t.dose}: ${safe(medicine.dose)||'—'}`,`${t.frequency}: ${safe(medicine.frequency)||'—'}`,`${t.duration}: ${safe(medicine.duration)||'—'}`].join(rtl?' · ':' | '),instructions=safe(medicine.instructions);
@@ -66,6 +69,11 @@ export function generatePrescriptionPdf(prescription,language='ar'){
     if(safe(prescription?.notes)){
       const notes=`${t.notes}: ${safe(prescription.notes)}`,notesH=height(notes,contentW-26,8.8)+20;ensure(notesH+9);box(y,notesH,'#fffaf0','#ead6a6');write(notes,contentX+13,y+10,contentW-26,8.8,ink);y+=notesH+9;
     }
+    // نموذج رسمي: اسم الطبيب المعالج ومربع التوقيع والختم قبل تنبيه الاستخدام
+    {const raw=safe(prescription?.doctor),doctor=raw?(/^(?:د\.?|الدكتور|Dr\.?)\s*/i.test(raw)?raw:`${lang==='en'?'Dr.':'د.'} ${raw}`):'—',signH=74,half=(contentW-10)/2;ensure(signH+12);
+      const leftX=contentX,rightX=contentX+half+10,docX=rtl?rightX:leftX,signX=rtl?leftX:rightX;
+      pdf.roundedRect(docX,y,half,signH,8).fillAndStroke(paper,line);write(t.doctor,docX+10,y+10,half-20,8,muted);write(doctor,docX+10,y+30,half-20,10.5,ink,true);
+      pdf.roundedRect(signX,y,half,signH,8).dash(3,{space:3}).strokeColor('#9fbdb3').stroke().undash();write(t.sign,signX+10,y+10,half-20,8,muted);y+=signH+12}
     const warningH=height(t.warning,contentW-26,8.5,true)+21;ensure(warningH+42);box(y,warningH,'#eef8f4','#b9dcd0');write(t.warning,contentX+13,y+10,contentW-26,8.5,green,true);y+=warningH+13;
     pdf.moveTo(contentX,y).lineTo(contentX+contentW,y).strokeColor(line).stroke();y+=9;write(t.sender,contentX,y,contentW,8.5,ink,true);
     pdf.end();

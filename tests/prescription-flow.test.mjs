@@ -59,7 +59,7 @@ test('prescription WhatsApp flow shares the generated PDF with the message', asy
   assert.match(fn,/generatePrescriptionPdf\(result\.prescription,language\)/);
   assert.match(fn,/'content-type':'application\/pdf'/);
   assert.match(fn,/'cache-control':'private, no-store, max-age=0'/);
-  assert.match(html,/prescription\.js\?v=20261020-whatsapp-pdf/);
+  assert.match(html,/prescription\.js\?v=(?:20261020-whatsapp-pdf|20261229-tap2)/);
   const bytes=await generatePrescriptionPdf({
     patient:{name:'مريض تجريبي',file:'RX-101'},diagnosis:'سبب تجريبي موثق',issuedAt:new Date().toISOString(),
     medicines:[{name:'Paracetamol',strength:'500 mg',dose:'قرص واحد',frequency:'عند الحاجة',duration:'ثلاثة أيام',instructions:'بعد الطعام'}],notes:'ملاحظة تجريبية'
