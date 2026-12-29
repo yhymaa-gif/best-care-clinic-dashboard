@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <script src="./theme-boot.js"></script>
   <title>الوصفة الطبية — عيادات أفضل عناية</title>
-  <link rel="stylesheet" href="./prescription.css">
+  <link rel="stylesheet" href="./prescription.css?v=20261229-tap5">
 </head>
 <body>
   <header class="topbar"><a id="backLink" href="./">← العودة</a><div><strong>الوصفة الطبية الإلكترونية</strong><small>عيادات أفضل عناية الاستشارية للأسنان</small></div><button id="languageToggle" type="button" aria-label="Switch language">English</button><img src="./best-care-logo.png" alt="شعار العيادة"></header>
@@ -14,7 +14,7 @@
     <form id="rxForm" novalidate>
       <section class="panel review-panel"><div class="section-title"><span>١</span><div><h2>المراجعة الطبية</h2><p>أدخل السبب ثم أكد اكتمال المراجعة.</p></div></div><label>التشخيص أو سبب الوصفة *<textarea id="diagnosis" rows="2" maxlength="500" required></textarea></label><label class="check"><input id="medicalReview" type="checkbox" required> راجعت التاريخ المرضي والحساسية والحمل ووظائف الكلى والكبد والتداخلات الدوائية في النظام المعتمد.</label></section>
       <section class="panel medicine-builder"><div class="section-title"><span>٢</span><div><h2>إضافة العلاج</h2><p>اختر النوع ثم القالب؛ تبقى جميع الحقول قابلة للتعديل.</p></div></div>
-        <div class="selection-row"><label>نوع العلاج<select id="medicineCategory" required><option value="">اختر النوع</option><option value="antibiotic">مضاد حيوي</option><option value="analgesic">مسكن</option><option value="mouthwash">مضمضة</option></select></label><label>العلاج أو القالب<select id="medicinePreset" disabled><option value="">اختر النوع أولًا</option></select></label></div>
+        <div class="selection-row"><label>نوع العلاج<select id="medicineCategory" required><option value="">اختر النوع</option><option value="antibiotic">مضاد حيوي</option><option value="steroid">كورتيزون</option><option value="analgesic">مسكن</option><option value="mouthwash">مضمضة</option></select></label><label>العلاج أو القالب<select id="medicinePreset" disabled><option value="">اختر النوع أولًا</option></select></label></div>
         <div id="medicineEditor" class="medicine-editor" hidden>
           <div class="editor-heading"><strong id="medicineEditorTitle">تفاصيل العلاج</strong><small>لا تُعتمد أي قيمة قبل مراجعة الطبيب.</small></div>
           <div class="medicine-grid"><label>اسم العلاج *<input id="medicineName" maxlength="100" autocomplete="off"></label><label>التركيز<input id="medicineStrength" maxlength="60" autocomplete="off" list="strengthSuggestions"></label><label>الجرعة *<input id="medicineDose" maxlength="80" autocomplete="off" placeholder="تُحدد بواسطة الطبيب"></label><label>التكرار *<input id="medicineFrequency" maxlength="100" autocomplete="off" list="frequencySuggestions" placeholder="تُحدد بواسطة الطبيب"></label><label>المدة *<input id="medicineDuration" maxlength="60" autocomplete="off" list="durationSuggestions" placeholder="تُحدد بواسطة الطبيب"></label><label class="wide">تعليمات الاستخدام<input id="medicineInstructions" maxlength="300" autocomplete="off"></label></div>
@@ -26,8 +26,8 @@
       <section class="panel release-panel"><div class="section-title"><span>٣</span><div><h2>الملاحظات واعتماد الطبيب</h2><p>بعد الاعتماد تصل الوصفة إلى مركز الوصفات في صفحة الإدارة.</p></div></div><label>ملاحظات إضافية<textarea id="notes" rows="2" maxlength="500"></textarea></label><label class="check confirm"><input id="doctorConfirm" type="checkbox" required> أؤكد أن محتوى الوصفة راجعه وأقرّه طبيب مخوّل قبل إرساله للإدارة.</label><p id="formError" role="alert"></p><div class="actions"><button id="saveBtn" type="submit">اعتماد الطبيب وإرسالها لمركز الوصفات</button><button id="shareBtn" type="button">مشاركة عبر واتساب</button><button id="printBtn" type="button">طباعة / PDF</button></div></section>
     </form>
     <section class="panel history-panel"><div class="section-title"><span>↺</span><div><h2>وصفات المريض السابقة</h2><p>سجل دائم مرتبط ببيانات المريض ويمكن استعادته بعد الاعتماد.</p></div></div><div id="prescriptionHistory"><div class="empty-state">لا توجد وصفات سابقة محفوظة.</div></div></section>
-    <section id="printSheet" class="print-sheet" aria-label="معاينة الوصفة"><div class="print-head"><img src="./best-care-logo.png" alt=""><div><h2>عيادات أفضل عناية الاستشارية للأسنان</h2><p>وصفة طبية</p></div></div><p class="print-warning">DRAFT — NOT MEDICAL ADVICE — DOCUMENTATION-ONLY — AUTHORIZED CLINICIAN SIGN-OFF REQUIRED</p><div id="printPatient"></div><div id="printDiagnosis"></div><ol id="printMedicines"></ol><div id="printNotes"></div><footer>لا تُصرف هذه الوصفة إلا بعد اعتماد الطبيب · تاريخ الإصدار: <span id="issuedAt">—</span></footer></section>
+    <section id="printSheet" class="print-sheet" aria-label="معاينة الوصفة"><div class="print-head"><img src="./best-care-logo.png" alt=""><div><h2>عيادات أفضل عناية الاستشارية للأسنان</h2><p>وصفة طبية</p></div></div><p class="print-warning">DRAFT — NOT MEDICAL ADVICE — DOCUMENTATION-ONLY — AUTHORIZED CLINICIAN SIGN-OFF REQUIRED</p><div id="printPatient"></div><div id="printDiagnosis"></div><div class="print-rx" aria-hidden="true">℞</div><ol id="printMedicines"></ol><div id="printNotes"></div><div id="printDoctor" class="print-doctor"></div><footer>لا تُصرف هذه الوصفة إلا بعد اعتماد الطبيب · تاريخ الإصدار: <span id="issuedAt">—</span></footer></section>
   </main>
-  <script src="./prescription.js?v=20261020-whatsapp-pdf" defer></script>
+  <script src="./prescription.js?v=20261229-tap5" defer></script>
 </body>
 </html>

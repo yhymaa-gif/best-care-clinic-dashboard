@@ -85,6 +85,8 @@ function openPlanProgress(id){
     actions:{addPlan:fallback,costed:()=>B.openPlan(id),review:plan=>B.openQuickPlanReview&&B.openQuickPlanReview(id,plan),record:B.snapshot().view==='clinic'?()=>B.openPayment(id):null}})).catch(fallback);
 }
 const pad=v=>String(v).padStart(2,'0');
+/* صيغة 12 ساعة للعرض فقط (طلب د. يحيى 2026-12-29): البيانات والفرز والإدخال تبقى 24 ساعة */
+const h12=v=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(v||''));if(!m)return String(v||'');const h=Number(m[1]);return `${h%12||12}:${m[2]} ${en()?(h<12?'AM':'PM'):(h<12?'ص':'م')}`};
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parseIso=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?new Date(+m[1],+m[2]-1,+m[3]):new Date()};
 const DAYS_AR=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],DAYS_EN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],SHORT_EN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -261,12 +263,12 @@ function mainValues(){
     const shortName=shortPatientName(p.name),pending=Object.values(st).some(v=>v>=2)||payWarn||Boolean(p.awaitingShare);
     /* شارة خطة واحدة: «بانتظار الإرسال» تتقدم، ثم حالة الخطة بلونها */
     const planChip=p.awaitingShare?T('📤 الخطة: بانتظار الإرسال للمريض','📤 Plan: awaiting sending to the patient'):planSummary,planTone=p.awaitingShare?'wait':approved?'ok':p.planAlert?'bad':'info';
-    return {...svc,n:timeIndex.get(p.id)||i+1,name:p.name,shortName,showFull:open&&shortName!==String(p.name||'').trim(),time:p.start||'—',planChip,planTone,fold:(isDone||isCancelled)&&!open&&!pending,
+    return {...svc,n:timeIndex.get(p.id)||i+1,name:p.name,shortName,showFull:open&&shortName!==String(p.name||'').trim(),time:p.start?h12(p.start):'—',planChip,planTone,fold:(isDone||isCancelled)&&!open&&!pending,
       approvalBadge:p.awaitingShare?T('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'):'',meta:p.procedure||'',hasPlan:Boolean(planSummary),planSummary,planSum:()=>{if(p.planStatus)openPlanChoice(p.id);else B.openPlan(p.id)},planSumAria:T('الخطة: ملخص أو مسعّرة','Plan: summary or costed'),
       planText:names.plan+': '+(p.planLabel||T('لا توجد خطة','No plan')),planOn:true,labText:p.labNeeded?T('يلزم إضافة حالة معمل','Lab case required'):p.labStatus?`${T('المعمل','Lab')}: ${p.labStatus}`:T('لا يوجد طلب معمل','No lab request'),
       st:isCancelled?'cancel':isDone?'done':p.status==='active'?'active':live?'live':p.status==='late'?'late':'waiting',
       live,isDone,isCancelled,hasAction:live||waitingRow,canCancel:waitingRow,actClass:waitingRow?'ib pulse-g':'ib',
-      cancel:()=>B.setStatus(p.id,'cancel'),undo:()=>B.setStatus(p.id,'waiting'),
+      cancel:()=>B.setStatus(p.id,'cancel'),undo:()=>B.setStatus(p.id,'waiting'),editDone:()=>{if(B.editCompletion)B.editCompletion(p.id);else B.openPayment(p.id)},
       pct:waitingRow||isCancelled?0:isDone?100:Math.max(3,Math.min(100,el/3600000*100)),
       lineColor:isDone?'#9fd1b8':tone(el),lineFg:isCancelled?'#b3261e':isDone?'#125c3b':waitingRow?'#55695f':tone(el),
       lineStart:isCancelled?(p.status==='left'?T('غادر المريض','Patient left'):T('ملغي الموعد','Cancelled')):waitingRow?(p.status==='late'?T('متأخر — لم يصل بعد','Late — not arrived'):T('لم يصل بعد','Not arrived yet')):isDone?T('مدة الزيارة','Visit duration'):T('منذ الوصول','Since arrival'),
@@ -280,7 +282,7 @@ function mainValues(){
       payBd:paySent?'#9fd1b8':'#d98a00',payBtnBg:paySent?'#e8f6ee':'#fff4df',payBtnFg:paySent?'#125c3b':'#7a4b06',paySend:()=>B.openPayment(p.id),
       openName:()=>{if(open)ui.open.delete(p.id);else ui.open.add(p.id);refresh()},edit:()=>B.editPatient(p.id),remove:()=>B.deletePatient(p.id),review:()=>B.requestReview(p.id)};
   });
-  const t={workLeft:T('أيام عمل متبقية','working days left'),stats:T('الإحصائيات','Statistics'),week:T('الأسبوع · الأخضر فيه مواعيد','Week · green days have appointments'),pickDate:T('فتح تاريخ آخر','Open another date'),pickDateShort:T('تاريخ','Date'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),profile:T('ملف المريض','Patient file'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
+  const t={workLeft:T('أيام عمل متبقية','working days left'),stats:T('الإحصائيات','Statistics'),week:T('الأسبوع · الأخضر فيه مواعيد','Week · green days have appointments'),pickDate:T('فتح تاريخ آخر','Open another date'),pickDateShort:T('تاريخ','Date'),today:T('مؤشرات اليوم','Today’s indicators'),plan:T('الخطة','Plan'),quick:T('سريعة','Quick'),rx:T('الوصفة','Rx'),lab:T('المعمل','Lab'),endo:T('العصب','Endo'),urgent:T('موعد عاجل','Urgent'),profile:T('ملف المريض','Patient file'),details:T('تفاصيل','Details'),edit:T('تعديل','Edit'),remove:T('حذف','Delete'),review:T('طلب تقييم','Request review'),cancel:T('إلغاء','Cancel'),editDone:T('تعديل المنجز: إضافة إجراء أو تعديله','Edit completed work: add or change a procedure'),editDoneShort:T('تعديل','Edit'),undoCancel:T('تراجع عن الإلغاء','Undo cancel'),done:T('مكتمل','Completed')};
   /* «ملخص الفترة» مطوي افتراضيًا: سطر واحد بالأرقام، والتفاصيل عند الضغط (لا تخزين محلي في v2) */
   const sum=summaryValues(snapshot,list);
   const sumLine=sum.kpis.map(k=>`${k.label} ${k.value}`).join(' · ');
@@ -290,10 +292,10 @@ function mainValues(){
     /* بطاقة «الآن / التالي» لشاشة الطبيب، وأزرار الترتيب */
     nn:(()=>{const current=inClinic.find(p=>p.status==='active')||inClinic.slice().sort((a,b)=>elapsed(b)-elapsed(a))[0]||null,upcoming=byTime.find(p=>WAITING.includes(p.status))||null;
       return {show:snapshot.view==='clinic'&&Boolean(current||upcoming),nowLabel:current&&current.status==='active'?T('عند الطبيب الآن','With the doctor now'):T('في العيادة الآن','In the clinic now'),nowName:current?shortPatientName(current.name):T('لا أحد','Nobody'),nowMeta:current?`${T('منذ الوصول','Since arrival')} ${fmt(elapsed(current))}`:'—',
-        nextLabel:T('التالي','Next'),nextName:upcoming?shortPatientName(upcoming.name):T('لا أحد بالانتظار','Nobody waiting'),nextMeta:upcoming?[upcoming.start,upcoming.procedure].filter(Boolean).join(' · '):'—'}})(),
+        nextLabel:T('التالي','Next'),nextName:upcoming?shortPatientName(upcoming.name):T('لا أحد بالانتظار','Nobody waiting'),nextMeta:upcoming?[h12(upcoming.start),upcoming.procedure].filter(Boolean).join(' · '):'—'}})(),
     sort:{aria:T('ترتيب القائمة','List order'),needLabel:T('حسب الحاجة','By need'),timeLabel:T('حسب الوقت','By time'),needOn:ui.sort!=='time',timeOn:ui.sort==='time',byNeed:()=>{ui.sort='need';refresh()},byTime:()=>{ui.sort='time';refresh()}},
     t,statsOpen:ui.statsOpen,statsChev:ui.statsOpen?180:0,statsBadge:`${inClinic.length} ${T('في العيادة','in clinic')}`,toggleStats:()=>{ui.statsOpen=!ui.statsOpen;refresh()},items,tiles,
-    clock:pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds()),speedLabel:T('عرض بالوقت الحقيقي','Real time'),toggleSpeed:()=>{},toggleRing:()=>{}};
+    clock:(now.getHours()%12||12)+':'+pad(now.getMinutes())+':'+pad(now.getSeconds())+' '+(en()?(now.getHours()<12?'AM':'PM'):(now.getHours()<12?'ص':'م')),speedLabel:T('عرض بالوقت الحقيقي','Real time'),toggleSpeed:()=>{},toggleRing:()=>{}};
 }
 
 /* «ملخص الخطة المسعّرة» للاستقبال (طلب د. يحيى 2026-12-27): نافذة عرض فقط تُحمَّل عند الطلب */
@@ -321,7 +323,7 @@ function deskValues(){
   const pts=snapshot.patients.slice().sort((a,b)=>String(a.start).localeCompare(String(b.start))).map(p=>({...p,st:key(p.status)}));
   const setSt=(p,status)=>{ui.previous.set(p.id,p.rawStatus||'waiting');B.setStatus(p.id,status)};
   const rows=pts.map(p=>{const d=ST[p.st],prev=ui.previous.get(p.id);
-    return {time:p.start,name:p.name,meta:[snapshot.clinicName,p.fileMissing?T('بلا رقم ملف','No file number'):`${T('ملف','File')} ${p.file}`,p.procedure,p.labActive?`🦷 ${T('المعمل','Lab')}: ${p.labStatus}`:''].filter(Boolean).join(' · '),st:p.st,
+    return {time:h12(p.start),name:p.name,meta:[snapshot.clinicName,p.fileMissing?T('بلا رقم ملف','No file number'):`${T('ملف','File')} ${p.file}`,p.procedure,p.labActive?`🦷 ${T('المعمل','Lab')}: ${p.labStatus}`:''].filter(Boolean).join(' · '),st:p.st,
       status:d[0],stripe:d[1],rowBg:d[2],badgeFg:d[3],icon:d[4],rowBd:d[5],rowCls:p.st==='in'?'row-doc':'row-in',strike:p.st==='cancel'?'line-through':'none',nameFg:p.st==='cancel'||p.st==='noshow'?'#7d8f86':'#173d30',
       canArrive:p.st==='wait'||p.st==='late',canCancel:p.st==='wait'||p.st==='late'||p.st==='arrived',canUndo:p.st==='arrived'||p.st==='noshow'||p.st==='cancel',editing:false,editBg:'#ffffff',editFg:'#173d30',
       arrive:()=>setSt(p,'arrived'),late:()=>setSt(p,'late'),noShow:()=>setSt(p,'left'),cancel:()=>setSt(p,'cancel'),
@@ -624,10 +626,11 @@ if(DoneLogic&&TPL.done){
   doc.addEventListener('keydown',event=>{if(event.key==='Escape'&&!host.hidden)close(true)});
   const toothNumbers=teeth=>teeth.map(Number).filter(n=>n>=11&&n<=48);
   function linesFrom(ctx){
-    const lines=[],st={};let id=1;
+    const lines=[],st={},fr={};let id=1;
     const done=(code,tooth)=>ctx.history.some(entry=>entry.code===code&&(tooth===null?true:entry.teeth.includes(String(tooth))));
     const sentKeys=new Set(),sent=Array.isArray(ctx.sentToday)?ctx.sentToday:[];
-    const sentFor=(code,tooth)=>sent.some(entry=>entry.code===code&&(tooth===null?true:entry.teeth.includes(String(tooth))));
+    const sentHit=(code,tooth)=>sent.find(entry=>entry.code===code&&(tooth===null?true:entry.teeth.includes(String(tooth)))),sentFor=(code,tooth)=>Boolean(sentHit(code,tooth));
+    // ما سُجّل أو أُرسل في هذه الزيارة يعود «اليوم» قابلًا للتعديل: إعادة الإرسال تحمل الأمر كاملًا لا الجديد وحده
     (ctx.plan?.items||[]).forEach(item=>{
       if(!item.code&&!item.service)return;
       const proc=NAMES[item.code]||item.service||item.code,teeth=toothNumbers(item.teeth),line={id:id++,proc,code:item.code,teeth,ph:PHASE[item.kind]||1};
@@ -635,7 +638,7 @@ if(DoneLogic&&TPL.done){
       if(item.pending)line.opt=true;
       if(!teeth.length)Object.assign(line,{jaw:'b',tag:L('كل الفم','Full mouth'),tagEn:'Full mouth'});
       lines.push(line);
-      (teeth.length?teeth:[0]).forEach(tooth=>{const key=`${line.id}:${tooth}`;if(sentFor(item.code,teeth.length?tooth:null)){st[key]='done';sentKeys.add(key)}else if(done(item.code,teeth.length?tooth:null))st[key]='done'});
+      (teeth.length?teeth:[0]).forEach(tooth=>{const key=`${line.id}:${tooth}`;if(sentFor(item.code,teeth.length?tooth:null)){st[key]='today';if(sentHit(item.code,teeth.length?tooth:null).free)fr[key]=true}else if(done(item.code,teeth.length?tooth:null))st[key]='done'});
     });
     // ما أُرسل اليوم وليس في الخطة (أُضيف جديدًا من المخطط): يظهر منجزًا «أُرسل اليوم» ولا يُرسل مرة أخرى
     sent.forEach(entry=>{
@@ -643,9 +646,9 @@ if(DoneLogic&&TPL.done){
       const rest=teeth.length?teeth.filter(tooth=>!covered(tooth)):(covered(0)?[]:[0]);if(!rest.length)return;
       const line={id:id++,proc:NAMES[entry.code]||entry.name||entry.code,code:entry.code,teeth:rest.filter(Boolean),ph:1};
       if(!line.teeth.length)Object.assign(line,{jaw:'b',tag:L('كل الفم','Full mouth'),tagEn:'Full mouth'});
-      lines.push(line);(line.teeth.length?line.teeth:[0]).forEach(tooth=>{st[`${line.id}:${tooth}`]='done';sentKeys.add(`${line.id}:${tooth}`)});
+      lines.push(line);(line.teeth.length?line.teeth:[0]).forEach(tooth=>{st[`${line.id}:${tooth}`]='today';if(entry.free)fr[`${line.id}:${tooth}`]=true});
     });
-    return {lines,st,sentKeys};
+    return {lines,st,sentKeys,fr,editing:sent.length>0};
   }
   function todayItems(){
     const s=logic.state,st=s.st||{},out=[];
@@ -713,7 +716,7 @@ if(DoneLogic&&TPL.done){
     return {...vals,
       idFields:[{label:L('المريض','Patient'),value:ctx&&ctx.name?`${ctx.name}${ctx.file?` · ${L('ملف','File')} ${ctx.file}`:''}`:'—'},{label:L('الطبيب','Dentist'),value:ctx?.doctor||'—'},{label:L('ترقيم الأسنان','Tooth numbering'),value:'FDI (11–48)'}],
       selText:notice?'⚠ '+notice:vals.selText,
-      tHint:vals.tHint+state+(ctx&&ctx.plan&&progressOf().total?L(` · أُنجز ${progressOf().done} من ${progressOf().total}`,` · ${progressOf().done} of ${progressOf().total} done`):'')+(ctx?.mode==='record'&&ctx.choiceLabel?L(` · بلا أمر دفع: ${ctx.choiceLabel}`,` · no payment order: ${ctx.choiceLabel}`):'')+L(' · لعدة أسنان: حدد الأسنان ثم اضغط إجراءً واحدًا',' · several teeth: select them, then tap one procedure')+(ctx?.sentKeys?.size?L(' · ما أُرسل اليوم يظهر منجزًا «أُرسل اليوم» ولا يُرسل مرة ثانية',' · items already sent today show as “sent today” and are not sent again'):'')+(ctx?.pendingSync?L(' · ⏳ إكمال اليوم بانتظار المزامنة — لم يصل للإدارة بعد',' · ⏳ today’s completion is pending sync — not delivered yet'):''),
+      tHint:vals.tHint+state+(ctx&&ctx.plan&&progressOf().total?L(` · أُنجز ${progressOf().done} من ${progressOf().total}`,` · ${progressOf().done} of ${progressOf().total} done`):'')+(ctx?.mode==='record'&&ctx.choiceLabel?L(` · بلا أمر دفع: ${ctx.choiceLabel}`,` · no payment order: ${ctx.choiceLabel}`):'')+L(' · لعدة أسنان: حدد الأسنان ثم اضغط إجراءً واحدًا',' · several teeth: select them, then tap one procedure')+(ctx?.sentToday?.length?L(' · تعديل: ما سُجّل سابقًا معلَّم «اليوم» — أضف أو أزل ثم أعد الإرسال'+(ctx.sentPaid?' (سبق تنفيذ الدفع: يصل الإدارة أمر محدَّث)':''),' · Editing: earlier work is marked “today” — add or remove, then send again'+(ctx.sentPaid?' (payment was already completed: administration gets an updated order)':'')):'')+(ctx?.sentExtra?.length?L(` · ⚠️ لا يظهر هنا: ${ctx.sentExtra.join('، ')} — أعد إضافته من «النافذة الكاملة» إن لزم`,` · ⚠️ Not shown here: ${ctx.sentExtra.join(', ')} — re-add it from the full window if needed`):'')+(ctx?.sentKeys?.size?L(' · ما أُرسل اليوم يظهر منجزًا «أُرسل اليوم» ولا يُرسل مرة ثانية',' · items already sent today show as “sent today” and are not sent again'):'')+(ctx?.pendingSync?L(' · ⏳ إكمال اليوم بانتظار المزامنة — لم يصل للإدارة بعد',' · ⏳ today’s completion is pending sync — not delivered yet'):''),
       popDir:en()?'ltr':'rtl',closeAria:L('إغلاق','Close'),
       modePlan:()=>{if(current){const id=current.patientId;close();B.openQuickPlan(id)}},modeDone:()=>{},
       toggleLang:()=>doc.getElementById('langBtn')?.click(),
@@ -789,9 +792,9 @@ const LAB_IN_DONE=false;
       const linesSame=JSON.stringify((logic.state.lines||[]).map(line=>[line.code,line.teeth]))===JSON.stringify(built.lines.map(line=>[line.code,line.teeth]));
       // ما حدده الطبيب «اليوم» يبقى إن لم تتغير بنود الخطة؛ «منجز» من الزيارات السابقة يُضاف فوقه
       const st=touched&&linesSame?{...built.st,...Object.fromEntries(Object.entries(touched).filter(([,value])=>value==='today'))}:built.st;
-      logic.state={...logic.state,lines:touched&&!linesSame&&!built.lines.length?logic.state.lines:built.lines,st,...(keepFr?{fr:keepFr}:{})};
+      logic.state={...logic.state,lines:touched&&!linesSame&&!built.lines.length?logic.state.lines:built.lines,st,...(keepFr?{fr:keepFr}:built.editing?{fr:built.fr}:{})};
       // التحديد المحفوظ لا يُستعاد فوق ما أُرسل اليوم (لا تعبئة مكررة)، ويُتجاهل إن أُرسل شيء بعد حفظه
-      if((!restored||!current.touched)&&!ctx.loading&&kept&&kept.patientId===patientId&&Date.now()-kept.at<60*60*1000&&kept.lines?.length&&!built.sentKeys.size){restored=true;logic.state={...logic.state,lines:kept.lines,st:{...built.st,...kept.st},fr:kept.fr}}
+      if((!restored||!current.touched)&&!ctx.loading&&kept&&kept.patientId===patientId&&Date.now()-kept.at<60*60*1000&&kept.lines?.length&&!built.editing){restored=true;logic.state={...logic.state,lines:kept.lines,st:{...built.st,...kept.st},fr:kept.fr}}
       view.update();renderStatus();
       // لوحة المعمل تُبنى من الاختيار المستعاد أيضًا (لا تختفي عند الرجوع للمخطط)
       renderLab();

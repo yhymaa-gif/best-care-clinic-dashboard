@@ -14,7 +14,7 @@ const validClinic=value=>/^clinic-([1-9]|1[0-5])$/.test(value||'');
 const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'');
 const validPatient=value=>/^[a-zA-Z0-9._:-]{1,80}$/.test(value||'');
 const statusValues=new Set(['draft','ready_for_admin','shared']);
-const categoryValues=new Set(['antibiotic','analgesic','mouthwash','legacy']);
+const categoryValues=new Set(['antibiotic','steroid','analgesic','mouthwash','legacy']);
 const registryKey='registry/global';
 const legacyKey=(clinicId,date,patientId)=>`clinics/${clinicId}/days/${date}/patients/${hash(patientId)}`;
 const permanentKey=(clinicId,canonical)=>`clinics/${clinicId}/patients/${hash(canonical)}`;
@@ -23,11 +23,11 @@ const cleanMedicine=value=>({
   category:categoryValues.has(value?.category)?value.category:'legacy',
   template:text(value?.template,60)||'custom',
   name:text(value?.name,100),strength:text(value?.strength,60),dose:text(value?.dose,80),
-  frequency:text(value?.frequency,100),duration:text(value?.duration,60),instructions:text(value?.instructions,500)
+  frequency:text(value?.frequency,100),duration:text(value?.duration,60),instructions:text(value?.instructions,500),caution:text(value?.caution,300)
 });
 const cleanPatient=value=>({id:text(value?.id,80),name:text(value?.name,120),file:text(value?.file,40),phone:text(value?.phone,20),nationalId:text(value?.nationalId,10)});
 const cleanPrescription=value=>({
-  patient:cleanPatient(value?.patient),diagnosis:text(value?.diagnosis,500),
+  patient:cleanPatient(value?.patient),doctor:text(value?.doctor,80),diagnosis:text(value?.diagnosis,500),
   medicines:(Array.isArray(value?.medicines)?value.medicines:[]).slice(0,12).map(cleanMedicine).filter(item=>item.name),
   notes:text(value?.notes,500),medicalReview:Boolean(value?.medicalReview),doctorConfirmed:Boolean(value?.doctorConfirmed),
   notice:'DRAFT — NOT MEDICAL ADVICE — DOCUMENTATION-ONLY — AUTHORIZED CLINICIAN SIGN-OFF REQUIRED',

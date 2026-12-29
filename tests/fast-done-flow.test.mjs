@@ -110,3 +110,51 @@ test('شاشة المنجز تعرض 8 إجراءات ظاهرة (الشائعة
   logic.state = { lang: 'ar', mode: 'plan', lines: [], sel: [], st: {}, sent: false };
   assert.equal(logic.renderVals().procs.length, 4);
 });
+
+test('مسودة الخطة من «مكتمل» تمر عبر الخطة السريعة: تُحفظ الحالة أولًا، ويبقى المريض «يحتاج خطة»، مع بديل عند غياب رقم الملف', () => {
+  const start = dash.indexOf('async function continuePatientCompletionAction('), body = dash.slice(start, dash.indexOf('\n}\n', start));
+  // الحفظ قبل الانتقال، وقبل مسار المحرر المسعّر القديم
+  assert.match(body, /if\(quickPlanDraft&&!createPrescription\)\{\n\s+await pushState\(\);[\s\S]*?openQuickPlanForPatient\(p\.id\);\n\s+return true;/);
+  assert.ok(body.indexOf('openQuickPlanForPatient(p.id)') < body.indexOf('openTreatmentPlan(p.id,{newPlan:true})'));
+  // لا يُعرض الخيار دون رقم ملف صالح أو مع وصفة أو مع خطة قائمة (الخطة الإلحاقية تبقى في المحرر المسعّر)
+  assert.match(dash, /const draftWanted=planNeeded\|\|\(manualPlanDraft&&!hadExistingPlan\),/);
+  assert.match(dash, /const quickDraftPossible=draftWanted&&!createPrescription&&Boolean\(draftFile\)&&!isZeroFileNumber\(draftFile\);/);
+  assert.match(dash, /p\.treatmentPlanNeededAt=planNeeded\|\|\(quickPlanDraft&&manualPlanDraft\)\?Date\.now\(\):0;/);
+  assert.match(dash, /if\(manualPlanDraft&&!hadExistingPlan&&!quickPlanDraft\)\{\n\s+p\.treatmentPlanStatus='draft';/);
+  assert.match(dash, /quickPlanDraft=Boolean\(quickDraftPossible&&reviewed\.quickPlan\)/);
+  const mStart = dash.indexOf('function completionReviewExtrasMarkup(extras){'), mBody = dash.slice(mStart, dash.indexOf('function showCompletionPrefillBusy('));
+  const run = lang => vm.runInNewContext(`${mBody};completionReviewExtrasMarkup`, { lang, escapeHtml: v => String(v), PAYMENT_NOTE_PRESETS: [], String, Boolean });
+  assert.match(run('ar')({ quickPlan: { checked: true } }), /data-review-quickplan checked.*كتابة مسودة الخطة بالخطة السريعة/);
+  assert.doesNotMatch(run('en')({ quickPlan: { checked: true } }), /[\u0600-\u06FF]/);
+});
+
+test('تعديل المنجز بعد الإكمال: «مكتمل» زر، وما أُرسل يعود قابلًا للتعديل فتحمل إعادة الإرسال الأمر كاملًا', () => {
+  assert.ok(tpl.includes('class=\\"tb v2-done-edit\\" onClick=\\"{{ p.editDone }}\\"'));
+  assert.match(ui, /editDone:\(\)=>\{if\(B\.editCompletion\)B\.editCompletion\(p\.id\);else B\.openPayment\(p\.id\)\}/);
+  // المُرسل سابقًا = «اليوم» (لا «منجز» مقفل)، والمجاني يبقى مجانيًا
+  assert.match(ui, /if\(sentFor\(item\.code,teeth\.length\?tooth:null\)\)\{st\[key\]='today';if\(sentHit\(item\.code,teeth\.length\?tooth:null\)\.free\)fr\[key\]=true\}/);
+  assert.doesNotMatch(ui, /sentKeys\.add\(/);
+  assert.match(ui, /built\.editing\?\{fr:built\.fr\}/);
+  const edit = dash.slice(dash.indexOf('  editCompletion(id){'), dash.indexOf('  editPatient(id)'));
+  assert.match(edit, /if\(!patient\|\|\(VIEW_MODE!=='clinic'&&authUser\?\.role!=='admin'\)\)return;/);
+  assert.match(edit, /finishPatient\(id\);/); assert.match(edit, /openDoneScreen\('payment'\)/); assert.match(edit, /openDoneScreen\('record','noPayment'\)/);
+  // ما لا يمثّله المخطط يُذكر بالاسم ولا يسقط بصمت، والملاحظة والخصم السابقان يبقيان
+  assert.match(dash, /const sentShown=entry=>entry\.code&&entry\.code!=='other'&&\(entry\.teeth\.length\?entry\.quantity<=entry\.teeth\.length:entry\.quantity===1\);/);
+  assert.match(ui, /ctx\?\.sentExtra\?\.length\?L\(` · ⚠️ لا يظهر هنا:/);
+  assert.match(dash, /if\(editingSent&&!selection\.discount&&p\.paymentDiscount\)selection\.discount=String\(p\.paymentDiscount\);/);
+  assert.match(dash, /const previousNote=editingSent\?splitPlanSignedNote\(p\.paymentNote\)\.rest:'';/);
+});
+
+test('الوقت يُعرض بصيغة 12 ساعة (ص/م) والبيانات تبقى 24 ساعة', async () => {
+  const src = ui.slice(ui.indexOf('const h12=v=>'), ui.indexOf('\n', ui.indexOf('const h12=v=>')));
+  const make = english => vm.runInNewContext(`${src};h12`, { en: () => english, String, Number });
+  const ar = make(false), en = make(true);
+  assert.equal(ar('16:00'), '4:00 م'); assert.equal(ar('00:15'), '12:15 ص'); assert.equal(ar('12:05'), '12:05 م'); assert.equal(ar('09:30'), '9:30 ص');
+  assert.equal(en('21:15'), '9:15 PM'); assert.equal(ar(''), ''); assert.equal(ar('—'), '—');
+  assert.match(ui, /time:p\.start\?h12\(p\.start\):'—'/); assert.match(ui, /return \{time:h12\(p\.start\),name:p\.name/);
+  // الفرز يبقى على القيمة الأصلية
+  assert.match(ui, /a\.start/);
+  const screen = await read('waiting-display.js');
+  assert.match(screen, /h12\(item\.time, en\) \|\| '--:--'/); assert.match(screen, /a\.time\.localeCompare\(b\.time\)/);
+  assert.match(await read('waiting-display.html'), /waiting-display\.js\?v=20261229-h12/);
+});

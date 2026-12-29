@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-fastdone2';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-fastdone3';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -4734,8 +4734,15 @@ function collectCompletionLabUpdates(){
     return item&&select.value!==item.status?{id:item.id,clinicId:select.dataset.completionLabClinic||item.clinicId,status:select.value}:null;
   }).filter(Boolean);
 }
-async function continuePatientCompletionAction({patientId,createPrescription=false,manualPlanDraft=false,hadExistingPlan=false,paymentPlanResult=null,paymentPlanError=null}={}){
+async function continuePatientCompletionAction({patientId,createPrescription=false,manualPlanDraft=false,hadExistingPlan=false,paymentPlanResult=null,paymentPlanError=null,quickPlanDraft=false}={}){
   const p=patientById(patientId);if(!p)return false;
+  /* مسودة الخطة من «مكتمل» تمر عبر الخطة السريعة (طلب د. يحيى 2026-12-29): تُحفظ حالة الإكمال أولًا ثم تُفتح شاشة الخطة السريعة للمريض نفسه */
+  if(quickPlanDraft&&!createPrescription){
+    await pushState();
+    toast(lang==='en'?'Treatment completed — write the quick plan':'اكتمل العلاج — اكتب الخطة السريعة',lang==='en'?'Tap the teeth and procedures; the draft is saved to the patient plan.':'اضغط الأسنان والإجراءات؛ تُحفظ المسودة في خطة المريض.');
+    openQuickPlanForPatient(p.id);
+    return true;
+  }
   if(createPrescription){
     await pushState();
     toast(lang==='en'?(paymentPlanResult?.created?'Plan and prescription ready':manualPlanDraft?'Draft and prescription ready':'Prescription ready'):(paymentPlanResult?.created?'تم تجهيز الخطة والوصفة':manualPlanDraft?'تم تجهيز المسودة والوصفة':'تم تجهيز الوصفة'),lang==='en'?(paymentPlanResult?.created?'The plan is in Treatment Plans. Choose the prescription treatment type now.':'Choose the treatment type, complete the fields, and approve it to notify administration.'):(paymentPlanResult?.created?'أصبحت الخطة في مركز الخطط، واختر الآن نوع علاج الوصفة.':'اختر نوع العلاج وأكمل الحقول، ثم اعتمدها ليصل التنبيه إلى الإدارة.'));
@@ -4920,8 +4927,9 @@ function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoP
 const PLAN_SIGNED_MARK='📋 حسب الخطة الموقعة';
 function splitPlanSignedNote(note){const m=String(note||'').match(/^📋 حسب الخطة الموقعة(?: رقم ([^·]+?))?\s*(?:·\s*|$)/);return m?{signed:true,planNo:(m[1]||'').trim(),rest:String(note).slice(m[0].length).trim()}:{signed:false,planNo:'',rest:String(note||'')}}
 function completionReviewExtrasMarkup(extras){
-  if(!extras||!(extras.note||extras.lab||extras.aftercare))return'';
+  if(!extras||!(extras.note||extras.lab||extras.aftercare||extras.quickPlan))return'';
   const en=lang==='en',parts=[];
+  if(extras.quickPlan)parts.push(`<label class="completion-review-toggle"><input type="checkbox" data-review-quickplan${extras.quickPlan.checked?' checked':''}><span><b>⚡ ${en?'Write the plan draft in Quick Plan':'كتابة مسودة الخطة بالخطة السريعة'}</b><small>${en?'Opens right after saving: tap teeth and procedures. Untick to leave it flagged for later.':'تُفتح مباشرة بعد الحفظ: اضغط الأسنان والإجراءات. أزل العلامة لتبقى مؤجلة.'}</small></span></label>`);
   if(extras.lab)parts.push(`<label class="completion-review-toggle"><input type="checkbox" data-review-lab${extras.lab.checked?' checked':''}><span><b>🧪 ${en?'Lab order for the crown / prosthesis':'طلب معمل للتاج / التركيبة'}</b><small>${en?'The lab form opens after saving, filled with the work, units and teeth — pick the lab and save.':'يفتح نموذج المعمل بعد الحفظ معبّأً بنوع العمل والعدد والأسنان — اختر المعمل واحفظ.'}</small></span></label>`);
   if(extras.aftercare)parts.push(extras.aftercare.canOpen?`<label class="completion-review-toggle"><input type="checkbox" data-review-aftercare${extras.aftercare.checked?' checked':''}><span><b>🦷 ${en?'Root canal aftercare instructions':'تعليمات ما بعد علاج العصب'}</b><small>${en?'Opens right after saving so you can share it with the patient.':'تُفتح مباشرة بعد الحفظ لمشاركتها مع المريض.'}</small></span></label>`:`<div class="completion-review-toggle is-info"><span aria-hidden="true">🦷</span><span><b>${en?'Root canal aftercare instructions':'تعليمات ما بعد علاج العصب'}</b><small>${en?'A reminder appears beside the patient name after saving.':'يظهر تذكيرها بجانب اسم المريض بعد الحفظ.'}</small></span></div>`);
   if(extras.note)parts.push(`<div class="completion-review-note"><b>📝 ${en?'Note for administration (optional)':'ملاحظة للإدارة (اختياري)'}</b><div class="completion-review-chips" role="group">${PAYMENT_NOTE_PRESETS.map((preset,index)=>{const text=en?preset.en:preset.ar,on=String(extras.note.value||'').trim()===text;return `<button type="button" class="lab-work-chip${on?' on':''}" data-review-note-preset="${index}" aria-pressed="${on}">${escapeHtml(text)}</button>`}).join('')}</div><input type="text" data-review-note maxlength="80" autocomplete="off" value="${escapeHtml(extras.note.value||'')}" placeholder="${escapeHtml(en?'Write a note for administration':'اكتب ملاحظة للإدارة')}" aria-label="${escapeHtml(en?'Note for administration':'ملاحظة للإدارة')}"></div>`);
@@ -4984,7 +4992,7 @@ function reviewCompletionChoices(patient,rows,options={}){
         if(!refreshPrices()){overlay.querySelector('[aria-invalid="true"]')?.focus();return}
         if(discountInvalid){const d=overlay.querySelector('[data-review-discount-error]');if(d)d.hidden=false;overlay.querySelector('[data-review-discount-value]')?.focus();return}
         const prices=new Map(fields().map(input=>[Number(input.dataset.reviewPrice),{value:parseReviewPrice(input.value).value,fallback:parseReviewPrice(input.dataset.default).value}]));
-        finish({confirmed:true,prices,discount,...(noteInput()?{note:noteInput().value}:{}),...(overlay.querySelector('[data-review-lab]')?{lab:{on:overlay.querySelector('[data-review-lab]').checked}}:{}),...(overlay.querySelector('[data-review-aftercare]')?{aftercare:overlay.querySelector('[data-review-aftercare]').checked}:{}),planSigned:Boolean(overlay.querySelector('[data-review-plansigned]')?.checked),planNo:typeof completionPlanPricing!=='undefined'&&completionPlanPricing.signed&&completionPlanPricing.patientId===String(pendingCompletionId||'')?String(completionPlanPricing.planNo||''):''});
+        finish({confirmed:true,prices,discount,...(noteInput()?{note:noteInput().value}:{}),...(overlay.querySelector('[data-review-lab]')?{lab:{on:overlay.querySelector('[data-review-lab]').checked}}:{}),...(overlay.querySelector('[data-review-aftercare]')?{aftercare:overlay.querySelector('[data-review-aftercare]').checked}:{}),...(overlay.querySelector('[data-review-quickplan]')?{quickPlan:overlay.querySelector('[data-review-quickplan]').checked}:{}),planSigned:Boolean(overlay.querySelector('[data-review-plansigned]')?.checked),planNo:typeof completionPlanPricing!=='undefined'&&completionPlanPricing.signed&&completionPlanPricing.patientId===String(pendingCompletionId||'')?String(completionPlanPricing.planNo||''):''});
       }
       else if(action)finish(false);
       else if(event.target===overlay)finish(false);
@@ -5102,7 +5110,14 @@ async function confirmPatientCompletion(){
   /* التوابع داخل بطاقة التأكيد (طلب د. يحيى 2026-12-29): المعمل مع التاج، وتعليمات العصب مع علاج العصب، وملاحظة الإدارة — بلا نافذة القائمة القديمة */
   const chartFlow=Boolean($('paymentModal')?.classList.contains('chart-flow'));
   const aftercareLinked=Boolean(paymentRequired&&rootCanalAftercareRequired(selection.items)),aftercareCanOpen=aftercareLinked&&VIEW_MODE==='clinic'&&authUser?.role==='clinic';
-  const reviewExtras={note:paymentRequired&&chartFlow?{value:selection.note||(completionNoteDraft.patientId===String(p.id)?completionNoteDraft.text:'')}:null,lab:labPossible?{checked:createLabOrder}:null,aftercare:aftercareLinked?{canOpen:aftercareCanOpen,checked:aftercareCanOpen}:null};
+  // تعديل أمر دفع مُرسل: الملاحظة والخصم السابقان يبقيان ما لم يغيّرهما الطبيب
+  const editingSent=p.status==='done'&&Number(p.paymentRequestedAt||0)>0&&paymentRequired;
+  if(editingSent&&!selection.discount&&p.paymentDiscount)selection.discount=String(p.paymentDiscount);
+  const previousNote=editingSent?splitPlanSignedNote(p.paymentNote).rest:'';
+  const draftWanted=planNeeded||(manualPlanDraft&&!hadExistingPlan),draftFile=String(patientWithDirectoryIdentity(p).file||p.file||'').trim();
+  const quickDraftPossible=draftWanted&&!createPrescription&&Boolean(draftFile)&&!isZeroFileNumber(draftFile);
+  let quickPlanDraft=quickDraftPossible;
+  const reviewExtras={quickPlan:quickDraftPossible?{checked:true}:null,note:paymentRequired&&chartFlow?{value:selection.note||(completionNoteDraft.patientId===String(p.id)?completionNoteDraft.text:'')||previousNote}:null,lab:labPossible?{checked:createLabOrder}:null,aftercare:aftercareLinked?{canOpen:aftercareCanOpen,checked:aftercareCanOpen}:null};
   const reviewRows=completionReviewRows({paymentRequired,noPaymentRequired,selection,autoPaymentPlan,manualPlanDraft,planNeeded,createPrescription,createLabOrder:createLabOrder&&!reviewExtras.lab,openRecommendation:openRecommendation&&!reviewExtras.aftercare});
   if(doneRecord.length)reviewRows.unshift({icon:'🦷',title:lang==='en'?'Completed procedures recorded':'إجراءات منجزة مسجلة',procedures:doneRecord.map(item=>({name:`${procedureDisplayName(item.name,item.code)}${item.teeth?.length?` (${item.teeth.join(lang==='en'?', ':'، ')})`:''}`,quantity:item.quantity,free:item.free}))});
   if(doctorRequest)reviewRows.push({icon:'🔔',title:lang==='en'?`Coordination and reception will be notified: ${doctorRequest.label}`:`سيصل تنبيه للتنسيق والاستقبال: ${doctorRequest.label}`});
@@ -5111,6 +5126,7 @@ async function confirmPatientCompletion(){
   if(paymentRequired&&typeof reviewed.note==='string'){selection.note=reviewed.note.trim().slice(0,80);paymentAction=paymentItemsSummary(selection.items,selection.discount,selection.note).slice(0,120);completionNoteDraft={patientId:'',text:''}}
   if(reviewed.lab){createLabOrder=Boolean(labPossible&&reviewed.lab.on);if(!createLabOrder)labPrefillSnapshot=null}
   if(typeof reviewed.aftercare==='boolean')openRecommendation=Boolean(aftercareCanOpen&&reviewed.aftercare);
+  if(typeof reviewed.quickPlan==='boolean')quickPlanDraft=Boolean(quickDraftPossible&&reviewed.quickPlan);
   // الأسعار من المراجعة: رقم صالح يُرسل مع البند؛ المختلف عن سعر الخطة يُعلَّم «سعر معدّل». فارغ لبند «من الخطة» = بلا سعر، وغيره يبقى كما كان
   if(paymentRequired&&reviewed.prices?.size)selection.items=selection.items.map((item,index)=>{
     const entry=reviewed.prices.get(index);if(!entry||item.free)return item;
@@ -5154,10 +5170,11 @@ async function confirmPatientCompletion(){
     p.paymentAcknowledgedAt=0;
     p.paymentCompletedAt=0;
     p.paymentNotRequiredAt=noPaymentRequired?Date.now():0;
-    p.treatmentPlanNeededAt=planNeeded?Date.now():0;
+    // المسودة عبر الخطة السريعة: يبقى المريض معلَّمًا «يحتاج خطة» حتى تُحفظ خطته (لا حالة «مسودة» قبل وجود مسودة فعلية)
+    p.treatmentPlanNeededAt=planNeeded||(quickPlanDraft&&manualPlanDraft)?Date.now():0;
     // المنجز المسجل دون أمر دفع: يدخل سجل الزيارة (يظهر «منجز» في الخطة وشاشة المنجز لاحقًا)
     p.doneItems=doneRecord.length?doneRecord.map(item=>({code:String(item.code||'other'),name:String(item.name||''),quantity:Math.max(1,Number(item.quantity||1)),free:Boolean(item.free),teeth:(Array.isArray(item.teeth)?item.teeth:[]).map(String).filter(tooth=>/^[1-4][1-8]$/.test(tooth))})):[];
-    if(manualPlanDraft&&!hadExistingPlan){
+    if(manualPlanDraft&&!hadExistingPlan&&!quickPlanDraft){
       p.treatmentPlanStatus='draft';
       p.treatmentPlanUpdatedAt=Date.now();
     }
@@ -5222,7 +5239,7 @@ async function confirmPatientCompletion(){
     }
     closeModal('paymentModal');
     pendingCompletionId=null;
-    const completionFollowUp={patientId:p.id,createPrescription,manualPlanDraft,hadExistingPlan,paymentPlanResult,paymentPlanError};
+    const completionFollowUp={patientId:p.id,createPrescription,manualPlanDraft,hadExistingPlan,paymentPlanResult,paymentPlanError,quickPlanDraft};
     const finishFollowUp=async()=>{
       if(createLabOrder){if(labPrefillSnapshot&&!pendingLabPrefill)pendingLabPrefill=labPrefillSnapshot;pendingLabCompletionFollowUp=completionFollowUp;toast(lang==='en'?'Payment order saved — complete the laboratory order':'حُفظ أمر الدفع — أكمل أمر المعمل',lang==='en'?'The prosthetic procedure was transferred to the laboratory form without creating a duplicate case.':'نُقلت بيانات التركيبة إلى نموذج المعمل دون إنشاء حالة مكررة.');openLabCaseEditor(p.id,{paymentItems:selection.items});return}
       if(await continuePatientCompletionAction(completionFollowUp))return;
@@ -5852,6 +5869,15 @@ window.BestCareBridge=Object.freeze({
   // يعمل من الإدارة والطبيب معًا؛ الدالة نفسها تنبّه إن لم يكتمل علاج المريض أو كان الطلب مسجلًا
   requestUrgent(id,button){return requestEarliestAppointment(id,button)},
   openPayment(id){if(VIEW_MODE==='clinic')finishPatient(id);else openMissingPaymentOrder(id)},
+  /* «مكتمل · تعديل» في صف المريض: يفتح شاشة المنجز وفيها ما سُجّل أو أُرسل قابلًا للتعديل والإضافة */
+  editCompletion(id){
+    const patient=patientById(id);if(!patient||(VIEW_MODE!=='clinic'&&authUser?.role!=='admin'))return;
+    finishPatient(id);
+    if(String(pendingCompletionId)!==String(id)||patient.status!=='done')return;
+    const hasOrder=Number(patient.paymentRequestedAt||0)>0&&Array.isArray(patient.paymentItems)&&patient.paymentItems.length>0,hasRecord=Array.isArray(patient.doneItems)&&patient.doneItems.length>0;
+    if(hasOrder){const required=$('paymentRequiredCheck');required.checked=true;required.dispatchEvent(new Event('change',{bubbles:true}));openDoneScreen('payment')}
+    else if(hasRecord){$('noPaymentRequiredCheck').checked=true;openDoneScreen('record','noPayment')}
+  },
   editPatient(id){openPatient(id)},
   /* «ملخص الخطة المسعّرة» للاستقبال (طلب د. يحيى 2026-12-27): قراءة فقط، طلب واحد عند فتح النافذة (لا استطلاع).
      البحث برقم ملف غير صفري أو هوية فقط — لا يُرسل الجوال ولا يُربط بالاسم. الصلاحية يفرضها الخادم (canAccessClinic). */
@@ -5888,8 +5914,12 @@ window.BestCareBridge=Object.freeze({
     const patient=patientById(id);if(!patient)return null;
     const identity=patientWithDirectoryIdentity(patient),file=String(identity.file||'').trim(),record=treatmentPlanRecord(patient);
     // ما أُرسل اليوم لهذا المريض (من سجل اليوم نفسه): يظهر «أُرسل اليوم» ولا يُعاد تعبئته في أمر دفع جديد
-    const sentToday=[...(Number(patient.paymentRequestedAt||0)>0&&Array.isArray(patient.paymentItems)?patient.paymentItems:[]),...(Array.isArray(patient.doneItems)?patient.doneItems:[])].map(entry=>({code:String(entry?.code||''),name:String(entry?.name||''),teeth:(Array.isArray(entry?.teeth)?entry.teeth:[]).map(String),quantity:Math.max(1,Number(entry?.quantity||1))})).filter(entry=>entry.code&&entry.code!=='other');
-    const result={patientId:String(patient.id),name:String(identity.name||patient.name||''),file:isZeroFileNumber(file)?'':file,doctor:[currentClinic?.doctorName,currentClinic?.name].filter(Boolean).join(' · '),plan:null,history:[],sentToday,pendingSync:completionAwaitingSync(patient.id),catalogIds:paymentProcedureCatalog().map(item=>String(item.id)),catalog:paymentProcedureCatalog().map(item=>({id:item.id,name:String(item.name||'')})),errors:[],parts:{plan:'loading',history:'loading'}};
+    const sentAll=[...(Number(patient.paymentRequestedAt||0)>0&&Array.isArray(patient.paymentItems)?patient.paymentItems:[]),...(Array.isArray(patient.doneItems)?patient.doneItems:[])].map(entry=>({code:String(entry?.code||''),name:String(entry?.name||''),teeth:(Array.isArray(entry?.teeth)?entry.teeth:[]).map(String),quantity:Math.max(1,Number(entry?.quantity||1)),free:Boolean(entry?.free)}));
+    /* تعديل المنجز بعد الإكمال (طلب د. يحيى 2026-12-29): ما أُرسل يعود قابلًا للتعديل في المخطط. ما لا يمثّله المخطط
+       (إجراء مكتوب يدويًا، أو عدد أكبر من 1 بلا أرقام أسنان) يُذكر بالاسم حتى لا يسقط بصمت عند إعادة الإرسال. */
+    const sentShown=entry=>entry.code&&entry.code!=='other'&&(entry.teeth.length?entry.quantity<=entry.teeth.length:entry.quantity===1);
+    const sentToday=sentAll.filter(sentShown),sentExtra=sentAll.filter(entry=>!sentShown(entry)).map(entry=>`${procedureDisplayName(entry.name,entry.code)||entry.name||entry.code}${entry.quantity>1?` ×${entry.quantity}`:''}`);
+    const result={patientId:String(patient.id),name:String(identity.name||patient.name||''),file:isZeroFileNumber(file)?'':file,doctor:[currentClinic?.doctorName,currentClinic?.name].filter(Boolean).join(' · '),plan:null,history:[],sentToday,sentExtra,sentPaid:Number(patient.paymentCompletedAt||0)>0,pendingSync:completionAwaitingSync(patient.id),catalogIds:paymentProcedureCatalog().map(item=>String(item.id)),catalog:paymentProcedureCatalog().map(item=>({id:item.id,name:String(item.name||'')})),errors:[],parts:{plan:'loading',history:'loading'}};
     loadPaymentPlanPrices(patient);
     setCompletionPlanPricing('');
     const same=v=>normalizedPlanFile(toLatinDigits(v)),fileKey=same(result.file);
