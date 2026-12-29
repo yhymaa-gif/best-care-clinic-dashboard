@@ -29,6 +29,8 @@
   const style = document.createElement('style');
   style.textContent = TPL.css.split('\n').map(rule => rule.startsWith('@') ? rule : rule.split(',').map(sel => `.v2-root ${sel.trim()}`).join(',')).join('\n');
   document.head.append(style);
+  // صيغة 12 ساعة للعرض فقط؛ الفرز والمقارنة تبقى على 24 ساعة
+  const h12 = (v, en) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); if (!m) return String(v || ''); const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${en ? (h < 12 ? 'AM' : 'PM') : (h < 12 ? 'ص' : 'م')}`; };
   const pad = v => String(v).padStart(2, '0');
   const mmss = sec => { const s = Math.max(0, Math.floor(sec)), h = Math.floor(s / 3600); return (h ? h + ':' + pad(Math.floor(s % 3600 / 60)) : pad(Math.floor(s / 60))) + ':' + pad(s % 60); };
   const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -84,13 +86,13 @@
     const upcoming = [...arrived, ...notArrived];
     const inRoom = active?.startedAt ? (nowMs - active.startedAt) / 1000 : 0, over = inRoom > EXPECTED_MINUTES * 60;
     const empty = { name: '—', timer: '--:--', sub: '' };
-    const card = item => item ? { name: item.first, timer: item.arrivedAt ? mmss(waited(item)) : item.time || '--:--', sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${item.arrivedAt ? T('وقت الانتظار', 'waiting time') : T('لم يصل بعد', 'not arrived yet')}` } : empty;
+    const card = item => item ? { name: item.first, timer: item.arrivedAt ? mmss(waited(item)) : h12(item.time, en) || '--:--', sub: `${T('الموعد', 'Appointment')} ${h12(item.time, en) || '—'} · ${item.arrivedAt ? T('وقت الانتظار', 'waiting time') : T('لم يصل بعد', 'not arrived yet')}` } : empty;
     const row = item => {
       if (item.status === 'done') return { name: item.first, status: T('مكتمل', 'Completed'), tone: '#2e7dd1', bg: '#eef5fd', line: '#cfe0f5', timer: item.visitMinutes ? `${item.visitMinutes} ${T('د', 'min')}` : '—', sub: T('مدة الزيارة', 'Visit duration') };
-      if (item.arrivedAt && item.status !== 'active') return { name: item.first, status: T('وصل', 'Arrived'), tone: '#1f9d63', bg: '#e9f7ef', line: '#c4e8d3', timer: mmss(waited(item)), sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${T('ينتظر', 'waiting')}` };
-      if (item.status === 'late') return { name: item.first, status: T('متأخر', 'Late'), tone: '#d0583f', bg: '#fdeeea', line: '#f4cfc6', timer: '+' + mmss(Math.max(0, sinceAppointment(item))), sub: `${T('الموعد', 'Appointment')} ${item.time || '—'} · ${T('لم يصل', 'not arrived')}` };
-      if (soonIds.has(item)) { const since = soonIds.get(item); return { name: item.first, status: since >= 0 ? T('حان موعده', 'Due now') : T(`بعد ${Math.ceil(-since / 60)} د`, `In ${Math.ceil(-since / 60)} min`), tone: '#e0a020', bg: '#fff6e3', line: '#f3dca8', timer: item.time || '--:--', sub: T('موعد قريب — استعد', 'Appointment soon — get ready') }; }
-      return { name: item.first, status: T('بانتظار الوصول', 'Awaiting arrival'), tone: '#6f8a7e', bg: '#f4f7f6', line: '#dde6e2', timer: item.time || '--:--', sub: T('الموعد القادم', 'Upcoming appointment') };
+      if (item.arrivedAt && item.status !== 'active') return { name: item.first, status: T('وصل', 'Arrived'), tone: '#1f9d63', bg: '#e9f7ef', line: '#c4e8d3', timer: mmss(waited(item)), sub: `${T('الموعد', 'Appointment')} ${h12(item.time, en) || '—'} · ${T('ينتظر', 'waiting')}` };
+      if (item.status === 'late') return { name: item.first, status: T('متأخر', 'Late'), tone: '#d0583f', bg: '#fdeeea', line: '#f4cfc6', timer: '+' + mmss(Math.max(0, sinceAppointment(item))), sub: `${T('الموعد', 'Appointment')} ${h12(item.time, en) || '—'} · ${T('لم يصل', 'not arrived')}` };
+      if (soonIds.has(item)) { const since = soonIds.get(item); return { name: item.first, status: since >= 0 ? T('حان موعده', 'Due now') : T(`بعد ${Math.ceil(-since / 60)} د`, `In ${Math.ceil(-since / 60)} min`), tone: '#e0a020', bg: '#fff6e3', line: '#f3dca8', timer: h12(item.time, en) || '--:--', sub: T('موعد قريب — استعد', 'Appointment soon — get ready') }; }
+      return { name: item.first, status: T('بانتظار الوصول', 'Awaiting arrival'), tone: '#6f8a7e', bg: '#f4f7f6', line: '#dde6e2', timer: h12(item.time, en) || '--:--', sub: T('الموعد القادم', 'Upcoming appointment') };
     };
     // الساعة تتفاعل مع المواعيد: أحمر لموعد فات ولم يصل صاحبه، برتقالي لموعد خلال 5 دقائق (وينبض عند حلوله)، أخضر في غير ذلك
     // تنبيهات المرضى كلها على الساعة: كل متأخر، وكل موعد خلال 5 دقائق أو حلّ الآن، وتجاوز الزيارة الحالية للوقت.
@@ -130,7 +132,7 @@
     const dateText = en ? `${DAYS_EN[day.getDay()]} ${day.getDate()} ${MONTHS_EN[day.getMonth()]} ${day.getFullYear()}` : `${DAYS_AR[day.getDay()]} ${day.getDate()} ${MONTHS_AR[day.getMonth()]} ${day.getFullYear()}`;
     const state = !snapshot ? T('بانتظار بيانات لوحة العيادة — افتح هذه الشاشة من لوحة العيادة على الجهاز نفسه', 'Waiting for the clinic dashboard — open this screen from the dashboard on the same device') : stale ? T('انقطع الاتصال بلوحة العيادة — تأكد أنها ما زالت مفتوحة', 'Lost contact with the clinic dashboard — make sure it is still open') : '';
     return {
-      fs, clock: pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()), toggleFs,
+      fs, clock: (d.getHours() % 12 || 12) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + ' ' + (en ? (d.getHours() < 12 ? 'AM' : 'PM') : (d.getHours() < 12 ? 'ص' : 'م')), toggleFs,
       fsLabel: fs ? T('خروج من العرض الكامل', 'Exit full screen') : T('عرض شاشة كاملة', 'Full screen'), fsBg: fs ? '#1f9d63' : '#ffffff', fsFg: fs ? '#ffffff' : '#1f8a5c',
       clinicTitle: fs ? `${clinicName} — ${T('شاشة الدور', 'Queue screen')}` : `${T('شاشة العيادة', 'Clinic screen')} · ${clinicName}`, titleSize: fs ? '30px' : '24px',
       dateLine: state ? `${dateText} · ${state}` : dateText,
