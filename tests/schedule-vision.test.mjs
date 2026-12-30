@@ -68,7 +68,7 @@ test('الدالة للإدارة فقط، بحد يومي، ولا تحفظ و�
 
 test('الصفحة: زر تشغيل وإيقاف، شارة المصدر، تأكيد يدوي لما شكّ فيه الذكاء، ورجوع للقراءة المحلية', () => {
   assert.match(html, /id="aiRow" class="scan-ai" hidden>/); assert.match(html, /id="scanSource" class="scan-source" hidden>/);
-  assert.match(html, /schedule-scan\.js\?v=20261230-scan3/); assert.match(sw, /rx5-baai-vis'/);
+  assert.match(html, /schedule-scan\.js\?v=20261230-scan3/); assert.match(sw, /rx5-baai-vis[^']*'/);
   assert.match(js, /\(ai\.enabled&&ai\.on\?scanAi:scan\)\(file\)/);
   assert.match(js, /if\(!response\.ok\|\|!data\.enabled\)return;/, 'the toggle appears only when the server says the key is set');
   assert.match(js, /const aiPending=row=>Boolean\(row\.aiUnsure\?\.length\)&&!row\.confirmed;/);

@@ -175,7 +175,9 @@
     const ordered=DIGEST_ORDER.flatMap(category=>entries.filter(entry=>entry.category===category));
     /* السطر الأول يكفي وحده والتنبيه مطوي: «دفع 3 · معمل 1 · خطط 1»، ثم آخر سطر من كل قسم عند الفتح */
     const SHORT={booking:'حجوزات',payment:'دفع',lab:'معمل',plan:'خطط',add:'إضافة',status:'حالات',update:'أخرى'};
-    const body=[sections.map(section=>`${SHORT[section.category]} ${section.count}`).join(' · '),...sections.map(section=>{const last=ordered.filter(entry=>entry.category===section.category).slice(-1)[0];return last?`${CATEGORIES[section.category].mark} ${last.line}`:''}).filter(Boolean)].join('\n');
+    /* سطر ذكي من الخادم إن وُجد (2026-12-30): يظهر أولًا ويبقى سطر الأعداد تحته */
+    const summary=clean(payload?.summary).slice(0,220);
+    const body=[summary?`✨ ${summary}`:'',sections.map(section=>`${SHORT[section.category]} ${section.count}`).join(' · '),...sections.map(section=>{const last=ordered.filter(entry=>entry.category===section.category).slice(-1)[0];return last?`${CATEGORIES[section.category].mark} ${last.line}`:''})].filter(Boolean).join('\n');
     const tag=clean(payload?.tag)||`bc-digest-${Math.floor(now/3600000)}`;
     return{title:`ملخص الساعة · ${total} ${total>10?'تحديثًا':total>2?'تحديثات':total===2?'تحديثان':'تحديث'}`,body,color:DIGEST_COLOR,quiet:false,tag,total,sections,entries:ordered,
       data:{group:'bc-digest',category:'digest',startedAt:now,tag,items:ordered.map(entry=>({line:entry.line,at:now,category:entry.category})),url:'./notifications.html'}};

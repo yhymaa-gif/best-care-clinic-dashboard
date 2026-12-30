@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { digestSummarizer } from './digest-summary.mjs';
 import { getStore } from '@netlify/blobs';
 import webpush from 'web-push';
 
@@ -225,7 +226,7 @@ async function holdForDigest(event, excludeClientId) {
 const DIGEST_ORDER = ['booking', 'payment', 'lab', 'plan', 'add', 'status', 'update'];
 const DIGEST_LABEL = { booking: 'الحجوزات', payment: 'الدفع', lab: 'المعمل', plan: 'الخطط', add: 'الجدول', status: 'الحالات', update: 'أخرى' };
 /* يُستدعى رأس كل ساعة (push-digest.mjs). خارج الدوام لا يُرسل شيء وتبقى القائمة لأول ساعة دوام. */
-export async function sendDigest(now = Date.now()) {
+export async function sendDigest(now = Date.now(), { summarize = digestSummarizer() } = {}) {
   if (!configured()) return { sent: 0, skipped: true };
   const queue = digestStore(), listed = await queue.list({ prefix: 'queue/' });
   const keys = (Array.isArray(listed?.blobs) ? listed.blobs : []).map(entry => entry.key).sort();
@@ -243,11 +244,13 @@ export async function sendDigest(now = Date.now()) {
   const pushStore = store();
   let sent = 0;
   await Promise.allSettled((await subscriptions(pushStore)).map(async ({ key, record }) => {
-    const rows = [];
+    const rows = [], aiLines = [];
     for (const item of batch) {
       if (!recordAccepts(record, item.event, item.excludeClientId)) continue;
       const category = DIGEST_LABEL[notificationCategory(item.event)] ? notificationCategory(item.event) : 'update';
       for (const line of eventLines(record, item.event)) rows.push([category, line]);
+      // للصياغة الذكية: السطور نفسها بالاسم الأول فقط، مهما كانت صلاحية الجهاز
+      for (const line of eventLines({ ...record, showPatientDetails: false }, item.event)) aiLines.push(`${DIGEST_LABEL[category]}: ${line}`);
     }
     if (!rows.length) return;
     const sections = DIGEST_ORDER.map(category => { const mine = rows.filter(row => row[0] === category); return mine.length ? { category, count: mine.length, last: mine[mine.length - 1][1].slice(0, 70) } : null; }).filter(Boolean);
@@ -257,6 +260,9 @@ export async function sendDigest(now = Date.now()) {
       body: sections.map(section => `${DIGEST_LABEL[section.category]}: ${section.count}`).join(' · '),
       sections, entries: [], count: rows.length, updatedAt: now, color: '#264653', url: '/notifications.html',
     };
+    // سطر ذكي يبدأ بالأهم. إن تعذّر يبقى الملخص بصيغته المعتادة.
+    const summary = await summarize(aiLines).catch(() => '');
+    if (summary) payload.summary = summary;
     // حمولة الدفع محدودة (~4KB): نرسل أحدث السطور التي تسعها، والبقية تبقى أعدادًا في الأقسام.
     for (const row of [...rows].reverse()) { payload.entries.unshift(row); if (Buffer.byteLength(JSON.stringify(payload)) > 2900) { payload.entries.shift(); break; } }
     if (await deliver(pushStore, key, record, payload, deliveryOptions('digest', payload.tag))) sent += 1;
