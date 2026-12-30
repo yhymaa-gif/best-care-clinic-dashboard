@@ -893,3 +893,26 @@ html[data-theme="dark"] .v2-plan-choice-cancel{background:#16261f;border-color:#
 .v2g-row[style*="442px"]{grid-template-columns:76px minmax(120px,1fr) 190px 150px 498px!important}
 .v2g-row[style*="442px"] .v2-time b{white-space:nowrap}
 @media (max-width:1180px){.v2g-row[style*="442px"]{grid-template-columns:76px minmax(100px,1fr) 108px 140px 498px!important;gap:8px!important}}
+/* طلب د. يحيى 2026-12-31: سطر أيام الأسبوع في شاشة الاستقبال */
+#v2DeskDay{flex-wrap:wrap}
+.v2-deskweek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:10px 0 4px;flex:0 0 100%;width:100%}
+.v2-deskweek-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:6px 0;border-radius:14px;border:2px solid #f4f7f5;background:#f4f7f5;color:#5d7268;font-family:inherit;cursor:pointer;touch-action:manipulation}
+.v2-deskweek-day small{font-size:11px;font-weight:700}
+.v2-deskweek-day b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.v2-deskweek-day.has-appts{background:#e8f6ee;border-color:#e8f6ee;color:#125c3b}
+.v2-deskweek-day.is-today{border-color:#173d30}
+.v2-deskweek-day.is-selected{background:#173d30;border-color:#173d30;color:#fff}
+.v2-deskweek-day:active{transform:scale(.96)}
+html[data-theme="dark"] .v2-deskweek-day{background:#1b2a24;border-color:#1b2a24;color:#a9c0b6}
+html[data-theme="dark"] .v2-deskweek-day.has-appts{background:#1d3a30;border-color:#1d3a30;color:#bfe9d1}
+html[data-theme="dark"] .v2-deskweek-day.is-today{border-color:#7be0ae}
+html[data-theme="dark"] .v2-deskweek-day.is-selected{background:#7be0ae;border-color:#7be0ae;color:#10231b}
+/* طلب د. يحيى 2026-12-31: زر «مريض جديد» في أعلى الاستقبال مميّز بوضوح ويبقى ظاهرًا عند التمرير */
+body.ui-v2.desk-reception .v2-quickadd-btn{position:sticky;top:8px;z-index:40;min-height:60px;padding:0 26px;font-size:18px;font-weight:800;background:linear-gradient(135deg,#e76f51,#d9532f)!important;box-shadow:0 10px 24px rgba(217,83,47,.35),0 0 0 4px rgba(231,111,81,.16)}
+body.ui-v2.desk-reception .v2-quickadd-btn>span:first-child{width:38px;height:38px;background:#fff;color:#d9532f;font-weight:800}
+body.ui-v2.desk-reception .v2-quickadd-btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion:no-preference){body.ui-v2.desk-reception .v2-quickadd-btn{animation:v2QuickAddGlow 2.6s ease-in-out infinite}}
+@keyframes v2QuickAddGlow{0%,100%{box-shadow:0 10px 24px rgba(217,83,47,.35),0 0 0 4px rgba(231,111,81,.16)}50%{box-shadow:0 10px 24px rgba(217,83,47,.35),0 0 0 10px rgba(231,111,81,.05)}}
+/* الوقت بصيغة 12 ساعة لا ينكسر على سطرين في بطاقات الاستقبال */
+body.ui-v2.desk-reception .v2-root div[style*="grid-template-columns: 58px minmax(0, 1fr) auto"]{grid-template-columns:86px minmax(0,1fr) auto!important}
+body.ui-v2.desk-reception .v2-root div[style*="grid-template-columns: 58px minmax(0, 1fr) auto"]>span:first-child{white-space:nowrap}

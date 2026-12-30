@@ -376,6 +376,16 @@ if(DESK){
     const prev=mk('button','v2-daybtn','‹'),next=mk('button','v2-daybtn','›'),now=mk('button','v2-daybtn v2-daytoday',''),input=mk('input','v2-dayinput','');
     prev.type=next.type=now.type='button';input.type='date';
     slot.append(prev,input,next,now);
+    /* طلب د. يحيى 2026-12-31: سطر أيام الأسبوع في شاشة الاستقبال (الأخضر فيه مواعيد)، من قراءة الشهر القائمة نفسها — بلا استطلاع جديد */
+    const strip=mk('div','v2-deskweek','');strip.setAttribute('role','group');slot.append(strip);
+    const paintWeek=()=>{const s=B.snapshot(),sel=new Date(`${s.date}T12:00:00`),sunday=new Date(sel);sunday.setDate(sel.getDate()-sel.getDay());
+      const clinic=s.clinicId||query.get('clinic')||'clinic-1',live=(s.patients||[]).filter(p=>!CANCELLED.includes(p.status)).length;
+      strip.setAttribute('aria-label',T('أيام الأسبوع · الأخضر فيه مواعيد','Week days · green days have appointments'));strip.textContent='';
+      for(let i=0;i<7;i++){const d=new Date(sunday);d.setDate(sunday.getDate()+i);const value=iso(d),days=daysFor(clinic,value.slice(0,7)),count=value===s.date?live:days?Number(days[value]||0):0;
+        const day=mk('button',`v2-deskweek-day${value===s.date?' is-selected':''}${value===s.today?' is-today':''}${count?' has-appts':''}`,'');day.type='button';
+        const name=mk('small','',en()?SHORT_EN[i]:DAYS_AR[i]),num=mk('b','',String(d.getDate()));day.append(name,num);
+        day.setAttribute('aria-label',`${en()?SHORT_EN[i]:DAYS_AR[i]} ${d.getDate()} · ${count?T(`${count} مواعيد`,`${count} appointments`):T('لا مواعيد','No appointments')}`);if(value===s.date)day.setAttribute('aria-current','date');
+        day.addEventListener('click',()=>go(value));strip.appendChild(day)}};
     const go=value=>{if(/^\d{4}-\d{2}-\d{2}$/.test(value||''))B.setDate(value)};
     prev.addEventListener('click',()=>go(shift(B.snapshot().date,-1)));
     next.addEventListener('click',()=>go(shift(B.snapshot().date,1)));
@@ -383,7 +393,8 @@ if(DESK){
     input.addEventListener('change',()=>go(input.value));
     const sync=()=>{const s=B.snapshot();if(doc.activeElement!==input)input.value=s.date;now.textContent=T('اليوم','Today');now.disabled=s.date===s.today;
       prev.setAttribute('aria-label',T('اليوم السابق','Previous day'));next.setAttribute('aria-label',T('اليوم التالي','Next day'));input.setAttribute('aria-label',T('يوم العرض','Display day'))};
-    sync();window.addEventListener('bestcare:render',sync);
+    new MutationObserver(()=>paintWeek()).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+    sync();paintWeek();window.addEventListener('bestcare:render',()=>{sync();paintWeek()});
   }
 }
 let queued=false;
