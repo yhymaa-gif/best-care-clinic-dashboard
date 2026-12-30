@@ -19,12 +19,11 @@ test('only the dark brand greens are replaced — status, warning and tint colou
   assert.doesNotMatch(block, /BRAND=\[[^\]]*#24835e/, 'the approved-status green is never replaced globally');
 });
 
-test('Sunday keeps the original green; Monday purple, Tuesday blue, Wednesday teal; each theme defines all five brand colours', () => {
-  assert.doesNotMatch(block, /\n  0:\{/, 'no theme for Sunday');
-  assert.match(block, /1:\{id:'purple'/); assert.match(block, /2:\{id:'blue'/); assert.match(block, /3:\{id:'teal'/);
+test('owner decision 2026-12-31: every day is purple; switching it off gives the original green', () => {
   const lines = block.split('\n').filter(line => /^\s+\d:\{id:/.test(line));
-  assert.equal(lines.length, 6);
-  for (const line of lines) assert.equal(hexes(line).length, 5, line);
+  assert.equal(lines.length, 7);
+  for (const line of lines) { assert.match(line, /\{id:'purple'/); assert.equal(hexes(line).length, 5, line); }
+  assert.doesNotMatch(block, /slate|'blue'|'teal'/);
 });
 
 test('white text stays readable on every day colour (WCAG AA 4.5:1 on the two main colours)', () => {
@@ -39,7 +38,7 @@ test('can be switched off from the settings on this device, is off in dark mode,
   assert.match(block, /localStorage\.getItem\(DAY_THEME_KEY\)!=='off'/);
   assert.match(block, /anchor=document\.getElementById\('soundAlertsBtn'\)/, 'the switch lives in the settings menu');
   assert.match(block, /dayThemeEnabled\(\)&&!darkMode\(\)\?DAY_THEMES\[riyadhWeekday\(\)\]:null/);
-  assert.match(block, /🎨 لون اليوم: متوقف \(أخضر دائمًا\)/); assert.match(block, /🎨 Day colour: off \(always green\)/);
+  assert.match(block, /'🎨 Theme colour: green':'🎨 لون الواجهة: أخضر'/); assert.match(block, /🎨 لون الواجهة: \$\{today\?today\.ar:'أخضر'\}/);
   assert.doesNotMatch(block, /fetch\(|setInterval\(|XMLHttpRequest/);
   assert.match(block, /dayTheme\.painted\.forEach\(\(\[rule,text\]\)=>\{try\{rule\.style\.cssText=text\}catch\{\}\}\)/, 'switching off restores every stylesheet rule');
   assert.match(engine, /el\.setAttribute\(name,paint\(fill\(attr\.value,scope\)\)\);/);

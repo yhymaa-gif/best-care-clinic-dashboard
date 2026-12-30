@@ -8,13 +8,15 @@ const DAY_THEME_KEY='bestcare_day_theme',BRAND=['#173d30','#176344','#174f3a','#
 const ALIAS=[['#24503f',2],['#4b7a68',4],['#22877b',1]];
 /* ألوان تُبدَّل داخل قاعدة بعينها فقط، لأن اللون نفسه يُستعمل في مكان آخر كلون حالة (مثل «معتمدة»). */
 const SCOPED=[['admin-hub-head','#14583f',0],['admin-hub-head','#24835e',1]];
+/* طلب المالك 2026-12-31: كل الأيام بنفسجي، والتعطيل من الإعدادات يعيد الأخضر الأصلي. بقيت الخريطة بالأيام ليسهل تخصيص يوم لاحقًا. */
 const DAY_THEMES={
+  0:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']},
   1:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']},
-  2:{id:'blue',ar:'أزرق',en:'Blue',colors:['#1f3f73','#2f6fd1','#2757a8','#2757a8','#5c9be8']},
-  3:{id:'teal',ar:'تركوازي',en:'Teal',colors:['#0f4a52','#12808c','#116673','#116673','#35aab3']},
-  4:{id:'slate',ar:'رمادي أزرق',en:'Slate',colors:['#33414f','#4f6b85','#40566b','#40566b','#7d99b3']},
-  5:{id:'slate',ar:'رمادي أزرق',en:'Slate',colors:['#33414f','#4f6b85','#40566b','#40566b','#7d99b3']},
-  6:{id:'slate',ar:'رمادي أزرق',en:'Slate',colors:['#33414f','#4f6b85','#40566b','#40566b','#7d99b3']}
+  2:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']},
+  3:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']},
+  4:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']},
+  5:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']},
+  6:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']}
 };
 const rgbOf=hex=>`rgb(${parseInt(hex.slice(1,3),16)}, ${parseInt(hex.slice(3,5),16)}, ${parseInt(hex.slice(5,7),16)})`;
 const ALL=BRAND.concat(ALIAS.map(pair=>pair[0])),esc=hex=>rgbOf(hex).replace(/[()]/g,'\\$&');
@@ -58,7 +60,7 @@ function dayThemeButton(){
     button.addEventListener('click',()=>{try{if(dayThemeEnabled())localStorage.setItem(DAY_THEME_KEY,'off');else localStorage.removeItem(DAY_THEME_KEY)}catch{}applyDayTheme()})}
   const en=document.documentElement.lang==='en',on=dayThemeEnabled(),today=DAY_THEMES[riyadhWeekday()];
   button.setAttribute('aria-pressed',String(on));
-  button.textContent=on?(en?`🎨 Day colour: on${today?` (${today.en} today)`:' (green today)'}`:`🎨 لون اليوم: مفعّل${today?` (اليوم ${today.ar})`:' (اليوم أخضر)'}`):(en?'🎨 Day colour: off (always green)':'🎨 لون اليوم: متوقف (أخضر دائمًا)');
+  button.textContent=on?(en?`🎨 Theme colour: ${today?today.en.toLowerCase():'green'}`:`🎨 لون الواجهة: ${today?today.ar:'أخضر'}`):(en?'🎨 Theme colour: green':'🎨 لون الواجهة: أخضر');
 }
 window.BestCareDayTheme=Object.freeze({apply:applyDayTheme,paint,themes:DAY_THEMES,brand:BRAND});
 applyDayTheme();
