@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-fastdon11';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-fastdon12';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -8483,7 +8483,8 @@ function yahyaAssistantReminderBadge(){
   document.querySelectorAll('.yahya-quick-smart[data-admin-only]').forEach(chip=>{chip.hidden=!(yahyaAssistantIsAdmin()&&VIEW_MODE==='admin')});
   const count=(yahyaAssistantIsAdmin()&&VIEW_MODE==='admin'?needAppointmentItems().length:0)+(VIEW_MODE==='admin'?yahyaAssistantLatePatients().length:0)+yahyaAssistantDueTasks().length;
   let badge=button.querySelector('.yahya-assistant-badge');
-  if(!count){badge?.remove();return}
+  yahyaAssistantQuietLabel();
+  if(!count||yahyaAssistantIsQuiet()){badge?.remove();return}
   if(!badge){badge=document.createElement('b');badge.className='yahya-assistant-badge';button.appendChild(badge)}
   badge.textContent=String(count);badge.setAttribute('aria-label',lang==='en'?`${count} reminders: late patients and appointment requests`:`${count} تذكير: متأخرون وطلبات مواعيد`);
 }
@@ -8517,15 +8518,33 @@ function yahyaAssistantTaskReminder(asked=false){
   yahyaAssistantReminderState.taskAt=Date.now();yahyaAssistantReminderState.taskCount=due.length;
   return true;
 }
+// طلب د. يحيى 2026-12-31: «هدوء حسينة نصف ساعة» — تُخفى الشارة وتتوقف التذكيرات التلقائية 30 دقيقة على هذا الجهاز. السؤال المباشر يبقى يعمل.
+const YAHYA_QUIET_KEY='bestcare_husaina_quiet_until',YAHYA_QUIET_MS=30*60*1000;
+function yahyaAssistantQuietUntil(){try{const until=Number(localStorage.getItem(YAHYA_QUIET_KEY)||0);return until>Date.now()?until:0}catch{return 0}}
+function yahyaAssistantIsQuiet(){return yahyaAssistantQuietUntil()>0}
+function yahyaAssistantSetQuiet(on){
+  const en=lang==='en';
+  try{if(on)localStorage.setItem(YAHYA_QUIET_KEY,String(Date.now()+YAHYA_QUIET_MS));else localStorage.removeItem(YAHYA_QUIET_KEY)}catch{}
+  yahyaAssistantAddMessage(on?(en?'Quiet for 30 minutes: no badge and no automatic reminders on this device. You can still ask me anything.':'هدوء لمدة 30 دقيقة: لا شارة ولا تذكيرات تلقائية على هذا الجهاز. ما زلتَ تستطيع سؤالي عن أي شيء.'):(en?'Reminders are back on.':'عادت التذكيرات.'));
+  yahyaAssistantQuietLabel();yahyaAssistantReminderBadge();
+}
+function yahyaAssistantQuietLabel(){
+  const chip=document.querySelector('.yahya-quick-quiet');if(!chip)return;
+  const en=lang==='en',until=yahyaAssistantQuietUntil(),left=until?Math.max(1,Math.ceil((until-Date.now())/60000)):0;
+  chip.textContent=until?(en?`🔔 End quiet (${left} min left)`:`🔔 إنهاء الهدوء (باقٍ ${left} د)`):(en?'🔕 Quiet for 30 min':'🔕 هدوء نصف ساعة');
+  chip.setAttribute('aria-pressed',String(Boolean(until)));
+}
 function initYahyaAssistantSmart(){
   const button=$('yahyaAssistantBtn'),panel=$('yahyaAssistantPanel'),quick=document.querySelector('.yahya-assistant-quick');if(!button||!panel)return;
   // تذكير عند فتح حسينة: مرة كل 30 دقيقة، أو فور زيادة العدد
-  button.addEventListener('click',()=>setTimeout(()=>{if(panel.hidden)return;const due=yahyaAssistantDueTasks().length;if(due&&(Date.now()-Number(yahyaAssistantReminderState.taskAt||0)>30*60*1000||due>Number(yahyaAssistantReminderState.taskCount||0)))yahyaAssistantTaskReminder(false)},40));
-  button.addEventListener('click',()=>setTimeout(()=>{if(panel.hidden||VIEW_MODE!=='admin')return;const late=yahyaAssistantLatePatients().length;if(late&&(Date.now()-Number(yahyaAssistantReminderState.lateAt||0)>10*60*1000||late>Number(yahyaAssistantReminderState.lateCount||0)))yahyaAssistantLateReminder(false)},60));
-  button.addEventListener('click',()=>setTimeout(()=>{if(panel.hidden||!yahyaAssistantIsAdmin())return;const count=needAppointmentItems().length;if(count&&(Date.now()-yahyaAssistantReminderState.at>30*60*1000||count>yahyaAssistantReminderState.count))yahyaAssistantNeedAppointment(false)},80));
+  button.addEventListener('click',()=>setTimeout(()=>{if(yahyaAssistantIsQuiet()||panel.hidden)return;const due=yahyaAssistantDueTasks().length;if(due&&(Date.now()-Number(yahyaAssistantReminderState.taskAt||0)>30*60*1000||due>Number(yahyaAssistantReminderState.taskCount||0)))yahyaAssistantTaskReminder(false)},40));
+  button.addEventListener('click',()=>setTimeout(()=>{if(yahyaAssistantIsQuiet()||panel.hidden||VIEW_MODE!=='admin')return;const late=yahyaAssistantLatePatients().length;if(late&&(Date.now()-Number(yahyaAssistantReminderState.lateAt||0)>10*60*1000||late>Number(yahyaAssistantReminderState.lateCount||0)))yahyaAssistantLateReminder(false)},60));
+  button.addEventListener('click',()=>setTimeout(()=>{if(yahyaAssistantIsQuiet()||panel.hidden||!yahyaAssistantIsAdmin())return;const count=needAppointmentItems().length;if(count&&(Date.now()-yahyaAssistantReminderState.at>30*60*1000||count>yahyaAssistantReminderState.count))yahyaAssistantNeedAppointment(false)},80));
   if(quick){
     const chips=[['من وصل؟','Who arrived?'],['من بقي؟','Who is left?'],['تذكيراتي','My reminders'],['المتأخرون','Late patients'],['الدفع المعلق','Pending payments'],['يحتاج موعد','Needs appointment','admin']];
     chips.forEach(([ar,en,scope])=>{const chip=document.createElement('button');chip.type='button';chip.className='yahya-quick-smart';if(scope==='admin'){chip.dataset.adminOnly='1';chip.hidden=!(yahyaAssistantIsAdmin()&&VIEW_MODE==='admin')}chip.dataset.ar=ar;chip.dataset.en=en;chip.textContent=lang==='en'?en:ar;chip.addEventListener('click',()=>{const question=lang==='en'?en:ar;yahyaAssistantAddMessage(question,'user');yahyaAssistantAnswer(ar)});quick.appendChild(chip)});
+    const quiet=document.createElement('button');quiet.type='button';quiet.className='yahya-quick-quiet';quiet.addEventListener('click',()=>yahyaAssistantSetQuiet(!yahyaAssistantIsQuiet()));quick.appendChild(quiet);yahyaAssistantQuietLabel();
+    new MutationObserver(yahyaAssistantQuietLabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
     new MutationObserver(()=>quick.querySelectorAll('.yahya-quick-smart').forEach(chip=>{chip.textContent=lang==='en'?chip.dataset.en:chip.dataset.ar})).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   }
   yahyaAssistantReminderBadge();

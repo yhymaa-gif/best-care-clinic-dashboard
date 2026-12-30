@@ -978,3 +978,6 @@ html[data-theme="dark"] .yahya-card p b{color:#e6f0eb}
 html[data-theme="dark"] .yahya-card p span{color:#a9c0b6}
 html[data-theme="dark"] .yahya-message-actions .yahya-message-action{background:#1d2b26;color:#bfe9d1;border-color:#3d6455}
 .yahya-quick-smart[hidden]{display:none!important}
+/* طلب د. يحيى 2026-12-31: زر «هدوء نصف ساعة» في حسينة */
+.yahya-quick-quiet{min-height:44px;border-color:#d9c2b8!important;background:#fff!important;color:#55695f!important;font-weight:700}
+.yahya-quick-quiet[aria-pressed="true"]{background:#173d30!important;border-color:#173d30!important;color:#fff!important}
