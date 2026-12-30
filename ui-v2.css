@@ -956,3 +956,25 @@ html[data-theme="dark"] .need-appt-more{background:#1a2823;color:#d7efe4;border-
 .need-appt-tag.is-react{background:#fff4df;color:#7a4b06}
 /* القائمة الجديدة تعرض الأسماء، فيبقى شريط «متابعة الحجوزات» عدّادًا فقط دون تكرار الصفوف */
 body:has(#needAppointmentCard:not([hidden])) #v2AdminAlerts .v2-al-rows{display:none!important}
+/* حسينة المطوّرة (طلب د. يحيى 2026-12-31): أزرار الردود، بطاقة ملخص المريض، وشارة التذكير */
+.yahya-message-actions{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+.yahya-message-actions .yahya-message-action{min-height:44px;padding:0 14px;border-radius:14px;border:1px solid #bfe0cf;background:#fff;color:#125c3b;font:700 13.5px/1.25 inherit;font-family:inherit;cursor:pointer;text-align:start;touch-action:manipulation}
+.yahya-message-actions .yahya-message-action.is-book{background:#176344;border-color:#176344;color:#fff}
+.yahya-card{align-self:stretch;border-radius:16px;border:1px solid #d9e6df;background:#fff;box-shadow:0 6px 16px rgba(23,61,48,.08);overflow:hidden}
+.yahya-card header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#173d30;color:#fff}
+.yahya-card header strong{font-size:15.5px;overflow-wrap:anywhere}
+.yahya-card header em{font-style:normal;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#7be0ae;color:#10231b;white-space:nowrap}
+.yahya-card p{display:flex;justify-content:space-between;gap:10px;margin:0;padding:7px 12px;border-top:1px solid #f0f3f1;font-size:13px}
+.yahya-card p span{color:#55695f;white-space:nowrap}
+.yahya-card p b{color:#173d30;text-align:end;overflow-wrap:anywhere}
+.yahya-card .yahya-card-todo{display:block;background:#fff4df;color:#7a4b06;font-weight:700}
+.yahya-assistant-badge{position:absolute;top:-6px;inset-inline-end:-6px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#e2493b;color:#fff;font:800 12px/22px inherit;font-family:inherit;text-align:center;box-shadow:0 0 0 3px #fff}
+@media (prefers-reduced-motion:no-preference){.yahya-assistant-badge{animation:yahyaBadgePulse 2.2s ease-in-out infinite}}
+@keyframes yahyaBadgePulse{0%,100%{box-shadow:0 0 0 3px #fff,0 0 0 3px rgba(226,73,59,.5)}50%{box-shadow:0 0 0 3px #fff,0 0 0 9px rgba(226,73,59,0)}}
+.yahya-quick-smart{border-color:#f1d2c6!important;background:#fdf1ec!important;color:#a4401f!important}
+html[data-theme="dark"] .yahya-card{background:#16231e;border-color:#24352e}
+html[data-theme="dark"] .yahya-card p{border-top-color:#24352e}
+html[data-theme="dark"] .yahya-card p b{color:#e6f0eb}
+html[data-theme="dark"] .yahya-card p span{color:#a9c0b6}
+html[data-theme="dark"] .yahya-message-actions .yahya-message-action{background:#1d2b26;color:#bfe9d1;border-color:#3d6455}
+.yahya-quick-smart[hidden]{display:none!important}

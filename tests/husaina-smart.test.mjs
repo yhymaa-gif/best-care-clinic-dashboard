@@ -1,0 +1,47 @@
+// طلب المالك 2026-12-31: حسينة تفتح الصفحات، تعرض قوائم عاجلة، تلخّص المريض في بطاقة، وتذكّر بمن طلب موعدًا.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const dash = readFileSync(new URL('../dashboard.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../ui-v2.css', import.meta.url), 'utf8');
+const start = dash.indexOf('// ===== حسينة المطوّرة'), end = dash.indexOf('function yahyaAssistantAnswer(question){');
+const block = dash.slice(start, end);
+
+test('everything is local: no network, no store, no amounts', () => {
+  assert.ok(start > 0 && end > start);
+  assert.doesNotMatch(block, /fetch\(|request\(|getStore|XMLHttpRequest|sendBeacon/);
+  assert.doesNotMatch(block, /unitPrice|afterPrice|paymentAmount|ريال|SAR/);
+});
+
+test('pages open on request, and administration pages stay administration-only', () => {
+  for (const id of ['requests', 'scan', 'patientsdb', 'stats', 'entry']) assert.match(block, new RegExp(`\\{id:'${id}',[^\\n]*admin:true\\}`), `${id} is admin-only`);
+  for (const id of ['plans', 'quick', 'lab', 'display']) assert.doesNotMatch(block, new RegExp(`\\{id:'${id}',[^\\n]*admin:true\\}`));
+  assert.match(block, /if\(page\.admin&&!yahyaAssistantIsAdmin\(\)\)\{yahyaAssistantAddMessage\(/);
+  assert.match(block, /if\(!verb&&!bare\)return false;/, 'a how-to question that merely mentions a page does not navigate');
+});
+
+test('quick lists match whole words, so «تم التواصل» is not read as «وصل»', () => {
+  const normalize = v => String(v || '').toLocaleLowerCase('ar').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[\u064B-\u065F]/g, '');
+  const tokens = q => normalize(q).replace(/[؟?!.,،]/g, ' ').split(/\s+/).filter(Boolean);
+  const arrived = ['وصل', 'وصلوا', 'واصل', 'واصلين', 'الواصلين', 'الواصل', 'arrived'];
+  assert.equal(tokens('من وصل؟').some(t => arrived.includes(t)), true);
+  assert.equal(tokens('تم التواصل مع المريض').some(t => arrived.includes(t)), false);
+  assert.match(block, /\(list\.tokens\|\|\[\]\)\.some\(token=>tokens\.includes\(yahyaAssistantNormalize\(token\)\)\)/);
+  for (const id of ['needappt', 'arrived', 'waiting', 'unpaid', 'nofile', 'done', 'next']) assert.match(block, new RegExp(`\\{id:'${id}'`));
+});
+
+test('patient summary is a card built with textContent (no HTML injection)', () => {
+  assert.match(block, /function yahyaAssistantPatientCard\(patient\)/);
+  const card = block.slice(block.indexOf('function yahyaAssistantPatientCard'), block.indexOf('const yahyaAssistantReminderState'));
+  assert.doesNotMatch(card, /innerHTML/);
+  assert.match(card, /name\.textContent=record\.name/);
+});
+
+test('reminder for patients who asked for an appointment: admin only, from the same list, at most every 30 minutes unless the count grows', () => {
+  assert.match(block, /if\(!yahyaAssistantIsAdmin\(\)\|\|VIEW_MODE!=='admin'\)\{if\(asked\)yahyaAssistantAddMessage\(/);
+  assert.match(block, /const items=needAppointmentItems\(\);/);
+  assert.match(block, /Date\.now\(\)-yahyaAssistantReminderState\.at>30\*60\*1000\|\|count>yahyaAssistantReminderState\.count/);
+  assert.match(block, /run:\(\)=>needAppointmentAdd\(item\.id\)/, 'one tap from the reminder to booking');
+  assert.match(dash, /renderNeedAppointment\(\);yahyaAssistantReminderBadge\(\);/);
+  assert.match(css, /\.yahya-message-actions \.yahya-message-action\{min-height:44px;/);
+});
