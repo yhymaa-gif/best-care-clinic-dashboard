@@ -400,7 +400,7 @@ test('patient import deployment cannot mix a fresh page with stale cached contro
   ]);
   assert.match(dashboard, /patientDirectoryImportShortcutBtn'\)\?\.addEventListener/);
   assert.match(dashboard, /patientDirectoryFileInput'\)\?\.addEventListener/);
-  assert.match(html, /dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr|20261216pf|20261219db|20261220dn|20261222pd|20261222ps|20261222p2|20261223ea|20261226s6|20261226sc|20261226na|20261226bh|20261226(?:bs|ba|sn|np|pc|nc|ng|au|pq|dg|bi|ri|io|cp|fd|fe|ff|fg|fh|fj))/);
+  assert.match(html, /dashboard\.js\?v=(?:20261212(?:lb|pp|wk)|20261213(?:vm|rq)|20261215pr|20261216pf|20261219db|20261220dn|20261222pd|20261222ps|20261222p2|20261223ea|20261226s6|20261226sc|20261226na|20261226bh|20261226(?:bs|ba|sn|np|pc|nc|ng|au|pq|dg|bi|ri|io|cp|fd|fe|ff|fg|fh|fj|fk))/);
   assert.match(serviceWorker, /request\.destination==='script'\|\|request\.destination==='style'/);
   assert.match(serviceWorker, /20261013-appointment-duplicate-delete-safety/);
 });

@@ -916,3 +916,43 @@ body.ui-v2.desk-reception .v2-quickadd-btn:active{transform:scale(.97)}
 /* الوقت بصيغة 12 ساعة لا ينكسر على سطرين في بطاقات الاستقبال */
 body.ui-v2.desk-reception .v2-root div[style*="grid-template-columns: 58px minmax(0, 1fr) auto"]{grid-template-columns:86px minmax(0,1fr) auto!important}
 body.ui-v2.desk-reception .v2-root div[style*="grid-template-columns: 58px minmax(0, 1fr) auto"]>span:first-child{white-space:nowrap}
+/* طلب د. يحيى 2026-12-31: قائمة «يحتاج موعد» في شاشة الإدارة */
+.need-appt{margin:0 0 14px;border-radius:20px;overflow:hidden;background:#fff;border:1px solid #f1d2c6;box-shadow:0 10px 26px rgba(23,61,48,.12)}
+.need-appt[hidden]{display:none!important}
+.need-appt-head{display:flex;align-items:center;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#e76f51,#d9532f);color:#fff}
+.need-appt-head h2{margin:0;font-size:18px;font-weight:800;color:#fff}
+.need-appt-head p{margin:2px 0 0;font-size:12.5px;color:#fff;opacity:.95}
+.need-appt-count{display:grid;place-items:center;min-width:46px;height:46px;padding:0 8px;border-radius:14px;background:#fff;color:#d9532f;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 0 0 5px rgba(255,255,255,.25)}
+@media (prefers-reduced-motion:no-preference){.need-appt-count{animation:needApptPulse 2.4s ease-in-out infinite}}
+@keyframes needApptPulse{0%,100%{box-shadow:0 0 0 5px rgba(255,255,255,.25)}50%{box-shadow:0 0 0 10px rgba(255,255,255,.08)}}
+.need-appt-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 10px 4px}
+.need-appt-tab{min-height:44px;padding:0 14px;border-radius:999px;border:0;background:#f4f7f5;color:#55695f;font:700 13px/1 inherit;font-family:inherit;cursor:pointer}
+.need-appt-tab.is-on{background:#173d30;color:#fff}
+.need-appt-row{padding:11px 12px;border-top:1px solid #f0f3f1}
+.need-appt-row.is-urgent{background:linear-gradient(90deg,rgba(253,233,230,.55),transparent 60%)}
+.need-appt-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.need-appt-name{flex:1 1 140px;min-width:0;font-size:16px;font-weight:800;color:#173d30;text-decoration:none;overflow-wrap:anywhere}
+.need-appt-tag{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.need-appt-tag.is-doctor{background:#fde9e6;color:#b3261e}
+.need-appt-tag.is-link{background:#e8f5fb;color:#1f5f86}
+.need-appt-meta{margin:3px 0 8px;font-size:12.5px;color:#55695f}
+.need-appt-meta .is-old{color:#b3261e;font-weight:700}
+.need-appt-actions{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px}
+.need-appt-actions button{min-height:44px;padding:0 6px;border-radius:12px;border:1px solid transparent;font:700 13px/1.2 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation}
+.need-appt-actions button:disabled{opacity:.55;cursor:default}
+.need-appt-add{background:#176344;color:#fff}
+.need-appt-ok{background:#e8f6ee;color:#125c3b;border-color:#bfe0cf!important}
+.need-appt-no{background:#fff4df;color:#7a4b06;border-color:#f0d49c!important}
+.need-appt-note{margin:6px 0 0;font-size:12px;font-weight:600}
+.need-appt-note.is-no{color:#7a4b06}.need-appt-note.is-ok{color:#125c3b}
+.need-appt-more{display:block;width:100%;min-height:44px;border:0;border-top:1px solid #f0f3f1;background:#fafcfb;color:#173d30;font:700 14px/1 inherit;font-family:inherit;cursor:pointer}
+@media (min-width:900px){.need-appt-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);gap:6px 16px;align-items:center}.need-appt-top,.need-appt-meta,.need-appt-note{grid-column:1}.need-appt-actions{grid-column:2;grid-row:1 / span 2}.need-appt-meta{margin-bottom:0}}
+html[data-theme="dark"] .need-appt{background:#16231e;border-color:#5a3a2f}
+html[data-theme="dark"] .need-appt-name{color:#e6f0eb}
+html[data-theme="dark"] .need-appt-meta{color:#a9c0b6}
+html[data-theme="dark"] .need-appt-row{border-top-color:#24352e}
+html[data-theme="dark"] .need-appt-tab{background:#1d2b26;color:#a9c0b6}
+html[data-theme="dark"] .need-appt-more{background:#1a2823;color:#d7efe4;border-top-color:#24352e}
+.need-appt-tag.is-react{background:#fff4df;color:#7a4b06}
+/* القائمة الجديدة تعرض الأسماء، فيبقى شريط «متابعة الحجوزات» عدّادًا فقط دون تكرار الصفوف */
+body:has(#needAppointmentCard:not([hidden])) #v2AdminAlerts .v2-al-rows{display:none!important}

@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-fastdone9';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-fastdon10';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -7701,8 +7701,61 @@ function renderAppointmentRequests(){
     const reference=item.phone||item.file||item.identity||'—';
     return `<article class="appointment-request-item ${item.status==='new'?'is-new':''} ${item.source==='doctor_earliest'?'is-earliest':''}" data-appointment-request="${escapeHtml(item.id)}"><div><strong><a href="./appointment-requests.html?focus=${encodeURIComponent(item.id)}">${escapeHtml(item.name)} · ${escapeHtml(reference)}</a></strong><small>${item.file?`${lang==='en'?'File':'ملف'} ${escapeHtml(item.file)} · `:''}${identityLabel} ${escapeHtml(item.identity||'—')} · ${escapeHtml(service)}</small><small>${escapeHtml(created)} · ${source}${item.doctorName?` · ${escapeHtml(item.doctorName)}`:''}${item.note?` · ${escapeHtml(item.note)}`:''}</small><small class="last-action">${lastActionLabel}: ${escapeHtml(lastAction)}</small></div><select data-appointment-request-status="${escapeHtml(item.id)}" aria-label="${statusAria} ${escapeHtml(item.name)}">${appointmentStatusEntries().map(([value,label])=>`<option value="${value}" ${item.status===value?'selected':''}>${label}</option>`).join('')}</select></article>`;
   }).join(''):`<p class="appointment-request-empty">${lang==='en'?'No appointment requests recorded.':'لا توجد طلبات مواعيد مسجلة.'}</p>`;
-  renderOperationsCenter();updateTreatmentPlanCenterTrigger();updateAdminInterventionBadge();
+  renderOperationsCenter();updateTreatmentPlanCenterTrigger();updateAdminInterventionBadge();renderNeedAppointment();
   window.dispatchEvent(new CustomEvent('bestcare:alerts'));
+}
+// طلب د. يحيى 2026-12-31: قائمة «يحتاج موعد» في شاشة الإدارة — تتغذى من رابط الحجز وطلبات الطبيب العاجلة (المخزن والحالات القائمة نفسها)،
+// وتتناقص كلما أُضيف مريض للمواعيد. لا استطلاع جديد ولا مخزن جديد؛ الإضافة عبر مسودة «إضافة المواعيد» القائمة التي تعلّم الطلب «تم الحجز» بعد الحفظ.
+const needAppointmentUi={tab:'all',expanded:false};
+function needAppointmentItems(){
+  const open=(appointmentRequests.items||[]).filter(item=>['new','contacted','no_answer'].includes(item.status));
+  const misses=item=>(Array.isArray(item.history)?item.history:[]).filter(entry=>entry.status==='no_answer').length;
+  /* الأولوية: عاجل من الطبيب ← نشّطه المريض ← الباقي بالأقدم؛ ومن لم يرد ثلاث مرات ينزل لآخر القائمة ولا يُحذف */
+  const rank=item=>misses(item)>=3?3:item.source==='doctor_earliest'?0:(Number(item.reactivatedAt||0)>0&&item.status==='new')?1:2;
+  return open.map(item=>({item,misses:misses(item),rank:rank(item)})).sort((a,b)=>a.rank-b.rank||Number(a.item.createdAt||0)-Number(b.item.createdAt||0));
+}
+function needAppointmentAge(at){
+  const en=lang==='en',minutes=Math.max(0,Math.floor((Date.now()-Number(at||0))/60000));
+  if(!at)return{text:'',old:false};
+  if(minutes<60)return{text:en?'just now':'الآن',old:false};
+  const hours=Math.floor(minutes/60);if(hours<24)return{text:en?`${hours} h ago`:`منذ ${hours} س`,old:false};
+  const days=Math.floor(hours/24);return{text:en?`${days} d ago`:(days===1?'منذ يوم':days===2?'منذ يومين':`منذ ${days} أيام`),old:days>=2};
+}
+function needAppointmentAdd(id){
+  const item=(appointmentRequests.items||[]).find(entry=>entry.id===id);if(!item)return false;
+  const preferred=String(item.preferredDate||''),date=/^\d{4}-\d{2}-\d{2}$/.test(preferred)&&preferred>=today()?preferred:'';
+  const clinicId=String(item.clinicId||ACTIVE_CLINIC_ID||'clinic-1');
+  try{sessionStorage.setItem('bestcare_appointment_entry_draft_v1',JSON.stringify({date,clinicId,at:Date.now(),patient:{name:item.name||'',phone:item.phone||'',nationalId:item.identity||'',file:item.file||''},request:{id:item.id,service:appointmentServiceLabel(item),preferred:preferred,note:item.note||''}}))}catch{return false}
+  location.href=`./appointment-entry.html?clinic=${encodeURIComponent(clinicId)}${date?`&date=${encodeURIComponent(date)}`:''}`;return true;
+}
+function renderNeedAppointment(){
+  if(VIEW_MODE!=='admin'||authUser?.role!=='admin')return;
+  let card=$('needAppointmentCard');
+  if(!card){
+    const anchor=$('v2Root');if(!anchor){clearTimeout(needAppointmentUi.retry);needAppointmentUi.retry=setTimeout(renderNeedAppointment,1500);return}
+    card=document.createElement('section');card.id='needAppointmentCard';card.className='need-appt hide-screen';card.hidden=true;
+    anchor.insertAdjacentElement('beforebegin',card);
+    card.addEventListener('click',event=>{
+      const tab=event.target.closest('[data-need-tab]');if(tab){needAppointmentUi.tab=tab.dataset.needTab;renderNeedAppointment();return}
+      if(event.target.closest('[data-need-more]')){needAppointmentUi.expanded=!needAppointmentUi.expanded;renderNeedAppointment();return}
+      const add=event.target.closest('[data-need-add]');if(add){needAppointmentAdd(add.dataset.needAdd);return}
+      const mark=event.target.closest('[data-need-status]');if(mark&&!mark.disabled){card.querySelectorAll(`[data-need-id="${CSS.escape(mark.dataset.needId)}"]`).forEach(button=>{button.disabled=true});updateAppointmentRequestStatus(mark.dataset.needId,mark.dataset.needStatus,mark)}
+    });
+  }
+  const en=lang==='en',all=needAppointmentItems(),doctor=all.filter(entry=>entry.item.source==='doctor_earliest'),link=all.filter(entry=>entry.item.source!=='doctor_earliest');
+  card.hidden=!all.length;if(!all.length){card.innerHTML='';return}
+  if(!['all','doctor','link'].includes(needAppointmentUi.tab)||(needAppointmentUi.tab==='doctor'&&!doctor.length)||(needAppointmentUi.tab==='link'&&!link.length))needAppointmentUi.tab='all';
+  const shown=needAppointmentUi.tab==='doctor'?doctor:needAppointmentUi.tab==='link'?link:all,LIMIT=4,visible=needAppointmentUi.expanded?shown:shown.slice(0,LIMIT);
+  const time=at=>at?new Date(at).toLocaleString(en?'en-GB':'ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true}):'';
+  const tabButton=(key,label,count)=>`<button type="button" class="need-appt-tab${needAppointmentUi.tab===key?' is-on':''}" data-need-tab="${key}" aria-pressed="${needAppointmentUi.tab===key}">${label} ${count}</button>`;
+  const rows=visible.map(({item,misses})=>{
+    const urgent=item.source==='doctor_earliest',age=needAppointmentAge(item.createdAt),history=Array.isArray(item.history)?item.history:[],last=history.filter(entry=>['contacted','no_answer'].includes(entry.status)).at(-1);
+    const note=item.status==='no_answer'?`☎ ${en?(misses>1?`No answer ${misses} times`:'No answer'):(misses===2?'لم يرد مرتين':misses>2?`لم يرد ${misses} مرات`:'لم يرد')}${last?.at?` · ${en?'last':'آخرها'} ${time(last.at)}`:''}`:item.status==='contacted'?`✓ ${en?'Contacted':'تم التواصل'}${last?.at?` ${time(last.at)}`:''} · ${en?'awaiting a slot':'بانتظار تحديد الموعد'}`:'';
+    const meta=[appointmentServiceLabel(item),/^\d{4}-\d{2}-\d{2}$/.test(item.preferredDate||'')?`${en?'prefers':'يفضّل'} ${new Date(`${item.preferredDate}T12:00:00`).toLocaleDateString(en?'en-GB':'ar-SA-u-nu-latn-ca-gregory',{weekday:'long',day:'numeric',month:'short'})}`:''].filter(Boolean).join(' · ');
+    return `<article class="need-appt-row${urgent?' is-urgent':''}" data-need-row="${escapeHtml(item.id)}"><div class="need-appt-top"><a class="need-appt-name" href="./appointment-requests.html?focus=${encodeURIComponent(item.id)}">${escapeHtml(item.name||'—')}</a><span class="need-appt-tag ${urgent?'is-doctor':'is-link'}">${urgent?(en?'⚡ Urgent from the doctor':'⚡ عاجل من الطبيب'):(en?'🔗 Booking link':'🔗 من رابط الحجز')}</span>${Number(item.reactivatedAt||0)>0&&item.status==='new'?`<span class="need-appt-tag is-react">${en?'🔔 Reactivated':'🔔 نشّط طلبه'}</span>`:''}</div><p class="need-appt-meta">${escapeHtml(meta)}${age.text?` · <span class="${age.old?'is-old':''}">${age.text}</span>`:''}</p><div class="need-appt-actions"><button type="button" class="need-appt-add" data-need-add="${escapeHtml(item.id)}">＋ ${en?'Add to appointments':'إضافة للمواعيد'}</button><button type="button" class="need-appt-ok" data-need-id="${escapeHtml(item.id)}" data-need-status="contacted"${item.status==='contacted'?' disabled':''}>✓ ${en?'Contacted':'تم التواصل'}</button><button type="button" class="need-appt-no" data-need-id="${escapeHtml(item.id)}" data-need-status="no_answer">☎ ${en?'No answer':'لم يرد'}</button></div>${note?`<p class="need-appt-note is-${item.status==='contacted'?'ok':'no'}">${escapeHtml(note)}</p>`:''}</article>`;
+  }).join('');
+  card.innerHTML=`<header class="need-appt-head"><span class="need-appt-count" aria-hidden="true">${all.length}</span><div><h2>${en?'Needs an appointment':'يحتاج موعد'}</h2><p>${en?'Urgent and oldest first · leaves the list once booked':'العاجل والأقدم أولًا · يخرج من القائمة عند الحجز'}</p></div></header>${doctor.length&&link.length?`<div class="need-appt-tabs" role="group" aria-label="${en?'Source':'المصدر'}">${tabButton('all',en?'All':'الكل',all.length)}${tabButton('doctor',en?'⚡ Doctor':'⚡ عاجل من الطبيب',doctor.length)}${tabButton('link',en?'🔗 Link':'🔗 من رابط الحجز',link.length)}</div>`:''}${rows}${shown.length>LIMIT?`<button type="button" class="need-appt-more" data-need-more>${needAppointmentUi.expanded?(en?'Show less ▴':'عرض أقل ▴'):(en?`Show all ${shown.length} ▾`:`عرض الكل (${shown.length}) ▾`)}</button>`:''}`;
+  card.setAttribute('aria-label',en?`Needs an appointment: ${all.length}`:`يحتاج موعد: ${all.length}`);
 }
 async function refreshAppointmentRequests({notify=true}={}){
   if(VIEW_MODE!=='admin'||authUser?.role!=='admin'||appointmentRequests.busy)return;
