@@ -128,7 +128,9 @@ test('الصفحة والسياسة الأمنية: كل شيء محلي، وا�
   assert.match(html, /<script src="\.\/theme-boot\.js"><\/script>/); assert.match(html, /<script src="\.\/assets\/ocr\/tesseract\.min\.js"><\/script>/);
   assert.doesNotMatch(html, /https?:\/\//); assert.doesNotMatch(html, /\son[a-z]+=/);
   assert.doesNotMatch(js, /https?:\/\//); assert.match(js, /workerBlobURL:false/); assert.match(js, /expectedRevision:latest\.revision/);
-  assert.doesNotMatch(js, /FormData|\.toBlob\(|method:'POST'/, 'الصورة لا تُرسل لأي خادم');
+  // منذ 2026-12-30 (اعتماد المالك): الصورة تُرسل فقط عند تفعيل «قراءة بالذكاء»، وإلى دالة العيادة نفسها لا غير
+  assert.doesNotMatch(js, /FormData|\.toBlob\(/); assert.deepEqual(js.match(/request\([A-Z_a-z.]+,\{method:'POST'/g), ["request(AI_API,{method:'POST'"]);
+  assert.match(js, /const AI_API='\/api\/schedule-vision'/); assert.match(js, /\(ai\.enabled&&ai\.on\?scanAi:scan\)\(file\)/);
   assert.match(js, /data\.user\?\.role!=='admin'/);
   assert.match(js, /L\('[^']+','[^']+'\)/); assert.match(html, /الصورة تُقرأ داخل هذا الجهاز ولا تُرفع لأي خادم/);
   for (const file of ['./schedule-scan.html', './schedule-scan.css', './schedule-scan.js', './schedule-scan-core.js']) assert.ok(worker.includes(`'${file}'`), file);
@@ -160,7 +162,7 @@ test('مطابقة الوقت: التداخل والخروج عن التسلسل
   const rows = [['16:00', '16:20'], ['16:20', '17:00'], ['16:50', '17:30'], ['17:30', '21:00'], ['15:00', '15:20'], ['21:00', '20:00'], ['21:00', '21:30']].map(([start, end]) => ({ start, end }));
   assert.deepEqual(core.timeChecks(rows), ['', '', 'overlap', 'long', 'order', 'invalid', '']);
   const js = read('schedule-scan.js');
-  assert.match(js, /const ready=row=>!row\.exists&&!row\.excluded&&!problems\(row\)\.length&&\(row\.confirmed\|\|\(!row\.timeIssue&&\(row\.status==='matched'\|\|autoNew\(row\)\)\)\);/);
+  assert.match(js, /const ready=row=>!row\.exists&&!row\.excluded&&!problems\(row\)\.length&&\(row\.confirmed\|\|\(!aiPending\(row\)&&!row\.timeIssue&&\(row\.status==='matched'\|\|autoNew\(row\)\)\)\);/);
   assert.match(js, /const autoNew=row=>row\.status==='new'&&isNewPatient\(row\)&&!row\.doubt&&plausibleName\(row\.name\);/);
   assert.match(js, /data-act="not-same"/); assert.match(js, /const form=open&&!asking\?/);
 });

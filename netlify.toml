@@ -212,6 +212,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/schedule-vision"
+  to = "/.netlify/functions/schedule-vision"
+  status = 200
+
+[[redirects]]
   from = "/api/booking-assistant"
   to = "/.netlify/functions/booking-assistant"
   status = 200

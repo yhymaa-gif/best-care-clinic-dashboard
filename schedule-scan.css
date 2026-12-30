@@ -54,3 +54,11 @@ html[data-theme="dark"] .scan-date{background:#3a231c;color:#ffd9cd}
 /* مريض جديد بلا رقم ملف: جاهز للإضافة بلون مميز (طلب د. يحيى 2026-12-26) */
 .scan-row.ok.new{border-inline-start-color:#3d86ad}.scan-row.ok.new .scan-chip{background:#e3f0f8;color:#1f5d80}
 html[data-theme="dark"] .scan-row.ok.new .scan-chip{background:#17303f;color:#a9d6ee}
+
+/* قراءة بالذكاء */
+.scan-ai{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+.scan-ai button{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid #cfdad5;background:#fff;color:#33463e;font:inherit;font-weight:800;cursor:pointer}
+.scan-ai button.on{border-color:#2a9d8f;background:#e3f4ee;color:#136a56}
+.scan-ai small{font-size:12px;color:var(--entry-muted)}
+.scan-source{display:inline-flex;align-items:center;min-height:26px;margin-inline-start:8px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:800;background:#e7ecea;color:#56655e}
+.scan-source.ai{background:#fff3d6;color:#7a5200}
