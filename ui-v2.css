@@ -656,6 +656,13 @@ body.ui-v2 #v2ScanStrip .v2-scan-ic{flex:none;width:42px;height:42px;border-radi
 body.ui-v2 #v2ScanStrip .v2-scan-tx{flex:1;min-width:0;display:grid}body.ui-v2 #v2ScanStrip strong{font-size:15px;font-weight:900}body.ui-v2 #v2ScanStrip small{font-size:12px;opacity:.95}
 body.ui-v2 #v2ScanStrip i{font-style:normal;font-weight:900;font-size:18px}html[dir="ltr"] body.ui-v2 #v2ScanStrip i{transform:scaleX(-1)}}
 body.ui-v2.auth-locked #v2ScanStrip{display:none!important}
+/* شريط «إضافة موعد» على الجوال: الزر العلوي خارج الشاشة حتى يُمرَّر شريط الصفحات */
+body.ui-v2 #v2AddStrip{display:none}
+@media(max-width:760px){body.ui-v2 #v2AddStrip:not([hidden]){display:flex;align-items:center;gap:12px;min-height:56px;margin:0 0 10px;padding:8px 14px;border-radius:18px;background:#176344;color:#ffffff;text-decoration:none;box-shadow:0 8px 18px rgba(23,99,68,.26)}
+body.ui-v2 #v2AddStrip .v2-scan-ic{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:#ffffff;color:#176344;font-size:24px;font-weight:900}
+body.ui-v2 #v2AddStrip .v2-scan-tx{flex:1;min-width:0;display:grid}body.ui-v2 #v2AddStrip strong{font-size:15px;font-weight:900}body.ui-v2 #v2AddStrip small{font-size:12px;opacity:.95}
+body.ui-v2 #v2AddStrip i{font-style:normal;font-weight:900;font-size:18px}html[dir="ltr"] body.ui-v2 #v2AddStrip i{transform:scaleX(-1)}}
+body.ui-v2.auth-locked #v2AddStrip{display:none!important}
 @media print{#v2ScanStrip{display:none!important}}
 
 /* تنبيه الاستقبال: مرضى جدد بلا رقم ملف (طلب د. يحيى 2026-12-26) */

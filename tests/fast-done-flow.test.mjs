@@ -158,3 +158,14 @@ test('الوقت يُعرض بصيغة 12 ساعة (ص/م) والبيانات ت
   assert.match(screen, /h12\(item\.time, en\) \|\| '--:--'/); assert.match(screen, /a\.time\.localeCompare\(b\.time\)/);
   assert.match(await read('waiting-display.html'), /waiting-display\.js\?v=20261229-h12/);
 });
+
+test('الجوال: شريط ظاهر «إضافة موعد» يفتح الزر العلوي نفسه، لأن الزر يقع خارج الشاشة في شريط الصفحات', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const ui = await readFile(new URL('../ui-v2.js', import.meta.url), 'utf8'), css = await readFile(new URL('../ui-v2.css', import.meta.url), 'utf8');
+  assert.match(ui, /addStrip\.id='v2AddStrip'/); assert.match(ui, /app\.insertBefore\(addStrip,scanStrip\);/);
+  assert.match(ui, /addStrip\.addEventListener\('click',event=>\{const top=doc\.getElementById\('v2AddAppt'\);if\(top&&!top\.hidden\)\{event\.preventDefault\(\);top\.click\(\)\}\}\);/);
+  assert.match(ui, /addStrip\.hidden=!add\|\|add\.hidden;/, 'shown only to whoever sees the top button');
+  assert.match(ui, /T\('إضافة موعد','Add appointment'\)/); assert.match(ui, /T\('أضف مريضًا إلى جدول اليوم يدويًا','Add a patient to today’s list manually'\)/);
+  assert.match(css, /body\.ui-v2 #v2AddStrip\{display:none\}/); assert.match(css, /@media\(max-width:760px\)\{body\.ui-v2 #v2AddStrip:not\(\[hidden\]\)\{display:flex;align-items:center;gap:12px;min-height:56px/);
+  assert.match(css, /body\.ui-v2\.auth-locked #v2AddStrip\{display:none!important\}/);
+});
