@@ -75,3 +75,14 @@ test('daily reminders: confirm tomorrow’s appointments from 2 PM, send them to
   assert.deepEqual(due(4, 21), []);
   assert.match(block, /localStorage\.setItem\(YAHYA_TASKS_KEY,JSON\.stringify\(\{date:yahyaAssistantRiyadhDay\(\)\.date,done:/, 'done is per device and resets each day');
 });
+
+// طلب المالك 2026-12-31: خيار «هدوء حسينة نصف ساعة»
+test('quiet mode: 30 minutes, hides the badge and the automatic reminders, direct questions still work, per device', () => {
+  assert.match(block, /YAHYA_QUIET_MS=30\*60\*1000/);
+  assert.match(block, /if\(!count\|\|yahyaAssistantIsQuiet\(\)\)\{badge\?\.remove\(\);return\}/);
+  assert.equal((block.match(/if\(yahyaAssistantIsQuiet\(\)\|\|panel\.hidden/g) || []).length, 3, 'all three automatic reminders respect quiet mode');
+  assert.match(block, /return until>Date\.now\(\)\?until:0/, 'ends by itself');
+  assert.doesNotMatch(block.slice(block.indexOf('function yahyaAssistantListAnswer'), block.indexOf('function yahyaAssistantPatientCard')), /yahyaAssistantIsQuiet/, 'asking her directly is never blocked');
+  assert.match(block, /en\?'🔕 Quiet for 30 min':'🔕 هدوء نصف ساعة'/);
+  assert.match(css, /\.yahya-quick-quiet\{min-height:44px;/);
+});
