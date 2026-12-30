@@ -89,3 +89,21 @@ html[data-theme="dark"] .pp-summary,html[data-theme="dark"] .pp-summary :is(stro
 html[data-theme="dark"] .pp-summary.is-complete,html[data-theme="dark"] .pp-summary.is-complete :is(strong,span){color:#125c3b!important}
 html[data-theme="dark"] :is(.pp-phase,.pp-chart) :is(h4,strong,li){color:#173d30}
 html[data-theme="dark"] .pp-phase li small,html[data-theme="dark"] .pp-phase h4 small{color:#40544a!important}
+
+/* ربط الخطة السريعة والمسعّرة والمنجز (2026-12-31) */
+.pp-link{margin:10px 0;padding:10px 12px;border-radius:16px;border:1px solid #cfe3d8;background:#f6fbf8}
+.pp-link.is-review{border-color:#f0c48c;background:#fffaf1}
+.pp-link-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pp-link-head h3{margin:0;font-size:14px;font-weight:800;color:#173d30}
+.pp-link-badge{font-size:12.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:#e8f6ee;color:#125c3b;white-space:nowrap}
+.pp-link.is-review .pp-link-badge{background:#fff4df;color:#7a4b06}
+.pp-link-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
+.pp-link-chip{display:inline-flex;align-items:baseline;gap:5px;padding:5px 10px;border-radius:12px;background:#fff;border:1px solid #e3ebe7;font-size:12px;color:#55695f}
+.pp-link-chip b{font-size:15px;color:#173d30;font-variant-numeric:tabular-nums}
+.pp-link-note{margin:4px 0;font-size:12.5px;color:#55695f}
+.pp-link-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px}
+.pp-link-row{display:grid;gap:2px;padding:7px 10px;border-radius:12px;background:#fff;border:1px solid #f0d49c;border-inline-start-width:4px}
+.pp-link-row.is-outside{border-color:#f1b8b0}
+.pp-link-what{font-size:13.5px;font-weight:700;color:#30423a;overflow-wrap:anywhere}
+.pp-link-why{font-size:12px;color:#7a4b06}
+.pp-link-row.is-outside .pp-link-why{color:#b3261e}

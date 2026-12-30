@@ -83,7 +83,7 @@ function openPlanProgress(id){
   const lang=en()?'en':'ar';
   const fallback=()=>B.openQuickPlan(id);
   if(!B.planProgressContext){fallback();return}
-  import('./plan-progress-view.js?v=20261227-progress').then(m=>m.openProgressPanel({lang,load:()=>B.planProgressContext(id),
+  import('./plan-progress-view.js?v=20261231-link').then(m=>m.openProgressPanel({lang,load:()=>B.planProgressContext(id),
     onProgress:value=>{progressCache.set(id,value);refresh()},
     actions:{addPlan:fallback,costed:()=>B.openPlan(id),review:plan=>B.openQuickPlanReview&&B.openQuickPlanReview(id,plan),record:B.snapshot().view==='clinic'?()=>B.openPayment(id):null}})).catch(fallback);
 }
