@@ -12,9 +12,9 @@ const DAY_THEMES={
   1:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']},
   2:{id:'blue',ar:'أزرق',en:'Blue',colors:['#1f3f73','#2f6fd1','#2757a8','#2757a8','#5c9be8']},
   3:{id:'teal',ar:'تركوازي',en:'Teal',colors:['#0f4a52','#12808c','#116673','#116673','#35aab3']},
-  4:{id:'slate',ar:'رمادي أزرق',en:'Slate',colors:['#33414f','#4f6b85','#40566b','#40566b','#7d99b3']},
-  5:{id:'slate',ar:'رمادي أزرق',en:'Slate',colors:['#33414f','#4f6b85','#40566b','#40566b','#7d99b3']},
-  6:{id:'slate',ar:'رمادي أزرق',en:'Slate',colors:['#33414f','#4f6b85','#40566b','#40566b','#7d99b3']}
+  4:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']},
+  5:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']},
+  6:{id:'purple',ar:'بنفسجي',en:'Purple',colors:['#4b3a86','#7a5fd0','#5f47b0','#5f47b0','#9a82e6']}
 };
 const rgbOf=hex=>`rgb(${parseInt(hex.slice(1,3),16)}, ${parseInt(hex.slice(3,5),16)}, ${parseInt(hex.slice(5,7),16)})`;
 const ALL=BRAND.concat(ALIAS.map(pair=>pair[0])),esc=hex=>rgbOf(hex).replace(/[()]/g,'\\$&');

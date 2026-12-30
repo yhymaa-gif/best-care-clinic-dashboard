@@ -22,6 +22,9 @@ test('only the dark brand greens are replaced — status, warning and tint colou
 test('Sunday keeps the original green; Monday purple, Tuesday blue, Wednesday teal; each theme defines all five brand colours', () => {
   assert.doesNotMatch(block, /\n  0:\{/, 'no theme for Sunday');
   assert.match(block, /1:\{id:'purple'/); assert.match(block, /2:\{id:'blue'/); assert.match(block, /3:\{id:'teal'/);
+  /* طلب المالك 2026-12-31: لا رمادي — الخميس والجمعة والسبت بنفسجي */
+  assert.doesNotMatch(block, /slate/);
+  for (const day of [4, 5, 6]) assert.match(block, new RegExp(`\\n  ${day}:\\{id:'purple'`));
   const lines = block.split('\n').filter(line => /^\s+\d:\{id:/.test(line));
   assert.equal(lines.length, 6);
   for (const line of lines) assert.equal(hexes(line).length, 5, line);
