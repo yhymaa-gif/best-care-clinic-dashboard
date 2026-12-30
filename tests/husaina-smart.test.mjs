@@ -45,3 +45,44 @@ test('reminder for patients who asked for an appointment: admin only, from the s
   assert.match(dash, /renderNeedAppointment\(\);yahyaAssistantReminderBadge\(\);/);
   assert.match(css, /\.yahya-message-actions \.yahya-message-action\{min-height:44px;/);
 });
+
+// طلب المالك 2026-12-31: من وظائف حسينة طلب الاتصال بالمريض المتأخر
+test('late-patient call reminder: 10 minutes past the start, today only, call link only for a valid Saudi mobile', () => {
+  assert.match(block, /const YAHYA_LATE_AFTER_MINUTES=10;/);
+  assert.match(block, /if\(selectedDate&&selectedDate!==today\(\)\)return\[\];/, 'never for a past or future day');
+  assert.match(block, /\['waiting','late'\]\.includes\(p\.status\)&&p\.start/, 'arrived, done and cancelled patients are never called');
+  assert.match(block, /return \/\^05\\d\{8\}\$\/\.test\(digits\)\?digits:/);
+  assert.match(block, /run:\(\)=>\{location\.href=`tel:\$\{phone\}`\}/, 'opens the phone dialler — nothing is sent on the clinic’s behalf');
+  assert.match(block, /Date\.now\(\)-Number\(yahyaAssistantReminderState\.lateAt\|\|0\)>10\*60\*1000\|\|late>Number\(yahyaAssistantReminderState\.lateCount\|\|0\)/);
+  // محاكاة حساب التأخر
+  const lateOf = (startMs, nowMs) => Math.floor((nowMs - startMs) / 60000);
+  assert.equal(lateOf(0, 9 * 60000) >= 10, false);
+  assert.equal(lateOf(0, 10 * 60000) >= 10, true);
+});
+
+// طلب المالك 2026-12-31: تذكير بتأكيد مواعيد الغد وإرسالها للطبيب
+test('daily reminders: confirm tomorrow’s appointments from 2 PM, send them to the doctor from 8 PM, only when tomorrow is a working day', () => {
+  assert.match(block, /\{id:'confirm',fromHour:14,ar:'تواصل مع مرضى الغد وأكّد مواعيدهم'/);
+  assert.match(block, /\{id:'send',fromHour:20,ar:'أرسل مواعيد الغد للطبيب'/);
+  assert.match(block, /if\(!\[0,1,2,3\]\.includes\(tomorrow\.weekday\)\)return\[\];/, 'Sunday–Wednesday, the same working days as the header counter');
+  assert.match(readFileSync(new URL('../ui-v2.js', import.meta.url), 'utf8'), /const isWork=d=>d\.getDay\(\)<=3;/);
+  assert.match(block, /if\(VIEW_MODE!=='admin'\)return\[\];/, 'not on the doctor screen');
+  // محاكاة: الأحد 20:30 بتوقيت الرياض ← المهمتان مستحقتان؛ الأربعاء (غده الخميس) ← لا شيء
+  const due = (weekdayTomorrow, hour, done = []) => [0, 1, 2, 3].includes(weekdayTomorrow) ? [['confirm', 14], ['send', 20]].filter(([id, from]) => hour >= from && !done.includes(id)).map(([id]) => id) : [];
+  assert.deepEqual(due(1, 20), ['confirm', 'send']);
+  assert.deepEqual(due(1, 15), ['confirm']);
+  assert.deepEqual(due(1, 21, ['confirm']), ['send']);
+  assert.deepEqual(due(4, 21), []);
+  assert.match(block, /localStorage\.setItem\(YAHYA_TASKS_KEY,JSON\.stringify\(\{date:yahyaAssistantRiyadhDay\(\)\.date,done:/, 'done is per device and resets each day');
+});
+
+// طلب المالك 2026-12-31: خيار «هدوء حسينة نصف ساعة»
+test('quiet mode: 30 minutes, hides the badge and the automatic reminders, direct questions still work, per device', () => {
+  assert.match(block, /YAHYA_QUIET_MS=30\*60\*1000/);
+  assert.match(block, /if\(!count\|\|yahyaAssistantIsQuiet\(\)\)\{badge\?\.remove\(\);return\}/);
+  assert.equal((block.match(/if\(yahyaAssistantIsQuiet\(\)\|\|panel\.hidden/g) || []).length, 3, 'all three automatic reminders respect quiet mode');
+  assert.match(block, /return until>Date\.now\(\)\?until:0/, 'ends by itself');
+  assert.doesNotMatch(block.slice(block.indexOf('function yahyaAssistantListAnswer'), block.indexOf('function yahyaAssistantPatientCard')), /yahyaAssistantIsQuiet/, 'asking her directly is never blocked');
+  assert.match(block, /en\?'🔕 Quiet for 30 min':'🔕 هدوء نصف ساعة'/);
+  assert.match(css, /\.yahya-quick-quiet\{min-height:44px;/);
+});

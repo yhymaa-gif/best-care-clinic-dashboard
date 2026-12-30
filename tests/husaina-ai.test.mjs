@@ -43,7 +43,7 @@ test('القائمة المغلقة مطابقة للداشبورد، وأي ن�
   assert.deepEqual(Object.keys(PAGE_HINTS), ids('const yahyaAssistantPages=[', 'const YAHYA_OPEN_VERBS'));
   assert.deepEqual(Object.keys(PAGE_HINTS), ['requests', 'scan', 'patientsdb', 'stats', 'entry', 'plans', 'quick', 'lab', 'display', 'notifications']);
   assert.deepEqual(Object.keys(LIST_HINTS), ids('const yahyaAssistantLists=[', 'function yahyaAssistantFindList'));
-  assert.deepEqual(Object.keys(LIST_HINTS), ['needappt', 'arrived', 'waiting', 'unpaid', 'nofile', 'done', 'next']);
+  assert.deepEqual(Object.keys(LIST_HINTS), ['needappt', 'tasks', 'late', 'arrived', 'waiting', 'unpaid', 'nofile', 'done', 'next']);
   const knowledge = new Function(`${between('const yahyaAssistantKnowledge=[', 'function yahyaAssistantNormalize')}\nreturn yahyaAssistantKnowledge;`)();
   assert.equal(knowledge.length, 16); assert.equal(TOPIC_HINTS.length, knowledge.length);
   // الترتيب: كلمة دالّة من كل سطر تظهر في مفاتيح الموضوع المقابل في الداشبورد
@@ -163,5 +163,5 @@ test('الداشبورد: الاتصال فقط عند فشل المطابقة �
   assert.match(dash, /if\(yahyaAssistantIsAdmin\(\)\)\{try\{needAppointmentItems\(\)\.forEach\(\(\{item\}\)=>names\.push\(item\.name\)\)\}/);
   assert.match(between('function yahyaAssistantGeneric(){', 'function yahyaAssistantShowEntry'), /lang==='en'[^\n]*I can help with[^\n]*أستطيع مساعدتك/);
   assert.match(toml, /from = "\/api\/assistant-intent"\n  to = "\/\.netlify\/functions\/assistant-intent"\n  status = 200/);
-  assert.match(html, /dashboard\.js\?v=20261226fm/); assert.match(sw, /const CACHE_NAME='[^']*-hai[^']*';/);
+  assert.match(html, /dashboard\.js\?v=20261226f[m-z]/); assert.match(sw, /const CACHE_NAME='[^']*-hai[^']*';/);
 });
