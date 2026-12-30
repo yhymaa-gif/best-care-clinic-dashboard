@@ -59,3 +59,19 @@ test('late-patient call reminder: 10 minutes past the start, today only, call li
   assert.equal(lateOf(0, 9 * 60000) >= 10, false);
   assert.equal(lateOf(0, 10 * 60000) >= 10, true);
 });
+
+// طلب المالك 2026-12-31: تذكير بتأكيد مواعيد الغد وإرسالها للطبيب
+test('daily reminders: confirm tomorrow’s appointments from 2 PM, send them to the doctor from 8 PM, only when tomorrow is a working day', () => {
+  assert.match(block, /\{id:'confirm',fromHour:14,ar:'تواصل مع مرضى الغد وأكّد مواعيدهم'/);
+  assert.match(block, /\{id:'send',fromHour:20,ar:'أرسل مواعيد الغد للطبيب'/);
+  assert.match(block, /if\(!\[0,1,2,3\]\.includes\(tomorrow\.weekday\)\)return\[\];/, 'Sunday–Wednesday, the same working days as the header counter');
+  assert.match(readFileSync(new URL('../ui-v2.js', import.meta.url), 'utf8'), /const isWork=d=>d\.getDay\(\)<=3;/);
+  assert.match(block, /if\(VIEW_MODE!=='admin'\)return\[\];/, 'not on the doctor screen');
+  // محاكاة: الأحد 20:30 بتوقيت الرياض ← المهمتان مستحقتان؛ الأربعاء (غده الخميس) ← لا شيء
+  const due = (weekdayTomorrow, hour, done = []) => [0, 1, 2, 3].includes(weekdayTomorrow) ? [['confirm', 14], ['send', 20]].filter(([id, from]) => hour >= from && !done.includes(id)).map(([id]) => id) : [];
+  assert.deepEqual(due(1, 20), ['confirm', 'send']);
+  assert.deepEqual(due(1, 15), ['confirm']);
+  assert.deepEqual(due(1, 21, ['confirm']), ['send']);
+  assert.deepEqual(due(4, 21), []);
+  assert.match(block, /localStorage\.setItem\(YAHYA_TASKS_KEY,JSON\.stringify\(\{date:yahyaAssistantRiyadhDay\(\)\.date,done:/, 'done is per device and resets each day');
+});
