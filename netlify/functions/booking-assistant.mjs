@@ -93,7 +93,11 @@ export async function classify(question, { key = process.env.ANTHROPIC_API_KEY, 
     body: JSON.stringify({ model, max_tokens: 12, system: SYSTEM, messages: [{ role: 'user', content: `سؤال المراجع: «${question}»` }] }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!response.ok) return { topic: null, reason: 'upstream', status: response.status };
+  if (!response.ok) {
+    /* للتشخيص فقط: رمز الحالة ونوع الخطأ من الخدمة (مثل authentication_error أو not_found_error). لا نص ولا مفتاح. */
+    const failure = await response.json().catch(() => ({}));
+    return { topic: null, reason: 'upstream', code: response.status, kind: String(failure?.error?.type || '').replace(/[^a-z_]/g, '').slice(0, 40) };
+  }
   const data = await response.json().catch(() => ({}));
   const text = (Array.isArray(data.content) ? data.content : []).filter(part => part?.type === 'text').map(part => part.text).join(' ');
   return { topic: pickTopic(text) };
@@ -119,7 +123,7 @@ export default async request => {
   try {
     if (!(await allow(request))) return reply({ topic: null, reason: 'limit' });
     const result = await classify(question);
-    return reply({ topic: result.topic, ...(result.reason ? { reason: result.reason } : {}) });
+    return reply({ topic: result.topic, ...(result.reason ? { reason: result.reason, code: result.code, kind: result.kind } : {}) });
   } catch {
     /* مهلة أو عطل: الصفحة تعرض جواب «سؤال آخر» المعتمد. لا يُسجَّل نص السؤال. */
     return reply({ topic: null, reason: 'error' });
