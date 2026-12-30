@@ -54,7 +54,7 @@ test('الخادم: إضافة عدة مرضى في حفظ واحد = رسالة
 
 test('التنبيهات المجمّعة موصولة في Service Worker وصفحة السجل، بلا استطلاع ولا استدعاءات جديدة', () => {
   const worker = read('service-worker.js'), groups = read('notification-groups.js'), page = read('notifications.js'), html = read('notifications.html'), ui = read('ui-v2.js');
-  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261228n7'\)/); assert.match(worker, /G&&payload\.group&&payload\.category\?\(G\.live\?rolling\(\)\.catch\(\(\)=>grouped\(\)\):grouped\(\)\)\.catch\(legacy\):legacy\(\);/);
+  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261230n8'\)/); assert.match(worker, /G&&payload\.group&&payload\.category\?\(G\.live\?rolling\(\)\.catch\(\(\)=>grouped\(\)\):grouped\(\)\)\.catch\(legacy\):legacy\(\);/);
   for (const file of ['./notification-groups.js', './notifications.html', './notifications.js']) assert.ok(worker.includes(`'${file}',`), file);
   assert.doesNotMatch(groups, /fetch\(|setInterval|XMLHttpRequest/); assert.doesNotMatch(page, /setInterval/);
   assert.match(page, /fetch\('\/api\/auth\?action=session'/); assert.match(page, /location\.replace\('\.\/'\)/, 'السجل لا يُعرض بلا تسجيل دخول');
