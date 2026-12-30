@@ -62,7 +62,7 @@ test('الدالة: بلا مفتاح أو من أصل خارجي لا يُست�
   // فحص التفعيل للإدارة فقط، ولا يعيد المفتاح
   assert.match(server, /if \(auth\.user\?\.role !== 'admin'\) return reply\(\{ error: 'Admin role required' \}, 403\)/);
   assert.doesNotMatch(server, /console\.(log|error|warn)/, 'the question is never logged');
-  assert.doesNotMatch(server, /sk-ant-/);
+  assert.doesNotMatch(server, /sk-ant-[A-Za-z0-9]/, 'no key literal in the code');
 });
 
 test('الصفحة: الاتصال فقط عند عدم تطابق الكلمات، بحد لكل زيارة، والجواب دائمًا من البنك المعتمد', () => {
