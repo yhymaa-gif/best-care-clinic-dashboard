@@ -981,3 +981,18 @@ html[data-theme="dark"] .yahya-message-actions .yahya-message-action{background:
 /* طلب د. يحيى 2026-12-31: زر «هدوء نصف ساعة» في حسينة */
 .yahya-quick-quiet{min-height:44px;border-color:#d9c2b8!important;background:#fff!important;color:#55695f!important;font-weight:700}
 .yahya-quick-quiet[aria-pressed="true"]{background:#173d30!important;border-color:#173d30!important;color:#fff!important}
+/* طلب د. يحيى 2026-12-31: اسم المريض مشعّ بلون حالته — أخضر للواصل، أزرق لمن عند الطبيب، أحمر للمتأخر. المنتظر والمكتمل والملغى بلا إشعاع. */
+body.ui-v2 .v2-root .v2-pt[data-st="live"] .v2-pt-name,body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-pt-name,body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-pt-name{--glow:42,157,143;gap:9px}
+body.ui-v2 .v2-root .v2-pt[data-st="live"] .v2-pt-name{--glow:34,170,110;color:#0f6b43!important}
+body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-pt-name{--glow:46,125,209;color:#1c5fa8!important}
+body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-pt-name{--glow:214,74,56;color:#b3261e!important}
+body.ui-v2 .v2-root .v2-pt:is([data-st="live"],[data-st="active"],[data-st="late"]) .v2-pt-name{text-shadow:0 0 12px rgba(var(--glow),.55),0 0 3px rgba(var(--glow),.45)}
+body.ui-v2 .v2-root .v2-pt:is([data-st="live"],[data-st="active"],[data-st="late"]) .v2-pt-name::before{content:'';flex:none;width:10px;height:10px;border-radius:50%;background:rgb(var(--glow));box-shadow:0 0 0 5px rgba(var(--glow),.2),0 0 12px 3px rgba(var(--glow),.55)}
+@media (prefers-reduced-motion:no-preference){
+  body.ui-v2 .v2-root .v2-pt:is([data-st="live"],[data-st="active"]) .v2-pt-name::before{animation:v2NameGlow 2.8s ease-in-out infinite}
+  body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-pt-name::before{animation:v2NameGlow 1.3s ease-in-out infinite}
+}
+@keyframes v2NameGlow{0%,100%{box-shadow:0 0 0 5px rgba(var(--glow),.2),0 0 12px 3px rgba(var(--glow),.55)}50%{box-shadow:0 0 0 9px rgba(var(--glow),.04),0 0 6px 1px rgba(var(--glow),.3)}}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="live"] .v2-pt-name{color:#7be0ae!important}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-pt-name{color:#8fc0f5!important}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-pt-name{color:#f4a59a!important}
