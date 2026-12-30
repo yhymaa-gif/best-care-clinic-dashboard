@@ -41,6 +41,9 @@ doc.head.append(style);
       foot:L('بعد الدخول تظهر لك المهام المسموحة لحسابك. نسيت كلمة المرور؟ اطلب إعادة تعيينها من الإدارة.','After signing in you see the tasks your account allows. Forgot your password? Ask administration to reset it.')};
   };
   const loginView=ENGINE.mount(host,TPL.login,loginValues);
+  // طلب د. يحيى 2026-12-31: عبارة «فكرة وتطوير يحيى هادي» في شاشة الدخول (تُضاف بعد كل إعادة رسم، بلا تعديل القالب المولَّد)
+  const loginCredit=()=>{const en=doc.documentElement.lang==='en',anchor=[...host.querySelectorAll('span')].find(s=>!s.children.length&&/· (أبها|Abha)$/.test(s.textContent));if(!anchor)return;let credit=anchor.parentElement.querySelector('.v2-login-credit');if(!credit){credit=doc.createElement('span');credit.className='v2-login-credit';credit.style.cssText='font-weight:700;font-size:14px;color:#e9d48a;letter-spacing:.2px';anchor.parentElement.insertBefore(credit,anchor)}credit.textContent=en?'Concept and development: Yahya Hadi':'فكرة وتطوير يحيى هادي'};
+  {const update=loginView.update.bind(loginView);loginView.update=()=>{update();loginCredit()};loginCredit()}
   const place=()=>{
     const u=host.querySelector('[data-keep="username"]'),p=host.querySelector('[data-keep="password"]');
     const field=mode==='otp'?(otpStage==='code'?code:contact):pass;
