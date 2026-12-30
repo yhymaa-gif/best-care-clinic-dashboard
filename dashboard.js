@@ -8378,6 +8378,7 @@ function yahyaAssistantPageAnswer(question){
 // القوائم العاجلة: من بيانات اليوم المحمّلة فقط
 const yahyaAssistantLists=[
   {id:'needappt',admin:true,words:['يحتاج موعد','يحتاجون موعد','طلب موعد','طلبوا موعد','حجز موعد','تجديد موعد','بلا موعد','needs appointment','need an appointment']},
+  {id:'late',tokens:['المتاخر','المتاخرين','المتاخرون','متاخر','متاخرين','تاخر','تاخروا','late'],words:['اتصل بالمتاخر','من تاخر','who is late']},
   {id:'arrived',tokens:['وصل','وصلوا','واصل','واصلين','الواصلين','الواصل','arrived'],words:['في العياده الان','بالعياده الان','who is here'],ar:'الواصلون الآن',en:'Arrived now',pick:p=>['arrived','early_arrival','active','asks_delay'].includes(p.status)},
   {id:'waiting',tokens:['بقي','باقي','الباقي','الباقين','الباقون','remaining'],words:['لم يحضر','ما حضر','لم يصل','ما وصل','بانتظار الوصول','not arrived','who is left'],ar:'لم يصلوا بعد',en:'Not arrived yet',pick:p=>['waiting','late'].includes(p.status)},
   {id:'unpaid',words:['لم يدفع','ما دفع','الدفع المعلق','اوامر الدفع المعلقه','امر دفع معلق','بانتظار التحصيل','غير مدفوع','unpaid','pending payment'],ar:'أوامر دفع مفتوحة',en:'Open payment orders',pick:p=>['requested','received'].includes(paymentStage(p))},
@@ -8389,11 +8390,37 @@ function yahyaAssistantFindList(question){
   const tokens=yahyaAssistantTokens(question),joined=` ${tokens.join(' ')} `;
   return yahyaAssistantLists.find(list=>(list.words||[]).some(word=>joined.includes(` ${yahyaAssistantNormalize(word)} `))||(list.tokens||[]).some(token=>tokens.includes(yahyaAssistantNormalize(token))))||null;
 }
+// طلب د. يحيى 2026-12-31: من وظائف حسينة طلب الاتصال بالمريض المتأخر — من تجاوز بداية موعده بعشر دقائق ولم يُسجَّل وصوله، ليوم العرض إذا كان اليوم فقط
+const YAHYA_LATE_AFTER_MINUTES=10;
+function yahyaAssistantLatePatients(){
+  if(selectedDate&&selectedDate!==today())return[];
+  const now=Date.now();
+  return(patients||[]).filter(p=>['waiting','late'].includes(p.status)&&p.start).map(patient=>{const start=timeDate(patient.start),late=start instanceof Date&&!Number.isNaN(start.getTime())?Math.floor((now-start.getTime())/60000):-1;return{patient,late}}).filter(entry=>entry.late>=YAHYA_LATE_AFTER_MINUTES).sort((a,b)=>b.late-a.late);
+}
+function yahyaAssistantPhone(patient){const identity=typeof patientWithDirectoryIdentity==='function'?patientWithDirectoryIdentity(patient):patient,digits=toLatinDigits(String(identity?.phone||patient?.phone||patient?.mobile||'')).replace(/\D/g,'');return /^05\d{8}$/.test(digits)?digits:/^9665\d{8}$/.test(digits)?`0${digits.slice(3)}`:''}
+function yahyaAssistantLateReminder(asked=false){
+  const en=lang==='en',late=yahyaAssistantLatePatients();
+  if(!late.length){if(asked)yahyaAssistantAddMessage(en?'No late patients right now ✓':'لا مرضى متأخرون الآن ✓');return false}
+  yahyaAssistantAddMessage(en
+    ?`Please call: ${late.length} patient${late.length===1?' is':'s are'} late and not marked as arrived.`
+    :`يرجى الاتصال: ${late.length===1?'مريض واحد متأخر ولم يُسجَّل وصوله':late.length===2?'مريضان متأخران ولم يُسجَّل وصولهما':`${late.length} مرضى متأخرون ولم يُسجَّل وصولهم`}.`);
+  late.slice(0,6).forEach(({patient,late:minutes})=>{
+    const phone=yahyaAssistantPhone(patient);
+    yahyaAssistantAddMessage(`${patient.name||'—'} · ${en?'appointment':'موعده'} ${patient.start} · ${en?`late ${minutes} min`:`متأخر ${minutes} د`}${phone?'':(en?' · no valid mobile on file':' · لا جوال صالح في ملفه')}`);
+    yahyaAssistantAddActions([
+      ...(phone?[{label:`📞 ${en?'Call':'اتصال'} ${phone}`,tone:'book',run:()=>{location.href=`tel:${phone}`}}]:[]),
+      {label:en?'Quick summary':'ملخصه العاجل',run:()=>yahyaAssistantPatientCard(patient)}
+    ]);
+  });
+  yahyaAssistantReminderState.lateAt=Date.now();yahyaAssistantReminderState.lateCount=late.length;
+  return true;
+}
 function yahyaAssistantMinutes(ms){const minutes=Math.max(0,Math.round(ms/60000));return lang==='en'?`${minutes} min`:`${minutes} د`}
 function yahyaAssistantListAnswer(question){
   const list=yahyaAssistantFindList(question);if(!list)return false;
   const en=lang==='en';
   if(list.id==='needappt'){yahyaAssistantNeedAppointment(true);return true}
+  if(list.id==='late'){yahyaAssistantLateReminder(true);return true}
   const day=(patients||[]).filter(p=>!['cancel','left'].includes(p.status)).slice().sort((a,b)=>String(a.start||'').localeCompare(String(b.start||'')));
   const picked=list.id==='next'?day.filter(p=>['waiting','late'].includes(p.status)).slice(0,1):day.filter(list.pick);
   const title=en?list.en:list.ar;
@@ -8452,22 +8479,24 @@ function yahyaAssistantNeedAppointment(asked=false){
 function yahyaAssistantReminderBadge(){
   const button=$('yahyaAssistantBtn');if(!button)return;
   document.querySelectorAll('.yahya-quick-smart[data-admin-only]').forEach(chip=>{chip.hidden=!(yahyaAssistantIsAdmin()&&VIEW_MODE==='admin')});
-  const count=yahyaAssistantIsAdmin()&&VIEW_MODE==='admin'?needAppointmentItems().length:0;
+  const count=(yahyaAssistantIsAdmin()&&VIEW_MODE==='admin'?needAppointmentItems().length:0)+(VIEW_MODE==='admin'?yahyaAssistantLatePatients().length:0);
   let badge=button.querySelector('.yahya-assistant-badge');
   if(!count){badge?.remove();return}
   if(!badge){badge=document.createElement('b');badge.className='yahya-assistant-badge';button.appendChild(badge)}
-  badge.textContent=String(count);badge.setAttribute('aria-label',lang==='en'?`${count} waiting for an appointment`:`${count} ينتظرون موعدًا`);
+  badge.textContent=String(count);badge.setAttribute('aria-label',lang==='en'?`${count} reminders: late patients and appointment requests`:`${count} تذكير: متأخرون وطلبات مواعيد`);
 }
 function initYahyaAssistantSmart(){
   const button=$('yahyaAssistantBtn'),panel=$('yahyaAssistantPanel'),quick=document.querySelector('.yahya-assistant-quick');if(!button||!panel)return;
   // تذكير عند فتح حسينة: مرة كل 30 دقيقة، أو فور زيادة العدد
+  button.addEventListener('click',()=>setTimeout(()=>{if(panel.hidden||VIEW_MODE!=='admin')return;const late=yahyaAssistantLatePatients().length;if(late&&(Date.now()-Number(yahyaAssistantReminderState.lateAt||0)>10*60*1000||late>Number(yahyaAssistantReminderState.lateCount||0)))yahyaAssistantLateReminder(false)},60));
   button.addEventListener('click',()=>setTimeout(()=>{if(panel.hidden||!yahyaAssistantIsAdmin())return;const count=needAppointmentItems().length;if(count&&(Date.now()-yahyaAssistantReminderState.at>30*60*1000||count>yahyaAssistantReminderState.count))yahyaAssistantNeedAppointment(false)},80));
   if(quick){
-    const chips=[['من وصل؟','Who arrived?'],['من بقي؟','Who is left?'],['الدفع المعلق','Pending payments'],['يحتاج موعد','Needs appointment','admin']];
+    const chips=[['من وصل؟','Who arrived?'],['من بقي؟','Who is left?'],['المتأخرون','Late patients'],['الدفع المعلق','Pending payments'],['يحتاج موعد','Needs appointment','admin']];
     chips.forEach(([ar,en,scope])=>{const chip=document.createElement('button');chip.type='button';chip.className='yahya-quick-smart';if(scope==='admin'){chip.dataset.adminOnly='1';chip.hidden=!(yahyaAssistantIsAdmin()&&VIEW_MODE==='admin')}chip.dataset.ar=ar;chip.dataset.en=en;chip.textContent=lang==='en'?en:ar;chip.addEventListener('click',()=>{const question=lang==='en'?en:ar;yahyaAssistantAddMessage(question,'user');yahyaAssistantAnswer(ar)});quick.appendChild(chip)});
     new MutationObserver(()=>quick.querySelectorAll('.yahya-quick-smart').forEach(chip=>{chip.textContent=lang==='en'?chip.dataset.en:chip.dataset.ar})).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   }
   yahyaAssistantReminderBadge();
+  setInterval(()=>{if(!document.hidden)yahyaAssistantReminderBadge()},60000);
 }
 function yahyaAssistantAnswer(question){
   if(yahyaAssistantListAnswer(question)||yahyaAssistantPageAnswer(question))return;

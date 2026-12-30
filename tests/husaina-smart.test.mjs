@@ -45,3 +45,17 @@ test('reminder for patients who asked for an appointment: admin only, from the s
   assert.match(dash, /renderNeedAppointment\(\);yahyaAssistantReminderBadge\(\);/);
   assert.match(css, /\.yahya-message-actions \.yahya-message-action\{min-height:44px;/);
 });
+
+// طلب المالك 2026-12-31: من وظائف حسينة طلب الاتصال بالمريض المتأخر
+test('late-patient call reminder: 10 minutes past the start, today only, call link only for a valid Saudi mobile', () => {
+  assert.match(block, /const YAHYA_LATE_AFTER_MINUTES=10;/);
+  assert.match(block, /if\(selectedDate&&selectedDate!==today\(\)\)return\[\];/, 'never for a past or future day');
+  assert.match(block, /\['waiting','late'\]\.includes\(p\.status\)&&p\.start/, 'arrived, done and cancelled patients are never called');
+  assert.match(block, /return \/\^05\\d\{8\}\$\/\.test\(digits\)\?digits:/);
+  assert.match(block, /run:\(\)=>\{location\.href=`tel:\$\{phone\}`\}/, 'opens the phone dialler — nothing is sent on the clinic’s behalf');
+  assert.match(block, /Date\.now\(\)-Number\(yahyaAssistantReminderState\.lateAt\|\|0\)>10\*60\*1000\|\|late>Number\(yahyaAssistantReminderState\.lateCount\|\|0\)/);
+  // محاكاة حساب التأخر
+  const lateOf = (startMs, nowMs) => Math.floor((nowMs - startMs) / 60000);
+  assert.equal(lateOf(0, 9 * 60000) >= 10, false);
+  assert.equal(lateOf(0, 10 * 60000) >= 10, true);
+});
