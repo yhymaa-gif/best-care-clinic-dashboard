@@ -8390,8 +8390,9 @@ function yahyaAssistantFindList(question){
   return yahyaAssistantLists.find(list=>(list.words||[]).some(word=>joined.includes(` ${yahyaAssistantNormalize(word)} `))||(list.tokens||[]).some(token=>tokens.includes(yahyaAssistantNormalize(token))))||null;
 }
 function yahyaAssistantMinutes(ms){const minutes=Math.max(0,Math.round(ms/60000));return lang==='en'?`${minutes} min`:`${minutes} د`}
-function yahyaAssistantListAnswer(question){
-  const list=yahyaAssistantFindList(question);if(!list)return false;
+function yahyaAssistantListAnswer(question){const list=yahyaAssistantFindList(question);return list?yahyaAssistantRunList(list):false}
+// تشغيل قائمة بمعرّفها: نفس المسار للمطابقة المحلية ولنيّة الفهم
+function yahyaAssistantRunList(list){
   const en=lang==='en';
   if(list.id==='needappt'){yahyaAssistantNeedAppointment(true);return true}
   const day=(patients||[]).filter(p=>!['cancel','left'].includes(p.status)).slice().sort((a,b)=>String(a.start||'').localeCompare(String(b.start||'')));
@@ -8473,10 +8474,43 @@ function yahyaAssistantAnswer(question){
   if(yahyaAssistantListAnswer(question)||yahyaAssistantPageAnswer(question))return;
   const named=yahyaAssistantFindPatient(question);if(named){yahyaAssistantPatientCard(named);return}
   const patientAnswer=yahyaAssistantPatientAnswer(question);if(patientAnswer){yahyaAssistantAddMessage(patientAnswer);return}
-  const entry=yahyaAssistantMatch(question),en=lang==='en';
-  if(!entry){yahyaAssistantAddMessage(en?'I can help with patients, appointments, sync, plans, payments, lab, prescriptions, reviews, statistics, language, theme, and sign-in. Try one of these topics.':'أستطيع مساعدتك في المرضى والمواعيد والمزامنة والخطط والدفع والمعمل والوصفات والتقييمات والإحصائيات واللغة والمظهر وتسجيل الدخول. جرّب كتابة موضوع السؤال بوضوح.');return}
-  yahyaAssistantAddMessage(yahyaAssistantText(entry));
+  const entry=yahyaAssistantMatch(question);
+  if(!entry){yahyaAssistantUnderstand(question);return}
+  yahyaAssistantShowEntry(entry);
+}
+function yahyaAssistantGeneric(){const en=lang==='en';yahyaAssistantAddMessage(en?'I can help with patients, appointments, sync, plans, payments, lab, prescriptions, reviews, statistics, language, theme, and sign-in. Try one of these topics.':'أستطيع مساعدتك في المرضى والمواعيد والمزامنة والخطط والدفع والمعمل والوصفات والتقييمات والإحصائيات واللغة والمظهر وتسجيل الدخول. جرّب كتابة موضوع السؤال بوضوح.')}
+function yahyaAssistantShowEntry(entry){
+  const en=lang==='en';yahyaAssistantAddMessage(yahyaAssistantText(entry));
   if(entry.action){const action=document.createElement('button');action.type='button';action.className='yahya-message-action';action.textContent=en?entry.actionEn:entry.actionAr;action.addEventListener('click',()=>{if(!yahyaAssistantOpenTarget(entry.action)){yahyaAssistantAddMessage(en?'This control is not available in the current view. Use the relevant page from the menu.':'هذا الخيار غير متاح في العرض الحالي. افتح القسم المناسب من القائمة.')}});$('yahyaAssistantMessages').appendChild(action);$('yahyaAssistantMessages').scrollTop=$('yahyaAssistantMessages').scrollHeight}
+}
+// ===== فهم السؤال الحر (طلب المالك 2026-12-31): فهم فقط. يُرسل السؤال بعد حجب الأسماء والأرقام، ويعود معرّف نيّة من قائمة مغلقة تُنفَّذ محليًا. لا نص من النموذج ولا بيانات مرضى.
+function yahyaAssistantMask(question,names){
+  const words=String(question||'').replace(/\p{Nd}(?:[\s\-.]?\p{Nd}){3,}/gu,' رقم ').replace(/[^\p{L}\p{N}]+/gu,' ').trim().split(' ').filter(Boolean),keys=words.map(yahyaAssistantNormalize),hit=words.map(()=>false),parts=new Set();
+  (names||[]).forEach(name=>{const seq=yahyaAssistantNormalize(name).split(' ').filter(Boolean);if(!seq.length)return;seq.forEach(part=>{if([...part].length>=3)parts.add(part)});for(let i=0;i+seq.length<=keys.length;i++)if(seq.every((part,j)=>keys[i+j]===part))seq.forEach((_,j)=>{hit[i+j]=true})});
+  keys.forEach((key,i)=>{if(parts.has(key)||(/^[ولبفك]/.test(key)&&parts.has(key.slice(1)))||(/^[ولبفك]{2}/.test(key)&&parts.has(key.slice(2))))hit[i]=true});
+  return words.map((word,i)=>hit[i]?'مريض':word).filter((word,i,all)=>!(word==='مريض'&&all[i-1]==='مريض')).join(' ').slice(0,160);
+}
+function yahyaAssistantMaskNames(){
+  const names=[];try{yahyaAssistantPatientRecords().forEach(patient=>names.push(patient.name))}catch(error){(patients||[]).forEach(patient=>names.push(patient.name))}
+  if(yahyaAssistantIsAdmin()){try{needAppointmentItems().forEach(({item})=>names.push(item.name))}catch(error){/* list not loaded */}}
+  return names.filter(Boolean);
+}
+function yahyaAssistantRunIntent(intent){
+  const [kind,id]=String(intent||'').split(':');
+  if(kind==='page'){const page=yahyaAssistantPages.find(entry=>entry.id===id);if(!page)return false;yahyaAssistantOpenPage(page);return true}
+  if(kind==='list'){const list=yahyaAssistantLists.find(entry=>entry.id===id);if(!list)return false;yahyaAssistantRunList(list);return true}
+  if(kind==='topic'){const entry=/^\d{1,2}$/.test(id||'')?yahyaAssistantKnowledge[Number(id)]:null;if(!entry)return false;yahyaAssistantShowEntry(entry);return true}
+  return false;
+}
+let yahyaAssistantAiLeft=8;
+async function yahyaAssistantUnderstand(question){
+  const masked=yahyaAssistantMask(question,yahyaAssistantMaskNames());
+  if(yahyaAssistantAiLeft<=0||typeof fetch!=='function'||masked.length<3){yahyaAssistantGeneric();return}
+  yahyaAssistantAiLeft-=1;
+  const box=$('yahyaAssistantMessages'),wait=document.createElement('div');wait.className='yahya-message bot';wait.textContent='…';wait.setAttribute('aria-label',lang==='en'?'Thinking…':'أفكّر…');if(box){box.appendChild(wait);box.scrollTop=box.scrollHeight}
+  let intent=null;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{const response=await fetch('/api/assistant-intent',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify({q:masked}),signal:controller.signal});const data=response.ok?await response.json():null;intent=data&&typeof data.intent==='string'?data.intent:null}catch(error){intent=null}finally{clearTimeout(timer);wait.remove()}
+  if(!yahyaAssistantRunIntent(intent))yahyaAssistantGeneric();
 }
 function initYahyaAssistant(){
   const button=$('yahyaAssistantBtn'),panel=$('yahyaAssistantPanel'),close=$('yahyaAssistantClose'),form=$('yahyaAssistantForm'),input=$('yahyaAssistantInput');if(!button||!panel||!close||!form||!input)return;

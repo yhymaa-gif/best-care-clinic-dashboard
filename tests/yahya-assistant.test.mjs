@@ -31,7 +31,17 @@ test('Yahya assistant is a namespaced, animated read-only dashboard helper',()=>
   assert.match(js,/scheduleIdle/);
   assert.match(js,/button\.classList\.add\('is-idle'\)/);
   assert.match(js,/document\.addEventListener\('pointermove'/);
-  assert.doesNotMatch(js,/fetch\([^)]*assistant/i,'The local helper must not introduce an external assistant endpoint');
+  // قرار المالك د. يحيى بتاريخ 2026-12-31: إضافة فهم بالذكاء الاصطناعي لحسينة (فهم فقط).
+  // لذلك استُبدل منع أي اتصال بهذه الشروط: اتصال واحد فقط، إلى /api/assistant-intent حصرًا، وبالسؤال المحجوب فقط.
+  const assistantCalls=js.match(/fetch\([^)]*assistant[^)]*\)/gi)||[];
+  assert.equal(assistantCalls.length,1,'exactly one assistant network call');
+  assert.match(assistantCalls[0],/^fetch\('\/api\/assistant-intent',\{method:'POST',credentials:'same-origin',/);
+  assert.match(assistantCalls[0],/body:JSON\.stringify\(\{q:masked\}\)/,'only the masked question is sent');
+  assert.doesNotMatch(js,/https?:\/\/[^'"`\s]*(anthropic|openai)/i,'no external AI endpoint in the browser');
+  assert.match(js,/const masked=yahyaAssistantMask\(question,yahyaAssistantMaskNames\(\)\);/);
+  const understand=js.slice(js.indexOf('async function yahyaAssistantUnderstand(question){'),js.indexOf('function initYahyaAssistant(){'));
+  assert.equal((understand.match(/JSON\.stringify\(/g)||[]).length,1);
+  assert.doesNotMatch(understand,/q:question|patients\b|\.phone|\.file|nationalId/,'no raw question or patient fields in the request');
 });
 
 test('Yahya assistant exposes the operational topics requested by clinic staff',()=>{

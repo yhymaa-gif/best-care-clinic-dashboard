@@ -222,6 +222,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/assistant-intent"
+  to = "/.netlify/functions/assistant-intent"
+  status = 200
+
+[[redirects]]
   from = "/api/appointment-requests"
   to = "/.netlify/functions/appointment-requests"
   status = 200
