@@ -36,3 +36,17 @@ test('approval dialog no longer claims the plan cannot be edited after approval'
   assert.doesNotMatch(review, /No edits after approval\./);
   assert.match(review, /The plan can still be edited after approval from the edit button\./);
 });
+
+// طلب المالك 2026-12-31: إدخال السعر بالضغط بدل الكتابة
+test('price entry by tapping: ±50 steppers, original-price reset and quick discount percentages', async () => {
+  const css = readFileSync(new URL('../ui-v2.css', import.meta.url), 'utf8');
+  assert.match(dash, /data-review-step="-50" data-review-step-for="\$\{item\.index\}"/);
+  assert.match(dash, /data-review-step="50" data-review-step-for="\$\{item\.index\}"/);
+  assert.match(dash, /data-review-reset="\$\{item\.index\}" hidden>↺ \$\{en\?'Original price':'السعر الأصلي'\}/);
+  assert.match(dash, /\[5,10,15,20\]\.map\(pct=>`<button type="button" data-review-discount-chip="\$\{pct\}">/);
+  assert.match(dash, /next=Math\.max\(0,Math\.round\(\(base\+Number\(step\.dataset\.reviewStep\)\)\*100\)\/100\)/, 'never below zero');
+  assert.match(dash, /type\.value='pct';value\.value=discountChip\.dataset\.reviewDiscountChip;refreshPrices\(\)/);
+  assert.match(css, /\.completion-review-step\{min-width:44px;min-height:44px;/, '44px touch target');
+  assert.match(css, /\.completion-review-discount-chips button\{min-width:0;min-height:44px;/);
+  assert.match(css, /\.completion-review-stepper\{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;direction:ltr\}/, 'minus, price and plus stay on one line');
+});

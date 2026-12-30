@@ -277,7 +277,19 @@ html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-loading{color:#9cc3f5}
 html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-error{color:#f4a59a}
 /* donefix: سعر قابل للتعديل في مراجعة أمر الدفع (طلب المالك 2026-12-12 — رفع الخط الأحمر 7 لهذا النطاق) */
 .completion-review-price{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
-.completion-review-price input{width:110px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #9fb8ad;font-size:16px;text-align:end}
+.completion-review-price input{width:96px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #9fb8ad;font-size:16px;text-align:end}
+.completion-review-stepper{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;direction:ltr}
+.completion-review-stepper input{direction:ltr;text-align:center}
+.completion-review-discount-fields{flex-wrap:wrap}
+.completion-review-step{min-width:44px;min-height:44px;border-radius:12px;border:1px solid #9fb8ad;background:#eef6f2;color:#174d3a;font-size:22px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation}
+.completion-review-step:active{transform:scale(.94);background:#d9ece3}
+.completion-review-reset{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #e0b9a8;background:#fdf1ec;color:#a4401f;font-weight:700;font-size:14px;cursor:pointer}
+.completion-review-reset[hidden]{display:none!important}
+.completion-review-discount-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:0 0 100%;width:100%}
+.completion-review-discount-chips button{min-width:0;min-height:44px;border-radius:12px;border:1px solid #e0b9a8;background:#fff;color:#a4401f;font-weight:800;font-size:16px;cursor:pointer;touch-action:manipulation}
+.completion-review-discount-chips button:active{background:#fbe7e1}
+html[data-theme="dark"] .completion-review-step{background:#1d3a30;color:#d7efe4;border-color:#3d6455}
+html[data-theme="dark"] .completion-review-reset,html[data-theme="dark"] .completion-review-discount-chips button{background:#3a251d;color:#f4c3b0;border-color:#70483a}
 .completion-review-price input[aria-invalid="true"]{border-color:#b3261e;outline:2px solid #f2b8b5}
 .completion-review-fromplan{font-size:12px;font-weight:700;color:#125c3b;background:#e8f6ee;border-radius:8px;padding:2px 8px}
 .completion-review-edited{font-size:12px;font-weight:700;color:#7a4b06;background:#fff4df;border-radius:8px;padding:2px 8px}
