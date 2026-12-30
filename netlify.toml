@@ -45,6 +45,12 @@
   force = true
 
 [[redirects]]
+  from = "/CHECKPOINT_BOOKING_AI_ASSISTANT_2026-12-30.md"
+  to = "/__not-found"
+  status = 404
+  force = true
+
+[[redirects]]
   from = "/CHECKPOINT_ADMIN_QUEUE_2026-10-06.md"
   to = "/__not-found"
   status = 404
@@ -203,6 +209,11 @@
 [[redirects]]
   from = "/api/statistics"
   to = "/.netlify/functions/statistics"
+  status = 200
+
+[[redirects]]
+  from = "/api/booking-assistant"
+  to = "/.netlify/functions/booking-assistant"
   status = 200
 
 [[redirects]]
