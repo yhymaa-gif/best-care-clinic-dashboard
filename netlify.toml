@@ -206,6 +206,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/booking-assistant"
+  to = "/.netlify/functions/booking-assistant"
+  status = 200
+
+[[redirects]]
   from = "/api/appointment-requests"
   to = "/.netlify/functions/appointment-requests"
   status = 200

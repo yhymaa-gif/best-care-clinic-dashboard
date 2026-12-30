@@ -166,7 +166,9 @@ test('booking header shows the doctor photo with an animated ring', async () => 
 test('booking assistant: approved ready answers, keyword matching, no network and no storage', async () => {
   const src = await read('booking-assistant.js'), html = await read('appointment-request.html');
   assert.match(html, /id="baFab"/); assert.match(html, /booking-assistant\.js\?v=/);
-  assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|innerHTML/);
+  assert.doesNotMatch(src, /XMLHttpRequest|localStorage|sessionStorage|innerHTML/);
+  // الاتصال الوحيد المسموح: فهم السؤال الحر عبر دالة العيادة نفسها
+  assert.deepEqual(src.match(/fetch\('[^']*'/g), ["fetch('/api/booking-assistant'"]);
   const win = {}, doc = { documentElement: { lang: 'ar' }, readyState: 'loading', addEventListener() {}, getElementById: () => null };
   new Function('window', 'document', src)(win, doc);
   const { match, topics } = win.BookingAssistant;

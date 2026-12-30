@@ -1,6 +1,7 @@
 /* مساعد الأسئلة في صفحة الحجز (طلب د. يحيى 2026-12-26).
-   ردود جاهزة معتمدة من د. يحيى، تُختار بالأزرار أو بمطابقة الكلمات. لا ذكاء اصطناعي، لا اتصال بالخادم،
-   ولا يُحفظ أو يُرسل أي سؤال يكتبه المريض. أي سعر هنا «يبدأ من» كما زوّدنا به د. يحيى في 2026-12-26. */
+   ردود جاهزة معتمدة من د. يحيى، تُختار بالأزرار أو بمطابقة الكلمات. لا يُحفظ أي سؤال يكتبه المريض.
+   فهم السؤال الحر (طلب د. يحيى 2026-12-30): إذا لم تطابق الكلمات أي موضوع يُرسل نص السؤال فقط إلى /api/booking-assistant،
+   فيعيد الخادم معرّف موضوع من هذا البنك أو لا شيء. الجواب المعروض يبقى النص المعتمد هنا؛ النموذج لا يكتب للمريض. أي سعر هنا «يبدأ من» كما زوّدنا به د. يحيى في 2026-12-26. */
 (() => {
   const PHONE = '+966557352255', PHONE_SHOWN = '055 735 2255';
   const $ = id => document.getElementById(id);
@@ -95,13 +96,25 @@
     const found = match(clean);
     if (found.length === 1) answer(found[0]);
     else if (found.length > 1) { say(T(['تقصد أي واحد؟', 'Which one do you mean?']), 'bot'); choices(found); log.scrollTop = log.scrollHeight; }
-    else answer('fallback');
+    else understand(clean);
+  }
+  /* حد أعلى لكل زيارة حتى لا تُستهلك حصة الدوال؛ بعده يظهر الجواب العام المعتمد مباشرة */
+  let aiLeft = 5;
+  function understand(question) {
+    if (aiLeft <= 0 || typeof fetch !== 'function') { answer('fallback'); return; }
+    aiLeft -= 1;
+    const wait = say('…', 'bot'); log.scrollTop = log.scrollHeight;
+    const timer = typeof AbortController === 'function' ? new AbortController() : null, stop = timer ? setTimeout(() => timer.abort(), 8000) : 0;
+    fetch('/api/booking-assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: question }), signal: timer?.signal })
+      .then(response => (response.ok ? response.json() : {}))
+      .then(data => (data && TOPICS[data.topic] && data.topic !== 'start' ? data.topic : 'fallback'), () => 'fallback')
+      .then(id => { clearTimeout(stop); wait.remove(); answer(id); });
   }
   function labels() {
     fab.textContent = T(['💬 اسأل', '💬 Ask']);
     fab.setAttribute('aria-label', T(['اسأل المساعد', 'Ask the assistant']));
     $('baTitle').textContent = T(['مساعد العيادة', 'Clinic assistant']);
-    $('baSub').textContent = T(['ردود جاهزة معتمدة — ليست تشخيصًا طبيًا', 'Approved ready answers — not a medical diagnosis']);
+    $('baSub').textContent = T(['ردود جاهزة معتمدة — ليست تشخيصًا طبيًا · لا تكتب بيانات شخصية', 'Approved ready answers — not a medical diagnosis · do not type personal details']);
     $('baClose').setAttribute('aria-label', T(['إغلاق', 'Close']));
     input.placeholder = T(['اكتب سؤالك باختصار…', 'Type a short question…']);
     $('baSend').textContent = T(['إرسال', 'Send']);
