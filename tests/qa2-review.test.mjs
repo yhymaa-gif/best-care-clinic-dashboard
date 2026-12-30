@@ -84,7 +84,7 @@ test('#7-#13 review page: save lock, conflict panel, dirty guard, approve dialog
   assert.match(reviewJs, /request\(`\/api\/quick-treatment-plans\?clinic=\$\{encodeURIComponent\(active\.clinicId\)\}&id=\$\{encodeURIComponent\(active\.id\)\}`\)/, 'reload uses GET ?id=');
   assert.match(reviewJs, /function applyMineToLatest\(\)/);
   assert.match(reviewJs, /window\.addEventListener\('beforeunload'/);
-  assert.match(reviewJs, /لا تعديل بعد الاعتماد\.','No edits after approval\./);
+  assert.match(reviewJs, /يمكن تعديل الخطة بعد الاعتماد من زر التعديل\.','The plan can still be edited after approval from the edit button\./);
   assert.match(reviewJs, /التأكيدات اختيارية\./, 'owner decision: confirmations optional');
   assert.doesNotMatch(reviewJs, /scrollTo\(\{top:0/);
   assert.match(reviewJs, /toast\(kind==='approve'\?L\('اعتُمدت ✓','Approved ✓'\):L\('حُفظ ✓','Saved ✓'\)\)/);

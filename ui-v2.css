@@ -277,7 +277,19 @@ html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-loading{color:#9cc3f5}
 html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-error{color:#f4a59a}
 /* donefix: سعر قابل للتعديل في مراجعة أمر الدفع (طلب المالك 2026-12-12 — رفع الخط الأحمر 7 لهذا النطاق) */
 .completion-review-price{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
-.completion-review-price input{width:110px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #9fb8ad;font-size:16px;text-align:end}
+.completion-review-price input{width:96px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #9fb8ad;font-size:16px;text-align:end}
+.completion-review-stepper{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;direction:ltr}
+.completion-review-stepper input{direction:ltr;text-align:center}
+.completion-review-discount-fields{flex-wrap:wrap}
+.completion-review-step{min-width:44px;min-height:44px;border-radius:12px;border:1px solid #9fb8ad;background:#eef6f2;color:#174d3a;font-size:22px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation}
+.completion-review-step:active{transform:scale(.94);background:#d9ece3}
+.completion-review-reset{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #e0b9a8;background:#fdf1ec;color:#a4401f;font-weight:700;font-size:14px;cursor:pointer}
+.completion-review-reset[hidden]{display:none!important}
+.completion-review-discount-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:0 0 100%;width:100%}
+.completion-review-discount-chips button{min-width:0;min-height:44px;border-radius:12px;border:1px solid #e0b9a8;background:#fff;color:#a4401f;font-weight:800;font-size:16px;cursor:pointer;touch-action:manipulation}
+.completion-review-discount-chips button:active{background:#fbe7e1}
+html[data-theme="dark"] .completion-review-step{background:#1d3a30;color:#d7efe4;border-color:#3d6455}
+html[data-theme="dark"] .completion-review-reset,html[data-theme="dark"] .completion-review-discount-chips button{background:#3a251d;color:#f4c3b0;border-color:#70483a}
 .completion-review-price input[aria-invalid="true"]{border-color:#b3261e;outline:2px solid #f2b8b5}
 .completion-review-fromplan{font-size:12px;font-weight:700;color:#125c3b;background:#e8f6ee;border-radius:8px;padding:2px 8px}
 .completion-review-edited{font-size:12px;font-weight:700;color:#7a4b06;background:#fff4df;border-radius:8px;padding:2px 8px}
@@ -872,3 +884,97 @@ html[data-theme="dark"] .v2-plan-choice-row button[data-plan-choice="full"]{back
 html[data-theme="dark"] .v2-plan-choice-row button small{color:#b9c8c1}
 html[data-theme="dark"] .v2-plan-choice-cancel{background:#16261f;border-color:#2c4338;color:#e3f2ea}
 .lab-units-chips .lab-payment-units{flex:0 0 150px;width:150px;max-width:100%}
+/* طلب د. يحيى 2026-12-31: إزالة زر المعمل العائم (المعمل يبقى من أيقونة المريض ومن قائمة الإعدادات)، بلا تغيير أماكن الأزرار */
+.floating-lab-btn{display:none!important}
+@media (max-width:760px){
+  .app{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+}
+/* صورة المالك 2026-12-31: على سطح المكتب عمود الوقت (28px) أضيق من الوقت بصيغة 12 ساعة، وعمود الأيقونات (442px) أضيق من ثماني أيقونات، فيتراكب الوقت مع الاسم و«مكتمل · تعديل» مع «الخطة». الأماكن والترتيب كما هي. */
+.v2g-row[style*="442px"]{grid-template-columns:76px minmax(120px,1fr) 190px 150px 498px!important}
+.v2g-row[style*="442px"] .v2-time b{white-space:nowrap}
+@media (max-width:1180px){.v2g-row[style*="442px"]{grid-template-columns:76px minmax(100px,1fr) 108px 140px 498px!important;gap:8px!important}}
+/* طلب د. يحيى 2026-12-31: سطر أيام الأسبوع في شاشة الاستقبال */
+#v2DeskDay{flex-wrap:wrap}
+.v2-deskweek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:10px 0 4px;flex:0 0 100%;width:100%}
+.v2-deskweek-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:6px 0;border-radius:14px;border:2px solid #f4f7f5;background:#f4f7f5;color:#5d7268;font-family:inherit;cursor:pointer;touch-action:manipulation}
+.v2-deskweek-day small{font-size:11px;font-weight:700}
+.v2-deskweek-day b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.v2-deskweek-day.has-appts{background:#e8f6ee;border-color:#e8f6ee;color:#125c3b}
+.v2-deskweek-day.is-today{border-color:#173d30}
+.v2-deskweek-day.is-selected{background:#173d30;border-color:#173d30;color:#fff}
+.v2-deskweek-day:active{transform:scale(.96)}
+html[data-theme="dark"] .v2-deskweek-day{background:#1b2a24;border-color:#1b2a24;color:#a9c0b6}
+html[data-theme="dark"] .v2-deskweek-day.has-appts{background:#1d3a30;border-color:#1d3a30;color:#bfe9d1}
+html[data-theme="dark"] .v2-deskweek-day.is-today{border-color:#7be0ae}
+html[data-theme="dark"] .v2-deskweek-day.is-selected{background:#7be0ae;border-color:#7be0ae;color:#10231b}
+/* طلب د. يحيى 2026-12-31: زر «مريض جديد» في أعلى الاستقبال مميّز بوضوح ويبقى ظاهرًا عند التمرير */
+body.ui-v2.desk-reception .v2-quickadd-btn{position:sticky;top:8px;z-index:40;min-height:60px;padding:0 26px;font-size:18px;font-weight:800;background:linear-gradient(135deg,#e76f51,#d9532f)!important;box-shadow:0 10px 24px rgba(217,83,47,.35),0 0 0 4px rgba(231,111,81,.16)}
+body.ui-v2.desk-reception .v2-quickadd-btn>span:first-child{width:38px;height:38px;background:#fff;color:#d9532f;font-weight:800}
+body.ui-v2.desk-reception .v2-quickadd-btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion:no-preference){body.ui-v2.desk-reception .v2-quickadd-btn{animation:v2QuickAddGlow 2.6s ease-in-out infinite}}
+@keyframes v2QuickAddGlow{0%,100%{box-shadow:0 10px 24px rgba(217,83,47,.35),0 0 0 4px rgba(231,111,81,.16)}50%{box-shadow:0 10px 24px rgba(217,83,47,.35),0 0 0 10px rgba(231,111,81,.05)}}
+/* الوقت بصيغة 12 ساعة لا ينكسر على سطرين في بطاقات الاستقبال */
+body.ui-v2.desk-reception .v2-root div[style*="grid-template-columns: 58px minmax(0, 1fr) auto"]{grid-template-columns:86px minmax(0,1fr) auto!important}
+body.ui-v2.desk-reception .v2-root div[style*="grid-template-columns: 58px minmax(0, 1fr) auto"]>span:first-child{white-space:nowrap}
+/* طلب د. يحيى 2026-12-31: قائمة «يحتاج موعد» في شاشة الإدارة */
+.need-appt{margin:0 0 14px;border-radius:20px;overflow:hidden;background:#fff;border:1px solid #f1d2c6;box-shadow:0 10px 26px rgba(23,61,48,.12)}
+.need-appt[hidden]{display:none!important}
+.need-appt-head{display:flex;align-items:center;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#e76f51,#d9532f);color:#fff}
+.need-appt-head h2{margin:0;font-size:18px;font-weight:800;color:#fff}
+.need-appt-head p{margin:2px 0 0;font-size:12.5px;color:#fff;opacity:.95}
+.need-appt-count{display:grid;place-items:center;min-width:46px;height:46px;padding:0 8px;border-radius:14px;background:#fff;color:#d9532f;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 0 0 5px rgba(255,255,255,.25)}
+@media (prefers-reduced-motion:no-preference){.need-appt-count{animation:needApptPulse 2.4s ease-in-out infinite}}
+@keyframes needApptPulse{0%,100%{box-shadow:0 0 0 5px rgba(255,255,255,.25)}50%{box-shadow:0 0 0 10px rgba(255,255,255,.08)}}
+.need-appt-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 10px 4px}
+.need-appt-tab{min-height:44px;padding:0 14px;border-radius:999px;border:0;background:#f4f7f5;color:#55695f;font:700 13px/1 inherit;font-family:inherit;cursor:pointer}
+.need-appt-tab.is-on{background:#173d30;color:#fff}
+.need-appt-row{padding:11px 12px;border-top:1px solid #f0f3f1}
+.need-appt-row.is-urgent{background:linear-gradient(90deg,rgba(253,233,230,.55),transparent 60%)}
+.need-appt-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.need-appt-name{flex:1 1 140px;min-width:0;font-size:16px;font-weight:800;color:#173d30;text-decoration:none;overflow-wrap:anywhere}
+.need-appt-tag{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.need-appt-tag.is-doctor{background:#fde9e6;color:#b3261e}
+.need-appt-tag.is-link{background:#e8f5fb;color:#1f5f86}
+.need-appt-meta{margin:3px 0 8px;font-size:12.5px;color:#55695f}
+.need-appt-meta .is-old{color:#b3261e;font-weight:700}
+.need-appt-actions{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px}
+.need-appt-actions button{min-height:44px;padding:0 6px;border-radius:12px;border:1px solid transparent;font:700 13px/1.2 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation}
+.need-appt-actions button:disabled{opacity:.55;cursor:default}
+.need-appt-add{background:#176344;color:#fff}
+.need-appt-ok{background:#e8f6ee;color:#125c3b;border-color:#bfe0cf!important}
+.need-appt-no{background:#fff4df;color:#7a4b06;border-color:#f0d49c!important}
+.need-appt-note{margin:6px 0 0;font-size:12px;font-weight:600}
+.need-appt-note.is-no{color:#7a4b06}.need-appt-note.is-ok{color:#125c3b}
+.need-appt-more{display:block;width:100%;min-height:44px;border:0;border-top:1px solid #f0f3f1;background:#fafcfb;color:#173d30;font:700 14px/1 inherit;font-family:inherit;cursor:pointer}
+@media (min-width:900px){.need-appt-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);gap:6px 16px;align-items:center}.need-appt-top,.need-appt-meta,.need-appt-note{grid-column:1}.need-appt-actions{grid-column:2;grid-row:1 / span 2}.need-appt-meta{margin-bottom:0}}
+html[data-theme="dark"] .need-appt{background:#16231e;border-color:#5a3a2f}
+html[data-theme="dark"] .need-appt-name{color:#e6f0eb}
+html[data-theme="dark"] .need-appt-meta{color:#a9c0b6}
+html[data-theme="dark"] .need-appt-row{border-top-color:#24352e}
+html[data-theme="dark"] .need-appt-tab{background:#1d2b26;color:#a9c0b6}
+html[data-theme="dark"] .need-appt-more{background:#1a2823;color:#d7efe4;border-top-color:#24352e}
+.need-appt-tag.is-react{background:#fff4df;color:#7a4b06}
+/* القائمة الجديدة تعرض الأسماء، فيبقى شريط «متابعة الحجوزات» عدّادًا فقط دون تكرار الصفوف */
+body:has(#needAppointmentCard:not([hidden])) #v2AdminAlerts .v2-al-rows{display:none!important}
+/* حسينة المطوّرة (طلب د. يحيى 2026-12-31): أزرار الردود، بطاقة ملخص المريض، وشارة التذكير */
+.yahya-message-actions{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+.yahya-message-actions .yahya-message-action{min-height:44px;padding:0 14px;border-radius:14px;border:1px solid #bfe0cf;background:#fff;color:#125c3b;font:700 13.5px/1.25 inherit;font-family:inherit;cursor:pointer;text-align:start;touch-action:manipulation}
+.yahya-message-actions .yahya-message-action.is-book{background:#176344;border-color:#176344;color:#fff}
+.yahya-card{align-self:stretch;border-radius:16px;border:1px solid #d9e6df;background:#fff;box-shadow:0 6px 16px rgba(23,61,48,.08);overflow:hidden}
+.yahya-card header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#173d30;color:#fff}
+.yahya-card header strong{font-size:15.5px;overflow-wrap:anywhere}
+.yahya-card header em{font-style:normal;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#7be0ae;color:#10231b;white-space:nowrap}
+.yahya-card p{display:flex;justify-content:space-between;gap:10px;margin:0;padding:7px 12px;border-top:1px solid #f0f3f1;font-size:13px}
+.yahya-card p span{color:#55695f;white-space:nowrap}
+.yahya-card p b{color:#173d30;text-align:end;overflow-wrap:anywhere}
+.yahya-card .yahya-card-todo{display:block;background:#fff4df;color:#7a4b06;font-weight:700}
+.yahya-assistant-badge{position:absolute;top:-6px;inset-inline-end:-6px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#e2493b;color:#fff;font:800 12px/22px inherit;font-family:inherit;text-align:center;box-shadow:0 0 0 3px #fff}
+@media (prefers-reduced-motion:no-preference){.yahya-assistant-badge{animation:yahyaBadgePulse 2.2s ease-in-out infinite}}
+@keyframes yahyaBadgePulse{0%,100%{box-shadow:0 0 0 3px #fff,0 0 0 3px rgba(226,73,59,.5)}50%{box-shadow:0 0 0 3px #fff,0 0 0 9px rgba(226,73,59,0)}}
+.yahya-quick-smart{border-color:#f1d2c6!important;background:#fdf1ec!important;color:#a4401f!important}
+html[data-theme="dark"] .yahya-card{background:#16231e;border-color:#24352e}
+html[data-theme="dark"] .yahya-card p{border-top-color:#24352e}
+html[data-theme="dark"] .yahya-card p b{color:#e6f0eb}
+html[data-theme="dark"] .yahya-card p span{color:#a9c0b6}
+html[data-theme="dark"] .yahya-message-actions .yahya-message-action{background:#1d2b26;color:#bfe9d1;border-color:#3d6455}
+.yahya-quick-smart[hidden]{display:none!important}

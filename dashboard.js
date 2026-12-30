@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-fastdone4';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-fastdon11';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -172,8 +172,8 @@ const EN={waiting:'Waiting',arrived:'Patient arrived',early_arrival:'Early arriv
 const EARLIEST_APPOINTMENT_ACTION='request_earliest_appointment';
 const PLAN_STATUS_VALUES=['draft','submitted','patient_accepted','approved','approved_signed','rejected','cancelled'];
 const I18N={
-  ar:{documentTitle:'عيادات أفضل عناية الاستشارية للأسنان',pageTitle:'عيادات أفضل عناية الاستشارية للأسنان',pageSubtitle:'شاشة استقبال ومتابعة المرضى — مزامنة مباشرة بين الأجهزة',updateToday:'تحديث قائمة اليوم',addPatient:'إضافة مريض',screenMode:'وضع الشاشة',installApp:'تثبيت التطبيق',settings:'الإعدادات ▾',imageOcr:'📷 قراءة صورة المواعيد',importCsv:'📥 استيراد CSV',exportCsv:'📤 تصدير CSV',testSync:'🧪 اختبار المزامنة',clearToday:'🗑 مسح قائمة اليوم',alertTitle:'تنبيه تعديل',alertInactiveHint:'إرسال ملاحظة للطبيب',alertActiveHint:'تنبيه فعّال — اضغط للإدارة',defaultAlert:'يوجد تعديل جديد على قائمة المواعيد',updateAvailable:'يتوفر تحديث جديد للتطبيق.',updateNow:'تحديث الآن',totalPatients:'إجمالي المرضى',completed:'تم الإنجاز',inTreatment:'قيد العلاج',remaining:'المتبقي',cancelled:'الملغاة',completionRate:'نسبة الإنجاز',originalTime:'وقت الموعد الأصلي',originalHint:'يبقى محفوظًا حسب جدول الموعد',actualDuration:'مدة العلاج الفعلية',actualStartHint:'يبدأ عند دخول المريض',upcomingPatients:'المرضى القادمون',upcomingHint:'خريطة أحجام حسب ترتيب الموعد',addNewPatient:'إضافة مريض جديد',editPatient:'تعديل بيانات المريض',add:'إضافة',editing:'تعديل',formIntro:'أدخل بيانات الموعد ثم اضغط حفظ؛ ستتم المزامنة تلقائيًا مع الأجهزة الأخرى.',firstName:'الاسم الكامل',fileNumber:'رقم الملف',appointmentDate:'تاريخ الموعد',startTime:'وقت البداية',endTime:'وقت النهاية',procedure:'الإجراء العلاجي',status:'الحالة',namePlaceholder:'اسم المريض الكامل',filePlaceholder:'رقم الملف',procedurePlaceholder:'مثال: مراجعة، كشف جديد',resetFields:'تفريغ الحقول',cancelEdit:'إلغاء التعديل',saveAdd:'حفظ وإضافة المريض',saveChanges:'حفظ التعديل',patientUpdated:'تم حفظ التعديل',patientAdded:'تمت إضافة المريض',movingPatient:'جارٍ نقل الموعد…',dateMoveFailed:'تعذر تغيير تاريخ الموعد',sourceSaveFailed:'تعذر حفظ قائمة اليوم القديم',targetLoadFailed:'تعذر قراءة قائمة اليوم الجديد',targetSaveFailed:'تعذر حفظ المريض في اليوم الجديد',patientList:'قائمة المرضى اليومية',searchPlaceholder:'بحث بالاسم أو الجوال أو رقم الملف',allStatuses:'كل الحالات',name:'الاسم',start:'البداية',end:'النهاية',action:'إجراء',todayNotes:'ملاحظات اليوم',notesPlaceholder:'اكتب ملاحظات اليوم...',exitFullscreen:'⤢ إلغاء ملء الشاشة',bulkTitle:'تحديث قائمة اليوم',bulkHelp:'كل مريض في سطر: الاسم الكامل، رقم الملف، البداية، النهاية، الإجراء',cancel:'إلغاء',saveList:'حفظ القائمة',alertModalTitle:'🔔 إرسال تنبيه تعديل',alertModalHelp:'اكتب ملاحظة مختصرة وواضحة لتظهر فورًا على الأجهزة المتصلة.',alertMessage:'رسالة التنبيه',alertPlaceholder:'مثال: تم تعديل موعد المريض التالي، يرجى مراجعة القائمة',alertTip:'يظهر التنبيه باللون الأحمر وينتقل عبر المزامنة المباشرة. يمكنك إلغاؤه بعد اطلاع الطبيب.',close:'إغلاق',clearAlert:'إلغاء التنبيه الحالي',publishAlert:'نشر التنبيه',noAppointments:'لا توجد مواعيد لهذا اليوم',noUpcoming:'لا يوجد مرضى قادمون',edit:'تعديل',delete:'حذف',currentPatient:'المريض الحالي',nextToCall:'التالي للاستدعاء',noCurrent:'لا يوجد مريض قيد العلاج',noSchedule:'أضف قائمة المرضى لبدء المتابعة',fileLabel:'رقم الملف',nextDirect:'التالي مباشرة',patientNumber:'المريض رقم',lastCall:'آخر استدعاء',recall:'🔔 إعادة الاستدعاء',callNext:'🔔 استدعاء التالي',callPatient:'🔔 استدعاء المريض',startActual:'▶ بدء وقت الدخول الفعلي',actualRunning:'✓ الوقت الفعلي يعمل',finishPatient:'✓ إنهاء المريض',startedAt:'بدأ',developerRights:'جميع الحقوق محفوظة — تطوير يحيى هادي',ocrTitle:'📷 تحويل صورة المواعيد إلى قائمة مرضى',ocrHelp:'تتم قراءة الصورة داخل جهازك. راجع المسودة ثم ادمج الصفوف الصحيحة مباشرة في قائمة اليوم.',ocrPrivacy:'🔒 معالجة محلية — لا تُرفع الصورة',ocrChoose:'اختيار صورة من الجهاز',ocrDrop:'أو اسحب صورة جدول المواعيد هنا',ocrDropHint:'JPG أو PNG أو WEBP — حتى 20 MB',ocrNoFile:'لم يتم اختيار صورة',ocrRotate:'↻ تدوير الصورة 90°',ocrReady:'جاهز للاستخراج',ocrInitialHint:'اختر صورة واضحة يظهر فيها الجدول كاملًا.',ocrReviewTitle:'مسودة المراجعة',ocrReviewCaption:'يمكنك تعديل أي خانة قبل الدمج',ocrConfidence:'دقة القراءة',ocrStart:'بدء الاستخراج',ocrDownload:'تنزيل CSV',ocrMerge:'دمج في قائمة اليوم'},
-  en:{documentTitle:'Best Care Clinic Reception Dashboard',pageTitle:'Best Care Dental Clinics',pageSubtitle:'Patient reception and tracking — live sync across devices',updateToday:"Update today's list",addPatient:'Add patient',screenMode:'Screen mode',installApp:'Install app',settings:'Settings ▾',imageOcr:'📷 Read appointment image',importCsv:'📥 Import CSV',exportCsv:'📤 Export CSV',testSync:'🧪 Test sync',clearToday:"🗑 Clear today's list",alertTitle:'Update alert',alertInactiveHint:'Send a note to the doctor',alertActiveHint:'Alert active — tap to manage',defaultAlert:'A new update was made to the appointment list',updateAvailable:'A new app update is available.',updateNow:'Update now',totalPatients:'Total patients',completed:'Completed',inTreatment:'In treatment',remaining:'Remaining',cancelled:'Cancelled',completionRate:'Completion rate',originalTime:'Original appointment',originalHint:'Kept according to the appointment schedule',actualDuration:'Actual treatment duration',actualStartHint:'Starts when the patient enters',upcomingPatients:'Upcoming patients',upcomingHint:'Cards resize automatically as appointments approach',addNewPatient:'Add new patient',editPatient:'Edit patient',add:'Add',editing:'Editing',formIntro:'Enter the appointment details and save; changes sync automatically across devices.',firstName:'Full name',fileNumber:'File number',appointmentDate:'Appointment date',startTime:'Start time',endTime:'End time',procedure:'Procedure',status:'Status',namePlaceholder:'Full patient name',filePlaceholder:'File number',procedurePlaceholder:'Example: Review, new consultation',resetFields:'Clear fields',cancelEdit:'Cancel editing',saveAdd:'Save and add patient',saveChanges:'Save changes',patientUpdated:'Patient updated',patientAdded:'Patient added',movingPatient:'Moving appointment…',dateMoveFailed:'Could not change appointment date',sourceSaveFailed:'Could not save the original day list',targetLoadFailed:'Could not load the new day list',targetSaveFailed:'Could not save the patient on the new day',patientList:'Daily patient list',searchPlaceholder:'Search by name, mobile, or file number',allStatuses:'All statuses',name:'Name',start:'Start',end:'End',action:'Actions',todayNotes:"Today's notes",notesPlaceholder:"Write today's notes...",exitFullscreen:'⤢ Exit fullscreen',bulkTitle:"Update today's list",bulkHelp:'One patient per line: full name, file number, start, end, procedure',cancel:'Cancel',saveList:'Save list',alertModalTitle:'🔔 Send update alert',alertModalHelp:'Write a short, clear note to appear immediately on connected devices.',alertMessage:'Alert message',alertPlaceholder:'Example: The next appointment was updated; please review the list',alertTip:'The alert appears in red and syncs live. Clear it after the doctor has reviewed it.',close:'Close',clearAlert:'Clear current alert',publishAlert:'Publish alert',noAppointments:'No appointments for this day',noUpcoming:'No upcoming patients',edit:'Edit',delete:'Delete',currentPatient:'Current patient',nextToCall:'Next to call',noCurrent:'No patient currently in treatment',noSchedule:'Add patients to start tracking',fileLabel:'File number',nextDirect:'Next',patientNumber:'Patient number',lastCall:'Last call',recall:'🔔 Recall',callNext:'🔔 Call next',callPatient:'🔔 Call patient',startActual:'▶ Start actual entry time',actualRunning:'✓ Actual timer running',finishPatient:'✓ Finish patient',startedAt:'Started',developerRights:'All rights reserved — Developed by Yahya Hadi',ocrTitle:'📷 Convert appointment image to patient list',ocrHelp:'The image is read on this device. Review the draft, then merge valid rows into today’s list.',ocrPrivacy:'🔒 Local processing — image is not uploaded',ocrChoose:'Choose image',ocrDrop:'or drop the appointment image here',ocrDropHint:'JPG, PNG, or WEBP — up to 20 MB',ocrNoFile:'No image selected',ocrRotate:'↻ Rotate image 90°',ocrReady:'Ready to extract',ocrInitialHint:'Choose a clear image showing the full table.',ocrReviewTitle:'Review draft',ocrReviewCaption:'Edit any field before merging',ocrConfidence:'Reading confidence',ocrStart:'Start extraction',ocrDownload:'Download CSV',ocrMerge:"Merge into today's list"}
+  ar:{documentTitle:'عيادات أفضل عناية الاستشارية للأسنان',pageTitle:'عيادات أفضل عناية الاستشارية للأسنان',pageSubtitle:'شاشة استقبال ومتابعة المرضى — مزامنة مباشرة بين الأجهزة',updateToday:'تحديث قائمة اليوم',addPatient:'إضافة مريض',screenMode:'وضع الشاشة',installApp:'تثبيت التطبيق',settings:'الإعدادات ▾',imageOcr:'📷 قراءة صورة المواعيد',importCsv:'📥 استيراد CSV',exportCsv:'📤 تصدير CSV',testSync:'🧪 اختبار المزامنة',clearToday:'🗑 مسح قائمة اليوم',alertTitle:'تنبيه تعديل',alertInactiveHint:'إرسال ملاحظة للطبيب',alertActiveHint:'تنبيه فعّال — اضغط للإدارة',defaultAlert:'يوجد تعديل جديد على قائمة المواعيد',updateAvailable:'يتوفر تحديث جديد للتطبيق.',updateNow:'تحديث الآن',totalPatients:'إجمالي المرضى',completed:'تم الإنجاز',inTreatment:'قيد العلاج',remaining:'المتبقي',cancelled:'الملغاة',completionRate:'نسبة الإنجاز',originalTime:'وقت الموعد الأصلي',originalHint:'يبقى محفوظًا حسب جدول الموعد',actualDuration:'مدة العلاج الفعلية',actualStartHint:'يبدأ عند دخول المريض',upcomingPatients:'المرضى القادمون',upcomingHint:'خريطة أحجام حسب ترتيب الموعد',addNewPatient:'إضافة مريض جديد',editPatient:'تعديل بيانات المريض',add:'إضافة',editing:'تعديل',formIntro:'أدخل بيانات الموعد ثم اضغط حفظ؛ ستتم المزامنة تلقائيًا مع الأجهزة الأخرى.',firstName:'الاسم الكامل',fileNumber:'رقم الملف',appointmentDate:'تاريخ الموعد',startTime:'وقت البداية',endTime:'وقت النهاية',procedure:'الإجراء العلاجي',status:'الحالة',namePlaceholder:'اسم المريض الكامل',filePlaceholder:'رقم الملف',procedurePlaceholder:'مثال: مراجعة، كشف جديد',resetFields:'تفريغ الحقول',cancelEdit:'إلغاء التعديل',saveAdd:'حفظ وإضافة المريض',saveChanges:'حفظ التعديل',patientUpdated:'تم حفظ التعديل',patientAdded:'تمت إضافة المريض',movingPatient:'جارٍ نقل الموعد…',dateMoveFailed:'تعذر تغيير تاريخ الموعد',sourceSaveFailed:'تعذر حفظ قائمة اليوم القديم',targetLoadFailed:'تعذر قراءة قائمة اليوم الجديد',targetSaveFailed:'تعذر حفظ المريض في اليوم الجديد',patientList:'قائمة المرضى اليومية',searchPlaceholder:'بحث بالاسم أو الجوال أو رقم الملف',allStatuses:'كل الحالات',name:'الاسم',start:'البداية',end:'النهاية',action:'إجراء',todayNotes:'ملاحظات اليوم',notesPlaceholder:'اكتب ملاحظات اليوم...',exitFullscreen:'⤢ إلغاء ملء الشاشة',bulkTitle:'تحديث قائمة اليوم',bulkHelp:'كل مريض في سطر: الاسم الكامل، رقم الملف، البداية، النهاية، الإجراء',cancel:'إلغاء',saveList:'حفظ القائمة',alertModalTitle:'🔔 إرسال تنبيه تعديل',alertModalHelp:'اكتب ملاحظة مختصرة وواضحة لتظهر فورًا على الأجهزة المتصلة.',alertMessage:'رسالة التنبيه',alertPlaceholder:'مثال: تم تعديل موعد المريض التالي، يرجى مراجعة القائمة',alertTip:'يظهر التنبيه باللون الأحمر وينتقل عبر المزامنة المباشرة. يمكنك إلغاؤه بعد اطلاع الطبيب.',close:'إغلاق',clearAlert:'إلغاء التنبيه الحالي',publishAlert:'نشر التنبيه',noAppointments:'لا توجد مواعيد لهذا اليوم',noUpcoming:'لا يوجد مرضى قادمون',edit:'تعديل',delete:'حذف',currentPatient:'المريض الحالي',nextToCall:'التالي للاستدعاء',noCurrent:'لا يوجد مريض قيد العلاج',noSchedule:'أضف قائمة المرضى لبدء المتابعة',fileLabel:'رقم الملف',nextDirect:'التالي مباشرة',patientNumber:'المريض رقم',lastCall:'آخر استدعاء',recall:'🔔 إعادة الاستدعاء',callNext:'🔔 استدعاء التالي',callPatient:'🔔 استدعاء المريض',startActual:'▶ بدء وقت الدخول الفعلي',actualRunning:'✓ الوقت الفعلي يعمل',finishPatient:'✓ إنهاء المريض',startedAt:'بدأ',developerRights:'جميع الحقوق محفوظة — فكرة وتطوير يحيى هادي',ocrTitle:'📷 تحويل صورة المواعيد إلى قائمة مرضى',ocrHelp:'تتم قراءة الصورة داخل جهازك. راجع المسودة ثم ادمج الصفوف الصحيحة مباشرة في قائمة اليوم.',ocrPrivacy:'🔒 معالجة محلية — لا تُرفع الصورة',ocrChoose:'اختيار صورة من الجهاز',ocrDrop:'أو اسحب صورة جدول المواعيد هنا',ocrDropHint:'JPG أو PNG أو WEBP — حتى 20 MB',ocrNoFile:'لم يتم اختيار صورة',ocrRotate:'↻ تدوير الصورة 90°',ocrReady:'جاهز للاستخراج',ocrInitialHint:'اختر صورة واضحة يظهر فيها الجدول كاملًا.',ocrReviewTitle:'مسودة المراجعة',ocrReviewCaption:'يمكنك تعديل أي خانة قبل الدمج',ocrConfidence:'دقة القراءة',ocrStart:'بدء الاستخراج',ocrDownload:'تنزيل CSV',ocrMerge:'دمج في قائمة اليوم'},
+  en:{documentTitle:'Best Care Clinic Reception Dashboard',pageTitle:'Best Care Dental Clinics',pageSubtitle:'Patient reception and tracking — live sync across devices',updateToday:"Update today's list",addPatient:'Add patient',screenMode:'Screen mode',installApp:'Install app',settings:'Settings ▾',imageOcr:'📷 Read appointment image',importCsv:'📥 Import CSV',exportCsv:'📤 Export CSV',testSync:'🧪 Test sync',clearToday:"🗑 Clear today's list",alertTitle:'Update alert',alertInactiveHint:'Send a note to the doctor',alertActiveHint:'Alert active — tap to manage',defaultAlert:'A new update was made to the appointment list',updateAvailable:'A new app update is available.',updateNow:'Update now',totalPatients:'Total patients',completed:'Completed',inTreatment:'In treatment',remaining:'Remaining',cancelled:'Cancelled',completionRate:'Completion rate',originalTime:'Original appointment',originalHint:'Kept according to the appointment schedule',actualDuration:'Actual treatment duration',actualStartHint:'Starts when the patient enters',upcomingPatients:'Upcoming patients',upcomingHint:'Cards resize automatically as appointments approach',addNewPatient:'Add new patient',editPatient:'Edit patient',add:'Add',editing:'Editing',formIntro:'Enter the appointment details and save; changes sync automatically across devices.',firstName:'Full name',fileNumber:'File number',appointmentDate:'Appointment date',startTime:'Start time',endTime:'End time',procedure:'Procedure',status:'Status',namePlaceholder:'Full patient name',filePlaceholder:'File number',procedurePlaceholder:'Example: Review, new consultation',resetFields:'Clear fields',cancelEdit:'Cancel editing',saveAdd:'Save and add patient',saveChanges:'Save changes',patientUpdated:'Patient updated',patientAdded:'Patient added',movingPatient:'Moving appointment…',dateMoveFailed:'Could not change appointment date',sourceSaveFailed:'Could not save the original day list',targetLoadFailed:'Could not load the new day list',targetSaveFailed:'Could not save the patient on the new day',patientList:'Daily patient list',searchPlaceholder:'Search by name, mobile, or file number',allStatuses:'All statuses',name:'Name',start:'Start',end:'End',action:'Actions',todayNotes:"Today's notes",notesPlaceholder:"Write today's notes...",exitFullscreen:'⤢ Exit fullscreen',bulkTitle:"Update today's list",bulkHelp:'One patient per line: full name, file number, start, end, procedure',cancel:'Cancel',saveList:'Save list',alertModalTitle:'🔔 Send update alert',alertModalHelp:'Write a short, clear note to appear immediately on connected devices.',alertMessage:'Alert message',alertPlaceholder:'Example: The next appointment was updated; please review the list',alertTip:'The alert appears in red and syncs live. Clear it after the doctor has reviewed it.',close:'Close',clearAlert:'Clear current alert',publishAlert:'Publish alert',noAppointments:'No appointments for this day',noUpcoming:'No upcoming patients',edit:'Edit',delete:'Delete',currentPatient:'Current patient',nextToCall:'Next to call',noCurrent:'No patient currently in treatment',noSchedule:'Add patients to start tracking',fileLabel:'File number',nextDirect:'Next',patientNumber:'Patient number',lastCall:'Last call',recall:'🔔 Recall',callNext:'🔔 Call next',callPatient:'🔔 Call patient',startActual:'▶ Start actual entry time',actualRunning:'✓ Actual timer running',finishPatient:'✓ Finish patient',startedAt:'Started',developerRights:'All rights reserved — Concept and development: Yahya Hadi',ocrTitle:'📷 Convert appointment image to patient list',ocrHelp:'The image is read on this device. Review the draft, then merge valid rows into today’s list.',ocrPrivacy:'🔒 Local processing — image is not uploaded',ocrChoose:'Choose image',ocrDrop:'or drop the appointment image here',ocrDropHint:'JPG, PNG, or WEBP — up to 20 MB',ocrNoFile:'No image selected',ocrRotate:'↻ Rotate image 90°',ocrReady:'Ready to extract',ocrInitialHint:'Choose a clear image showing the full table.',ocrReviewTitle:'Review draft',ocrReviewCaption:'Edit any field before merging',ocrConfidence:'Reading confidence',ocrStart:'Start extraction',ocrDownload:'Download CSV',ocrMerge:"Merge into today's list"}
 };
 const IOS_INSTALL_COPY={
   ar:{menu:'📱 تثبيت التطبيق على iPhone',title:'تثبيت التطبيق على iPhone',help:'أربع خطوات بسيطة من متصفح Safari — دون متجر التطبيقات.',steps:[['افتح الرابط في Safari','إذا كنت تستخدم Chrome، انسخ الرابط وافتحه في Safari أولًا.'],['اضغط زر المشاركة','اضغط رمز المربع والسهم ↑ أسفل شاشة Safari.'],['اختر «إضافة إلى الشاشة الرئيسية»','مرّر قائمة المشاركة إلى أسفل إذا لم يظهر الخيار مباشرة.'],['اضغط «إضافة»','ستظهر أيقونة Best Care على الشاشة الرئيسية وتفتح كتطبيق مستقل.']],note:'مهم: استخدم Safari للتثبيت. بعد التثبيت افتح التطبيق من الأيقونة الجديدة، وستبقى المزامنة مرتبطة بنفس رابط العيادة.',shareTitle:'مشاركة التطبيق مع جهاز آخر',shareText:'انسخ الرابط وأرسله لمستخدم iPhone، ثم يتبع الخطوات أعلاه.',copy:'نسخ رابط التطبيق',close:'تم، فهمت الخطوات',copiedTitle:'تم نسخ الرابط',copiedText:'أرسله الآن إلى مستخدم iPhone لفتح التطبيق وتثبيته.',alreadyTitle:'التطبيق مثبت',alreadyText:'أنت تستخدم التطبيق الآن من وضع الشاشة المستقلة.'},
@@ -4885,8 +4885,8 @@ function completionReviewProceduresMarkup(procedures){
   // «السعر حسب الخطة الموقعة» خيار ظاهر دائمًا لأمر دفع فيه سعر (طلب د. يحيى 2026-12-22)؛ رقم الخطة يُذكر إن كانت معروفة لهذا المريض
   const signedPlan=typeof completionPlanPricing!=='undefined'&&completionPlanPricing.patientId===String(pendingCompletionId||'')&&completionPlanPricing.signed?{planNo:String(completionPlanPricing.planNo||'')}:{planNo:''};
   const priced=procedures.filter(item=>item.editable&&!item.free);
-  const priceField=item=>item.editable&&!item.free?`<span class="completion-review-price">${item.fromPlan?`<span class="completion-review-fromplan">${en?'From the plan':'من الخطة'}</span>`:''}<input type="text" inputmode="decimal" autocomplete="off" data-review-price="${item.index}" data-default="${escapeHtml(item.price)}" value="${escapeHtml(item.price)}" placeholder="${escapeHtml(item.fromPlan?(en?'No price':'بلا سعر'):(en?'Price list':'سعر القائمة'))}" aria-label="${escapeHtml(en?`Unit price for ${item.name} (SAR)`:`سعر الوحدة لـ ${item.name} (ريال)`)}"><span>${en?'SAR':'ريال'}</span><span class="completion-review-edited" data-review-edited="${item.index}" hidden>${en?'Edited price':'سعر معدّل'}</span></span>`:'';
-  return `<ol class="completion-review-procedures">${procedures.map(item=>`<li><span class="completion-review-procedure-name">${escapeHtml(item.name)}</span><span class="completion-review-qty">${en?'Qty':'العدد'} ${item.quantity}</span>${item.free?`<span class="completion-review-free">${en?'Free':'مجاني'}</span>`:''}${priceField(item)}</li>`).join('')}</ol>${priced.length?`${`<label class="completion-review-plansigned"><input type="checkbox" data-review-plansigned><span><b>📋 ${en?'Price per the plan signed by the patient':'السعر حسب الخطة الموقعة من المريض'}${signedPlan.planNo?` (${en?'plan':'خطة'} ${escapeHtml(signedPlan.planNo)})`:''}</b><small>${priced.some(item=>item.price!=='')?(en?'Fills the plan prices and alerts reception to charge as per the signed plan.':'يملأ أسعار الخطة ويُنبَّه الاستقبال بالتحصيل حسب الخطة الموقعة.'):(en?'Alerts reception to charge as per the plan the patient signed.':'يُنبَّه الاستقبال بالتحصيل حسب الخطة التي وقّعها المريض.')}</small></span></label>`}<div class="completion-review-total" data-review-total><span>${en?'Total entered':'الإجمالي المُدخل'}</span><b data-review-total-value>—</b></div><div class="completion-review-discount"><label class="completion-review-discount-toggle"><input type="checkbox" data-review-discount-on> <span>➕ ${en?'Add an extra discount':'إضافة خصم إضافي'}</span></label><div class="completion-review-discount-fields" data-review-discount-fields hidden><input type="text" inputmode="decimal" autocomplete="off" size="6" data-review-discount-value placeholder="${en?'Amount':'القيمة'}" aria-label="${en?'Extra discount amount':'قيمة الخصم الإضافي'}"><select data-review-discount-type aria-label="${en?'Discount type':'نوع الخصم'}"><option value="sar">${en?'SAR':'ريال'}</option><option value="pct">%</option></select></div><div class="completion-review-net" data-review-net hidden><span>${en?'Discount':'الخصم'}</span><b data-review-discount-amount>—</b><span>${en?'Net after discount':'الصافي بعد الخصم'}</span><b data-review-net-value>—</b></div><small class="completion-review-price-error" data-review-discount-error hidden>${en?'Enter a discount above 0 (percent up to 100, amount up to the total).':'أدخل خصمًا أكبر من صفر (النسبة حتى 100، والمبلغ لا يتجاوز الإجمالي).'}</small></div><small class="completion-review-price-error" data-review-price-error hidden>${en?'Enter a valid price (numbers only, 0 or more, up to 2 decimals) or leave it empty.':'أدخل سعرًا صحيحًا (أرقام فقط، 0 أو أكثر، حتى منزلتين عشريتين) أو اتركه فارغًا.'}</small>`:''}`;
+  const priceField=item=>item.editable&&!item.free?`<span class="completion-review-price">${item.fromPlan?`<span class="completion-review-fromplan">${en?'From the plan':'من الخطة'}</span>`:''}<span class="completion-review-stepper"><button type="button" class="completion-review-step" data-review-step="-50" data-review-step-for="${item.index}" aria-label="${escapeHtml(en?`Lower the price of ${item.name} by 50`:`إنقاص سعر ${item.name} بمقدار 50`)}">−</button><input type="text" inputmode="decimal" autocomplete="off" data-review-price="${item.index}" data-default="${escapeHtml(item.price)}" value="${escapeHtml(item.price)}" placeholder="${escapeHtml(item.fromPlan?(en?'No price':'بلا سعر'):(en?'Price list':'سعر القائمة'))}" aria-label="${escapeHtml(en?`Unit price for ${item.name} (SAR)`:`سعر الوحدة لـ ${item.name} (ريال)`)}"><button type="button" class="completion-review-step" data-review-step="50" data-review-step-for="${item.index}" aria-label="${escapeHtml(en?`Raise the price of ${item.name} by 50`:`زيادة سعر ${item.name} بمقدار 50`)}">+</button><span>${en?'SAR':'ريال'}</span></span><span class="completion-review-edited" data-review-edited="${item.index}" hidden>${en?'Edited price':'سعر معدّل'}</span><button type="button" class="completion-review-reset" data-review-reset="${item.index}" hidden>↺ ${en?'Original price':'السعر الأصلي'}</button></span>`:'';
+  return `<ol class="completion-review-procedures">${procedures.map(item=>`<li><span class="completion-review-procedure-name">${escapeHtml(item.name)}</span><span class="completion-review-qty">${en?'Qty':'العدد'} ${item.quantity}</span>${item.free?`<span class="completion-review-free">${en?'Free':'مجاني'}</span>`:''}${priceField(item)}</li>`).join('')}</ol>${priced.length?`${`<label class="completion-review-plansigned"><input type="checkbox" data-review-plansigned><span><b>📋 ${en?'Price per the plan signed by the patient':'السعر حسب الخطة الموقعة من المريض'}${signedPlan.planNo?` (${en?'plan':'خطة'} ${escapeHtml(signedPlan.planNo)})`:''}</b><small>${priced.some(item=>item.price!=='')?(en?'Fills the plan prices and alerts reception to charge as per the signed plan.':'يملأ أسعار الخطة ويُنبَّه الاستقبال بالتحصيل حسب الخطة الموقعة.'):(en?'Alerts reception to charge as per the plan the patient signed.':'يُنبَّه الاستقبال بالتحصيل حسب الخطة التي وقّعها المريض.')}</small></span></label>`}<div class="completion-review-total" data-review-total><span>${en?'Total entered':'الإجمالي المُدخل'}</span><b data-review-total-value>—</b></div><div class="completion-review-discount"><label class="completion-review-discount-toggle"><input type="checkbox" data-review-discount-on> <span>➕ ${en?'Add an extra discount':'إضافة خصم إضافي'}</span></label><div class="completion-review-discount-fields" data-review-discount-fields hidden><span class="completion-review-discount-chips" role="group" aria-label="${en?'Quick discount':'خصم سريع'}">${[5,10,15,20].map(pct=>`<button type="button" data-review-discount-chip="${pct}">${pct}%</button>`).join('')}</span><input type="text" inputmode="decimal" autocomplete="off" size="6" data-review-discount-value placeholder="${en?'Amount':'القيمة'}" aria-label="${en?'Extra discount amount':'قيمة الخصم الإضافي'}"><select data-review-discount-type aria-label="${en?'Discount type':'نوع الخصم'}"><option value="sar">${en?'SAR':'ريال'}</option><option value="pct">%</option></select></div><div class="completion-review-net" data-review-net hidden><span>${en?'Discount':'الخصم'}</span><b data-review-discount-amount>—</b><span>${en?'Net after discount':'الصافي بعد الخصم'}</span><b data-review-net-value>—</b></div><small class="completion-review-price-error" data-review-discount-error hidden>${en?'Enter a discount above 0 (percent up to 100, amount up to the total).':'أدخل خصمًا أكبر من صفر (النسبة حتى 100، والمبلغ لا يتجاوز الإجمالي).'}</small><small class="completion-review-price-error" data-review-discount-missing hidden>${en?'Enter the price of every item before adding a discount.':'أدخل سعر كل بند قبل إضافة الخصم.'}</small></div><small class="completion-review-price-error" data-review-price-error hidden>${en?'Enter a valid price (numbers only, 0 or more, up to 2 decimals) or leave it empty.':'أدخل سعرًا صحيحًا (أرقام فقط، 0 أو أكثر، حتى منزلتين عشريتين) أو اتركه فارغًا.'}</small>`:''}`;
 }
 function completionReviewMarkup(rows){
   return rows.map(row=>row.procedures?.length?`<div class="completion-review-row is-primary is-procedures"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${completionReviewProceduresMarkup(row.procedures)}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`:`<div class="completion-review-row${row.tone?` is-${row.tone}`:''}"><span class="completion-review-icon" aria-hidden="true">${row.icon}</span><div><strong>${escapeHtml(row.title)}</strong>${row.items?.length?`<ul>${row.items.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`:''}${row.note?`<small>${escapeHtml(row.note)}</small>`:''}</div></div>`).join('');
@@ -4899,7 +4899,7 @@ function completionReviewRows({paymentRequired,noPaymentRequired,selection,autoP
     const items=(selection.items||[]).map(item=>`${shown(item)}${Number(item.quantity)>1?` ×${item.quantity}`:''}${item.free?(en?' — free':' — مجاني'):''}`);
     const canPrice=VIEW_MODE==='clinic'||authUser?.role==='admin';
     // الافتراضي في الحقل: سعر الخطة، أو سعر القائمة لبند من الخطة (قرار المالك 2026-12-15)؛ البند خارج الخطة يبقى فارغًا = سعر القائمة
-    const procedures=(selection.items||[]).map((item,index)=>({name:shown(item),quantity:Math.max(1,Number(item.quantity)||1),free:Boolean(item.free),index,editable:canPrice,fromPlan:Boolean(item.fromPlan),price:(item.priceSource==='plan'||(item.fromPlan&&item.priceSource==='catalog'))&&item.unitPrice!==''&&Number.isFinite(Number(item.unitPrice))?String(Number(item.unitPrice)):''}));
+    const procedures=(selection.items||[]).map((item,index)=>({name:shown(item),quantity:Math.max(1,Number(item.quantity)||1),free:Boolean(item.free),index,editable:canPrice,fromPlan:Boolean(item.fromPlan),price:(item.priceSource==='plan'||item.priceSource==='catalog')&&item.unitPrice!==''&&item.unitPrice!==null&&item.unitPrice!==undefined&&Number.isFinite(Number(item.unitPrice))?String(Number(item.unitPrice)):''}));
     const notes=[selection.note?`${en?'Note':'توجيه'}: ${selection.note}`:'',selection.discount?`${en?'Discount':'الخصم'}: ${selection.discount}`:''].filter(Boolean).join(' · ');
     rows.push({icon:'💳',title:items.length?(en?`Payment order to administration (${items.length})`:`أمر دفع للإدارة (${items.length} إجراء)`):(en?'Payment order to administration — note only':'أمر دفع للإدارة — بالملاحظة فقط'),items,procedures,note:notes,tone:'primary'});
   }else if(noPaymentRequired){
@@ -4957,11 +4957,13 @@ function reviewCompletionChoices(patient,rows,options={}){
     // الإجمالي يتحدث مباشرة؛ «سعر معدّل» يظهر عند الاختلاف عن الافتراضي
     const refreshPrices=()=>{
       let total=0,invalid=false;
+      let blank=0;
       fields().forEach(input=>{const parsed=parseReviewPrice(input.value),index=input.dataset.reviewPrice,quantity=Number(rows.flatMap(row=>row.procedures||[]).find(item=>String(item.index)===index&&item.editable)?.quantity||1);
         input.setAttribute('aria-invalid',parsed.invalid?'true':'false');invalid=invalid||Boolean(parsed.invalid);
         if(!parsed.invalid&&parsed.value!==null)total+=parsed.value*quantity;
+        if(!parsed.invalid&&parsed.value===null)blank+=1;
         const fallback=parseReviewPrice(input.dataset.default),edited=!parsed.invalid&&(parsed.value!==fallback.value);
-        const tag=overlay.querySelector(`[data-review-edited="${CSS.escape(index)}"]`);if(tag)tag.hidden=!edited||parsed.empty===true});
+        const tag=overlay.querySelector(`[data-review-edited="${CSS.escape(index)}"]`);if(tag)tag.hidden=!edited||parsed.empty===true;const reset=overlay.querySelector(`[data-review-reset="${CSS.escape(index)}"]`);if(reset)reset.hidden=!edited||!(input.dataset.default||'')});
       const money=n=>`${(Math.round(n*100)/100).toLocaleString(en?'en-US':'ar-SA-u-nu-latn')} ${en?'SAR':'ريال'}`;
       const value=overlay.querySelector('[data-review-total-value]');if(value)value.textContent=money(total);
       const error=overlay.querySelector('[data-review-price-error]');if(error)error.hidden=!invalid;
@@ -4969,7 +4971,9 @@ function reviewCompletionChoices(patient,rows,options={}){
       const on=overlay.querySelector('[data-review-discount-on]')?.checked;
       const box=overlay.querySelector('[data-review-discount-fields]'),net=overlay.querySelector('[data-review-net]'),dErr=overlay.querySelector('[data-review-discount-error]');
       if(box)box.hidden=!on;discount=null;let dInvalid=false;
-      if(on){
+      // الخصم يُحسب على إجمالي كامل فقط: بند بلا سعر يجعل «الصافي» أقل من الحقيقي (فحص 2026-12-25، ع-1)
+      const missing=overlay.querySelector('[data-review-discount-missing]');if(missing)missing.hidden=!(on&&blank>0);
+      if(on&&blank===0){
         const raw=parseReviewPrice(overlay.querySelector('[data-review-discount-value]')?.value||''),type=overlay.querySelector('[data-review-discount-type]')?.value==='pct'?'pct':'sar';
         if(raw.empty||raw.invalid||raw.value===null||raw.value<=0||(type==='pct'&&raw.value>100)||(type==='sar'&&total>0&&raw.value>total))dInvalid=!raw.empty;
         else{const amount=type==='pct'?Math.round(total*raw.value)/100:raw.value;discount={type,value:raw.value,amount,total,net:Math.max(0,Math.round((total-amount)*100)/100)}}
@@ -4985,6 +4989,13 @@ function reviewCompletionChoices(patient,rows,options={}){
     const syncNoteChips=()=>{const value=String(noteInput()?.value||'').trim();overlay.querySelectorAll('[data-review-note-preset]').forEach(chip=>{const preset=PAYMENT_NOTE_PRESETS[Number(chip.dataset.reviewNotePreset)],on=Boolean(preset)&&value===(en?preset.en:preset.ar);chip.classList.toggle('on',on);chip.setAttribute('aria-pressed',String(on))});if(options.patientId&&noteInput())completionNoteDraft={patientId:options.patientId,text:value}};
     overlay.addEventListener('input',event=>{if(event.target.matches('[data-review-note]'))syncNoteChips()});
     overlay.addEventListener('click',event=>{
+      // طلب د. يحيى 2026-12-31: إدخال السعر بالضغط — ±50 لكل بند، «السعر الأصلي»، ونِسب خصم جاهزة
+      const step=event.target.closest('[data-review-step]');
+      if(step){const input=overlay.querySelector(`[data-review-price="${CSS.escape(step.dataset.reviewStepFor)}"]`);if(input){const now=parseReviewPrice(input.value),base=now.invalid||now.value===null?(parseReviewPrice(input.dataset.default).value??0):now.value,next=Math.max(0,Math.round((base+Number(step.dataset.reviewStep))*100)/100);input.value=String(next);const toggle=overlay.querySelector('[data-review-plansigned]');if(toggle&&toggle.checked&&input.value!==(input.dataset.default||''))toggle.checked=false;refreshPrices()}return}
+      const resetBtn=event.target.closest('[data-review-reset]');
+      if(resetBtn){const input=overlay.querySelector(`[data-review-price="${CSS.escape(resetBtn.dataset.reviewReset)}"]`);if(input){input.value=input.dataset.default||'';refreshPrices()}return}
+      const discountChip=event.target.closest('[data-review-discount-chip]');
+      if(discountChip){const value=overlay.querySelector('[data-review-discount-value]'),type=overlay.querySelector('[data-review-discount-type]');if(value&&type){type.value='pct';value.value=discountChip.dataset.reviewDiscountChip;refreshPrices()}return}
       const presetChip=event.target.closest('[data-review-note-preset]');
       if(presetChip&&noteInput()){const preset=PAYMENT_NOTE_PRESETS[Number(presetChip.dataset.reviewNotePreset)],text=preset?(en?preset.en:preset.ar):'';noteInput().value=noteInput().value.trim()===text?'':text;syncNoteChips();return}
       const action=event.target.closest('[data-review]')?.dataset.review;
@@ -5055,7 +5066,10 @@ function completionSyncRetryBox(){
 }
 function renderCompletionSyncRetry(state=''){
   const box=completionSyncRetryBox(),pending=Boolean(deferredCompletion&&pendingCompletionId&&String(deferredCompletion.patientId)===String(pendingCompletionId));
+  const appeared=pending&&box.hidden;
   box.hidden=!pending;
+  // الرسالة كانت تظهر أسفل نافذة طويلة فلا يراها الطبيب (فحص 2026-12-25، م-1)
+  if(appeared&&typeof box.scrollIntoView==='function')try{box.scrollIntoView({block:'center',behavior:'smooth'})}catch{}
   const confirmButton=$('confirmCompletionBtn');if(confirmButton)confirmButton.disabled=pending;
   if(!pending)return;
   const en=lang==='en',button=box.querySelector('[data-sync-retry-btn]');
@@ -7687,8 +7701,61 @@ function renderAppointmentRequests(){
     const reference=item.phone||item.file||item.identity||'—';
     return `<article class="appointment-request-item ${item.status==='new'?'is-new':''} ${item.source==='doctor_earliest'?'is-earliest':''}" data-appointment-request="${escapeHtml(item.id)}"><div><strong><a href="./appointment-requests.html?focus=${encodeURIComponent(item.id)}">${escapeHtml(item.name)} · ${escapeHtml(reference)}</a></strong><small>${item.file?`${lang==='en'?'File':'ملف'} ${escapeHtml(item.file)} · `:''}${identityLabel} ${escapeHtml(item.identity||'—')} · ${escapeHtml(service)}</small><small>${escapeHtml(created)} · ${source}${item.doctorName?` · ${escapeHtml(item.doctorName)}`:''}${item.note?` · ${escapeHtml(item.note)}`:''}</small><small class="last-action">${lastActionLabel}: ${escapeHtml(lastAction)}</small></div><select data-appointment-request-status="${escapeHtml(item.id)}" aria-label="${statusAria} ${escapeHtml(item.name)}">${appointmentStatusEntries().map(([value,label])=>`<option value="${value}" ${item.status===value?'selected':''}>${label}</option>`).join('')}</select></article>`;
   }).join(''):`<p class="appointment-request-empty">${lang==='en'?'No appointment requests recorded.':'لا توجد طلبات مواعيد مسجلة.'}</p>`;
-  renderOperationsCenter();updateTreatmentPlanCenterTrigger();updateAdminInterventionBadge();
+  renderOperationsCenter();updateTreatmentPlanCenterTrigger();updateAdminInterventionBadge();renderNeedAppointment();yahyaAssistantReminderBadge();
   window.dispatchEvent(new CustomEvent('bestcare:alerts'));
+}
+// طلب د. يحيى 2026-12-31: قائمة «يحتاج موعد» في شاشة الإدارة — تتغذى من رابط الحجز وطلبات الطبيب العاجلة (المخزن والحالات القائمة نفسها)،
+// وتتناقص كلما أُضيف مريض للمواعيد. لا استطلاع جديد ولا مخزن جديد؛ الإضافة عبر مسودة «إضافة المواعيد» القائمة التي تعلّم الطلب «تم الحجز» بعد الحفظ.
+const needAppointmentUi={tab:'all',expanded:false};
+function needAppointmentItems(){
+  const open=(appointmentRequests.items||[]).filter(item=>['new','contacted','no_answer'].includes(item.status));
+  const misses=item=>(Array.isArray(item.history)?item.history:[]).filter(entry=>entry.status==='no_answer').length;
+  /* الأولوية: عاجل من الطبيب ← نشّطه المريض ← الباقي بالأقدم؛ ومن لم يرد ثلاث مرات ينزل لآخر القائمة ولا يُحذف */
+  const rank=item=>misses(item)>=3?3:item.source==='doctor_earliest'?0:(Number(item.reactivatedAt||0)>0&&item.status==='new')?1:2;
+  return open.map(item=>({item,misses:misses(item),rank:rank(item)})).sort((a,b)=>a.rank-b.rank||Number(a.item.createdAt||0)-Number(b.item.createdAt||0));
+}
+function needAppointmentAge(at){
+  const en=lang==='en',minutes=Math.max(0,Math.floor((Date.now()-Number(at||0))/60000));
+  if(!at)return{text:'',old:false};
+  if(minutes<60)return{text:en?'just now':'الآن',old:false};
+  const hours=Math.floor(minutes/60);if(hours<24)return{text:en?`${hours} h ago`:`منذ ${hours} س`,old:false};
+  const days=Math.floor(hours/24);return{text:en?`${days} d ago`:(days===1?'منذ يوم':days===2?'منذ يومين':`منذ ${days} أيام`),old:days>=2};
+}
+function needAppointmentAdd(id){
+  const item=(appointmentRequests.items||[]).find(entry=>entry.id===id);if(!item)return false;
+  const preferred=String(item.preferredDate||''),date=/^\d{4}-\d{2}-\d{2}$/.test(preferred)&&preferred>=today()?preferred:'';
+  const clinicId=String(item.clinicId||ACTIVE_CLINIC_ID||'clinic-1');
+  try{sessionStorage.setItem('bestcare_appointment_entry_draft_v1',JSON.stringify({date,clinicId,at:Date.now(),patient:{name:item.name||'',phone:item.phone||'',nationalId:item.identity||'',file:item.file||''},request:{id:item.id,service:appointmentServiceLabel(item),preferred:preferred,note:item.note||''}}))}catch{return false}
+  location.href=`./appointment-entry.html?clinic=${encodeURIComponent(clinicId)}${date?`&date=${encodeURIComponent(date)}`:''}`;return true;
+}
+function renderNeedAppointment(){
+  if(VIEW_MODE!=='admin'||authUser?.role!=='admin')return;
+  let card=$('needAppointmentCard');
+  if(!card){
+    const anchor=$('v2Root');if(!anchor){clearTimeout(needAppointmentUi.retry);needAppointmentUi.retry=setTimeout(renderNeedAppointment,1500);return}
+    card=document.createElement('section');card.id='needAppointmentCard';card.className='need-appt hide-screen';card.hidden=true;
+    anchor.insertAdjacentElement('beforebegin',card);
+    card.addEventListener('click',event=>{
+      const tab=event.target.closest('[data-need-tab]');if(tab){needAppointmentUi.tab=tab.dataset.needTab;renderNeedAppointment();return}
+      if(event.target.closest('[data-need-more]')){needAppointmentUi.expanded=!needAppointmentUi.expanded;renderNeedAppointment();return}
+      const add=event.target.closest('[data-need-add]');if(add){needAppointmentAdd(add.dataset.needAdd);return}
+      const mark=event.target.closest('[data-need-status]');if(mark&&!mark.disabled){card.querySelectorAll(`[data-need-id="${CSS.escape(mark.dataset.needId)}"]`).forEach(button=>{button.disabled=true});updateAppointmentRequestStatus(mark.dataset.needId,mark.dataset.needStatus,mark)}
+    });
+  }
+  const en=lang==='en',all=needAppointmentItems(),doctor=all.filter(entry=>entry.item.source==='doctor_earliest'),link=all.filter(entry=>entry.item.source!=='doctor_earliest');
+  card.hidden=!all.length;if(!all.length){card.innerHTML='';return}
+  if(!['all','doctor','link'].includes(needAppointmentUi.tab)||(needAppointmentUi.tab==='doctor'&&!doctor.length)||(needAppointmentUi.tab==='link'&&!link.length))needAppointmentUi.tab='all';
+  const shown=needAppointmentUi.tab==='doctor'?doctor:needAppointmentUi.tab==='link'?link:all,LIMIT=4,visible=needAppointmentUi.expanded?shown:shown.slice(0,LIMIT);
+  const time=at=>at?new Date(at).toLocaleString(en?'en-GB':'ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true}):'';
+  const tabButton=(key,label,count)=>`<button type="button" class="need-appt-tab${needAppointmentUi.tab===key?' is-on':''}" data-need-tab="${key}" aria-pressed="${needAppointmentUi.tab===key}">${label} ${count}</button>`;
+  const rows=visible.map(({item,misses})=>{
+    const urgent=item.source==='doctor_earliest',age=needAppointmentAge(item.createdAt),history=Array.isArray(item.history)?item.history:[],last=history.filter(entry=>['contacted','no_answer'].includes(entry.status)).at(-1);
+    const note=item.status==='no_answer'?`☎ ${en?(misses>1?`No answer ${misses} times`:'No answer'):(misses===2?'لم يرد مرتين':misses>2?`لم يرد ${misses} مرات`:'لم يرد')}${last?.at?` · ${en?'last':'آخرها'} ${time(last.at)}`:''}`:item.status==='contacted'?`✓ ${en?'Contacted':'تم التواصل'}${last?.at?` ${time(last.at)}`:''} · ${en?'awaiting a slot':'بانتظار تحديد الموعد'}`:'';
+    const meta=[appointmentServiceLabel(item),/^\d{4}-\d{2}-\d{2}$/.test(item.preferredDate||'')?`${en?'prefers':'يفضّل'} ${new Date(`${item.preferredDate}T12:00:00`).toLocaleDateString(en?'en-GB':'ar-SA-u-nu-latn-ca-gregory',{weekday:'long',day:'numeric',month:'short'})}`:''].filter(Boolean).join(' · ');
+    return `<article class="need-appt-row${urgent?' is-urgent':''}" data-need-row="${escapeHtml(item.id)}"><div class="need-appt-top"><a class="need-appt-name" href="./appointment-requests.html?focus=${encodeURIComponent(item.id)}">${escapeHtml(item.name||'—')}</a><span class="need-appt-tag ${urgent?'is-doctor':'is-link'}">${urgent?(en?'⚡ Urgent from the doctor':'⚡ عاجل من الطبيب'):(en?'🔗 Booking link':'🔗 من رابط الحجز')}</span>${Number(item.reactivatedAt||0)>0&&item.status==='new'?`<span class="need-appt-tag is-react">${en?'🔔 Reactivated':'🔔 نشّط طلبه'}</span>`:''}</div><p class="need-appt-meta">${escapeHtml(meta)}${age.text?` · <span class="${age.old?'is-old':''}">${age.text}</span>`:''}</p><div class="need-appt-actions"><button type="button" class="need-appt-add" data-need-add="${escapeHtml(item.id)}">＋ ${en?'Add to appointments':'إضافة للمواعيد'}</button><button type="button" class="need-appt-ok" data-need-id="${escapeHtml(item.id)}" data-need-status="contacted"${item.status==='contacted'?' disabled':''}>✓ ${en?'Contacted':'تم التواصل'}</button><button type="button" class="need-appt-no" data-need-id="${escapeHtml(item.id)}" data-need-status="no_answer">☎ ${en?'No answer':'لم يرد'}</button></div>${note?`<p class="need-appt-note is-${item.status==='contacted'?'ok':'no'}">${escapeHtml(note)}</p>`:''}</article>`;
+  }).join('');
+  card.innerHTML=`<header class="need-appt-head"><span class="need-appt-count" aria-hidden="true">${all.length}</span><div><h2>${en?'Needs an appointment':'يحتاج موعد'}</h2><p>${en?'Urgent and oldest first · leaves the list once booked':'العاجل والأقدم أولًا · يخرج من القائمة عند الحجز'}</p></div></header>${doctor.length&&link.length?`<div class="need-appt-tabs" role="group" aria-label="${en?'Source':'المصدر'}">${tabButton('all',en?'All':'الكل',all.length)}${tabButton('doctor',en?'⚡ Doctor':'⚡ عاجل من الطبيب',doctor.length)}${tabButton('link',en?'🔗 Link':'🔗 من رابط الحجز',link.length)}</div>`:''}${rows}${shown.length>LIMIT?`<button type="button" class="need-appt-more" data-need-more>${needAppointmentUi.expanded?(en?'Show less ▴':'عرض أقل ▴'):(en?`Show all ${shown.length} ▾`:`عرض الكل (${shown.length}) ▾`)}</button>`:''}`;
+  card.setAttribute('aria-label',en?`Needs an appointment: ${all.length}`:`يحتاج موعد: ${all.length}`);
 }
 async function refreshAppointmentRequests({notify=true}={}){
   if(VIEW_MODE!=='admin'||authUser?.role!=='admin'||appointmentRequests.busy)return;
@@ -8267,7 +8334,206 @@ function yahyaAssistantMatch(question){
   yahyaAssistantKnowledge.forEach(entry=>{let score=0;entry.keys.forEach(key=>{const token=yahyaAssistantNormalize(key);if(token&&normalized.includes(token))score+=token.includes(' ')?3:1});if(score>bestScore){best=entry;bestScore=score}});
   return best;
 }
+// ===== حسينة المطوّرة (طلب د. يحيى 2026-12-31) =====
+// تفتح الصفحات بالطلب، تعرض قوائم عاجلة من بيانات اليوم المحمّلة، تلخّص المريض في بطاقة، وتذكّر بمن طلب موعدًا ولم يُحجز له.
+// كل ذلك محلي من البيانات الظاهرة للشاشة نفسها: لا طلبات شبكة ولا مخزن ولا مبالغ. الصلاحيات كما هي (صفحات الإدارة للإدارة فقط).
+const yahyaAssistantPages=[
+  {id:'requests',keys:['متابعه الحجوزات','طلبات المواعيد','الحجوزات','حجوزات','bookings','appointment requests'],ar:'متابعة الحجوزات',en:'Bookings follow-up',href:()=>'./appointment-requests.html',admin:true},
+  {id:'scan',keys:['قراءه الكشف','قراءه صوره الكشف','كشف المواعيد','قارئ الكشف','report reader','scan'],ar:'قراءة صورة كشف المواعيد',en:'Appointment report reader',href:()=>'./schedule-scan.html',admin:true},
+  {id:'patientsdb',keys:['قاعده بيانات المرضى','قاعده المرضى','patient database'],ar:'قاعدة بيانات المرضى',en:'Patient database',href:()=>'./patients-db.html',admin:true},
+  {id:'stats',keys:['الاحصائيات','احصائيات','statistics','stats'],ar:'الإحصائيات',en:'Statistics',href:()=>'./statistics.html',admin:true},
+  {id:'entry',keys:['اضافه المواعيد','اضافه موعد','صفحه المواعيد','add appointments'],ar:'إضافة المواعيد',en:'Add appointments',href:()=>`./appointment-entry.html?date=${encodeURIComponent(selectedDate||today())}&clinic=${encodeURIComponent(ACTIVE_CLINIC_ID)}`,admin:true},
+  {id:'plans',keys:['الخطط العلاجيه','الخطط المسعره','صفحه الخطط','treatment plans'],ar:'الخطط العلاجية',en:'Treatment plans',href:()=>'./treatment-plans.html'},
+  {id:'quick',keys:['الخطط السريعه','خطه سريعه','شاشه الخطط','quick plans','quick plan'],ar:'شاشة الخطط السريعة',en:'Quick plans',href:()=>`./quick-plan.html?clinic=${encodeURIComponent(ACTIVE_CLINIC_ID)}`},
+  {id:'lab',keys:['المعمل','معمل','المختبر','lab'],ar:'حالات المعمل',en:'Lab cases',run:()=>openLabCasesPage()},
+  {id:'display',keys:['شاشه العياده','شاشه العرض','شاشه الانتظار','clinic display','waiting display'],ar:'شاشة العيادة',en:'Clinic display',href:()=>`./waiting-display.html?clinic=${encodeURIComponent(ACTIVE_CLINIC_ID)}`},
+  {id:'notifications',keys:['سجل التنبيهات','صفحه التنبيهات','notifications log'],ar:'سجل التنبيهات',en:'Notifications log',href:()=>'./notifications.html'}
+];
+const YAHYA_OPEN_VERBS=['افتح','افتحي','روح','روحي','اذهب','اذهبي','ودني','وديني','انتقل','انتقلي','خذني','خذيني','اعرض','اعرضي','ورني','وريني','open','go','show','take'];
+function yahyaAssistantIsAdmin(){return authUser?.role==='admin'}
+function yahyaAssistantTokens(question){return yahyaAssistantNormalize(question).replace(/[؟?!.,،]/g,' ').split(/\s+/).filter(Boolean)}
+function yahyaAssistantAddActions(buttons){
+  const box=$('yahyaAssistantMessages');if(!box||!buttons.length)return;
+  const row=document.createElement('div');row.className='yahya-message-actions';
+  buttons.forEach(({label,run,tone})=>{const button=document.createElement('button');button.type='button';button.className=`yahya-message-action${tone?` is-${tone}`:''}`;button.textContent=label;button.addEventListener('click',run);row.appendChild(button)});
+  box.appendChild(row);box.scrollTop=box.scrollHeight;
+}
+function yahyaAssistantFindPage(question){
+  const normalized=` ${yahyaAssistantTokens(question).join(' ')} `;let best=null,bestLength=0;
+  yahyaAssistantPages.forEach(page=>page.keys.forEach(key=>{const token=yahyaAssistantNormalize(key);if(normalized.includes(` ${token} `)&&token.length>bestLength){best=page;bestLength=token.length}}));
+  return best;
+}
+function yahyaAssistantOpenPage(page){
+  const en=lang==='en';
+  if(page.admin&&!yahyaAssistantIsAdmin()){yahyaAssistantAddMessage(en?`“${page.en}” is for administration accounts only.`:`«${page.ar}» متاحة لحسابات الإدارة فقط.`);return}
+  yahyaAssistantAddMessage(en?`Opening ${page.en}…`:`أفتح لك «${page.ar}»…`);
+  setTimeout(()=>{if(page.run)page.run();else location.href=page.href()},450);
+}
+function yahyaAssistantPageAnswer(question){
+  const tokens=yahyaAssistantTokens(question),page=yahyaAssistantFindPage(question);if(!page)return false;
+  const verb=tokens.some(token=>YAHYA_OPEN_VERBS.includes(token)),bare=tokens.length<=3&&!tokens.some(token=>['كيف','وين','اين','ما','هل','how','where','what'].includes(token));
+  if(!verb&&!bare)return false;
+  yahyaAssistantOpenPage(page);return true;
+}
+// القوائم العاجلة: من بيانات اليوم المحمّلة فقط
+const yahyaAssistantLists=[
+  {id:'needappt',admin:true,words:['يحتاج موعد','يحتاجون موعد','طلب موعد','طلبوا موعد','حجز موعد','تجديد موعد','بلا موعد','needs appointment','need an appointment']},
+  {id:'tasks',tokens:['تذكيرات','التذكيرات','مهامي','reminders','tasks'],words:['تاكيد المواعيد','ارسال المواعيد','مهام اليوم','daily tasks']},
+  {id:'late',tokens:['المتاخر','المتاخرين','المتاخرون','متاخر','متاخرين','تاخر','تاخروا','late'],words:['اتصل بالمتاخر','من تاخر','who is late']},
+  {id:'arrived',tokens:['وصل','وصلوا','واصل','واصلين','الواصلين','الواصل','arrived'],words:['في العياده الان','بالعياده الان','who is here'],ar:'الواصلون الآن',en:'Arrived now',pick:p=>['arrived','early_arrival','active','asks_delay'].includes(p.status)},
+  {id:'waiting',tokens:['بقي','باقي','الباقي','الباقين','الباقون','remaining'],words:['لم يحضر','ما حضر','لم يصل','ما وصل','بانتظار الوصول','not arrived','who is left'],ar:'لم يصلوا بعد',en:'Not arrived yet',pick:p=>['waiting','late'].includes(p.status)},
+  {id:'unpaid',words:['لم يدفع','ما دفع','الدفع المعلق','اوامر الدفع المعلقه','امر دفع معلق','بانتظار التحصيل','غير مدفوع','unpaid','pending payment'],ar:'أوامر دفع مفتوحة',en:'Open payment orders',pick:p=>['requested','received'].includes(paymentStage(p))},
+  {id:'nofile',words:['بلا ملف','بدون ملف','بلا رقم ملف','بدون رقم ملف','no file','without a file'],ar:'بلا رقم ملف',en:'No file number',pick:p=>!String(p.file||'').trim()||isZeroFileNumber(p.file)},
+  {id:'done',tokens:['المكتملين','المكتملون','مكتملين','completed'],words:['من انتهى','من خلص','who is done'],ar:'المكتملون',en:'Completed',pick:p=>p.status==='done'},
+  {id:'next',words:['المريض التالي','من التالي','مين التالي','المريض القادم','من القادم','next patient','who is next'],ar:'المريض التالي',en:'Next patient'}
+];
+function yahyaAssistantFindList(question){
+  const tokens=yahyaAssistantTokens(question),joined=` ${tokens.join(' ')} `;
+  return yahyaAssistantLists.find(list=>(list.words||[]).some(word=>joined.includes(` ${yahyaAssistantNormalize(word)} `))||(list.tokens||[]).some(token=>tokens.includes(yahyaAssistantNormalize(token))))||null;
+}
+// طلب د. يحيى 2026-12-31: من وظائف حسينة طلب الاتصال بالمريض المتأخر — من تجاوز بداية موعده بعشر دقائق ولم يُسجَّل وصوله، ليوم العرض إذا كان اليوم فقط
+const YAHYA_LATE_AFTER_MINUTES=10;
+function yahyaAssistantLatePatients(){
+  if(selectedDate&&selectedDate!==today())return[];
+  const now=Date.now();
+  return(patients||[]).filter(p=>['waiting','late'].includes(p.status)&&p.start).map(patient=>{const start=timeDate(patient.start),late=start instanceof Date&&!Number.isNaN(start.getTime())?Math.floor((now-start.getTime())/60000):-1;return{patient,late}}).filter(entry=>entry.late>=YAHYA_LATE_AFTER_MINUTES).sort((a,b)=>b.late-a.late);
+}
+function yahyaAssistantPhone(patient){const identity=typeof patientWithDirectoryIdentity==='function'?patientWithDirectoryIdentity(patient):patient,digits=toLatinDigits(String(identity?.phone||patient?.phone||patient?.mobile||'')).replace(/\D/g,'');return /^05\d{8}$/.test(digits)?digits:/^9665\d{8}$/.test(digits)?`0${digits.slice(3)}`:''}
+function yahyaAssistantLateReminder(asked=false){
+  const en=lang==='en',late=yahyaAssistantLatePatients();
+  if(!late.length){if(asked)yahyaAssistantAddMessage(en?'No late patients right now ✓':'لا مرضى متأخرون الآن ✓');return false}
+  yahyaAssistantAddMessage(en
+    ?`Please call: ${late.length} patient${late.length===1?' is':'s are'} late and not marked as arrived.`
+    :`يرجى الاتصال: ${late.length===1?'مريض واحد متأخر ولم يُسجَّل وصوله':late.length===2?'مريضان متأخران ولم يُسجَّل وصولهما':`${late.length} مرضى متأخرون ولم يُسجَّل وصولهم`}.`);
+  late.slice(0,6).forEach(({patient,late:minutes})=>{
+    const phone=yahyaAssistantPhone(patient);
+    yahyaAssistantAddMessage(`${patient.name||'—'} · ${en?'appointment':'موعده'} ${patient.start} · ${en?`late ${minutes} min`:`متأخر ${minutes} د`}${phone?'':(en?' · no valid mobile on file':' · لا جوال صالح في ملفه')}`);
+    yahyaAssistantAddActions([
+      ...(phone?[{label:`📞 ${en?'Call':'اتصال'} ${phone}`,tone:'book',run:()=>{location.href=`tel:${phone}`}}]:[]),
+      {label:en?'Quick summary':'ملخصه العاجل',run:()=>yahyaAssistantPatientCard(patient)}
+    ]);
+  });
+  yahyaAssistantReminderState.lateAt=Date.now();yahyaAssistantReminderState.lateCount=late.length;
+  return true;
+}
+function yahyaAssistantMinutes(ms){const minutes=Math.max(0,Math.round(ms/60000));return lang==='en'?`${minutes} min`:`${minutes} د`}
+function yahyaAssistantListAnswer(question){
+  const list=yahyaAssistantFindList(question);if(!list)return false;
+  const en=lang==='en';
+  if(list.id==='needappt'){yahyaAssistantNeedAppointment(true);return true}
+  if(list.id==='late'){yahyaAssistantLateReminder(true);return true}
+  if(list.id==='tasks'){yahyaAssistantTaskReminder(true);return true}
+  const day=(patients||[]).filter(p=>!['cancel','left'].includes(p.status)).slice().sort((a,b)=>String(a.start||'').localeCompare(String(b.start||'')));
+  const picked=list.id==='next'?day.filter(p=>['waiting','late'].includes(p.status)).slice(0,1):day.filter(list.pick);
+  const title=en?list.en:list.ar;
+  if(!picked.length){yahyaAssistantAddMessage(en?`${title}: none right now.`:`${title}: لا أحد الآن.`);return true}
+  yahyaAssistantAddMessage(en?`${title}: ${picked.length}. Tap a name for the quick summary.`:`${title}: ${picked.length}. اضغط الاسم لعرض ملخصه العاجل.`);
+  yahyaAssistantAddActions(picked.slice(0,12).map(patient=>{
+    const waited=list.id==='arrived'&&Number(patient.arrivedAt||0)>0?` · ${yahyaAssistantMinutes(Date.now()-Number(patient.arrivedAt))}`:'';
+    return{label:`${patient.name||'—'}${patient.start?` · ${patient.start}`:''}${waited}`,run:()=>yahyaAssistantPatientCard(patient)};
+  }));
+  if(picked.length>12)yahyaAssistantAddMessage(en?`…and ${picked.length-12} more in the list on screen.`:`…و${picked.length-12} آخرون في القائمة على الشاشة.`);
+  return true;
+}
+// بطاقة ملخص عاجل للمريض بدل النص الطويل. لا مبالغ.
+function yahyaAssistantPatientCard(patient){
+  const box=$('yahyaAssistantMessages');if(!box||!patient)return;
+  const en=lang==='en',identity=typeof patientWithDirectoryIdentity==='function'?patientWithDirectoryIdentity(patient):patient,record={...patient,...identity};
+  const plan=effectiveTreatmentPlanStatus(record)||'',payment=paymentStage(record),lab=patientLabCases(record,{activeOnly:false}).filter(item=>!['delivered_patient','cancelled'].includes(item.status));
+  const paymentText=Number(record.paymentNotRequiredAt||0)>0?(en?'No payment required':'لا دفعة مطلوبة'):({requested:en?'Awaiting collection':'بانتظار التحصيل',received:en?'Order received':'استُلم أمر الدفع',completed:en?'Paid':'تم الدفع'}[payment]||(en?'No payment order':'لا أمر دفع'));
+  const pending=[];
+  if(!String(record.file||'').trim()||isZeroFileNumber(record.file))pending.push(en?'file number':'رقم الملف');
+  if(!record.phone&&!record.mobile)pending.push(en?'mobile':'الجوال');
+  if(!plan)pending.push(en?'treatment plan':'خطة علاجية');
+  if(payment==='requested')pending.push(en?'collect payment':'تحصيل الدفع');
+  if(lab.length)pending.push(en?'lab follow-up':'متابعة المعمل');
+  const card=document.createElement('div');card.className='yahya-card';
+  const line=(icon,label,value)=>{const row=document.createElement('p');const head=document.createElement('span');head.textContent=`${icon} ${label}`;const body=document.createElement('b');body.textContent=value;row.append(head,body);return row};
+  const head=document.createElement('header');const name=document.createElement('strong');name.textContent=record.name||(en?'Unnamed':'بدون اسم');const status=document.createElement('em');status.textContent=yahyaAssistantPatientLabel(record);status.dataset.status=String(record.status||'waiting');head.append(name,status);
+  card.append(head,
+    line('🕒',en?'Appointment':'الموعد',record.start?`${record.start}${record.end?`–${record.end}`:''}`:'—'),
+    line('📁',en?'File':'الملف',`${record.file||'—'}${record.phone||record.mobile?` · ${record.phone||record.mobile}`:''}`),
+    line('🦷',en?'Procedure':'الإجراء',record.procedure||'—'),
+    line('📋',en?'Plan':'الخطة',plan?(en?plan:planStatusText(plan)):(en?'None':'لا توجد')),
+    line('💳',en?'Payment':'الدفع',paymentText),
+    line('🧪',en?'Lab':'المعمل',lab.length?(en?`${lab.length} open`:`${lab.length} مفتوحة`):(en?'None':'لا شيء')));
+  if(pending.length){const todo=document.createElement('p');todo.className='yahya-card-todo';todo.textContent=`⚠ ${en?'Needs':'يحتاج'}: ${pending.join(en?', ':'، ')}`;card.appendChild(todo)}
+  box.appendChild(card);box.scrollTop=box.scrollHeight;
+}
+// التذكير بمن طلب موعدًا ولم يُحجز له (من قائمة «يحتاج موعد» نفسها، للإدارة فقط)
+const yahyaAssistantReminderState={at:0,count:-1};
+function yahyaAssistantNeedAppointment(asked=false){
+  const en=lang==='en';
+  if(!yahyaAssistantIsAdmin()||VIEW_MODE!=='admin'){if(asked)yahyaAssistantAddMessage(en?'Appointment requests are followed from the administration screen.':'طلبات المواعيد تُتابَع من شاشة الإدارة.');return false}
+  const items=needAppointmentItems();
+  if(!items.length){if(asked)yahyaAssistantAddMessage(en?'Nobody is waiting for an appointment ✓':'لا أحد ينتظر موعدًا الآن ✓');return false}
+  const oldest=items.reduce((min,entry)=>Math.min(min,Number(entry.item.createdAt||Date.now())),Date.now()),age=needAppointmentAge(oldest),urgent=items.filter(entry=>entry.item.source==='doctor_earliest').length;
+  yahyaAssistantAddMessage(en
+    ?`Reminder: ${items.length} patient${items.length===1?'':'s'} asked for an appointment and ${items.length===1?'is':'are'} not booked yet${urgent?` (${urgent} urgent from the doctor)`:''}. Oldest: ${age.text||'today'}.`
+    :`تذكير: ${items.length===1?'مريض واحد طلب موعدًا ولم يُحجز له':items.length===2?'مريضان طلبا موعدًا ولم يُحجز لهما':`${items.length} مرضى طلبوا موعدًا ولم يُحجز لهم`} بعد${urgent?` (${urgent} عاجل من الطبيب)`:''}. الأقدم: ${age.text||'اليوم'}.`);
+  yahyaAssistantAddActions([
+    ...items.slice(0,3).map(({item})=>({label:`＋ ${item.name||'—'}`,tone:'book',run:()=>needAppointmentAdd(item.id)})),
+    {label:en?'Show the full list':'عرض القائمة كاملة',run:()=>{const card=$('needAppointmentCard');if(card&&!card.hidden){$('yahyaAssistantClose')?.click();card.scrollIntoView({behavior:'smooth',block:'start'})}else location.href='./appointment-requests.html'}}
+  ]);
+  yahyaAssistantReminderState.at=Date.now();yahyaAssistantReminderState.count=items.length;
+  return true;
+}
+function yahyaAssistantReminderBadge(){
+  const button=$('yahyaAssistantBtn');if(!button)return;
+  document.querySelectorAll('.yahya-quick-smart[data-admin-only]').forEach(chip=>{chip.hidden=!(yahyaAssistantIsAdmin()&&VIEW_MODE==='admin')});
+  const count=(yahyaAssistantIsAdmin()&&VIEW_MODE==='admin'?needAppointmentItems().length:0)+(VIEW_MODE==='admin'?yahyaAssistantLatePatients().length:0)+yahyaAssistantDueTasks().length;
+  let badge=button.querySelector('.yahya-assistant-badge');
+  if(!count){badge?.remove();return}
+  if(!badge){badge=document.createElement('b');badge.className='yahya-assistant-badge';button.appendChild(badge)}
+  badge.textContent=String(count);badge.setAttribute('aria-label',lang==='en'?`${count} reminders: late patients and appointment requests`:`${count} تذكير: متأخرون وطلبات مواعيد`);
+}
+// طلب د. يحيى 2026-12-31: تذكيرات يومية — تأكيد مواعيد مرضى الغد، وإرسال مواعيد الغد للطبيب.
+// تظهر في شاشة الإدارة/الاستقبال عند كون الغد يوم عمل (الأحد–الأربعاء كما في عدّاد أيام العمل)، بتوقيت الرياض. «تم» تُحفظ على هذا الجهاز لليوم فقط.
+const YAHYA_DAILY_TASKS=[
+  {id:'confirm',fromHour:14,ar:'تواصل مع مرضى الغد وأكّد مواعيدهم',en:'Contact tomorrow’s patients and confirm their appointments'},
+  {id:'send',fromHour:20,ar:'أرسل مواعيد الغد للطبيب',en:'Send tomorrow’s appointments to the doctor'}
+];
+const YAHYA_TASKS_KEY='bestcare_husaina_tasks_v1';
+function yahyaAssistantRiyadhDay(offsetDays=0){const d=new Date(Date.now()+3*3600000+offsetDays*86400000);return{date:d.toISOString().slice(0,10),hour:d.getUTCHours(),weekday:d.getUTCDay()}}
+function yahyaAssistantTasksDone(){try{const raw=JSON.parse(localStorage.getItem(YAHYA_TASKS_KEY)||'{}');return raw.date===yahyaAssistantRiyadhDay().date&&Array.isArray(raw.done)?raw.done:[]}catch{return[]}}
+function yahyaAssistantMarkTask(id){try{localStorage.setItem(YAHYA_TASKS_KEY,JSON.stringify({date:yahyaAssistantRiyadhDay().date,done:[...new Set([...yahyaAssistantTasksDone(),id])]}))}catch{}yahyaAssistantReminderBadge()}
+function yahyaAssistantDueTasks(){
+  if(VIEW_MODE!=='admin')return[];
+  const now=yahyaAssistantRiyadhDay(),tomorrow=yahyaAssistantRiyadhDay(1);
+  if(![0,1,2,3].includes(tomorrow.weekday))return[];
+  const done=yahyaAssistantTasksDone();
+  return YAHYA_DAILY_TASKS.filter(task=>now.hour>=task.fromHour&&!done.includes(task.id));
+}
+function yahyaAssistantTaskReminder(asked=false){
+  const en=lang==='en',due=yahyaAssistantDueTasks(),tomorrow=yahyaAssistantRiyadhDay(1);
+  if(!due.length){if(asked)yahyaAssistantAddMessage(en?'No daily reminders are due right now ✓':'لا تذكيرات يومية مستحقة الآن ✓');return false}
+  due.forEach(task=>{
+    yahyaAssistantAddMessage(`🔔 ${en?task.en:task.ar}`);
+    yahyaAssistantAddActions([
+      {label:en?'Open tomorrow’s appointments':'فتح مواعيد الغد',tone:'book',run:()=>{$('yahyaAssistantClose')?.click();if(els?.datePicker)els.datePicker.value=tomorrow.date;setDate(tomorrow.date)}},
+      {label:en?'✓ Done':'✓ تم',run:()=>{yahyaAssistantMarkTask(task.id);yahyaAssistantAddMessage(en?'Marked as done for today on this device.':'سُجّلت كمنجزة لليوم على هذا الجهاز.')}}
+    ]);
+  });
+  yahyaAssistantReminderState.taskAt=Date.now();yahyaAssistantReminderState.taskCount=due.length;
+  return true;
+}
+function initYahyaAssistantSmart(){
+  const button=$('yahyaAssistantBtn'),panel=$('yahyaAssistantPanel'),quick=document.querySelector('.yahya-assistant-quick');if(!button||!panel)return;
+  // تذكير عند فتح حسينة: مرة كل 30 دقيقة، أو فور زيادة العدد
+  button.addEventListener('click',()=>setTimeout(()=>{if(panel.hidden)return;const due=yahyaAssistantDueTasks().length;if(due&&(Date.now()-Number(yahyaAssistantReminderState.taskAt||0)>30*60*1000||due>Number(yahyaAssistantReminderState.taskCount||0)))yahyaAssistantTaskReminder(false)},40));
+  button.addEventListener('click',()=>setTimeout(()=>{if(panel.hidden||VIEW_MODE!=='admin')return;const late=yahyaAssistantLatePatients().length;if(late&&(Date.now()-Number(yahyaAssistantReminderState.lateAt||0)>10*60*1000||late>Number(yahyaAssistantReminderState.lateCount||0)))yahyaAssistantLateReminder(false)},60));
+  button.addEventListener('click',()=>setTimeout(()=>{if(panel.hidden||!yahyaAssistantIsAdmin())return;const count=needAppointmentItems().length;if(count&&(Date.now()-yahyaAssistantReminderState.at>30*60*1000||count>yahyaAssistantReminderState.count))yahyaAssistantNeedAppointment(false)},80));
+  if(quick){
+    const chips=[['من وصل؟','Who arrived?'],['من بقي؟','Who is left?'],['تذكيراتي','My reminders'],['المتأخرون','Late patients'],['الدفع المعلق','Pending payments'],['يحتاج موعد','Needs appointment','admin']];
+    chips.forEach(([ar,en,scope])=>{const chip=document.createElement('button');chip.type='button';chip.className='yahya-quick-smart';if(scope==='admin'){chip.dataset.adminOnly='1';chip.hidden=!(yahyaAssistantIsAdmin()&&VIEW_MODE==='admin')}chip.dataset.ar=ar;chip.dataset.en=en;chip.textContent=lang==='en'?en:ar;chip.addEventListener('click',()=>{const question=lang==='en'?en:ar;yahyaAssistantAddMessage(question,'user');yahyaAssistantAnswer(ar)});quick.appendChild(chip)});
+    new MutationObserver(()=>quick.querySelectorAll('.yahya-quick-smart').forEach(chip=>{chip.textContent=lang==='en'?chip.dataset.en:chip.dataset.ar})).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  }
+  yahyaAssistantReminderBadge();
+  setInterval(()=>{if(!document.hidden)yahyaAssistantReminderBadge()},60000);
+}
 function yahyaAssistantAnswer(question){
+  if(yahyaAssistantListAnswer(question)||yahyaAssistantPageAnswer(question))return;
+  const named=yahyaAssistantFindPatient(question);if(named){yahyaAssistantPatientCard(named);return}
   const patientAnswer=yahyaAssistantPatientAnswer(question);if(patientAnswer){yahyaAssistantAddMessage(patientAnswer);return}
   const entry=yahyaAssistantMatch(question),en=lang==='en';
   if(!entry){yahyaAssistantAddMessage(en?'I can help with patients, appointments, sync, plans, payments, lab, prescriptions, reviews, statistics, language, theme, and sign-in. Try one of these topics.':'أستطيع مساعدتك في المرضى والمواعيد والمزامنة والخطط والدفع والمعمل والوصفات والتقييمات والإحصائيات واللغة والمظهر وتسجيل الدخول. جرّب كتابة موضوع السؤال بوضوح.');return}
@@ -8315,7 +8581,7 @@ setupModernAdminMetrics();
 setupModernSidebarScroll();
 applyLang();
 setupAdminDateSwipe();
-initYahyaAssistant();
+initYahyaAssistant();initYahyaAssistantSmart();
 initAuth();
 if(isIosDevice()&&!isStandalone())$('installBtn').hidden=false;
 resetPatientForm(false);

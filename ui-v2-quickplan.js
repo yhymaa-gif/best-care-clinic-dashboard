@@ -151,7 +151,11 @@ function postRender(){
   slots.fileNote.hidden=!fileText;slots.fileNote.textContent=fileText?`ℹ ${fileText}`:'';
 }
 const engineView=ENGINE.mount(root,TPL.quickplan,values);
-const view={update(){engineView.update();postRender()}};
+/* ملاحظة المالك 2026-12-31: شاشة الخطط السريعة بلا زر عودة للداشبورد. الزر خارج القالب المولَّد، ويعمل عبر back-link.js (يعيد للصفحة التي فُتحت منها). */
+const backLink=doc.createElement('a');backLink.id='qpBackDashboard';backLink.href='./';backLink.setAttribute('data-back-dashboard','');
+backLink.style.cssText='display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:10px 12px 0;padding:0 18px;border-radius:999px;background:#173d30;color:#fff;font:700 15px/1 inherit;font-family:inherit;text-decoration:none;box-shadow:0 4px 12px rgba(23,61,48,.2)';
+const backLabel=()=>{backLink.textContent=L('→ العودة للداشبورد','← Back to dashboard')};backLabel();root.insertAdjacentElement('beforebegin',backLink);
+const view={update(){engineView.update();postRender();backLabel()}};
 /* أثناء الإرسال يُقفل المخطط حتى لا تضيع تعديلات بصمت أثناء الطلب */
 doc.addEventListener('click',event=>{if(!busy||!root.contains(event.target)||event.target.closest('#qpSendSlot a'))return;event.preventDefault();event.stopPropagation()},true);
 /* مسودة الجلسة: البنود ومفتاح منع التكرار فقط (بلا أسماء)، مفتاحها العيادة|رقم الملف؛ تُستعاد لنفس الملف بعد إعادة التحميل وتُمسح بعد الإرسال الناجح.
