@@ -72,7 +72,7 @@ test('الصفحة: الاتصال فقط عند عدم تطابق الكلما�
   assert.match(client, /TOPICS\[data\.topic\] && data\.topic !== 'start' \? data\.topic : 'fallback'/);
   assert.match(client, /لا تكتب بيانات شخصية/); assert.match(client, /do not type personal details/);
   assert.match(toml, /from = "\/api\/booking-assistant"\n  to = "\/\.netlify\/functions\/booking-assistant"\n  status = 200/);
-  assert.match(html, /booking-assistant\.js\?v=20261230a1/); assert.match(sw, /rxtap-rx5-baai'/);
+  assert.match(html, /booking-assistant\.js\?v=20261230a1/); assert.match(sw, /rxtap-rx5-baai[^']*'/);
 });
 
 test('المصادقة: المفتاح يُنظَّف من المسافات والتنصيص، ومحاولة بديلة واحدة بترويسة x-api-key عند الرفض', async () => {

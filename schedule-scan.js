@@ -1,5 +1,5 @@
 import {addMinutes,buildAppointment,minutes,validatePatient} from './appointment-entry-core.js?v=20261226-nofile';
-import {VALID,VARIANTS,bestArabicLine,buildDirectoryIndex,choose,findLayout,inkBox,normalizeFile,otsu,planAdditions,plausibleName,resolveIdentity,rowTimes,settled,timeChecks} from './schedule-scan-core.js?v=20261226-scan2';
+import {VALID,VARIANTS,bestArabicLine,buildDirectoryIndex,choose,findLayout,inkBox,normalizeFile,otsu,planAdditions,plausibleName,resolveIdentity,rowTimes,settled,timeChecks} from './schedule-scan-core.js?v=20261230-scan3';
 
 const $=id=>document.getElementById(id);
 const API={auth:'/api/auth?action=session',clinics:'/api/clinics',patients:'/api/patients',state:'/api/state'};
@@ -10,6 +10,11 @@ const params=new URLSearchParams(location.search);
 const lang=localStorage.getItem('bestcare_lang')==='en'?'en':'ar';
 const L=(ar,en)=>lang==='en'?en:ar;
 const copy={
+  aiOn:L('✨ قراءة بالذكاء: مفعّلة','✨ AI reading: on'),aiOff:L('✨ قراءة بالذكاء: متوقفة','✨ AI reading: off'),aiNote:(used,limit)=>L(`قراءات اليوم بالذكاء: ${used} من ${limit}`,`AI readings today: ${used} of ${limit}`),
+  pickHelpAi:L('صورة واضحة ومستقيمة للجدول كاملًا. الصورة تُرسل إلى خدمة Claude لقراءتها ولا تُحفظ. أوقف «قراءة بالذكاء» لتُقرأ داخل هذا الجهاز فقط.','A clear, straight photo of the whole table. The image is sent to the Claude service to be read and is not stored. Turn AI reading off to read it on this device only.'),
+  aiSending:L('إرسال الصورة للقراءة بالذكاء…','Sending the image for AI reading…'),aiSource:count=>L(`✨ قُرئ بالذكاء · ${count} صفًا`,`✨ Read by AI · ${count} rows`),localSource:L('قراءة محلية داخل الجهاز','Read locally on this device'),
+  aiFallback:reason=>L(`الذكاء غير متاح الآن (${reason})، استُخدمت القراءة المحلية.`,`AI is unavailable right now (${reason}); local reading was used.`),aiReasons:{off:L('غير مفعّل','not enabled'),limit:L('بلغ حد اليوم','daily limit reached'),upstream:L('الخدمة رفضت الطلب أو نفد الرصيد','the service refused the request or the credit ran out'),empty:L('لم يجد صفوفًا','no rows found'),error:L('تعذّر الاتصال','connection failed')},
+  aiDoubt:L('قراءة الأرقام غير مؤكدة: طابقها مع الكشف الأصلي','The numbers are uncertain: compare them with the original report'),aiCheck:L('راجع قراءة الذكاء','Check the AI reading'),aiUnsure:fields=>L(`الذكاء غير متأكد من: ${fields}`,`AI is unsure about: ${fields}`),aiTruncated:L('الكشف طويل وقد تكون صفوف في آخره ناقصة. راجع العدد.','The report is long and rows at the end may be missing. Check the count.'),
   kicker:L('مساحة الإدارة','Administration workspace'),title:L('إضافة من كشف المواعيد','Add from appointment report'),subtitle:L('صوّر الكشف، راجع، ثم أضف المواعيد دفعة واحدة','Photograph the report, review, then add all appointments at once'),
   entry:L('إضافة يدوية','Manual entry'),admin:L('العودة للداشبورد','Back to dashboard'),step1:L('الخطوة 1','Step 1'),context:L('التاريخ والعيادة','Date and clinic'),today:L('اليوم','Today'),tomorrow:L('غدًا','Tomorrow'),date:L('تاريخ الكشف','Report date'),clinic:L('العيادة والطبيب','Clinic and doctor'),
   step2:L('الخطوة 2','Step 2'),pickTitle:L('صورة الكشف','Report image'),pickHelp:L('صورة واضحة ومستقيمة للجدول كاملًا. الصورة تُقرأ داخل هذا الجهاز ولا تُرفع لأي خادم.','A clear, straight photo of the whole table. The image is read on this device and never uploaded.'),pickLabel:L('اختر صورة أو التقطها','Choose or take a photo'),pickHint:L('يمكن أيضًا لصق الصورة أو سحبها هنا','You can also paste or drop the image here'),
@@ -31,6 +36,9 @@ const copy={
 };
 
 let dayPatients=[];
+/* قراءة بالذكاء (2026-12-30): تُفعَّل فقط إذا أعلن الخادم أن المفتاح مضبوط. الاختيار يُحفظ في هذا الجهاز. */
+const AI_API='/api/schedule-vision',AI_KEY='bestcare_scan_ai';
+let ai={enabled:false,on:false,used:0,limit:0},lastSource='';
 let clinics=[],directory=buildDirectoryIndex([]),rows=[],pool=null,poolPromise=null,nameWorker=null,busy=false;
 const ensurePool=()=>{poolPromise=poolPromise||createPool().then(value=>{pool=value;return value}).catch(error=>{poolPromise=null;throw error});return poolPromise};
 const escapeHtml=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
@@ -178,7 +186,7 @@ async function scan(file){
       if(!known&&(identity.status==='new'||identity.status==='suggest')){progress(0.92,copy.reading(layout.rows.length,layout.rows.length));row.name=await readName(source,factor,item.layout.boxes.name).catch(()=>'');row.nameGuess=Boolean(row.name);if(identity.status==='suggest'){row.readName=row.name;row.name='';row.nameGuess=false}}
       built.push(row);
     }
-    rows=built;
+    rows=built;lastSource='local';
     dayPatients=(await fetchDay().catch(()=>({patients:[]}))).patients;
     rows=planAdditions(rows,dayPatients);
     const suggestion=findDate(words);
@@ -188,6 +196,48 @@ async function scan(file){
   finally{busy=false;$('scanFile').value=''}
 }
 
+/* ---------- القراءة بالذكاء ---------- */
+function updateAiUi(){
+  const row=$('aiRow');if(!row)return;row.hidden=!ai.enabled;
+  $('aiToggle').textContent=ai.on?copy.aiOn:copy.aiOff;$('aiToggle').setAttribute('aria-pressed',String(ai.on));$('aiToggle').classList.toggle('on',ai.on);
+  $('aiNote').textContent=copy.aiNote(ai.used,ai.limit);$('pickHelp').textContent=ai.enabled&&ai.on?copy.pickHelpAi:copy.pickHelp;
+}
+async function loadAi(){
+  try{const {response,data}=await request(AI_API,{},15000);if(!response.ok||!data.enabled)return;ai={enabled:true,on:localStorage.getItem(AI_KEY)!=='off',used:Number(data.usedToday||0),limit:Number(data.dailyLimit||0)}}catch{}
+  updateAiUi();
+}
+/* صف من قراءة الذكاء: الربط بالسجل بنفس قاعدة القارئ المحلي (ملف وجوال)، ولا ربط بالاسم. كل خانة شكّ فيها الذكاء تتطلب تأكيدًا يدويًا. */
+function aiRow(item,key){
+  const identity=resolveIdentity(new Map(item.file?[[item.file,3]]:[]),new Map(VALID.phone(item.phone)?[[item.phone,3]]:[]),directory,[]),record=identity.record,known=identity.status==='matched'||identity.status==='phone-differs',suggest=identity.status==='suggest';
+  const unsure=(item.unsure||[]).filter(name=>!(known&&['name','file','nationalId'].includes(name))&&!(identity.status==='matched'&&name==='phone'));
+  return{key,crop:'',status:identity.status,record,start:item.start||'',end:item.end||'',name:known?record.name:suggest?'':item.name||'',readName:suggest?item.name||'':undefined,file:identity.file||'',phone:identity.phone||item.phone||'',nationalId:known?record.nationalId:item.nationalId||'',procedure:item.notes||'',nameGuess:!known&&!suggest&&Boolean(item.name),confirmed:false,excluded:false,reportPhone:item.phone||'',doubt:!known&&unsure.some(name=>name==='file'||name==='phone'||name==='name'),ai:true,aiUnsure:unsure};
+}
+async function scanAi(file){
+  if(busy)return;busy=true;const started=performance.now();let reason='';
+  showError('scanError');$('reviewSection').hidden=true;$('doneSection').hidden=true;rows=[];
+  try{
+    progress(0.1,copy.engine);
+    const source=await loadSource(file),factor=Math.min(1,2200/Math.max(source.width,source.height)),image=(factor===1?source:scaled(source,factor)).toDataURL('image/jpeg',0.85);
+    progress(0.35,copy.aiSending);
+    const {response,data}=await request(AI_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({image})},40000);
+    if(Number.isFinite(Number(data.usedToday))){ai.used=Number(data.usedToday);ai.limit=Number(data.dailyLimit||ai.limit)}
+    if(response.status===401)throw new Error(copy.session);
+    if(!response.ok||!data.ok)reason=copy.aiReasons[data.reason]||copy.aiReasons.error;
+    else if(!Array.isArray(data.rows)||!data.rows.length)reason=copy.aiReasons.empty;
+    else{
+      progress(0.85,copy.finding);
+      rows=data.rows.map((item,index)=>aiRow(item,index));lastSource='ai';
+      dayPatients=(await fetchDay().catch(()=>({patients:[]}))).patients;rows=planAdditions(rows,dayPatients);
+      renderReview(Math.round((performance.now()-started)/100)/10,data.date&&data.date!==$('entryDate').value?data.date:'');
+      if(data.truncated)showError('scanError',copy.aiTruncated);
+      $('scanProgress').hidden=true;
+    }
+  }catch(error){if(String(error?.message)===copy.session||String(error?.message)===copy.notImage){$('scanProgress').hidden=true;showError('scanError',String(error.message));busy=false;$('scanFile').value='';updateAiUi();return}reason=copy.aiReasons.error}
+  busy=false;updateAiUi();
+  if(reason){await scan(file);showError('scanError',[copy.aiFallback(reason),$('scanError').hidden?'':$('scanError').textContent].filter(Boolean).join(' '))}
+  else $('scanFile').value='';
+}
+
 /* ---------- المراجعة ---------- */
 const timesOk=row=>{const a=minutes(row.start),b=minutes(row.end);return Number.isFinite(a)&&Number.isFinite(b)&&b>a};
 /* مريض جديد: بلا ملف ولا هوية، وغير مرتبط بسجل في القاعدة. يُقبل باسمه وجواله. */
@@ -195,8 +245,9 @@ const isNewPatient=row=>!row.file&&!row.nationalId&&(row.status==='new'||row.asN
 const problems=row=>{const checked=validatePatient(row,{allowNoFile:isNewPatient(row)}),list=[];if(checked.errors.includes('name'))list.push(copy.errName);if(checked.errors.includes('file'))list.push(copy.errFile);if(checked.errors.includes('phone'))list.push(copy.errPhone);if(!timesOk(row))list.push(copy.errTime);return list};
 /* جاهز تلقائيًا: مطابق للقاعدة، أو مريض جديد قُرئ اسمه وجواله بثقة. أي شك في الوقت أو الأرقام يتطلب تأكيدًا. */
 const autoNew=row=>row.status==='new'&&isNewPatient(row)&&!row.doubt&&plausibleName(row.name);
-const ready=row=>!row.exists&&!row.excluded&&!problems(row).length&&(row.confirmed||(!row.timeIssue&&(row.status==='matched'||autoNew(row))));
-const statusOf=row=>row.exists?['exists',copy.exists]:row.excluded?['excluded',copy.skip]:row.confirmed?['ok',isNewPatient(row)?copy.newPatient:copy.confirmed]:row.timeIssue&&row.timeIssue!=='invalid'?['review',copy.checkTimes]:row.status==='matched'?(timesOk(row)&&!problems(row).length?['ok',copy.matched]:['review',timesOk(row)?copy.incomplete:copy.checkTimes]):row.status==='suggest'&&!row.asNew?['review',copy.suggest]:row.status==='phone-differs'?['review',copy.differs]:ready(row)?['ok new',copy.newPatient]:['review',copy.isNew];
+const aiPending=row=>Boolean(row.aiUnsure?.length)&&!row.confirmed;
+const ready=row=>!row.exists&&!row.excluded&&!problems(row).length&&(row.confirmed||(!aiPending(row)&&!row.timeIssue&&(row.status==='matched'||autoNew(row))));
+const statusOf=row=>row.exists?['exists',copy.exists]:row.excluded?['excluded',copy.skip]:aiPending(row)&&!(row.status==='suggest'&&!row.asNew)&&row.status!=='phone-differs'?['review',copy.aiCheck]:row.confirmed?['ok',isNewPatient(row)?copy.newPatient:copy.confirmed]:row.timeIssue&&row.timeIssue!=='invalid'?['review',copy.checkTimes]:row.status==='matched'?(timesOk(row)&&!problems(row).length?['ok',copy.matched]:['review',timesOk(row)?copy.incomplete:copy.checkTimes]):row.status==='suggest'&&!row.asNew?['review',copy.suggest]:row.status==='phone-differs'?['review',copy.differs]:ready(row)?['ok new',copy.newPatient]:['review',copy.isNew];
 const applyTimeChecks=()=>{const issues=timeChecks(rows);rows=rows.map((row,index)=>({...row,timeIssue:row.confirmed?'':issues[index]}))};
 function rowHtml(row){
   const [tone,label]=statusOf(row),open=!row.exists&&(row.editing||(tone==='review'&&!row.excluded)),asking=open&&!row.editing&&row.status==='suggest'&&!row.asNew&&!row.confirmed&&Boolean(row.record),issue=open&&!asking?problems(row):[];
@@ -207,11 +258,12 @@ function rowHtml(row){
   if(open&&!row.confirmed&&row.status==='phone-differs'&&row.record)hint=`<div class="scan-hint"><span dir="ltr">${escapeHtml(row.record.phone||'—')} ≠ ${escapeHtml(row.reportPhone||'—')}</span><button type="button" data-act="use-directory">${escapeHtml(copy.useDirectory)}</button><button type="button" data-act="use-report" class="quiet">${escapeHtml(copy.useReport)}</button></div>`;
   if(open&&row.timeIssue&&copy.timeIssue[row.timeIssue]&&!row.confirmed)hint+=`<div class="scan-hint soft"><span>${escapeHtml(copy.timeIssue[row.timeIssue])}</span></div>`;
   if(open&&!asking&&isNewPatient(row)&&!row.confirmed)hint+=`<div class="scan-hint soft"><span>${escapeHtml(copy.newNote)}</span></div>`;
-  if(open&&row.doubt&&!row.confirmed)hint+=`<div class="scan-hint soft"><span>${escapeHtml(copy.doubt)}</span></div>`;
+  if(open&&aiPending(row))hint+=`<div class="scan-hint soft"><span>${escapeHtml(copy.aiUnsure(row.aiUnsure.map(name=>({start:copy.start,end:copy.end,name:copy.name,file:copy.file,phone:copy.phone,nationalId:copy.id,notes:copy.procedure})[name]||name).join(L('، ',', '))))}</span></div>`;
+  if(open&&row.doubt&&!row.confirmed)hint+=`<div class="scan-hint soft"><span>${escapeHtml(row.ai?copy.aiDoubt:copy.doubt)}</span></div>`;
   if(open&&row.nameGuess&&!row.confirmed)hint+=`<div class="scan-hint soft"><span>${escapeHtml(copy.nameGuess)}</span></div>`;
   const form=open&&!asking?`<div class="scan-fields">${field('start',copy.start,row.start,'type="time" dir="ltr"')}${field('end',copy.end,row.end,'type="time" dir="ltr"')}${field('name',copy.name,row.name,'maxlength="120" class="wide"')}${field('file',copy.file,row.file,'inputmode="numeric" maxlength="12" dir="ltr"')}${field('phone',copy.phone,row.phone,'inputmode="tel" maxlength="14" dir="ltr"')}${field('nationalId',copy.id,row.nationalId,'inputmode="numeric" maxlength="10" dir="ltr"')}${field('procedure',copy.procedure,row.procedure,`maxlength="120" class="wide" placeholder="${escapeHtml(copy.procedureDefault)}"`)}</div>${issue.length?`<p class="scan-issues">${issue.map(escapeHtml).join(' · ')}</p>`:''}`:'';
   const actions=row.exists?'':`<div class="scan-actions">${asking?'':open?`<button type="button" data-act="confirm" class="primary-action">${escapeHtml(copy.confirm)}</button>`:`<button type="button" data-act="edit" class="scan-quiet">${escapeHtml(copy.edit)}</button>`}<button type="button" data-act="toggle" class="scan-quiet">${escapeHtml(row.excluded?copy.include:copy.skip)}</button></div>`;
-  return`<article class="scan-row ${tone}${open?' open':''}" data-key="${row.key}"><img src="${row.crop}" alt="" loading="lazy"><div class="scan-row-body"><span class="scan-chip">${escapeHtml(label)}</span>${summary}${open?'':actions}</div>${hint}${form}${open?actions:''}</article>`;
+  return`<article class="scan-row ${tone}${open?' open':''}" data-key="${row.key}">${row.crop?`<img src="${row.crop}" alt="" loading="lazy">`:''}<div class="scan-row-body"><span class="scan-chip">${escapeHtml(label)}</span>${summary}${open?'':actions}</div>${hint}${form}${open?actions:''}</article>`;
 }
 function renderReview(seconds,dateSuggestion){
   if(seconds!==undefined)$('reviewSection').dataset.seconds=String(seconds);
@@ -221,6 +273,7 @@ function renderReview(seconds,dateSuggestion){
   if(dateSuggestion!==undefined)$('reviewSection').dataset.suggestedDate=dateSuggestion;
   const suggestion=$('reviewSection').dataset.suggestedDate;
   $('reviewList').innerHTML=(suggestion?`<button type="button" class="scan-date" data-date="${escapeHtml(suggestion)}">${escapeHtml(copy.dateFound(suggestion))}</button>`:'')+rows.map(rowHtml).join('');
+  const badge=$('scanSource');if(badge){badge.hidden=!lastSource;badge.textContent=lastSource==='ai'?copy.aiSource(total):lastSource==='local'?copy.localSource:'';badge.className=`scan-source ${lastSource}`}
   $('saveBtn').textContent=ok?copy.save(ok):copy.nothing;$('saveBtn').disabled=!ok;$('saveNote').textContent=copy.saveNote;$('reviewSection').hidden=false;
 }
 function readFields(article,row){
@@ -305,7 +358,8 @@ async function loadDirectory(){
   directory=buildDirectoryIndex(data.records||{});return Object.keys(data.records||{}).length;
 }
 function bind(){
-  const pick=file=>{if(file&&/^image\//.test(file.type||'image/'))scan(file)};
+  const pick=file=>{if(file&&/^image\//.test(file.type||'image/'))(ai.enabled&&ai.on?scanAi:scan)(file)};
+  $('aiToggle')?.addEventListener('click',()=>{ai.on=!ai.on;try{localStorage.setItem(AI_KEY,ai.on?'on':'off')}catch{}updateAiUi()});
   $('scanFile').addEventListener('change',event=>pick(event.target.files?.[0]));
   document.addEventListener('paste',event=>{const item=[...(event.clipboardData?.items||[])].find(entry=>entry.type.startsWith('image/'));if(item)pick(item.getAsFile())});
   const drop=$('pickButton');['dragenter','dragover'].forEach(type=>drop.addEventListener(type,event=>{event.preventDefault();drop.classList.add('over')}));['dragleave','drop'].forEach(type=>drop.addEventListener(type,event=>{event.preventDefault();drop.classList.remove('over')}));
@@ -319,7 +373,7 @@ function bind(){
 async function dateChanged(){updateDateButtons();if(rows.length){await refreshExisting();renderReview(undefined,'')}}
 async function init(){
   applyLanguage();$('entryDate').value=validDate(params.get('date'))?params.get('date'):riyadhDate();updateDateButtons();
-  try{await ensureSession();await loadClinics();bind();const count=await loadDirectory();setSync('ready',copy.directory(count));ensurePool().catch(()=>{})}
+  try{await ensureSession();await loadClinics();bind();const count=await loadDirectory();setSync('ready',copy.directory(count));ensurePool().catch(()=>{});loadAi()}
   catch(error){setSync('error',String(error?.message||copy.loadFailed))}
 }
 init();
