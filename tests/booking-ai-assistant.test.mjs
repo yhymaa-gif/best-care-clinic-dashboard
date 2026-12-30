@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import handler, { TOPIC_HINTS, classify, cleanQuestion, pickTopic, __test } from '../netlify/functions/booking-assistant.mjs';
+import handler, { TOPIC_HINTS, classify, cleanKey, cleanQuestion, pickTopic, __test } from '../netlify/functions/booking-assistant.mjs';
 
 const read = name => readFile(new URL(`../${name}`, import.meta.url), 'utf8');
 const [client, server, toml, html, sw] = await Promise.all(['booking-assistant.js', 'netlify/functions/booking-assistant.mjs', 'netlify.toml', 'appointment-request.html', 'service-worker.js'].map(read));
@@ -73,4 +73,14 @@ test('الصفحة: الاتصال فقط عند عدم تطابق الكلما�
   assert.match(client, /لا تكتب بيانات شخصية/); assert.match(client, /do not type personal details/);
   assert.match(toml, /from = "\/api\/booking-assistant"\n  to = "\/\.netlify\/functions\/booking-assistant"\n  status = 200/);
   assert.match(html, /booking-assistant\.js\?v=20261230a1/); assert.match(sw, /rxtap-rx5-baai'/);
+});
+
+test('المصادقة: المفتاح يُنظَّف من المسافات والتنصيص، ومحاولة بديلة واحدة بترويسة x-api-key عند الرفض', async () => {
+  assert.equal(cleanKey('  "abc"\n'), 'abc');
+  const seen = [];
+  const fake = async (url, options) => { seen.push(options.headers); return seen.length === 1 ? new Response(JSON.stringify({ error: { type: 'authentication_error' } }), { status: 401 }) : new Response(JSON.stringify({ content: [{ type: 'text', text: 'hours' }] }), { status: 200 }); };
+  assert.deepEqual(await classify('متى الدوام', { key: ' test-key ', fetchImpl: fake }), { topic: 'hours' });
+  assert.equal(seen.length, 2); assert.equal(seen[0].authorization, 'Bearer test-key'); assert.equal(seen[1]['x-api-key'], 'test-key'); assert.ok(!seen[1].authorization);
+  const denied = async () => new Response(JSON.stringify({ error: { type: 'authentication_error' } }), { status: 401 });
+  assert.deepEqual(await classify('سؤال', { key: 'not-a-key', fetchImpl: denied }), { topic: null, reason: 'upstream', code: 401, kind: 'authentication_error', hint: 'key_format' });
 });

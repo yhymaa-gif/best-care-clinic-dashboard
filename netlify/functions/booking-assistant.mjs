@@ -86,17 +86,23 @@ async function allow(request) {
   return true;
 }
 
+/* لصق المفتاح في Netlify قد يحمل مسافات أو علامات تنصيص؛ تُزال قبل الاستخدام */
+export const cleanKey = value => String(value ?? '').trim().replace(/^["'`]+|["'`]+$/g, '').trim();
 export async function classify(question, { key = process.env.ANTHROPIC_API_KEY, model = process.env.BOOKING_AI_MODEL || DEFAULT_MODEL, fetchImpl = fetch } = {}) {
-  const response = await fetchImpl(API_URL, {
+  const secret = cleanKey(key);
+  const send = auth => fetchImpl(API_URL, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'anthropic-version': API_VERSION, authorization: `Bearer ${key}` },
+    headers: { 'content-type': 'application/json', 'anthropic-version': API_VERSION, ...auth },
     body: JSON.stringify({ model, max_tokens: 12, system: SYSTEM, messages: [{ role: 'user', content: `سؤال المراجع: «${question}»` }] }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  let response = await send({ authorization: `Bearer ${secret}` });
+  /* بعض المفاتيح تُقبل بترويسة x-api-key فقط: محاولة واحدة بديلة عند رفض المصادقة */
+  if (response.status === 401) response = await send({ 'x-api-key': secret });
   if (!response.ok) {
     /* للتشخيص فقط: رمز الحالة ونوع الخطأ من الخدمة (مثل authentication_error أو not_found_error). لا نص ولا مفتاح. */
     const failure = await response.json().catch(() => ({}));
-    return { topic: null, reason: 'upstream', code: response.status, kind: String(failure?.error?.type || '').replace(/[^a-z_]/g, '').slice(0, 40) };
+    return { topic: null, reason: 'upstream', code: response.status, kind: String(failure?.error?.type || '').replace(/[^a-z_]/g, '').slice(0, 40), ...(secret.startsWith('sk-ant-') ? {} : { hint: 'key_format' }) };
   }
   const data = await response.json().catch(() => ({}));
   const text = (Array.isArray(data.content) ? data.content : []).filter(part => part?.type === 'text').map(part => part.text).join(' ');
@@ -123,7 +129,7 @@ export default async request => {
   try {
     if (!(await allow(request))) return reply({ topic: null, reason: 'limit' });
     const result = await classify(question);
-    return reply({ topic: result.topic, ...(result.reason ? { reason: result.reason, code: result.code, kind: result.kind } : {}) });
+    return reply({ topic: result.topic, ...(result.reason ? { reason: result.reason, code: result.code, kind: result.kind, ...(result.hint ? { hint: result.hint } : {}) } : {}) });
   } catch {
     /* مهلة أو عطل: الصفحة تعرض جواب «سؤال آخر» المعتمد. لا يُسجَّل نص السؤال. */
     return reply({ topic: null, reason: 'error' });
