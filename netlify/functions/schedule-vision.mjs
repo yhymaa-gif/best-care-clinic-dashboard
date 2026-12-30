@@ -15,7 +15,7 @@ const DEFAULT_MODEL = 'claude-fable-5-2';
 const DAILY_LIMIT = 40;
 const MAX_IMAGE_BASE64 = 4_500_000;
 const MAX_ROWS = 80;
-const TIMEOUT_MS = 24_000;
+const TIMEOUT_MS = 50_000; /* حد دوال Netlify المتزامنة 60 ثانية */
 const MEDIA = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const PROMPT = `هذه صورة «كشف مواعيد» من نظام عيادة أسنان. استخرج كل صف موعد في الجدول، بالترتيب من الأعلى.

@@ -219,7 +219,7 @@ async function scanAi(file){
     progress(0.1,copy.engine);
     const source=await loadSource(file),factor=Math.min(1,2200/Math.max(source.width,source.height)),image=(factor===1?source:scaled(source,factor)).toDataURL('image/jpeg',0.85);
     progress(0.35,copy.aiSending);
-    const {response,data}=await request(AI_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({image})},40000);
+    const {response,data}=await request(AI_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({image})},58000);
     if(Number.isFinite(Number(data.usedToday))){ai.used=Number(data.usedToday);ai.limit=Number(data.dailyLimit||ai.limit)}
     if(response.status===401)throw new Error(copy.session);
     if(!response.ok||!data.ok)reason=copy.aiReasons[data.reason]||copy.aiReasons.error;
