@@ -29,3 +29,12 @@ test('the concept-and-development credit shows on the login screen and in the fo
   assert.match(dash, /developerRights:'جميع الحقوق محفوظة — فكرة وتطوير يحيى هادي'/);
   assert.match(dash, /developerRights:'All rights reserved — Concept and development: Yahya Hadi'/);
 });
+
+// صورة المالك 2026-12-31: تراكب الوقت مع الاسم و«مكتمل · تعديل» مع «الخطة» على سطح المكتب
+test('desktop patient row: the time and the eight icons get columns wide enough for them', () => {
+  assert.match(css, /\.v2g-row\[style\*="442px"\]\{grid-template-columns:76px minmax\(120px,1fr\) 190px 150px 498px!important\}/);
+  assert.match(css, /\.v2g-row\[style\*="442px"\] \.v2-time b\{white-space:nowrap\}/);
+  assert.match(css, /@media \(max-width:1180px\)\{\.v2g-row\[style\*="442px"\]\{grid-template-columns:76px minmax\(100px,1fr\) 108px 140px 498px!important;gap:8px!important\}\}/);
+  // ثماني أيقونات بعرض 56 وفجوات 6 = 490 ≤ 498
+  assert.ok(8 * 56 + 7 * 6 <= 498);
+});

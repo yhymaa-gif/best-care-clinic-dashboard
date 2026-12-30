@@ -889,3 +889,7 @@ html[data-theme="dark"] .v2-plan-choice-cancel{background:#16261f;border-color:#
 @media (max-width:760px){
   .app{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 }
+/* صورة المالك 2026-12-31: على سطح المكتب عمود الوقت (28px) أضيق من الوقت بصيغة 12 ساعة، وعمود الأيقونات (442px) أضيق من ثماني أيقونات، فيتراكب الوقت مع الاسم و«مكتمل · تعديل» مع «الخطة». الأماكن والترتيب كما هي. */
+.v2g-row[style*="442px"]{grid-template-columns:76px minmax(120px,1fr) 190px 150px 498px!important}
+.v2g-row[style*="442px"] .v2-time b{white-space:nowrap}
+@media (max-width:1180px){.v2g-row[style*="442px"]{grid-template-columns:76px minmax(100px,1fr) 108px 140px 498px!important;gap:8px!important}}
