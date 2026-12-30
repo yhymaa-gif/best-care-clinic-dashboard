@@ -12,6 +12,11 @@ const contrastWithWhite = hex => 1.05 / (luminance(hex) + 0.05);
 test('only the dark brand greens are replaced — status, warning and tint colours are never in the map', () => {
   assert.match(block, /BRAND=\['#173d30','#176344','#174f3a','#164f3b','#2a9d8f'\]/);
   for (const forbidden of ['#b3261e', '#d9532f', '#e76f51', '#7a4b06', '#125c3b', '#e8f6ee', '#fff4df']) assert.equal(block.toLowerCase().includes(forbidden), false, forbidden);
+  /* 2026-12-31: استكمال العناصر التي بقيت خضراء — درجات هوية إضافية، ولون شريط «متابعة مرضى جميع العيادات» داخل قاعدته فقط حتى لا يتغير لون «معتمدة». */
+  assert.match(block, /const ALIAS=\[\['#24503f',2\],\['#4b7a68',4\],\['#22877b',1\]\];/);
+  assert.match(block, /const SCOPED=\[\['admin-hub-head','#14583f',0\],\['admin-hub-head','#24835e',1\]\];/);
+  assert.match(block, /if\(scoped\)next=next\.replace\(SCOPED_RX/);
+  assert.doesNotMatch(block, /BRAND=\[[^\]]*#24835e/, 'the approved-status green is never replaced globally');
 });
 
 test('Sunday keeps the original green; Monday purple, Tuesday blue, Wednesday teal; each theme defines all five brand colours', () => {
