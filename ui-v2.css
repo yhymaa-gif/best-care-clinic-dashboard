@@ -872,3 +872,8 @@ html[data-theme="dark"] .v2-plan-choice-row button[data-plan-choice="full"]{back
 html[data-theme="dark"] .v2-plan-choice-row button small{color:#b9c8c1}
 html[data-theme="dark"] .v2-plan-choice-cancel{background:#16261f;border-color:#2c4338;color:#e3f2ea}
 .lab-units-chips .lab-payment-units{flex:0 0 150px;width:150px;max-width:100%}
+/* طلب د. يحيى 2026-12-31: إزالة زر المعمل العائم (المعمل يبقى من أيقونة المريض ومن قائمة الإعدادات)، بلا تغيير أماكن الأزرار */
+.floating-lab-btn{display:none!important}
+@media (max-width:760px){
+  .app{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+}
