@@ -56,6 +56,6 @@ test('الجهاز: السطر الذكي يظهر أولًا، وبدونه ت�
   assert.equal(plain.body.split('\n')[0], 'دفع 3 · معمل 1');
   assert.equal(smart.body.split('\n')[0], '✨ طلب معمل واحد ينتظر، وثلاثة تحديثات دفع.'); assert.equal(smart.body.split('\n')[1], 'دفع 3 · معمل 1');
   assert.equal(smart.title, plain.title); assert.equal(smart.total, 4);
-  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261230n8'\)/); assert.match(worker, /baai-vis-dg'/);
+  assert.match(worker, /importScripts\('\.\/notification-groups\.js\?v=20261230n8'\)/); assert.match(worker, /baai-vis-dg[^']*'/);
   assert.match(groups, /const summary=clean\(payload\?\.summary\)\.slice\(0,220\);/);
 });

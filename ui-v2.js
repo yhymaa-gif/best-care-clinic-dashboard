@@ -493,7 +493,12 @@ if(switcher){
   const scanStrip=doc.createElement('a');scanStrip.id='v2ScanStrip';scanStrip.className='v2-scan-strip hide-screen';scanStrip.href='./schedule-scan.html';scanStrip.hidden=true;
   scanStrip.innerHTML='<span class="v2-scan-ic" aria-hidden="true">📷</span><span class="v2-scan-tx"><strong></strong><small></small></span><i aria-hidden="true">←</i>';
   app.insertBefore(scanStrip,root);
-  const syncStrip=()=>{const top=doc.getElementById('v2ScanAppt');scanStrip.hidden=!top||top.hidden;scanStrip.querySelector('strong').textContent=T('قراءة صورة كشف المواعيد','Read appointment report image');scanStrip.querySelector('small').textContent=T('صوّر الكشف وأضف مواعيد اليوم دفعة واحدة','Snap the report and add the day’s appointments at once')};
+  /* «إضافة موعد» على الجوال (2026-12-30): الزر في شريط الصفحات يقع خارج الشاشة حتى يُمرَّر الشريط، فيُعرض هنا شريطًا ظاهرًا يفتح الزر نفسه */
+  const addStrip=doc.createElement('a');addStrip.id='v2AddStrip';addStrip.className='v2-add-strip hide-screen';addStrip.href='./appointment-entry.html';addStrip.hidden=true;
+  addStrip.innerHTML='<span class="v2-scan-ic" aria-hidden="true">＋</span><span class="v2-scan-tx"><strong></strong><small></small></span><i aria-hidden="true">←</i>';
+  app.insertBefore(addStrip,scanStrip);
+  addStrip.addEventListener('click',event=>{const top=doc.getElementById('v2AddAppt');if(top&&!top.hidden){event.preventDefault();top.click()}});
+  const syncStrip=()=>{const add=doc.getElementById('v2AddAppt');addStrip.hidden=!add||add.hidden;addStrip.querySelector('strong').textContent=T('إضافة موعد','Add appointment');addStrip.querySelector('small').textContent=T('أضف مريضًا إلى جدول اليوم يدويًا','Add a patient to today’s list manually');const top=doc.getElementById('v2ScanAppt');scanStrip.hidden=!top||top.hidden;scanStrip.querySelector('strong').textContent=T('قراءة صورة كشف المواعيد','Read appointment report image');scanStrip.querySelector('small').textContent=T('صوّر الكشف وأضف مواعيد اليوم دفعة واحدة','Snap the report and add the day’s appointments at once')};
   {const top=doc.getElementById('v2ScanAppt');if(top)new MutationObserver(syncStrip).observe(top,{attributes:true,attributeFilter:['hidden']});new MutationObserver(syncStrip).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});syncStrip()}
   const bookedSeen=new Set();let firstAlerts=true;
   const ago=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));if(m<1)return T('الآن','just now');if(m<60)return T(`منذ ${m} د`,`${m} min ago`);const h=Math.round(m/60);if(h<48)return T(`منذ ${h} س`,`${h} h ago`);return T(`منذ ${Math.round(h/24)} يوم`,`${Math.round(h/24)} d ago`)};
