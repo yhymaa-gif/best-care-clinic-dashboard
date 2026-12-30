@@ -2,6 +2,8 @@
    لا يقيّم أي شيفرة من القالب: المسارات تُقرأ من كائن القيم فقط، والنقرات تُربط بدوال تأتي من الشيفرة. */
 (()=>{
 'use strict';
+/* ثيم اليوم (day-theme.js) يلوّن قيم الخصائص عند الرسم إن كان مفعّلًا؛ المحرك نفسه لا يخزّن ولا يتصل. */
+const paint=value=>window.BestCareDayTheme?window.BestCareDayTheme.paint(value):value;
 const SVG_NS='http://www.w3.org/2000/svg';
 const lookup=(expr,scope)=>{
   const key=String(expr).trim();
@@ -34,7 +36,7 @@ function build(node,scope,acts,out,svg){
       if(name==='onclick'){const fn=lookup(single(attr.value),scope);if(typeof fn==='function'){acts.push(fn);el.setAttribute('data-act',String(acts.length-1))}}
       continue;
     }
-    el.setAttribute(name,fill(attr.value,scope));
+    el.setAttribute(name,paint(fill(attr.value,scope)));
   }
   const kids=[];node.childNodes.forEach(child=>build(child,scope,acts,kids,inSvg));
   kids.forEach(kid=>el.appendChild(kid));
