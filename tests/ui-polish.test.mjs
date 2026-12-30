@@ -60,3 +60,14 @@ test('the quick-plan screen has a bilingual back-to-dashboard link handled by ba
   assert.match(page, /<script src="\.\/back-link\.js\?v=/);
   assert.match(readFileSync(new URL('../back-link.js', import.meta.url), 'utf8'), /a\[data-back-dashboard\]/);
 });
+
+// طلب المالك 2026-12-31: اسم المريض مشعّ بلون حالته
+test('the patient name glows in the colour of the status: arrived green, with the doctor blue, late red; calm states do not glow', () => {
+  assert.match(css, /\.v2-pt\[data-st="live"\] \.v2-pt-name\{--glow:34,170,110;/);
+  assert.match(css, /\.v2-pt\[data-st="active"\] \.v2-pt-name\{--glow:46,125,209;/);
+  assert.match(css, /\.v2-pt\[data-st="late"\] \.v2-pt-name\{--glow:214,74,56;/);
+  const glow = css.slice(css.indexOf('اسم المريض مشعّ بلون حالته'));
+  assert.doesNotMatch(glow, /data-st="(waiting|done|cancel)"/);
+  assert.match(glow, /@media \(prefers-reduced-motion:no-preference\)\{/, 'no pulsing for people who turned motion off');
+  assert.match(glow, /\[data-st="late"\] \.v2-pt-name::before\{animation:v2NameGlow 1\.3s/, 'only the late one pulses fast');
+});
