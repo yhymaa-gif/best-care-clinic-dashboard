@@ -187,7 +187,7 @@ test('الإصدارات: الملف المشترك في APP_SHELL ولاحقة 
   assert.match(sw, /'\.\/plan-progress-view\.js',\n  '\.\/plan-progress-view\.css',/);
   assert.match(reviewHtml, /quick-plan-review\.js\?v=2026121[23]-(?:progress|editappr|easyedit)/);
   assert.match(reviewJs, /from '\.\/plan-progress-view\.js\?v=20261227-progress';/);
-  assert.match(dash, /const V='20261(?:21[23569]|22[0236])-ui-v2-(progress|weekdays|viewfloat|reqfloat|planprice|partfree|patientsdb|desknavfix|profileibn|adminalrt|paydiscnt|plansignd|plansign2|declutter|alertsgrp|sametooth|endoadmin|bookwizrd|bookwizr2|bookwizr3|bookwizr4|otp6digit|addfromrq|schedscan|noanswer1|bookhub01|bookscrn1|bookattn1|scanclear|newpatnt1|planscntr|needcount|notifgrp1|plansumm1|bigicons1|rowicons2|iosrows1|costedpp1|fastdone1|fastdone2|fastdone3|fastdone4|fastdone5|fastdone7|fastdone8|fastdone9|fastdon10|fastdon11|fastdon12|fastdon13|fastdon14|fastdon15)'/);
+  assert.match(dash, /const V='20261(?:21[23569]|22[0236])-ui-v2-(progress|weekdays|viewfloat|reqfloat|planprice|partfree|patientsdb|desknavfix|profileibn|adminalrt|paydiscnt|plansignd|plansign2|declutter|alertsgrp|sametooth|endoadmin|bookwizrd|bookwizr2|bookwizr3|bookwizr4|otp6digit|addfromrq|schedscan|noanswer1|bookhub01|bookscrn1|bookattn1|scanclear|newpatnt1|planscntr|needcount|notifgrp1|plansumm1|bigicons1|rowicons2|iosrows1|costedpp1|fastdone1|fastdone2|fastdone3|fastdone4|fastdone5|fastdone7|fastdone8|fastdone9|fastdon10|fastdon11|fastdon12|fastdon13|fastdon14|fastdon15|fastdon16)'/);
 });
 
 test('الخطة المسعّرة المعتمدة تُربط بالتقدم من أوامر الدفع — للعرض فقط، وبلا أرقام أسنان تُطابَق بالإجراء والعدد', async () => {

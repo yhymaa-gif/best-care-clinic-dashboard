@@ -996,3 +996,22 @@ body.ui-v2 .v2-root .v2-pt:is([data-st="live"],[data-st="active"],[data-st="late
 html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="live"] .v2-pt-name{color:#7be0ae!important}
 html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-pt-name{color:#8fc0f5!important}
 html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-pt-name{color:#f4a59a!important}
+
+/* 2026-12-31: «يحتاج موعد» مطوية افتراضيًا — شريط هادئ بسطر واحد بدل قائمة مفتوحة تزحم الشاشة */
+button.need-appt-head{width:100%;border:0;font-family:inherit;text-align:start;cursor:pointer;touch-action:manipulation;min-height:44px}
+.need-appt-title{flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.need-appt-title b{font-size:18px;font-weight:800;color:inherit}
+.need-appt-title small{font-size:12.5px;color:inherit;opacity:.95;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.need-appt-chev{flex:0 0 auto;font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.2);color:inherit;white-space:nowrap}
+.need-appt.is-closed{box-shadow:none;border-color:#f1d2c6}
+.need-appt.is-closed .need-appt-head{padding:7px 12px;background:#fff8f5;color:#30423a}
+.need-appt.is-closed .need-appt-title b{font-size:15px}
+.need-appt.is-closed .need-appt-title small{color:#55695f;opacity:1}
+.need-appt.is-closed.has-urgent .need-appt-title small{color:#b3261e;font-weight:700}
+.need-appt.is-closed .need-appt-count{min-width:36px;height:36px;border-radius:11px;font-size:18px;background:#e76f51;color:#fff;box-shadow:none;animation:none}
+.need-appt.is-closed.has-urgent .need-appt-count{animation:needApptPulse 2.4s ease-in-out infinite}
+.need-appt.is-closed .need-appt-chev{background:#fff;border:1px solid #f1d2c6;color:#a4411f}
+html[data-theme="dark"] .need-appt.is-closed .need-appt-head{background:#24352e;color:#fff}
+html[data-theme="dark"] .need-appt.is-closed .need-appt-title small{color:#d5dfda}
+.need-appt:not(.is-closed) button.need-appt-head,.need-appt:not(.is-closed) button.need-appt-head:hover,.need-appt:not(.is-closed) button.need-appt-head:focus-visible{background:linear-gradient(135deg,#e76f51,#d9532f)!important;color:#fff!important;opacity:1!important;filter:none!important}
+.need-appt.is-closed button.need-appt-head:hover{background:#fff1ea}
