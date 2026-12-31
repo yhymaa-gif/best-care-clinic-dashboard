@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* واجهة v2: قوالب المسودة المعتمدة تُحمَّل من ملفات محلية */
-(()=>{const V='20261226-ui-v2-fastdon18';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['day-theme.js','ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
+(()=>{const V='20261226-ui-v2-fastdon19';const l=document.createElement('link');l.rel='stylesheet';l.href=`./ui-v2.css?v=${V}`;document.head.append(l);['day-theme.js','ui-v2-engine.js','ui-v2-templates.js','ui-v2-quickplan-logic.js','booking-reminder.js','ui-v2.js'].forEach(name=>{const sc=document.createElement('script');sc.src=`./${name}?v=${V}`;sc.async=false;document.head.append(sc)})})();
 const THEME_KEY='bestcare_dashboard_theme_v1';
 const ADMIN_LAYOUT_KEY='bestcare_admin_layout_v1';
 const ADMIN_SIDEBAR_COLLAPSED_KEY='bestcare_admin_sidebar_collapsed_v1';
@@ -7146,6 +7146,25 @@ function exitScreen(){
 let deferredInstallPrompt=null;
 let clinicTopmostWindow=null;
 let waitingServiceWorker=null,pwaReloadRequested=false;
+/* تحديث تلقائي آمن (بلاغ المالك 2027-01-01: جوال بقي يومًا كاملًا على نسخة قديمة لأن الصفحة لم تُغلق، فلم تصله إصلاحات عرض الجوال):
+   إذا فُعِّلت نسخة جديدة والصفحة مفتوحة، تُعاد الصفحة تلقائيًا في لحظة آمنة — وهي مخفية أو عند العودة إليها —
+   بشرط: لا حفظ معلّق، لا كتابة جارية، لا نافذة مفتوحة. مرة واحدة كل 10 دقائق على الأكثر. شريط «تحديث الآن» يبقى كما هو. */
+let pwaStale=false;
+const PWA_AUTO_KEY='bestcare_pwa_auto_at',PWA_AUTO_GAP_MS=10*60*1000;
+function pwaSafeToReload(){
+  if(sync.dirty||sync.pushing)return false;
+  const active=document.activeElement;
+  if(active&&(active.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)))return false;
+  if(document.querySelector('dialog[open],.modal.open,#v2Done:not([hidden]),[aria-modal="true"]:not([hidden])'))return false;
+  // نص كُتب في خانة ظاهرة ولم يُحفظ بعد (حتى لو انتقل التركيز عنها)
+  return ![...document.querySelectorAll('textarea,input[type="text"],input[type="tel"],input[type="search"],input:not([type])')].some(field=>field.offsetParent&&field.value&&field.value!==field.defaultValue);
+}
+function pwaAutoReload(){
+  if(!pwaStale||!navigator.onLine||!pwaSafeToReload())return false;
+  try{if(Date.now()-Number(sessionStorage.getItem(PWA_AUTO_KEY)||0)<PWA_AUTO_GAP_MS)return false;sessionStorage.setItem(PWA_AUTO_KEY,String(Date.now()))}catch{return false}
+  location.reload();
+  return true;
+}
 function isStandalone(){return matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true}
 function isIosDevice(){return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
 function openIosInstallGuide(){openModal('iosInstallModal');$('iosInstallModal').setAttribute('aria-hidden','false')}
@@ -7261,6 +7280,7 @@ async function openClinicTopmostDisplay(){
 async function registerPwa(){
   if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
   try{
+    const hadController=Boolean(navigator.serviceWorker.controller);
     const registration=await navigator.serviceWorker.register('./service-worker.js',{scope:'./'});
     sync.pwaRegistration=registration;sync.pwaCheckAt=Date.now();
     // Subscription upkeep runs after sign-in (keepPushSubscriptionAlive), where the request can be authorized.
@@ -7283,10 +7303,13 @@ async function registerPwa(){
     navigator.serviceWorker.addEventListener('controllerchange',()=>{
       // يعيد التحميل مرة واحدة إذا طلب المستخدم التحديث في هذه الصفحة أو قبل إعادة تحميلها
       let pending=false;try{pending=sessionStorage.getItem('bestcare_pwa_update')==='1';sessionStorage.removeItem('bestcare_pwa_update')}catch{}
-      if(!pwaReloadRequested&&!pending)return;
+      // نسخة جديدة فُعِّلت دون طلب المستخدم: الصفحة الآن قديمة — تُعاد في أول لحظة آمنة (أول تثبيت بلا نسخة سابقة لا يُعدّ تحديثًا)
+      if(!pwaReloadRequested&&!pending){if(hadController){pwaStale=true;if(document.hidden)pwaAutoReload()}return}
       pwaReloadRequested=false;
       location.reload();
     });
+    // عند إخفاء الصفحة أو العودة إليها: إن كانت قديمة تُعاد، وإلا يُفحص وجود تحديث (طلب ملف ثابت واحد بالإيقاع القائم، بلا استدعاء دوال)
+    document.addEventListener('visibilitychange',()=>{if(pwaAutoReload())return;if(!document.hidden)checkApplicationUpdate()});
     try{if(sessionStorage.getItem('bestcare_pwa_update')==='1'&&!registration.waiting&&!registration.installing)sessionStorage.removeItem('bestcare_pwa_update')}catch{}
   }catch(error){console.warn('PWA registration failed',error)}
 }
