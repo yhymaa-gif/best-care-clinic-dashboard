@@ -443,13 +443,22 @@ if(switcher){
     const vmLabel=desktop?T('عرض الجوال','Phone view'):T('عرض الكمبيوتر','Desktop view');
     viewBtn.innerHTML=`<span aria-hidden="true">${desktop?'📱':'🖥️'}</span><span class="v2-vm-label">${vmLabel}</span>`;viewBtn.setAttribute('aria-label',vmLabel);viewBtn.title=vmLabel;
     viewBtn.setAttribute('aria-pressed',String(Boolean(mode)));
+    /* على الجوال في عرض الكمبيوتر تصغر الصفحة كلها، فيُكبَّر العمود العائم ليبقى الرجوع لعرض الجوال سهل الضغط */
+    body.classList.toggle('v2-desk-on-phone',mode==='desktop'&&narrow());
+    [[phonePick,!desktop,T('جوال','Phone'),T('عرض الجوال','Phone view')],[deskPick,desktop,T('كمبيوتر','Computer'),T('عرض الكمبيوتر','Desktop view')]].forEach(([btn,on,label,title])=>{btn.setAttribute('aria-pressed',String(on));btn.title=title;btn.setAttribute('aria-label',title);btn.lastElementChild.textContent=label});
   };
+  /* أيقونتان عائمتان صريحتان: «جوال» و«كمبيوتر» (طلب د. يحيى 2026-12-31) بدل زر واحد متبدّل لا يُعرف ما يفعل. المفعّلة منهما ملوّنة.
+     الزر القديم يبقى في الصفحة مخفيًا للتوافق. */
+  const setMode=next=>{markDeskSession(next==='desktop'&&narrow());B.setViewMode?.(next);applyMode(next)};
+  const viewPick=(id,mode,icon)=>{const btn=doc.createElement('button');btn.type='button';btn.id=id;btn.className='v2-view-pick';btn.dataset.viewPick=mode;btn.innerHTML=`<span class="v2-view-pick-icon" aria-hidden="true">${icon}</span><span class="v2-view-pick-label"></span>`;btn.addEventListener('click',()=>setMode(mode));return btn};
+  const phonePick=viewPick('v2ViewPhoneBtn','mobile','📱'),deskPick=viewPick('v2ViewDesktopBtn','desktop','🖥️');
   viewBtn.addEventListener('click',()=>{const current=readMode(),desktop=current==='desktop'||(!current&&!narrow()),next=desktop?'mobile':'desktop';markDeskSession(next==='desktop'&&narrow());B.setViewMode?.(next);applyMode(next)});
   /* زر التبديل عائم دائمًا (طلب المالك 2026-12-13) حتى لا يضيع في عرض الجوال على الكمبيوتر */
   /* زرا تبديل العرض والوضع الداكن في عمود عائم صغير واحد فوق زر المساعد (طلب د. يحيى 2026-12-22)؛
      «طلبات المواعيد» انتقلت إلى شريط الصفحات بنص واضح */
   const dock=doc.createElement('div');dock.id='v2Dock';dock.className='v2-dock';dock.setAttribute('role','toolbar');dock.setAttribute('aria-label',T('اختصارات','Shortcuts'));
   viewBtn.classList.add('v2-viewmode-float');dock.append(viewBtn);doc.body.append(dock);body.classList.add('has-v2-dock');
+  viewBtn.hidden=true;dock.append(phonePick,deskPick);
   const adoptTheme=()=>{const themeBtn=doc.querySelector('.theme-toggle');if(themeBtn&&themeBtn.parentElement!==dock){dock.append(themeBtn);return true}return Boolean(themeBtn)};
   if(!adoptTheme()){const watchTheme=new MutationObserver(()=>{if(adoptTheme())watchTheme.disconnect()});watchTheme.observe(doc.body,{childList:true});setTimeout(()=>watchTheme.disconnect(),15000)}
   new MutationObserver(()=>dock.setAttribute('aria-label',T('اختصارات','Shortcuts'))).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
