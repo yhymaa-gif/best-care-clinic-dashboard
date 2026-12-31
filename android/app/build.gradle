@@ -1,0 +1,47 @@
+// غلاف Trusted Web Activity للداشبورد: لا شيفرة خاصة ولا بيانات — يفتح الموقع الحي بمحرك Chrome.
+plugins {
+    id 'com.android.application'
+}
+
+def ksFile = System.getenv('KS_FILE')
+
+android {
+    namespace 'com.bestcare.clinicflow'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.bestcare.clinicflow'
+        minSdk 23
+        targetSdk 34
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName(System.getenv('VERSION_NAME') ?: '1.0.0')
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile) {
+                storeFile file(ksFile)
+                storeType 'PKCS12'
+                storePassword System.getenv('KS_PASS')
+                keyAlias 'bestcare'
+                keyPassword System.getenv('KS_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksFile) signingConfig signingConfigs.release
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
