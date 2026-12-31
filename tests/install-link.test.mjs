@@ -84,3 +84,17 @@ test('dashboard: install button shows on every device until the app runs install
   assert.match(body, /if\(choice&&choice\.outcome==='accepted'\)\$\('installBtn'\)\.hidden=true/);
   assert.match(body, /location\.href='\.\/install\.html';\s*$/);
 });
+
+test('install page: device info detects a phone forced into «Desktop site» mode, and holds no personal data', async () => {
+  const { deviceInfoLines } = await loadInstall();
+  const flag = env => deviceInfoLines(env).find(line => line.startsWith('desktop-site-mode:'));
+  // جوال عادي
+  assert.equal(flag({ userAgent: UA.androidChrome, maxTouchPoints: 5, screenWidth: 412, innerWidth: 412 }), 'desktop-site-mode: no');
+  // جوال والمتصفح يعرّف نفسه ككمبيوتر أو يرسم الصفحة عريضة
+  assert.equal(flag({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', maxTouchPoints: 5, screenWidth: 412, innerWidth: 980 }), 'desktop-site-mode: YES');
+  assert.equal(flag({ userAgent: UA.androidChrome, maxTouchPoints: 5, screenWidth: 412, innerWidth: 1100 }), 'desktop-site-mode: YES');
+  // كمبيوتر حقيقي
+  assert.equal(flag({ userAgent: UA.windowsEdge, maxTouchPoints: 0, screenWidth: 1920, innerWidth: 1280 }), 'desktop-site-mode: no');
+  const lines = deviceInfoLines({ userAgent: UA.androidChrome, maxTouchPoints: 5, screenWidth: 412, screenHeight: 915, innerWidth: 412, devicePixelRatio: 2.63, visualScale: 1, savedView: 'desktop', standalone: false });
+  assert.deepEqual([...lines].map(line => line.split(':')[0]), ['mobile-ua', 'touch', 'screen', 'window', 'dpr', 'zoom', 'saved-view', 'standalone', 'desktop-site-mode']);
+});

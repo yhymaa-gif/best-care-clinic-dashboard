@@ -8,7 +8,9 @@ test('two floating view icons: phone and computer, each sets its own mode, bilin
   const ui = await read('ui-v2.js');
   assert.match(ui, /phonePick=viewPick\('v2ViewPhoneBtn','mobile','📱'\),deskPick=viewPick\('v2ViewDesktopBtn','desktop','🖥️'\)/);
   assert.match(ui, /btn\.addEventListener\('click',\(\)=>setMode\(mode\)\)/);
-  assert.match(ui, /const setMode=next=>\{markDeskSession\(next==='desktop'&&narrow\(\)\);B\.setViewMode\?\.\(next\);applyMode\(next\)\}/);
+  assert.match(ui, /const setMode=next=>\{markDeskSession\(next==='desktop'&&narrow\(\)\);B\.setViewMode\?\.\(next\);applyMode\(next\);/);
+  // على الجوال يُعاد التحميل ليُطبَّق العرض من أول الرسم (بلاغ: الأيقونة تتبدّل والواجهة لا)
+  assert.match(ui, /if\(narrow\(\)\)setTimeout\(\(\)=>location\.reload\(\),60\)\};/);
   assert.match(ui, /viewBtn\.hidden=true;dock\.append\(phonePick,deskPick\);/);
   assert.match(ui, /T\('جوال','Phone'\)/);
   assert.match(ui, /T\('كمبيوتر','Computer'\)/);

@@ -449,7 +449,10 @@ if(switcher){
   };
   /* أيقونتان عائمتان صريحتان: «جوال» و«كمبيوتر» (طلب د. يحيى 2026-12-31) بدل زر واحد متبدّل لا يُعرف ما يفعل. المفعّلة منهما ملوّنة.
      الزر القديم يبقى في الصفحة مخفيًا للتوافق. */
-  const setMode=next=>{markDeskSession(next==='desktop'&&narrow());B.setViewMode?.(next);applyMode(next)};
+  const setMode=next=>{markDeskSession(next==='desktop'&&narrow());B.setViewMode?.(next);applyMode(next);
+    /* بلاغ د. يحيى 2026-12-31: على جواله تتبدّل الأيقونة ولا تتبدّل الواجهة. بعض متصفحات الجوال لا تعيد رسم الصفحة عند تغيير عرضها وهي مفتوحة،
+       فعلى الشاشة الضيقة تُعاد تحميل الصفحة ليُطبَّق العرض من أول الرسم. الكمبيوتر يبدّل فورًا كما كان. */
+    if(narrow())setTimeout(()=>location.reload(),60)};
   const viewPick=(id,mode,icon)=>{const btn=doc.createElement('button');btn.type='button';btn.id=id;btn.className='v2-view-pick';btn.dataset.viewPick=mode;btn.innerHTML=`<span class="v2-view-pick-icon" aria-hidden="true">${icon}</span><span class="v2-view-pick-label"></span>`;btn.addEventListener('click',()=>setMode(mode));return btn};
   const phonePick=viewPick('v2ViewPhoneBtn','mobile','📱'),deskPick=viewPick('v2ViewDesktopBtn','desktop','🖥️');
   viewBtn.addEventListener('click',()=>{const current=readMode(),desktop=current==='desktop'||(!current&&!narrow()),next=desktop?'mobile':'desktop';markDeskSession(next==='desktop'&&narrow());B.setViewMode?.(next);applyMode(next)});

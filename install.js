@@ -14,6 +14,7 @@ const INSTALL_COPY={
     copy:'🔗 نسخ رابط التثبيت',
     open:'↩ فتح الداشبورد',
     foot:'فكرة وتطوير يحيى هادي',
+    diag:'معلومات الجهاز للدعم',
     checking:'جارٍ فحص المتصفح…',
     ready:'جاهز: اضغط «تثبيت التطبيق» ثم وافق على نافذة المتصفح.',
     installed:'✓ التطبيق مثبّت على هذا الجهاز. افتحه من أيقونته.',
@@ -40,6 +41,7 @@ const INSTALL_COPY={
     copy:'🔗 Copy install link',
     open:'↩ Open dashboard',
     foot:'Concept and development: Yahya Hadi',
+    diag:'Device info for support',
     checking:'Checking the browser…',
     ready:'Ready: tap “Install app”, then accept the browser prompt.',
     installed:'✓ The app is installed on this device. Open it from its icon.',
@@ -83,6 +85,27 @@ function pickInstallMode(platform,state){
   return 'desktop';
 }
 
+// معلومات عرض الجهاز فقط (لا بيانات مرضى ولا حساب): تشرح لماذا يظهر الموقع بعرض الكمبيوتر على جوال.
+function deviceInfoLines(env){
+  const ua=String(env&&env.userAgent||'');
+  const screenWidth=Number(env&&env.screenWidth||0),innerWidth=Number(env&&env.innerWidth||0);
+  const mobileUa=/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  const touch=Number(env&&env.maxTouchPoints||0)>0;
+  // جهاز لمس شاشته ضيقة لكن المتصفح يرسم الصفحة عريضة أو يعرّف نفسه ككمبيوتر = وضع «موقع سطح المكتب» مفعّل في المتصفح
+  const desktopSite=touch&&screenWidth>0&&screenWidth<700&&(!mobileUa||innerWidth>=900);
+  return [
+    `mobile-ua: ${mobileUa?'yes':'no'}`,
+    `touch: ${touch?'yes':'no'}`,
+    `screen: ${screenWidth}x${Number(env&&env.screenHeight||0)}`,
+    `window: ${innerWidth}`,
+    `dpr: ${Number(env&&env.devicePixelRatio||0)}`,
+    `zoom: ${Number(env&&env.visualScale||0)}`,
+    `saved-view: ${String(env&&env.savedView||'-')}`,
+    `standalone: ${env&&env.standalone?'yes':'no'}`,
+    `desktop-site-mode: ${desktopSite?'YES':'no'}`
+  ];
+}
+
 function installLinkFor(loc){
   const origin=String(loc&&loc.origin||'');
   const path=String(loc&&loc.pathname||'/install');
@@ -90,8 +113,8 @@ function installLinkFor(loc){
   return `${origin}${dir}install`;
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={INSTALL_COPY,detectPlatform,pickInstallMode,installLinkFor};
-if(typeof globalThis!=='undefined')globalThis.BestCareInstall={INSTALL_COPY,detectPlatform,pickInstallMode,installLinkFor};
+if(typeof module!=='undefined'&&module.exports)module.exports={INSTALL_COPY,detectPlatform,pickInstallMode,installLinkFor,deviceInfoLines};
+if(typeof globalThis!=='undefined')globalThis.BestCareInstall={INSTALL_COPY,detectPlatform,pickInstallMode,installLinkFor,deviceInfoLines};
 
 if(typeof document!=='undefined'&&document.getElementById('installNowBtn')){
   const $=id=>document.getElementById(id);
@@ -108,6 +131,9 @@ if(typeof document!=='undefined'&&document.getElementById('installNowBtn')){
     document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
     $('installTitle').textContent=copy.title;$('installLead').textContent=copy.lead;
     $('installNowBtn').textContent=copy.install;$('installLangBtn').textContent=copy.lang;
+    $('installDiagTitle').textContent=copy.diag;
+    let savedView='-';try{savedView=localStorage.getItem('bestcare_view_mode')||'-'}catch{}
+    $('installDiagText').textContent=deviceInfoLines({userAgent:navigator.userAgent,maxTouchPoints:navigator.maxTouchPoints,screenWidth:screen.width,screenHeight:screen.height,innerWidth:window.innerWidth,devicePixelRatio:Math.round(window.devicePixelRatio*100)/100,visualScale:window.visualViewport?Math.round(window.visualViewport.scale*100)/100:0,savedView,standalone:isStandalone()}).join('\n');
     $('installCopyBtn').textContent=copy.copy;$('installOpenLink').textContent=copy.open;$('installFoot').textContent=copy.foot;
     const state=$('installState');const steps=$('installSteps');
     const stepList={ios:copy.iosSteps,android:copy.androidSteps,desktop:copy.desktopSteps,mac:copy.macSteps,unsupported:copy.unsupportedSteps}[mode];
