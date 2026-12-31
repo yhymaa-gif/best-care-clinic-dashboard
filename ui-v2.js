@@ -433,6 +433,45 @@ if(switcher){
   const meta=doc.querySelector('meta[name="viewport"]'),narrow=()=>Math.min(screen.width||innerWidth,innerWidth)<700;
   /* الجوال لا يعلق على عرض الكمبيوتر (بلاغ د. يحيى 2026-12-31): اختيار «عرض الكمبيوتر» على شاشة ضيقة يخص الجلسة المفتوحة فقط،
      فكل فتح جديد للتطبيق يبدأ بعرض الجوال. الكمبيوتر لا يتأثر. */
+  /* بلاغ د. يحيى 2027-01-01: الجوال ما زال يعرض واجهة الكمبيوتر بعد كل الإصلاحات. إذا كان المتصفح نفسه يفرض «موقع سطح المكتب»
+     فهو يتجاهل وسم viewport ويرسم الصفحة بعرض ~980، فلا يفيد تغيير الوسم. العلامة: شاشة ضيقة (screen.width) ونافذة عريضة (innerWidth).
+     الحل: تُعامَل قواعد الاستجابة (‎@media بالعرض) كأن عرض النافذة هو عرض الشاشة الحقيقي، ثم تُكبَّر الصفحة لتملأ الشاشة،
+     فتظهر واجهة الجوال نفسها بلا نسخة ثانية من التنسيقات. اختيار «كمبيوتر» يعيد كل شيء كما كان. */
+  const forcedWide=()=>{const sw=Number(screen.width)||0;return sw>0&&sw<700&&innerWidth>=700};
+  const mediaOriginal=new WeakMap();let forcedWidth=0;
+  const widthVerdict=(text,width)=>{
+    const options=String(text||'').toLowerCase().split(',').map(part=>part.trim().replace(/^(?:only\s+)?(?:screen|all)\s+and\s+/,''));
+    let any=false;
+    for(const option of options){
+      let ok=true;
+      for(const part of option.split(/\s+and\s+/)){
+        const m=/^\(\s*(max|min)-width\s*:\s*([\d.]+)px\s*\)$/.exec(part);
+        if(!m)return null; // شرط غير العرض (طباعة، وضع داكن، حركة…): يُترك كما هو
+        if(m[1]==='max'?width>Number(m[2]):width<Number(m[2]))ok=false;
+      }
+      any=any||ok;
+    }
+    return any;
+  };
+  const retargetMedia=width=>{
+    const walk=rules=>{for(const rule of rules||[]){
+      if(rule.media&&rule.cssRules&&typeof rule.media.mediaText==='string'){
+        if(!mediaOriginal.has(rule))mediaOriginal.set(rule,rule.media.mediaText);
+        const original=mediaOriginal.get(rule),verdict=width?widthVerdict(original,width):null;
+        const next=verdict===null?original:(verdict?'all':'not all');
+        if(rule.media.mediaText!==next)try{rule.media.mediaText=next}catch{}
+      }
+      if(rule.cssRules)walk(rule.cssRules);
+    }};
+    for(const sheet of doc.styleSheets){let rules=null;try{rules=sheet.cssRules}catch{}walk(rules)}
+  };
+  const applyForcedPhone=on=>{
+    const width=on?Math.round(Number(screen.width)):0;
+    body.classList.toggle('v2-forced-phone',Boolean(on));
+    doc.documentElement.style.zoom=on?String(Math.round(innerWidth/width*100)/100):'';
+    if(width||forcedWidth)retargetMedia(width);
+    forcedWidth=width;
+  };
   const deskSession=()=>Boolean(B.viewDesktopSession?.());
   const markDeskSession=on=>{B.setViewDesktopSession?.(Boolean(on))};
   const readMode=()=>{const mode=B.viewMode?B.viewMode():'';return mode==='desktop'&&narrow()&&!deskSession()?'':mode};
@@ -440,6 +479,7 @@ if(switcher){
     const desktop=mode==='desktop'||(!mode&&!narrow());
     if(meta)meta.setAttribute('content',mode==='desktop'&&narrow()?'width=1100':'width=device-width, initial-scale=1');
     body.classList.toggle('v2-mobile-view',mode==='mobile'&&!narrow());
+    applyForcedPhone(mode!=='desktop'&&forcedWide());
     const vmLabel=desktop?T('عرض الجوال','Phone view'):T('عرض الكمبيوتر','Desktop view');
     viewBtn.innerHTML=`<span aria-hidden="true">${desktop?'📱':'🖥️'}</span><span class="v2-vm-label">${vmLabel}</span>`;viewBtn.setAttribute('aria-label',vmLabel);viewBtn.title=vmLabel;
     viewBtn.setAttribute('aria-pressed',String(Boolean(mode)));
@@ -467,6 +507,12 @@ if(switcher){
   new MutationObserver(()=>dock.setAttribute('aria-label',T('اختصارات','Shortcuts'))).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   applyMode(readMode());new MutationObserver(()=>applyMode(readMode())).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   window.addEventListener('bestcare:viewmode',()=>applyMode(readMode()));
+  /* تدوير الجوال أو تغيّر عرض النافذة يعيد حساب العرض المفروض */
+  let viewResize=0;window.addEventListener('resize',()=>{clearTimeout(viewResize);viewResize=setTimeout(()=>applyMode(readMode()),150)});
+  /* ملفات التنسيق التي تُحمَّل لاحقًا (لوحات تُفتح عند الطلب) تُعامَل بالقاعدة نفسها */
+  const lateSheets=()=>{if(forcedWidth)retargetMedia(forcedWidth)};
+  window.addEventListener('load',()=>{lateSheets();setTimeout(lateSheets,1500);setTimeout(lateSheets,4000)});
+  new MutationObserver(records=>{if(forcedWidth&&records.some(record=>[...record.addedNodes].some(node=>node.nodeName==='LINK'||node.nodeName==='STYLE')))setTimeout(lateSheets,300)}).observe(doc.head,{childList:true});
   /* أيقونة طلبات المواعيد عائمة فوق زر العرض (طلب المالك 2026-12-13): تظهر لمن يرى مركز الطلبات فقط، والعدد من العداد القائم بلا طلبات إضافية */
   const reqCenter=doc.getElementById('appointmentRequestCenter'),reqCount=doc.getElementById('appointmentRequestCount');
   if(reqCenter&&reqCount){
