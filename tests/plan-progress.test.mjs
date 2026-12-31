@@ -109,7 +109,7 @@ test('القالب: رسم «progress» مستخرج آليًا من «done» (�
 test('شاشة الطبيب: «تقدم الخطة العلاجية» تُجلب عند الفتح فقط (?mrn= + سجل المريض) ولا تفقد إضافة الخطة السريعة', () => {
   assert.match(ui, /quick:\(\)=>openPlanProgress\(p\.id\)/);
   const open = between(ui, 'function openPlanProgress(id){', '\n}\n');
-  assert.match(open, /import\('\.\/plan-progress-view\.js\?v=20261227-progress'\)/);
+  assert.match(open, /import\('\.\/plan-progress-view\.js\?v=20261231-link'\)/);
   assert.match(open, /addPlan:fallback/); assert.match(open, /\.catch\(fallback\)/);
   assert.doesNotMatch(open, /setInterval|setTimeout/);
   const ctx = between(dash, '  async planProgressContext(id){', '  openQuickPlanReview(');
@@ -127,7 +127,7 @@ test('صفحة المراجعة: نصوص «معتمدة للتسعير» بدل
   assert.match(reviewHtml, /الخطط العلاجية السريعة — التقدم والمراجعة/);
   assert.match(reviewHtml, /معتمدة للتسعير — يُتابع تقدمها من الزيارات المكتملة/);
   assert.match(reviewHtml, /id="planProgressSection"[\s\S]*class="short-note"[\s\S]*<details id="itemsFold"/, 'progress → note → folded items');
-  assert.match(reviewHtml, /plan-progress-view\.css\?v=20261227-progress/);
+  assert.match(reviewHtml, /plan-progress-view\.css\?v=20261231-link/);
   assert.match(reviewJs, /data-review-locked/); assert.match(reviewJs, /if\(isDoneItem\(index\)\)return;active\.items\.splice\(index,1\)/);
   assert.match(reviewJs, /\$\{editable&&!done\?'':'disabled'\}/);
 });
@@ -186,8 +186,8 @@ test('الإصدارات: الملف المشترك في APP_SHELL ولاحقة 
   assert.match(sw, /const CACHE_NAME='[^']*-progress[^']*';/);
   assert.match(sw, /'\.\/plan-progress-view\.js',\n  '\.\/plan-progress-view\.css',/);
   assert.match(reviewHtml, /quick-plan-review\.js\?v=2026121[23]-(?:progress|editappr|easyedit)/);
-  assert.match(reviewJs, /from '\.\/plan-progress-view\.js\?v=20261227-progress';/);
-  assert.match(dash, /const V='20261(?:21[23569]|22[0236])-ui-v2-(progress|weekdays|viewfloat|reqfloat|planprice|partfree|patientsdb|desknavfix|profileibn|adminalrt|paydiscnt|plansignd|plansign2|declutter|alertsgrp|sametooth|endoadmin|bookwizrd|bookwizr2|bookwizr3|bookwizr4|otp6digit|addfromrq|schedscan|noanswer1|bookhub01|bookscrn1|bookattn1|scanclear|newpatnt1|planscntr|needcount|notifgrp1|plansumm1|bigicons1|rowicons2|iosrows1|costedpp1|fastdone1|fastdone2|fastdone3|fastdone4|fastdone5|fastdone7|fastdone8|fastdone9|fastdon10|fastdon11|fastdon12|fastdon13|fastdon14|fastdon15|fastdon16|fastdon17)'/);
+  assert.match(reviewJs, /from '\.\/plan-progress-view\.js\?v=20261231-link';/);
+  assert.match(dash, /const V='20261(?:21[23569]|22[0236])-ui-v2-(progress|weekdays|viewfloat|reqfloat|planprice|partfree|patientsdb|desknavfix|profileibn|adminalrt|paydiscnt|plansignd|plansign2|declutter|alertsgrp|sametooth|endoadmin|bookwizrd|bookwizr2|bookwizr3|bookwizr4|otp6digit|addfromrq|schedscan|noanswer1|bookhub01|bookscrn1|bookattn1|scanclear|newpatnt1|planscntr|needcount|notifgrp1|plansumm1|bigicons1|rowicons2|iosrows1|costedpp1|fastdone1|fastdone2|fastdone3|fastdone4|fastdone5|fastdone7|fastdone8|fastdone9|fastdon10|fastdon11|fastdon12|fastdon13|fastdon14|fastdon15|fastdon16|fastdon17|fastdon18)'/);
 });
 
 test('الخطة المسعّرة المعتمدة تُربط بالتقدم من أوامر الدفع — للعرض فقط، وبلا أرقام أسنان تُطابَق بالإجراء والعدد', async () => {
@@ -219,6 +219,6 @@ test('الخطة المسعّرة المعتمدة تُربط بالتقدم م�
   const bridge = dash.slice(dash.indexOf('async planProgressContext(id)'), dash.indexOf('openQuickPlanReview(id,plan)'));
   assert.match(bridge, /\['approved','approved_signed'\]\.includes\(status\)/, 'المعتمدة فقط'); assert.match(bridge, /costed:true/);
   assert.doesNotMatch(bridge, /method:'(?:POST|PUT|PATCH|DELETE)'|phone|mobile/, 'قراءة فقط وبلا جوال');
-  assert.match(ui, /costed:\(\)=>B\.openPlan\(id\)/); assert.match(ui, /plan-progress-view\.js\?v=20261227-progress/);
+  assert.match(ui, /costed:\(\)=>B\.openPlan\(id\)/); assert.match(ui, /plan-progress-view\.js\?v=20261231-link/);
   assert.match(view, /المصدر: الخطة المسعّرة المعتمدة/); assert.doesNotMatch(view, /fetch\(|localStorage|sessionStorage/);
 });

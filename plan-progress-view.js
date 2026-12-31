@@ -4,7 +4,7 @@
      مع حالة «منجز ✓» (alldone) و«متبقٍ» و«محتمل». لا مكتبات ولا طلبات: البيانات تُمرَّر من المستدعي. */
 import { quickPlanProgress, TREATMENT_PHASES, treatmentPhase, treatmentPhaseLabel, procedureDisplayLabel, toothLabel, isJawScope } from './quick-plan-core.js';
 
-export const PROGRESS_ASSET_VERSION = '20261227-progress';
+export const PROGRESS_ASSET_VERSION = '20261231-link';
 // رمز الإجراء في قائمة العيادة ← اسم الإجراء في مسودة الرسم (نفس جدول ui-v2.js / ui-v2-quickplan.js)
 export const DRAFT_NAMES = Object.freeze({ 'cosmetic-filling': 'حشوة تجميلية', 'post-rct-filling': 'حشوة بعد علاج العصب', 'root-canal': 'علاج عصب', 'root-canal-retreatment': 'إعادة علاج عصب', 'ceramic-crown': 'تركيب تاج سيراميك', 'implant-crown': 'تاج سيراميك فوق الزرعة', temporary: 'تركيب مؤقت', 'ceramic-veneer': 'فينير سيراميك', 'remove-crown': 'إزالة تاج', 'place-post': 'تركيب وتد', 'remove-post': 'إزالة وتد', extraction: 'خلع', 'implant-surgery': 'زراعة — الجزء الجراحي', 'implant-prosthetic-abutment': 'دعامة زراعة', 'bone-graft': 'تطعيم عظمي', 'sinus-lift': 'رفع جيب أنفي', 'periodontal-treatment': 'علاج لثة', 'prosthesis-old-implant': 'تركيبة على زرعة قديمة', 'implant-removal': 'إزالة زرعة', 'fix-previous-procedure': 'حل مشكلة إجراء سابق' });
 const PHASE_NO = { initial: 1, implant: 2, prosthetic: 3, all: 1 };
@@ -75,6 +75,62 @@ export function buildProgress(plan, appointments) {
   const items = Array.isArray(plan?.items) ? plan.items : [];
   const progress = quickPlanProgress(items, visitsFromAppointments(appointments), { sinceDate: riyadhDay(plan?.createdAt) });
   return progressModel(items, progress, plan?.optionalItems);
+}
+
+/* ربط الخطط (طلب د. يحيى 2026-12-31): مطابقة الخطة السريعة مع الخطة المسعّرة مع المنجز بقواعد ثابتة — للعرض فقط، بلا كتابة.
+   المفتاح: رمز الإجراء + رقم السن. بند مسعّر بلا سن يُطابَق بالإجراء والعدد. لا ربط بالاسم أو الجوال: البيانات كلها لملف المريض نفسه.
+   الناتج قائمة «تحتاج مراجعة» بأسباب محددة: غير مسعّر · مسعّر خارج الخطة السريعة · منجز خارج الخطة · منجز بلا رقم سن. */
+export const PLAN_LINK_REASONS = Object.freeze(['unpriced', 'costed_only', 'outside', 'no_tooth']);
+export function buildPlanLink(quickPlan, costedPlan, appointments) {
+  const quick = (Array.isArray(quickPlan?.items) ? quickPlan.items : []).map(item => ({ item, code: codeOf(item), tooth: String(item?.toothNumber || '').trim() })).filter(entry => entry.code);
+  const costed = costedPlan ? costedPlanItems(costedPlan).map(item => ({ item, code: codeOf(item), tooth: String(item.toothNumber || '') })) : [];
+  const review = [];
+  // 1) السريعة ↔ المسعّرة: تطابق تام بالسن ثم بالإجراء والعدد للبنود المسعّرة بلا سن
+  const openCosted = costed.map(entry => ({ ...entry, used: false }));
+  let priced = 0;
+  const unpriced = [];
+  quick.forEach(entry => {
+    const hit = openCosted.find(other => !other.used && other.code === entry.code && other.tooth === entry.tooth) || openCosted.find(other => !other.used && other.code === entry.code && !other.tooth);
+    if (hit) { hit.used = true; priced += 1; } else unpriced.push(entry);
+  });
+  if (costedPlan) {
+    unpriced.forEach(entry => review.push({ reason: 'unpriced', code: entry.code, tooth: entry.tooth, item: entry.item, date: '' }));
+    openCosted.filter(entry => !entry.used).forEach(entry => review.push({ reason: 'costed_only', code: entry.code, tooth: entry.tooth, item: entry.item, date: '' }));
+  }
+  // 2) المنجز ↔ الخطة (السريعة، وإن لم توجد فالمسعّرة): كل تسجيل يُحتسب لبند واحد
+  const sinceDate = riyadhDay(quickPlan?.createdAt), planItems = (quick.length ? quick : costed).map(entry => ({ ...entry, used: false }));
+  const records = [];
+  visitsFromAppointments(appointments).filter(visit => /^\d{4}-\d{2}-\d{2}$/.test(visit.date) && (!sinceDate || visit.date >= sinceDate)).sort((a, b) => a.date.localeCompare(b.date)).forEach(visit => visit.entries.forEach(entry => {
+    const code = String(entry?.code || ''); if (!code) return;
+    const teeth = (Array.isArray(entry?.teeth) ? entry.teeth : []).map(String).filter(tooth => FDI.test(tooth));
+    if (teeth.length) teeth.forEach(tooth => records.push({ code, tooth, date: visit.date, entry }));
+    else for (let copy = Math.max(1, Math.min(99, Math.floor(Number(entry?.quantity) || 1))); copy > 0; copy -= 1) records.push({ code, tooth: '', date: visit.date, entry });
+  }));
+  let done = 0;
+  records.forEach(record => {
+    const exact = planItems.find(other => !other.used && other.code === record.code && (FDI.test(other.tooth) ? other.tooth === record.tooth : true));
+    if (exact) { exact.used = true; done += 1; return; }
+    /* تسجيل بلا رقم سن لبند محدد السن: لا يُحتسب منجزًا (كما في حساب التقدم نفسه) — يُعرض للمراجعة مع الأسنان المحتملة */
+    const candidates = !record.tooth ? planItems.filter(other => !other.used && other.code === record.code) : [];
+    if (candidates.length) { review.push({ reason: 'no_tooth', code: record.code, tooth: '', item: candidates[0].item, date: record.date, candidates: candidates.map(other => other.tooth).filter(tooth => FDI.test(tooth)) }); return; }
+    review.push({ reason: 'outside', code: record.code, tooth: record.tooth, item: { procedureId: record.code, officialName: [record.entry?.name, record.entry?.service, record.entry?.label].map(value => String(value || '').trim()).find(value => value && value !== record.code) || DRAFT_NAMES[record.code] || '' }, date: record.date });
+  });
+  const linkedById = Boolean(costedPlan && quickPlan?.id && String(costedPlan?.meta?.sourceQuickPlanId || '') === String(quickPlan.id));
+  return { hasQuick: quick.length > 0, hasCosted: Boolean(costedPlan), costedStatus: String(costedPlan?.meta?.status || ''), costedPlanNo: String(costedPlan?.meta?.planNo || ''), linkedById,
+    quickTotal: quick.length, costedTotal: costed.length, priced, done, remaining: Math.max(0, planItems.length - done), review, ok: review.length === 0 };
+}
+export function planLinkHtml(link, lang = 'ar') {
+  if (!link || (!link.hasQuick && !link.hasCosted)) return '';
+  const ar = lang === 'ar', L = (a, e) => ar ? a : e;
+  const reason = { unpriced: L('في الخطة السريعة وغير موجود في المسعّرة', 'In the quick plan but missing from the costed plan'), costed_only: L('في المسعّرة وغير موجود في الخطة السريعة', 'In the costed plan but not in the quick plan'), outside: L('منجز خارج الخطة', 'Completed outside the plan'), no_tooth: L('منجز بلا رقم سن — لم يُحتسب في التقدم', 'Completed without a tooth number — not counted in progress') };
+  const where = entry => FDI.test(entry.tooth) ? `${L('السن', 'tooth')} <bdi dir="ltr">${esc(entry.tooth)}</bdi>` : entry.tooth ? esc(toothLabel(entry.tooth, lang)) : '';
+  const chip = (label, value, tone) => `<span class="pp-link-chip ${tone}"><b>${esc(value)}</b>${esc(label)}</span>`;
+  const costedLine = !link.hasCosted ? L('لا توجد خطة مسعّرة لهذا المريض بعد.', 'No costed plan for this patient yet.')
+    : `${L('الخطة المسعّرة', 'Costed plan')}${link.costedPlanNo ? ` <bdi dir="ltr">${esc(link.costedPlanNo)}</bdi>` : ''} · ${COSTED_APPROVED.includes(link.costedStatus) ? L('معتمدة', 'approved') : L('غير معتمدة بعد', 'not approved yet')} · ${link.linkedById ? L('مربوطة بهذه الخطة السريعة برقم مرجعي', 'linked to this quick plan by reference') : L('غير منشأة من هذه الخطة السريعة', 'not created from this quick plan')}`;
+  const rows = link.review.slice(0, 12).map(entry => `<li class="pp-link-row is-${entry.reason}"><span class="pp-link-what">${esc(procedureDisplayLabel(entry.item, lang) || (ar ? DRAFT_NAMES[entry.code] : '') || entry.code)}${where(entry) ? ` · ${where(entry)}` : ''}${entry.date ? ` · <bdi dir="ltr">${esc(entry.date)}</bdi>` : ''}</span><span class="pp-link-why">${esc(reason[entry.reason] || entry.reason)}${entry.candidates?.length ? ` · ${esc(L('الأسنان المحتملة', 'possible teeth'))}: <bdi dir="ltr">${esc(entry.candidates.join(', '))}</bdi>` : ''}</span></li>`).join('');
+  return `<section class="pp-link ${link.ok ? 'is-ok' : 'is-review'}" data-pp-link aria-label="${esc(L('ربط الخطط', 'Plan linking'))}"><header class="pp-link-head"><h3>${esc(L('ربط الخطة السريعة والمسعّرة والمنجز', 'Quick plan, costed plan and completed work'))}</h3><span class="pp-link-badge">${link.ok ? esc(L('✓ مترابطة', '✓ Linked')) : esc(L(`تحتاج مراجعة (${link.review.length})`, `Needs review (${link.review.length})`))}</span></header>
+<div class="pp-link-chips">${chip(L('بند في السريعة', 'quick items'), link.quickTotal, 'q')}${link.hasCosted ? chip(L('منها في المسعّرة', 'in the costed plan'), `${link.priced}/${link.quickTotal}`, 'c') : ''}${chip(L('منجز', 'done'), link.done, 'd')}${chip(L('متبقٍ', 'remaining'), link.remaining, 'r')}</div>
+<p class="pp-link-note">${costedLine}</p>${rows ? `<ul class="pp-link-list">${rows}</ul>${link.review.length > 12 ? `<p class="pp-link-note">${esc(L(`و${link.review.length - 12} بندًا آخر.`, `and ${link.review.length - 12} more.`))}</p>` : ''}` : ''}</section>`;
 }
 
 // ===== الصياغة السريرية الموجزة: المنجز (السن، الإجراء، التاريخ) ثم المتبقي حسب المراحل =====
@@ -260,7 +316,7 @@ export async function openProgressPanel({ load, lang = 'ar', actions = {}, onPro
   const untoothed = costed ? model.entries.filter(entry => !entry.tooth).length : 0;
   const bd = value => `<bdi dir="ltr">${esc(value)}</bdi>`;
   const sourceNote = costed ? `<p class="pp-note pp-source" role="note">${esc(L('المصدر: الخطة المسعّرة المعتمدة', 'Source: approved costed plan'))}${context.planNo ? ` ${esc(L('رقم', 'no.'))} ${bd(context.planNo)}` : ''}. ${esc(L('المنجز محسوب من أوامر الدفع المسجلة منذ', 'Completed work is derived from payment orders recorded since'))} ${context.sinceDate ? bd(context.sinceDate) : esc(L('إنشاء الخطة', 'the plan was created'))}.${untoothed ? ` ${esc(L(`بنود بلا رقم سن: ${untoothed} — تُطابَق بالإجراء والعدد.`, `${untoothed} item(s) without a tooth number are matched by procedure and count.`))}` : ''}</p>` : '';
-  body.innerHTML = `${sourceNote}${context.historyError ? `<p class="pp-note pp-error" role="alert">${esc(L('تعذّر تحميل الزيارات السابقة — قد يكون المنجز ناقصًا.', 'Previous visits could not be loaded — completed work may be incomplete.'))}</p>` : ''}${progressSummaryHtml(model, lang)}<div class="pp-chart-host" data-pp-chart></div>${legendHtml(lang)}${progressListsHtml(model, lang)}`;
+  body.innerHTML = `${sourceNote}${context.historyError ? `<p class="pp-note pp-error" role="alert">${esc(L('تعذّر تحميل الزيارات السابقة — قد يكون المنجز ناقصًا.', 'Previous visits could not be loaded — completed work may be incomplete.'))}</p>` : ''}${progressSummaryHtml(model, lang)}${costed ? '' : planLinkHtml(context.costedChecked ? buildPlanLink(context.plan, context.costedPlan || null, context.appointments) : null, lang)}<div class="pp-chart-host" data-pp-chart></div>${legendHtml(lang)}${progressListsHtml(model, lang)}`;
   foot.innerHTML = `${costed ? (actions.costed ? button('costed', L('فتح الخطة المسعّرة', 'Open the costed plan')) : '') : button('review', L('فتح المراجعة الكاملة', 'Open full review'))}${actions.record ? button('record', L('تسجيل منجز (مكتمل)', 'Record completed work'), true) : ''}`;
   if (costed && !Object.keys(model.teeth).length) { body.querySelector('[data-pp-chart]').hidden = true; body.querySelector('.pp-legend')?.setAttribute('hidden', ''); return model; }
   try { await mountChart(body.querySelector('[data-pp-chart]'), model, lang); } catch { body.querySelector('[data-pp-chart]').hidden = true; }
