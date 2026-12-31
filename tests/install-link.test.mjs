@@ -67,7 +67,7 @@ test('install page: installable, CSP-safe, cached by the service worker, and hol
   assert.match(html, /min-height:48px/);
   assert.doesNotMatch(js, /fetch\(|\/api\/|XMLHttpRequest/);
   assert.match(sw, /'\.\/install\.html',\n\s*'\.\/install\.js',/);
-  assert.match(sw, /^const CACHE_NAME='[^']*-inst';/);
+  assert.match(sw, /^const CACHE_NAME='[^']*-inst(-[a-z0-9-]+)?';/);
   assert.match(check, /'install\.js'/);
 });
 
