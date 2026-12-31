@@ -5814,6 +5814,9 @@ window.BestCareBridge=Object.freeze({
   // تفضيل العرض (كمبيوتر/جوال) فقط، لا بيانات مرضى
   viewMode(){try{const v=localStorage.getItem('bestcare_view_mode');return v==='desktop'||v==='mobile'?v:''}catch{return''}},
   setViewMode(mode){try{if(mode==='desktop'||mode==='mobile')localStorage.setItem('bestcare_view_mode',mode)}catch{}},
+  /* «عرض الكمبيوتر» على الجوال يخص الجلسة المفتوحة فقط حتى لا يعلق الجوال عليه (تفضيل عرض، ليس بيانات مرضى) */
+  viewDesktopSession(){try{return sessionStorage.getItem('bestcare_view_desktop_session')==='1'}catch{return false}},
+  setViewDesktopSession(on){try{if(on)sessionStorage.setItem('bestcare_view_desktop_session','1');else sessionStorage.removeItem('bestcare_view_desktop_session')}catch{}},
   // آخر مهمة مختارة في «اختر مهمتك» على هذا الجهاز (طلب المالك 2026-12-12) — مفتاح تفضيل فقط، لا بيانات مرضى
   lastTask(){try{const value=localStorage.getItem('bestcare_last_task')||'';return ['rec','adm','nurse','view'].includes(value)?value:''}catch{return''}},
   rememberTask(key){try{if(['rec','adm','nurse','view'].includes(key))localStorage.setItem('bestcare_last_task',key)}catch{}},

@@ -431,7 +431,11 @@ if(switcher){
   /* عرض الكمبيوتر / عرض الجوال: تفضيل عرض محفوظ على الجهاز (ليس بيانات مرضى) */
   const viewBtn=doc.createElement('button');viewBtn.type='button';viewBtn.id='v2ViewModeBtn';switcher.insertBefore(viewBtn,tools);
   const meta=doc.querySelector('meta[name="viewport"]'),narrow=()=>Math.min(screen.width||innerWidth,innerWidth)<700;
-  const readMode=()=>B.viewMode?B.viewMode():'';
+  /* الجوال لا يعلق على عرض الكمبيوتر (بلاغ د. يحيى 2026-12-31): اختيار «عرض الكمبيوتر» على شاشة ضيقة يخص الجلسة المفتوحة فقط،
+     فكل فتح جديد للتطبيق يبدأ بعرض الجوال. الكمبيوتر لا يتأثر. */
+  const deskSession=()=>Boolean(B.viewDesktopSession?.());
+  const markDeskSession=on=>{B.setViewDesktopSession?.(Boolean(on))};
+  const readMode=()=>{const mode=B.viewMode?B.viewMode():'';return mode==='desktop'&&narrow()&&!deskSession()?'':mode};
   const applyMode=mode=>{
     const desktop=mode==='desktop'||(!mode&&!narrow());
     if(meta)meta.setAttribute('content',mode==='desktop'&&narrow()?'width=1100':'width=device-width, initial-scale=1');
@@ -440,7 +444,7 @@ if(switcher){
     viewBtn.innerHTML=`<span aria-hidden="true">${desktop?'📱':'🖥️'}</span><span class="v2-vm-label">${vmLabel}</span>`;viewBtn.setAttribute('aria-label',vmLabel);viewBtn.title=vmLabel;
     viewBtn.setAttribute('aria-pressed',String(Boolean(mode)));
   };
-  viewBtn.addEventListener('click',()=>{const current=readMode(),desktop=current==='desktop'||(!current&&!narrow()),next=desktop?'mobile':'desktop';B.setViewMode?.(next);applyMode(next)});
+  viewBtn.addEventListener('click',()=>{const current=readMode(),desktop=current==='desktop'||(!current&&!narrow()),next=desktop?'mobile':'desktop';markDeskSession(next==='desktop'&&narrow());B.setViewMode?.(next);applyMode(next)});
   /* زر التبديل عائم دائمًا (طلب المالك 2026-12-13) حتى لا يضيع في عرض الجوال على الكمبيوتر */
   /* زرا تبديل العرض والوضع الداكن في عمود عائم صغير واحد فوق زر المساعد (طلب د. يحيى 2026-12-22)؛
      «طلبات المواعيد» انتقلت إلى شريط الصفحات بنص واضح */

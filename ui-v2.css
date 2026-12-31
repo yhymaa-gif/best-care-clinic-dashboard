@@ -481,6 +481,8 @@ html[data-theme="dark"] body.ui-v2 .v2-root .v2g-ringchip{background:#16302a!imp
 /* عمود عائم صغير: تبديل العرض + الوضع الداكن فوق زر المساعد */
 body.ui-v2 #v2Dock{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;flex-direction:column;align-items:center;gap:6px;padding:5px;border-radius:999px;border:1px solid #d5dfda;background:rgba(255,255,255,.94);box-shadow:0 8px 22px rgba(23,61,48,.16)}
 body.ui-v2 #v2Dock>*{position:static!important;inset:auto!important;margin:0!important;transform:none!important}
+/* زر تبديل العرض داخل العمود فعلًا: قاعدة «العائم» الأقدم أعلى خصوصية فكانت تبقيه position:fixed تحت زر الوضع الداكن، فلا يُضغط (بلاغ 2026-12-31) */
+body.ui-v2 #v2Dock>#v2ViewModeBtn.v2-viewmode-float{position:static!important;inset:auto!important;z-index:auto}
 body.ui-v2 #v2Dock #v2ViewModeBtn,body.ui-v2 #v2Dock .theme-toggle{width:44px!important;min-width:44px;height:44px!important;min-height:44px;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;border-radius:999px!important;border:1px solid #e3ebe7!important;background:#f6f9f7!important;box-shadow:none!important}
 body.ui-v2 #v2Dock #v2ViewModeBtn .v2-vm-label{display:none}
 html[data-theme="dark"] body.ui-v2 #v2Dock{background:rgba(23,35,31,.94);border-color:#30423a}
