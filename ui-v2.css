@@ -1026,3 +1026,7 @@ html[data-theme="dark"] .need-appt.is-closed .need-appt-head{background:#24352e;
 html[data-theme="dark"] .need-appt.is-closed .need-appt-title small{color:#d5dfda}
 .need-appt:not(.is-closed) button.need-appt-head,.need-appt:not(.is-closed) button.need-appt-head:hover,.need-appt:not(.is-closed) button.need-appt-head:focus-visible{background:linear-gradient(135deg,#e76f51,#d9532f)!important;color:#fff!important;opacity:1!important;filter:none!important}
 .need-appt.is-closed button.need-appt-head:hover{background:#fff1ea}
+
+/* زر فتح/طي العمود العائم: يظهر في واجهة الجوال فقط (ui-v2-phone.css)؛ على الكمبيوتر مخفي والعمود كما هو */
+body.ui-v2 #v2Dock #v2DockToggle{display:none;width:44px;height:44px;min-height:44px;padding:0;align-items:center;justify-content:center;border-radius:999px;border:1px solid #e3ebe7;background:#f6f9f7;color:#173d30;font-size:19px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html[data-theme="dark"] body.ui-v2 #v2Dock #v2DockToggle{background:#1d2b26;border-color:#30423a;color:#e6f0eb}

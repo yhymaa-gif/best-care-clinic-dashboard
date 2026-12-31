@@ -502,6 +502,16 @@ if(switcher){
   const dock=doc.createElement('div');dock.id='v2Dock';dock.className='v2-dock';dock.setAttribute('role','toolbar');dock.setAttribute('aria-label',T('اختصارات','Shortcuts'));
   viewBtn.classList.add('v2-viewmode-float');dock.append(viewBtn);doc.body.append(dock);body.classList.add('has-v2-dock');
   viewBtn.hidden=true;dock.append(phonePick,deskPick);
+  /* واجهة الجوال (طلب د. يحيى 2027-01-01): العمود العائم كان يغطي أزرار المرضى. على الجوال يُطوى إلى زر واحد صغير ويُفتح بالضغط،
+     ثم يُطوى تلقائيًا بعد 6 ثوانٍ أو عند التمرير. الزر مخفي على الكمبيوتر (CSS) والعمود هناك كما هو. */
+  const dockToggle=doc.createElement('button');dockToggle.type='button';dockToggle.id='v2DockToggle';dockToggle.setAttribute('aria-expanded','false');
+  let dockTimer=0;
+  const dockLabel=()=>{const open=!dock.classList.contains('v2-dock-min'),label=open?T('طيّ الاختصارات','Hide shortcuts'):T('تبديل العرض والوضع الداكن','View switch and dark mode');dockToggle.textContent=open?'×':'⋯';dockToggle.setAttribute('aria-expanded',String(open));dockToggle.setAttribute('aria-label',label);dockToggle.title=label};
+  const dockFold=fold=>{clearTimeout(dockTimer);dock.classList.toggle('v2-dock-min',fold);dockLabel();if(!fold)dockTimer=setTimeout(()=>dockFold(true),6000)};
+  dockToggle.addEventListener('click',()=>dockFold(!dock.classList.contains('v2-dock-min')));
+  window.addEventListener('scroll',()=>{if(!dock.classList.contains('v2-dock-min'))dockFold(true)},{passive:true});
+  dock.prepend(dockToggle);dockFold(true);
+  new MutationObserver(dockLabel).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   const adoptTheme=()=>{const themeBtn=doc.querySelector('.theme-toggle');if(themeBtn&&themeBtn.parentElement!==dock){dock.append(themeBtn);return true}return Boolean(themeBtn)};
   if(!adoptTheme()){const watchTheme=new MutationObserver(()=>{if(adoptTheme())watchTheme.disconnect()});watchTheme.observe(doc.body,{childList:true});setTimeout(()=>watchTheme.disconnect(),15000)}
   new MutationObserver(()=>dock.setAttribute('aria-label',T('اختصارات','Shortcuts'))).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
