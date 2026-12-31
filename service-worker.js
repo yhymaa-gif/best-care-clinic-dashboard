@@ -5,6 +5,7 @@ const APP_SHELL=[
   './dashboard.css',
   './ui-v2.css',
   './ui-v2-phone.css',
+  './phone-view.js',
   './ui-v2.js',
   './day-theme.js',
   './ui-v2-engine.js',

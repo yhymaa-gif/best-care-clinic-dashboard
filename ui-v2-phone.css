@@ -31,6 +31,9 @@
   body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>span:not([class]){font-size:9.5px!important;line-height:1.15!important;max-height:2.3em;overflow:hidden;overflow-wrap:anywhere}
   /* 6) العمود العائم (جوال · كمبيوتر · داكن): زر واحد صغير يُفتح عند الحاجة حتى لا يغطي أزرار المرضى */
   body.ui-v2 #v2Dock #v2DockToggle{display:inline-flex}
-  body.ui-v2 #v2Dock.v2-dock-min{padding:3px;border-radius:999px;opacity:.92}
+  body.ui-v2 #v2Dock{transition:opacity .25s ease}
+  body.ui-v2 #v2Dock.v2-dock-min{padding:2px;border-radius:999px;opacity:.38;box-shadow:none;background:rgba(255,255,255,.7)}
+  body.ui-v2 #v2Dock.v2-dock-min #v2DockToggle{width:40px;height:40px;min-height:40px;border-color:transparent;background:transparent}
+  body.ui-v2 #v2Dock.v2-dock-min:active{opacity:1}
   body.ui-v2 #v2Dock.v2-dock-min>:not(#v2DockToggle){display:none!important}
 }

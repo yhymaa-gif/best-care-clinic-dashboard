@@ -81,5 +81,6 @@
     function initialize(){const labs=[...new Set(cases.map(item=>item.lab))];$('labFilter').innerHTML='<option value="all">جميع المعامل</option>'+labs.map(lab=>`<option value="${esc(lab)}">${esc(lab)}</option>`).join('');$('searchInput').addEventListener('input',render);$('labFilter').addEventListener('change',render);$('statusFilter').addEventListener('change',render);render();setInterval(render,60000)}
     initialize();
   </script>
+<script src="./phone-view.js?v=20270101a"></script>
 </body>
 </html>

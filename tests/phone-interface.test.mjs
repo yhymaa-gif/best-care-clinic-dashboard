@@ -32,3 +32,33 @@ test('floating dock: one small button on phones that opens on tap and folds by i
   assert.match(ui, /T\('تبديل العرض والوضع الداكن','View switch and dark mode'\)/);
   assert.match(css, /#v2DockToggle\{display:none;width:44px;height:44px/, '44px touch target');
 });
+
+test('every standalone staff/patient page loads the shared phone-view script; it is cached, local-only and honours the «كمبيوتر» choice', async () => {
+  const pages = ['admin-notifications', 'appointment-entry', 'appointment-request', 'appointment-requests', 'lab', 'notifications', 'nurse', 'patients-db', 'plan-consent', 'prescription', 'quick-plan-review', 'quick-plan', 'root-canal-aftercare', 'schedule-scan', 'statistics', 'treatment-plan', 'treatment-plans'];
+  for (const page of pages) assert.equal((read(`${page}.html`).match(/<script src="\.\/phone-view\.js\?v=[0-9a-z]+"><\/script>/g) || []).length, 1, page);
+  assert.doesNotMatch(read('index.html'), /phone-view\.js/, 'the main screen has the same logic inside ui-v2.js (size budget)');
+  assert.doesNotMatch(read('waiting-display.html'), /phone-view\.js/, 'the clinic display screen is left alone');
+  assert.match(sw, /'\.\/phone-view\.js',/);
+  const script = read('phone-view.js');
+  assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|\/api\/|setInterval/);
+  assert.match(script, /localStorage\.getItem\('bestcare_view_mode'\)==='desktop'&&sessionStorage\.getItem\('bestcare_view_desktop_session'\)==='1'/);
+  const vm = await import('node:vm');
+  const run = (screenWidth, innerWidth, desktopChoice = false) => {
+    const html = { style: { zoom: '' }, classList: { toggle() {} } };
+    const ctx = vm.createContext({ screen: { width: screenWidth }, innerWidth, Number, String, Math, WeakMap, Object, setTimeout: () => 0, clearTimeout() {},
+      localStorage: { getItem: () => (desktopChoice ? 'desktop' : null) }, sessionStorage: { getItem: () => (desktopChoice ? '1' : null) },
+      document: { documentElement: html, styleSheets: [], addEventListener() {} }, MutationObserver: class { observe() {} } });
+    ctx.window = { addEventListener() {} }; ctx.window.window = ctx.window;
+    vm.runInContext(`var window=globalThis.window;${script}`, ctx);
+    return html.style.zoom;
+  };
+  assert.equal(run(412, 980), '2.38', 'phone forced to a desktop-width page: zoomed to the real width');
+  assert.equal(run(412, 412), '', 'normal phone untouched');
+  assert.equal(run(1366, 1366), '', 'computer untouched');
+  assert.equal(run(412, 980, true), '', 'explicit computer view is respected');
+});
+
+test('folded dock is almost invisible at rest and comes back on tap', () => {
+  assert.match(phone, /body\.ui-v2 #v2Dock\.v2-dock-min\{[^}]*opacity:\.38/);
+  assert.match(phone, /body\.ui-v2 #v2Dock\.v2-dock-min:active\{opacity:1\}/);
+});
