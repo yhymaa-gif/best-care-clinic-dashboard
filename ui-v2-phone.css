@@ -1,0 +1,44 @@
+/* واجهة الجوال — ملف مستقل (طلب د. يحيى 2027-01-01: «واجهة جوال منفصلة بالكامل في سياقها عن شاشة الكمبيوتر»، أنظف وأكثر تناسقًا).
+   كل قاعدة هنا داخل ‎@media(max-width:640px)‎، فلا يمسّ هذا الملف شاشة الكمبيوتر إطلاقًا. لا يغيّر سلوكًا ولا ترتيبًا: تنسيق فقط. */
+@media(max-width:640px){
+  /* 1) الشرائط الثلاثة العليا (متابعة الحجوزات · إضافة موعد · قراءة الكشف) بلاطات مختصرة في صف واحد بدل ثلاثة شرائط كبيرة */
+  body.ui-v2 #v2AdminAlerts:not([hidden]),body.ui-v2 #v2AddStrip:not([hidden]),body.ui-v2 #v2ScanStrip:not([hidden]){display:inline-flex!important;vertical-align:top;width:calc((100% - 12px)/3);box-sizing:border-box;margin:0 0 8px!important;margin-inline-end:6px!important;min-height:76px;padding:0!important}
+  body.ui-v2 #v2ScanStrip:not([hidden]){margin-inline-end:0!important}
+  body.ui-v2 #v2AdminAlerts .v2-al-bar,body.ui-v2 #v2AddStrip,body.ui-v2 #v2ScanStrip{flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;text-align:center;border-radius:18px!important}
+  body.ui-v2 #v2AdminAlerts .v2-al-bar{width:100%;min-height:76px;padding:8px 4px!important;box-sizing:border-box}
+  body.ui-v2 #v2AddStrip:not([hidden]),body.ui-v2 #v2ScanStrip:not([hidden]){padding:8px 4px!important}
+  body.ui-v2 #v2AdminAlerts .v2-al-open,body.ui-v2 #v2AdminAlerts .v2-al-text small,body.ui-v2 #v2AdminAlerts .v2-al-rows,body.ui-v2 #v2AddStrip>i,body.ui-v2 #v2ScanStrip>i,body.ui-v2 #v2AddStrip .v2-scan-tx small,body.ui-v2 #v2ScanStrip .v2-scan-tx small{display:none!important}
+  body.ui-v2 #v2AdminAlerts .v2-al-count,body.ui-v2 #v2AddStrip .v2-scan-ic,body.ui-v2 #v2ScanStrip .v2-scan-ic{width:34px!important;height:34px!important;min-width:34px!important;border-radius:11px!important;font-size:17px!important}
+  body.ui-v2 #v2AdminAlerts .v2-al-text strong,body.ui-v2 #v2AddStrip .v2-scan-tx strong,body.ui-v2 #v2ScanStrip .v2-scan-tx strong{font-size:12.5px!important;line-height:1.25!important;font-weight:800;white-space:normal}
+  body.ui-v2 #v2AdminAlerts .v2-al-text,body.ui-v2 #v2AddStrip .v2-scan-tx,body.ui-v2 #v2ScanStrip .v2-scan-tx{min-width:0;justify-items:center}
+  body.ui-v2 #v2AdminAlerts .v2-al-bell{display:none!important}
+  /* 2) الترويسة: اليوم والتاريخ بارزان مع ارتفاع أقل */
+  body.ui-v2 .v2-root .v2g-hero>:first-child{padding:12px 14px!important;gap:4px!important;border-radius:20px!important}
+  body.ui-v2 .v2-root .v2g-hero>:first-child h1{font-size:27px!important;line-height:1.1!important}
+  body.ui-v2 .v2-root .v2g-herotop{gap:6px!important}
+  /* 3) بطاقة الأسبوع: سطر واحد للعنوان (عداد أيام العمل + زر التاريخ) ثم الأيام */
+  body.ui-v2 .v2-root .v2g-weekcard{padding:10px!important;gap:8px!important;border-radius:20px!important}
+  body.ui-v2 .v2-root .v2g-weekhead{flex-wrap:nowrap!important}
+  body.ui-v2 .v2-root .v2g-weekhead>span:first-child>span:first-child,body.ui-v2 .v2-root .v2g-weekhead>span:last-child>span:first-child{display:none!important}
+  body.ui-v2 .v2-root .v2g-weekhead .v2-pickdate{min-height:40px!important}
+  /* 4) الملخص: سطر واحد، والتفاصيل تبقى خلف زرها */
+  body.ui-v2 .v2-root .v2g-sum{padding:8px 14px!important;gap:8px!important;border-radius:18px!important}
+  body.ui-v2 .v2-root .v2g-sum .v2g-sumtoggle[aria-expanded="false"] .v2g-sumline{display:none!important}
+  /* 5) بطاقات المرضى: إيقاع واحد للحواف والمسافات، وأسماء الأيقونات لا تتراكب */
+  body.ui-v2 .v2-root .v2-pt{border-radius:20px!important;padding:10px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5){gap:5px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button{aspect-ratio:auto!important;min-height:52px!important;border-radius:14px!important;padding:4px 1px!important;overflow:hidden}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>span:not([class]){font-size:9.5px!important;line-height:1.15!important;max-height:2.3em;overflow:hidden;overflow-wrap:anywhere}
+  /* شريط الصفحات: «طلبات المواعيد» بند عادي يتحرك مع الشريط، فلا يغطي تبويبات الصفحات */
+  body.ui-v2 .view-switch>#v2ReqFloat.v2-req-top{position:static!important;box-shadow:none!important}
+  /* اسم المريض زر: مساحة لمس أطول دون تغيير حجم الخط */
+  body.ui-v2 .v2-root .v2-pt-name{min-height:36px;display:inline-flex!important;align-items:center}
+  /* 6) العمود العائم (جوال · كمبيوتر · داكن): زر واحد صغير يُفتح عند الحاجة حتى لا يغطي أزرار المرضى */
+  body.ui-v2 #v2Dock #v2DockToggle{display:inline-flex}
+  /* مكانه على الجوال في الصف السفلي بجانب زر المساعدة، حتى لا يقع فوق أزرار «مكتمل/وصل» في حافة البطاقات */
+  body.ui-v2 #v2Dock{transition:opacity .25s ease;left:calc(max(12px,env(safe-area-inset-left)) + 62px);bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+  body.ui-v2 #v2Dock.v2-dock-min{padding:2px;border-radius:999px;opacity:.38;box-shadow:none;background:rgba(255,255,255,.7)}
+  body.ui-v2 #v2Dock.v2-dock-min #v2DockToggle{width:40px;height:40px;min-height:40px;border-color:transparent;background:transparent}
+  body.ui-v2 #v2Dock.v2-dock-min:active{opacity:1}
+  body.ui-v2 #v2Dock.v2-dock-min>:not(#v2DockToggle){display:none!important}
+}
