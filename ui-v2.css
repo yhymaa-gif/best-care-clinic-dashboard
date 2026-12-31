@@ -483,6 +483,15 @@ body.ui-v2 #v2Dock{position:fixed;left:max(12px,env(safe-area-inset-left));botto
 body.ui-v2 #v2Dock>*{position:static!important;inset:auto!important;margin:0!important;transform:none!important}
 /* زر تبديل العرض داخل العمود فعلًا: قاعدة «العائم» الأقدم أعلى خصوصية فكانت تبقيه position:fixed تحت زر الوضع الداكن، فلا يُضغط (بلاغ 2026-12-31) */
 body.ui-v2 #v2Dock>#v2ViewModeBtn.v2-viewmode-float{position:static!important;inset:auto!important;z-index:auto}
+/* أيقونتا «جوال / كمبيوتر» العائمتان (طلب د. يحيى 2026-12-31): نص تحت كل أيقونة، والمفعّلة ملوّنة */
+body.ui-v2 #v2Dock>#v2ViewModeBtn[hidden]{display:none!important}
+body.ui-v2 #v2Dock{border-radius:22px}
+body.ui-v2 #v2Dock .v2-view-pick{width:52px;min-height:52px;padding:4px 2px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:16px;border:1px solid #e3ebe7;background:#f6f9f7;color:#173d30;font-family:inherit;font-weight:700;font-size:10px;line-height:1.1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+body.ui-v2 #v2Dock .v2-view-pick-icon{font-size:20px;line-height:1}
+body.ui-v2 #v2Dock .v2-view-pick[aria-pressed="true"]{background:#176344;border-color:#176344;color:#fff;box-shadow:0 4px 12px rgba(23,99,68,.28)}
+html[data-theme="dark"] body.ui-v2 #v2Dock .v2-view-pick{background:#1d2b26;border-color:#30423a;color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 #v2Dock .v2-view-pick[aria-pressed="true"]{background:#2f8f6b;border-color:#2f8f6b;color:#fff}
+body.ui-v2.v2-desk-on-phone #v2Dock{transform:scale(2.4);transform-origin:left bottom}
 body.ui-v2 #v2Dock #v2ViewModeBtn,body.ui-v2 #v2Dock .theme-toggle{width:44px!important;min-width:44px;height:44px!important;min-height:44px;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;border-radius:999px!important;border:1px solid #e3ebe7!important;background:#f6f9f7!important;box-shadow:none!important}
 body.ui-v2 #v2Dock #v2ViewModeBtn .v2-vm-label{display:none}
 html[data-theme="dark"] body.ui-v2 #v2Dock{background:rgba(23,35,31,.94);border-color:#30423a}
