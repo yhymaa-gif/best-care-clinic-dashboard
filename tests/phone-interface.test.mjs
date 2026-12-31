@@ -47,7 +47,8 @@ test('every standalone staff/patient page loads the shared phone-view script; it
     const html = { style: { zoom: '' }, classList: { toggle() {} } };
     const ctx = vm.createContext({ screen: { width: screenWidth }, innerWidth, Number, String, Math, WeakMap, Object, setTimeout: () => 0, clearTimeout() {},
       localStorage: { getItem: () => (desktopChoice ? 'desktop' : null) }, sessionStorage: { getItem: () => (desktopChoice ? '1' : null) },
-      document: { documentElement: html, styleSheets: [], addEventListener() {} }, MutationObserver: class { observe() {} } });
+      location: { pathname: '/nurse.html', reload() {} },
+      document: { documentElement: html, styleSheets: [], addEventListener() {}, querySelector: () => null, readyState: 'loading', body: null, getElementById: () => null }, MutationObserver: class { observe() {} } });
     ctx.window = { addEventListener() {} }; ctx.window.window = ctx.window;
     vm.runInContext(`var window=globalThis.window;${script}`, ctx);
     return html.style.zoom;
@@ -61,4 +62,15 @@ test('every standalone staff/patient page loads the shared phone-view script; it
 test('folded dock is almost invisible at rest and comes back on tap', () => {
   assert.match(phone, /body\.ui-v2 #v2Dock\.v2-dock-min\{[^}]*opacity:\.38/);
   assert.match(phone, /body\.ui-v2 #v2Dock\.v2-dock-min:active\{opacity:1\}/);
+});
+
+test('view switch on standalone pages: phones only, staff pages only, «كمبيوتر» restores the computer width and «جوال» returns', () => {
+  const script = read('phone-view.js');
+  assert.match(script, /if\(patientPage\|\|!phoneScreen\(\)\|\|!doc\.body\|\|doc\.getElementById\('bcViewSwitch'\)\)return;/, 'never on computers, never on patient pages');
+  assert.match(script, /patientPage=\['appointment-request','book','plan-consent','root-canal-aftercare'\]\.includes\(page\)/);
+  assert.match(script, /const next=desktop\?'width=1100':metaOriginal;/, 'same computer width as the main screen; original tag restored otherwise');
+  assert.match(script, /const on=forcedWide\(\)&&!desktop/);
+  assert.match(script, /localStorage\.setItem\('bestcare_view_mode',mode\);if\(mode==='desktop'\)sessionStorage\.setItem\('bestcare_view_desktop_session','1'\);else sessionStorage\.removeItem\('bestcare_view_desktop_session'\)/, 'same keys as the main screen switch');
+  assert.match(script, /en\(\)\?'Phone':'جوال'/); assert.match(script, /en\(\)\?'Computer':'كمبيوتر'/);
+  assert.match(script, /opacity:'\.38'/); assert.match(script, /foldTimer=setTimeout\(\(\)=>fold\(true\),6000\)/);
 });
