@@ -7163,12 +7163,13 @@ async function installApp(){
   if(isIosDevice()){openIosInstallGuide();return}
   if(deferredInstallPrompt){
     deferredInstallPrompt.prompt();
-    await deferredInstallPrompt.userChoice.catch(()=>null);
+    const choice=await deferredInstallPrompt.userChoice.catch(()=>null);
     deferredInstallPrompt=null;
-    $('installBtn').hidden=true;
+    if(choice&&choice.outcome==='accepted')$('installBtn').hidden=true;
     return;
   }
-  toast('تثبيت التطبيق',/iPhone|iPad|iPod/i.test(navigator.userAgent)?'من زر المشاركة اختر «إضافة إلى الشاشة الرئيسية»':'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»');
+  // لا توجد نافذة تثبيت أصلية (Firefox، Safari على ماك، أو التطبيق مثبّت ومفتوح في تبويب): صفحة التثبيت تعرض الخطوات المناسبة للجهاز.
+  location.href='./install.html';
 }
 function clinicTopmostIsOpen(){return Boolean(clinicTopmostWindow&&!clinicTopmostWindow.closed)}
 function updateClinicTopmostButton(){
@@ -8609,7 +8610,7 @@ applyLang();
 setupAdminDateSwipe();
 initYahyaAssistant();initYahyaAssistantSmart();
 initAuth();
-if(isIosDevice()&&!isStandalone())$('installBtn').hidden=false;
+if(!isStandalone())$('installBtn').hidden=false; // زر التثبيت ظاهر على كل الأجهزة ما دام التطبيق غير مفتوح كتطبيق مثبّت
 resetPatientForm(false);
 updateClock();
 setInterval(updateClock,1000);

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script src="./theme-boot.js"></script>
+  <meta name="theme-color" content="#135f47">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Best Care">
+  <title>تثبيت تطبيق Best Care · Install Best Care</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px 16px;background:linear-gradient(160deg,#f8fbfa,#e8f2ed);font-family:"Best Care Arabic",Tahoma,"Segoe UI",Arial,sans-serif;color:#17352a}
+    .card{width:min(520px,100%);padding:26px 22px;border-radius:24px;background:#fff;border:1px solid #dce7e1;box-shadow:0 20px 50px rgba(29,73,55,.13);text-align:center}
+    .top{display:flex;justify-content:flex-end}
+    .logo{width:84px;height:84px;object-fit:contain;border-radius:20px;border:1px solid #dce7e1;padding:6px}
+    h1{color:#145e46;margin:14px 0 6px;font-size:22px}
+    p{color:#5d7168;line-height:1.8;margin:0 0 14px}
+    button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;padding:12px 18px;font:700 16px inherit;cursor:pointer;text-decoration:none;border:1px solid #bcdcca;background:#eaf6ef;color:#176344}
+    .primary{width:100%;border:0;background:#176344;color:#fff;font-size:18px;min-height:56px;box-shadow:0 10px 24px rgba(23,99,68,.25)}
+    .primary[disabled]{opacity:.55;cursor:default;box-shadow:none}
+    .small{min-height:44px;font-size:14px;padding:8px 14px}
+    .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+    .row>*{flex:1 1 140px}
+    .state{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:#f3f7f5;border:1px solid #dce7e1;color:#244c43;text-align:start;line-height:1.9}
+    .state.ok{background:#e9f7ef;border-color:#b6dcc5}
+    ol{margin:10px 0 0;padding-inline-start:22px;text-align:start;line-height:2;color:#244c43}
+    [hidden]{display:none!important}
+    .foot{margin-top:16px;font-size:12px;color:#8a9a92}
+    html[data-theme="dark"] body{background:#0f1f19;color:#e3efe9}html[data-theme="dark"] .card{background:#16281f;border-color:#274236}html[data-theme="dark"] h1{color:#8fd6b2}html[data-theme="dark"] p,html[data-theme="dark"] ol{color:#b9cbc2}html[data-theme="dark"] .state{background:#1b3027;border-color:#274236;color:#d5e5dd}
+  </style>
+  <link rel="stylesheet" href="./theme.css">
+</head>
+<body>
+  <main class="card">
+    <div class="top"><button id="installLangBtn" class="small" type="button">English</button></div>
+    <img class="logo" src="./best-care-logo.png" width="613" height="900" alt="Best Care">
+    <h1 id="installTitle">تثبيت تطبيق Best Care</h1>
+    <p id="installLead">ثبّت الداشبورد كتطبيق على هذا الجهاز: أيقونة مستقلة، ملء الشاشة، وتحديث تلقائي.</p>
+    <button id="installNowBtn" class="primary" type="button" disabled>⬇ تثبيت التطبيق</button>
+    <div id="installState" class="state" role="status" aria-live="polite">جارٍ فحص المتصفح…</div>
+    <ol id="installSteps" hidden></ol>
+    <div class="row">
+      <button id="installCopyBtn" class="small" type="button">🔗 نسخ رابط التثبيت</button>
+      <a id="installOpenLink" class="btn small" href="./">↩ فتح الداشبورد</a>
+    </div>
+    <div id="installFoot" class="foot">فكرة وتطوير يحيى هادي</div>
+  </main>
+  <script src="./install.js" defer></script>
+</body>
+</html>
