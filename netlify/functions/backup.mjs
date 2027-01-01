@@ -4,6 +4,7 @@ import { getStore } from '@netlify/blobs';
 import { apiHeaders, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { BACKUP_STORE, MIN_PASSPHRASE, dateOfKey, encryptForDownload, riyadhDateKey } from './lib/backup-model.mjs';
 import { listSnapshots, runToken } from './lib/backup-run.mjs';
+import { CREDENTIALS_KEY, STATUS_KEY, driveConfig } from './lib/backup-drive.mjs';
 
 const headers = apiHeaders('GET,POST,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -20,7 +21,10 @@ export default async request => {
 
   if (request.method === 'GET') {
     const snapshots = await listSnapshots(backups());
-    return reply({ snapshots, today: riyadhDateKey(), schedule: '22:30 Asia/Riyadh', minPassphrase: MIN_PASSPHRASE });
+    const config = driveConfig();
+    const [credentials, last] = await Promise.all([backups().get(CREDENTIALS_KEY, { type: 'json' }).catch(() => null), backups().get(STATUS_KEY, { type: 'json' }).catch(() => null)]);
+    const drive = { configured: config.configured, missing: config.missing, connected: Boolean(credentials?.refresh), connectedAt: credentials?.connectedAt || '', last: last || null };
+    return reply({ snapshots, today: riyadhDateKey(), schedule: '22:30 Asia/Riyadh', minPassphrase: MIN_PASSPHRASE, drive });
   }
 
   let body = {};

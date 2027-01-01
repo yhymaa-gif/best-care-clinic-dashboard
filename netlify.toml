@@ -197,6 +197,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/backup-drive"
+  to = "/.netlify/functions/backup-drive"
+  status = 200
+
+[[redirects]]
   from = "/api/patient-lookup"
   to = "/.netlify/functions/patient-lookup"
   status = 200

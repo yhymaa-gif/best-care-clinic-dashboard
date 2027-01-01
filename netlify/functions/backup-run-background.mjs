@@ -11,7 +11,7 @@ export default async request => {
   let trigger = 'schedule';
   try { trigger = (await request.json())?.trigger === 'manual' ? 'manual' : 'schedule'; } catch { /* جسم فارغ */ }
   try {
-    const result = await runBackup({ openStore: name => getStore({ name, consistency: 'strong' }), trigger });
+    const result = await runBackup({ openStore: name => getStore({ name, consistency: 'strong' }), trigger, drive: { fetchImpl: fetch } });
     console.log('backup done', JSON.stringify(result));
   } catch (error) { console.error('backup failed', error?.message); }
   return new Response(null, { status: 202 });

@@ -5,6 +5,7 @@ import {
   BACKUP_STORE, BACKUP_STORES, buildSnapshot, encodeEntry, packSnapshot, planRetention, riyadhDateKey,
   snapshotKey, snapshotMetadata, dateOfKey,
 } from './backup-model.mjs';
+import { STATUS_KEY, driveConfig, uploadSnapshotToDrive } from './backup-drive.mjs';
 
 const CONCURRENCY = 16;
 
@@ -42,7 +43,7 @@ export async function listSnapshots(backupStore) {
   return rows.sort((a, b) => (a.dateKey < b.dateKey ? 1 : -1));
 }
 
-export async function runBackup({ openStore, now = new Date(), trigger = 'schedule' }) {
+export async function runBackup({ openStore, now = new Date(), trigger = 'schedule', drive = null }) {
   const started = Date.now();
   const dateKey = riyadhDateKey(now);
   const stores = await collectStores(openStore);
@@ -58,7 +59,14 @@ export async function runBackup({ openStore, now = new Date(), trigger = 'schedu
   const { blobs = [] } = await backupStore.list({ prefix: 'daily/' });
   const { remove } = planRetention(blobs.map(blob => blob.key));
   for (const old of remove) await backupStore.delete(old);
-  return { key, dateKey, entries: snapshot.entries, bytes: packed.bytes, removed: remove.length, ms: Date.now() - started };
+  // الرفع إلى Google Drive بعد اكتمال النسخة المحلية: فشله لا يُفشل النسخة، ويُسجَّل في حالة ظاهرة للإدارة.
+  let driveResult = { ok: false, skipped: 'disabled' };
+  if (drive) {
+    try { driveResult = await uploadSnapshotToDrive({ fetchImpl: drive.fetchImpl, config: drive.config || driveConfig(), backupStore, dateKey, body: packed.body, now }); }
+    catch (error) { driveResult = { ok: false, error: String(error?.message || error).slice(0, 200) }; }
+    if (!driveResult.skipped) await backupStore.setJSON(STATUS_KEY, { ...driveResult, dateKey, at: now.toISOString() }).catch(() => {});
+  }
+  return { key, dateKey, entries: snapshot.entries, bytes: packed.bytes, removed: remove.length, drive: driveResult, ms: Date.now() - started };
 }
 
 // الدالة المجدولة تستدعي دالة الخلفية (مهلتها أطول). الرمز مشتق من سر الجلسات فلا يلزم سر جديد.

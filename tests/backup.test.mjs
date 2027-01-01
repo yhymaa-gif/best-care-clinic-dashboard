@@ -148,3 +148,118 @@ test('the endpoints are admin-only, same-origin for writes, and contain no resto
   assert.match(js, /attempt < 6/, 'bounded checks, no endless polling');
   assert.match(pdb, /href="\.\/backup\.html"/);
 });
+
+// ——— المرحلة 2: الرفع إلى Google Drive (بخادم Google مصطنع، بلا اتصال حقيقي) ———
+import {
+  CREDENTIALS_KEY, STATUS_KEY, DRIVE_SCOPE, consentUrl, dateOfDriveFile, driveConfig, driveFileName, makeState, openSecret, sealSecret, uploadSnapshotToDrive, validState,
+} from '../netlify/functions/lib/backup-drive.mjs';
+
+const ENV = { GOOGLE_DRIVE_CLIENT_ID: 'client-id-for-tests', GOOGLE_DRIVE_CLIENT_SECRET: 'client-secret-for-tests', BACKUP_ENCRYPTION_KEY: 'synthetic-encryption-key-123', AUTH_SESSION_SECRET: 'session-secret-for-tests', APP_ORIGIN: 'https://example.test' };
+
+function fakeGoogle(initial = []) {
+  const files = new Map(initial.map((name, index) => [`old-${index}`, { id: `old-${index}`, name, body: Buffer.from('old') }]));
+  const log = []; let folder = null; let next = 0;
+  const json = (data, status = 200) => ({ ok: status < 300, status, json: async () => data });
+  const fetchImpl = async (url, options = {}) => {
+    const method = options.method || 'GET'; log.push(`${method} ${String(url).split('?')[0]}`);
+    if (String(url).startsWith('https://oauth2.googleapis.com/token')) {
+      const params = new URLSearchParams(options.body);
+      return params.get('refresh_token') === 'refresh-token-for-tests' ? json({ access_token: 'access-for-tests' }) : json({ error: 'invalid_grant' }, 400);
+    }
+    if (options.headers?.authorization !== 'Bearer access-for-tests') return json({ error: { message: 'unauthorized' } }, 401);
+    if (String(url).includes('/upload/drive/v3/files')) {
+      const body = Buffer.from(options.body); const meta = JSON.parse(body.toString('utf8').split('\r\n\r\n')[1].split('\r\n--')[0]);
+      const id = `new-${next += 1}`; files.set(id, { id, name: meta.name, parents: meta.parents, body }); return json({ id, name: meta.name });
+    }
+    if (method === 'POST') { folder = 'folder-1'; return json({ id: folder }); }
+    if (method === 'DELETE') { files.delete(decodeURIComponent(String(url).split('/').pop())); return { ok: true, status: 204, json: async () => ({}) }; }
+    if (String(url).includes('/files?')) return json({ files: [...files.values()].map(({ id, name }) => ({ id, name })) });
+    return json(folder ? { id: folder, trashed: false } : { error: { message: 'not found' } }, folder ? 200 : 404);
+  };
+  return { fetchImpl, files, log, folder: () => folder };
+}
+
+test('Drive upload needs the three Netlify variables and a strong encryption key', () => {
+  assert.equal(driveConfig(ENV).configured, true);
+  assert.equal(driveConfig(ENV).redirectUri, 'https://example.test/api/backup-drive');
+  assert.deepEqual(driveConfig({ ...ENV, BACKUP_ENCRYPTION_KEY: 'short' }).missing, ['BACKUP_ENCRYPTION_KEY']);
+  assert.equal(driveConfig({ AUTH_SESSION_SECRET: 'x', APP_ORIGIN: 'https://example.test' }).configured, false);
+  const url = new URL(consentUrl(driveConfig(ENV), 'state-value'));
+  assert.equal(url.searchParams.get('scope'), DRIVE_SCOPE);
+  assert.equal(DRIVE_SCOPE, 'https://www.googleapis.com/auth/drive.file', 'narrowest scope: only files the app creates');
+  assert.equal(url.searchParams.get('access_type'), 'offline');
+});
+
+test('the consent state is bound to the admin, signed, and expires in ten minutes', () => {
+  const now = Date.parse('2027-01-01T10:00:00Z');
+  const state = makeState('session-secret-for-tests', 'admin1', now);
+  assert.ok(validState('session-secret-for-tests', 'admin1', state, now + 60000));
+  assert.ok(!validState('session-secret-for-tests', 'admin2', state, now + 60000));
+  assert.ok(!validState('other-secret', 'admin1', state, now + 60000));
+  assert.ok(!validState('session-secret-for-tests', 'admin1', state, now + 11 * 60000));
+  assert.ok(!validState('session-secret-for-tests', 'admin1', `${state}0`, now) && !validState('session-secret-for-tests', 'admin1', '', now));
+});
+
+test('the refresh token is stored sealed, never as plain text', () => {
+  const sealed = sealSecret('refresh-token-for-tests', 'session-secret-for-tests');
+  assert.ok(!Buffer.from(sealed, 'base64').includes(Buffer.from('refresh-token')));
+  assert.equal(openSecret(sealed, 'session-secret-for-tests'), 'refresh-token-for-tests');
+  assert.throws(() => openSecret(sealed, 'another-secret'));
+});
+
+test('a backup run uploads an encrypted file to Drive, replaces the same day, and prunes old files', async () => {
+  const fake = fakeBlobs({ 'clinic-dashboard-days': { d1: '{"synthetic":true}' } });
+  const store = fake.open(BACKUP_STORE);
+  store.setJSON = async (key, value) => store.set(key, JSON.stringify(value));
+  const jsonGet = store.get; store.get = async (key, options) => { const raw = await jsonGet(key); return options?.type === 'json' ? (raw ? JSON.parse(Buffer.from(raw).toString('utf8')) : null) : raw; };
+  const open = name => (name === BACKUP_STORE ? store : fake.open(name));
+  await store.setJSON(CREDENTIALS_KEY, { refresh: sealSecret('refresh-token-for-tests', ENV.AUTH_SESSION_SECRET) });
+  const old = Array.from({ length: 40 }, (_, i) => driveFileName(new Date(Date.UTC(2026, 10, 20) + i * 86400000).toISOString().slice(0, 10)));
+  const google = fakeGoogle([...old, driveFileName('2027-01-01'), 'my-private-file.txt']);
+  const result = await runBackup({ openStore: open, now: new Date('2027-01-01T19:30:00Z'), drive: { fetchImpl: google.fetchImpl, config: driveConfig(ENV) } });
+  assert.equal(result.drive.ok, true);
+  assert.equal(result.drive.fileName, 'bestcare-backup-2027-01-01.bcbk');
+  const names = [...google.files.values()].map(file => file.name);
+  assert.equal(names.filter(name => name === 'bestcare-backup-2027-01-01.bcbk').length, 1, 'the same day is replaced, not duplicated');
+  assert.ok(names.includes('my-private-file.txt'), 'a file that is not a backup is never deleted');
+  assert.ok(names.filter(name => dateOfDriveFile(name)).length <= 14 + 8);
+  const uploaded = [...google.files.values()].find(file => file.id.startsWith('new-'));
+  assert.deepEqual(uploaded.parents, ['folder-1']);
+  assert.ok(!uploaded.body.includes(Buffer.from('synthetic')), 'the uploaded file is encrypted');
+  const payload = uploaded.body.subarray(uploaded.body.indexOf(Buffer.from('BCBK1')), uploaded.body.lastIndexOf(Buffer.from('\r\n--')));
+  assert.equal(unpackSnapshot(decryptDownload(payload, ENV.BACKUP_ENCRYPTION_KEY)).entries, 1);
+  const status = await store.get(STATUS_KEY, { type: 'json' });
+  assert.equal(status.ok, true);
+  assert.equal((await store.get(CREDENTIALS_KEY, { type: 'json' })).folderId, 'folder-1');
+});
+
+test('a Drive failure never fails the local backup, and an unconnected Drive is skipped quietly', async () => {
+  const fake = fakeBlobs({ 'clinic-dashboard-days': { d1: '{}' } });
+  const store = fake.open(BACKUP_STORE);
+  store.setJSON = async (key, value) => store.set(key, JSON.stringify(value));
+  const jsonGet = store.get; store.get = async (key, options) => { const raw = await jsonGet(key); return options?.type === 'json' ? (raw ? JSON.parse(Buffer.from(raw).toString('utf8')) : null) : raw; };
+  const open = name => (name === BACKUP_STORE ? store : fake.open(name));
+  const skipped = await runBackup({ openStore: open, now: new Date('2027-01-01T19:30:00Z'), drive: { fetchImpl: fakeGoogle().fetchImpl, config: driveConfig(ENV) } });
+  assert.equal(skipped.drive.skipped, 'not-connected');
+  assert.equal(await store.get(STATUS_KEY, { type: 'json' }), null);
+  await store.setJSON(CREDENTIALS_KEY, { refresh: sealSecret('a-revoked-token', ENV.AUTH_SESSION_SECRET) });
+  const failed = await runBackup({ openStore: open, now: new Date('2027-01-02T19:30:00Z'), drive: { fetchImpl: fakeGoogle().fetchImpl, config: driveConfig(ENV) } });
+  assert.equal(failed.key, 'daily/2027-01-02.json.gz');
+  assert.equal(failed.drive.ok, false);
+  assert.match(failed.drive.error, /invalid_grant/);
+  assert.equal((await store.get(STATUS_KEY, { type: 'json' })).ok, false);
+});
+
+test('the Drive endpoint is admin-only and keeps secrets out of the page', async () => {
+  const [api, js, lib, toml] = await Promise.all(['netlify/functions/backup-drive.mjs', 'backup.js', 'netlify/functions/lib/backup-drive.mjs', 'netlify.toml'].map(read));
+  assert.match(api, /requireUser\(request\)/);
+  assert.match(api, /role !== 'admin'\) return reply\(\{ error: 'Admin role required' \}, 403\)/);
+  assert.match(api, /request\.method !== 'GET' && !sameOriginRequest\(request\)/);
+  assert.match(api, /validState\(config\.sessionSecret, username, url\.searchParams\.get\('state'\)\)/);
+  assert.match(api, /sealSecret\(tokens\.refresh_token, config\.sessionSecret\)/);
+  assert.doesNotMatch(api, /reply\([^)]*refresh/);
+  assert.doesNotMatch(lib, /console\.(log|warn)\([^)]*(token|secret)/i);
+  assert.match(toml, /from = "\/api\/backup-drive"\n\s+to = "\/\.netlify\/functions\/backup-drive"/);
+  assert.match(js, /href="\/api\/backup-drive\?start=1"/);
+  assert.doesNotMatch(js, /client_secret|refresh_token/);
+});
