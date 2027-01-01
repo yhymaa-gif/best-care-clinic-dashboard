@@ -202,6 +202,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/backup-export"
+  to = "/.netlify/functions/backup-export"
+  status = 200
+
+[[redirects]]
   from = "/api/patient-lookup"
   to = "/.netlify/functions/patient-lookup"
   status = 200

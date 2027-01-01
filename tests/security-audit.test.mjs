@@ -27,6 +27,15 @@ test('every server function requires a signed-in user, except the service-token 
       assert.doesNotMatch(source, /JSON\.stringify\(result\)[\s\S]*new Response\(JSON/);
       continue;
     }
+    // سحب النسخة إلى لابتوب المالك: رمز خدمة طويل بمقارنة ثابتة الزمن، GET فقط، والمخرج مشفّر دائمًا، بلا كتابة أو حذف
+    if (name === 'backup-export.mjs') {
+      assert.match(source, /String\(secret \|\| ''\)\.length < 32[\s\S]*timingSafeEqual\(a, b\)/);
+      assert.match(source, /if \(!authorized\(secret, request\.headers\.get\('x-backup-token'\)\)\) return json\(\{ error: 'Forbidden' \}, 403\);/);
+      assert.match(source, /if \(request\.method !== 'GET'\) return json\(\{ error: 'Method not allowed' \}, 405\);/);
+      assert.match(source, /const file = encryptForDownload\(Buffer\.from\(data\), key\);/);
+      assert.doesNotMatch(source, /\.set\(|\.setJSON\(|\.delete\(/);
+      continue;
+    }
     assert.match(source, /requireUser\(/, `${name} must call requireUser`);
   }
 });

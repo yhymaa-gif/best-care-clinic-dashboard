@@ -263,3 +263,20 @@ test('the Drive endpoint is admin-only and keeps secrets out of the page', async
   assert.match(js, /href="\/api\/backup-drive\?start=1"/);
   assert.doesNotMatch(js, /client_secret|refresh_token/);
 });
+
+// ——— السحب إلى لابتوب المالك ———
+import { authorized } from '../netlify/functions/backup-export.mjs';
+
+test('the laptop export needs a long service token and always returns an encrypted file', async () => {
+  const token = 'a'.repeat(40);
+  assert.ok(authorized(token, token));
+  assert.ok(!authorized(token, `${token}b`) && !authorized(token, '') && !authorized('short-token', 'short-token'));
+  const [api, script, toml] = await Promise.all(['netlify/functions/backup-export.mjs', 'tools/bestcare-backup-pull.ps1', 'netlify.toml'].map(read));
+  assert.match(api, /secret\.length < 32 \|\| key\.length < 20\) return json\(\{ error: 'Backup export is not configured' \}, 503\)/);
+  assert.doesNotMatch(api, /access-control-allow-origin/i, 'no cross-origin access from browsers');
+  assert.match(toml, /from = "\/api\/backup-export"\n\s+to = "\/\.netlify\/functions\/backup-export"/);
+  assert.match(toml, /from = "\/tools\/\*"/, 'the tools folder stays unpublished');
+  assert.doesNotMatch(script, /x-backup-token'\s*=\s*'[A-Za-z0-9]/, 'the script holds no token');
+  assert.match(script, /Get-FileHash -Path \$temp -Algorithm SHA256/);
+  assert.doesNotMatch(script, /Remove-Item (?!\$temp)/, 'old backups are moved, never deleted');
+});
