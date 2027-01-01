@@ -18,6 +18,15 @@ test('every server function requires a signed-in user, except the service-token 
     if (ownSession.has(name)) continue;
     // دالة مجدولة (ملخص التنبيهات كل ساعة): تُشغَّل بالجدولة فقط، بلا مسار عام ولا قراءة لأي مدخلات من الطلب
     if (name === 'push-digest.mjs') { assert.match(source, /export const config = \{ schedule: '0 \* \* \* \*' \};/); assert.doesNotMatch(source, /path:|request\.|searchParams|\.json\(\)/); continue; }
+    // النسخ الاحتياطي اليومي: دالة مجدولة لا تقرأ أي مدخلات من الطلب
+    if (name === 'backup-daily.mjs') { assert.match(source, /export const config = \{ schedule: '30 19 \* \* \*' \};/); assert.doesNotMatch(source, /path:|request\.|searchParams|\.json\(\)/); continue; }
+    // دالة الخلفية للنسخ: لا جلسة مستخدم، لكنها ترفض أي طلب بلا رمز يومي مشتق من سر الجلسات (مقارنة ثابتة الزمن)، ولا تُرجع أي بيانات
+    if (name === 'backup-run-background.mjs') {
+      assert.match(source, /if \(!validRunToken\(secret, dateKey, request\.headers\.get\('x-backup-token'\)\)\) return new Response\(null, \{ status: 403 \}\);/);
+      assert.match(await read('netlify/functions/lib/backup-run.mjs'), /timingSafeEqual\(expected, given\)/);
+      assert.doesNotMatch(source, /JSON\.stringify\(result\)[\s\S]*new Response\(JSON/);
+      continue;
+    }
     assert.match(source, /requireUser\(/, `${name} must call requireUser`);
   }
 });

@@ -13,7 +13,7 @@
   const I18N = {
     title: ['قاعدة بيانات المرضى', 'Patient database'],
     subtitle: ['كل المرضى في جميع العيادات، مع إكمال البيانات الناقصة وتصحيحها', 'Every patient across all clinics; complete and correct missing data'],
-    back: ['العودة للداشبورد', 'Back to dashboard'], refresh: ['تحديث', 'Refresh'],
+    back: ['العودة للداشبورد', 'Back to dashboard'], refresh: ['تحديث', 'Refresh'], backup: ['النسخ الاحتياطي', 'Backups'],
     fullName: ['الاسم الكامل', 'Full name'], fileNo: ['رقم الملف', 'File number'], nationalId: ['رقم الهوية / الإقامة', 'National ID / Iqama'],
     mobile: ['الجوال', 'Mobile'], relation: ['صاحب الجوال', 'Phone owner'], notes: ['ملاحظات الإدارة', 'Admin notes'],
     notesReviewed: ['راجعتُ الملاحظات (يزيل تنبيه «ملاحظة تحتاج مراجعة»)', 'Notes reviewed (clears the “note needs review” flag)'],

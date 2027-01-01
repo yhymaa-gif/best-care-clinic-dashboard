@@ -1,0 +1,14 @@
+/* صفحة النسخ الاحتياطي — فوق أنماط صفحات الإدارة المستقلة (patients-db.css) */
+.bk-status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.bk-card{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.bk-card span{display:block;color:var(--muted);font-size:12px;font-weight:700}.bk-card strong{display:block;margin-top:4px;font-size:18px;overflow-wrap:anywhere}
+.bk-card.ok strong{color:var(--green)}.bk-card.warn strong{color:var(--red)}
+.bk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.bk-row h2{margin:0;font-size:17px}.bk-row p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.bk-note,.bk-hint{color:var(--muted);font-size:13px;line-height:1.7}
+.bk-field{display:grid;gap:4px;margin:10px 0}.bk-field span{font-size:13px;font-weight:700}
+.bk-field input{min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.bk-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.edit-dialog{width:min(440px,calc(100% - 24px));border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:18px}
+.edit-dialog::backdrop{background:rgba(0,0,0,.45)}
+@media(max-width:640px){.bk-status{grid-template-columns:1fr}.bk-row .btn{width:100%}}
