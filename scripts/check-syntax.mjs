@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 const rootScripts = [
   'dashboard.js',
   'phone-view.js',
+  'backup.js',
   'patient-summary.js',
   'splash.js',
   'treatment-plan.js',

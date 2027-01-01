@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="google" content="notranslate">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script src="./theme-boot.js"></script>
+  <meta name="theme-color" content="#174d3a">
+  <title>النسخ الاحتياطي | أفضل عناية</title>
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./patients-db.css?v=20261219-pdb">
+  <link rel="stylesheet" href="./backup.css?v=20270101-bk2">
+  <link rel="stylesheet" href="./theme.css">
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <div class="brand"><img src="./best-care-logo.webp" width="613" height="900" alt="شعار أفضل عناية"><div><h1 data-i18n="title">النسخ الاحتياطي</h1><p data-i18n="subtitle">نسخة يومية تلقائية من بيانات العيادات بعد نهاية الدوام</p></div></div>
+    <div class="top-actions">
+      <button id="langBtn" class="btn" type="button">English</button>
+      <a class="btn" href="./?view=admin" data-i18n="back">العودة للداشبورد</a>
+      <button id="runBtn" class="btn primary" type="button" data-i18n="run">انسخ الآن</button>
+    </div>
+  </header>
+  <section id="status" class="bk-status" aria-live="polite"></section>
+  <section id="drive" class="bk-drive" aria-live="polite"></section>
+  <p id="errorBox" class="error" role="alert" hidden></p>
+  <section id="list" class="list" aria-live="polite"></section>
+  <p class="bk-note" data-i18n="note">ملف التنزيل مشفّر بالعبارة التي تكتبها. العبارة لا تُحفظ في أي مكان، وإذا نسيتها لا يمكن فتح الملف.</p>
+</main>
+
+<dialog id="passDialog" class="edit-dialog" aria-labelledby="passTitle">
+  <form id="passForm" method="dialog" novalidate>
+    <h2 id="passTitle" data-i18n="passTitle">عبارة تشفير الملف</h2>
+    <p id="passHint" class="bk-hint"></p>
+    <label class="bk-field"><span data-i18n="pass1">العبارة</span><input id="pass1" type="password" autocomplete="new-password" minlength="12" required></label>
+    <label class="bk-field"><span data-i18n="pass2">أعد كتابتها</span><input id="pass2" type="password" autocomplete="new-password" minlength="12" required></label>
+    <p id="passError" class="error" role="alert" hidden></p>
+    <div class="bk-actions"><button id="passCancel" class="btn" type="button" data-i18n="cancel">إلغاء</button><button class="btn primary" type="submit" data-i18n="download">تنزيل</button></div>
+  </form>
+</dialog>
+<script src="./backup.js?v=20270101-bk2"></script>
+<script src="./phone-view.js?v=20270101b"></script>
+</body>
+</html>
