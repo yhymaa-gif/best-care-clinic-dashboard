@@ -14,7 +14,7 @@ test('completion modal offers a bilingual "patient needs a treatment plan" flag'
   assert.match(script, /'Patient needs a treatment plan'/);
   assert.match(script, /resetPlanNeededChoice\(p\);[\s\S]*function openMissingPaymentOrder[\s\S]*resetPlanNeededChoice\(p\);/);
   assert.match(script, /const planNeeded=Boolean\(\$\('planNeededCheck'\)\?\.checked\)&&!createPlanDraft;/);
-  assert.match(script, /p\.treatmentPlanNeededAt=planNeeded\?Date\.now\(\):0;/);
+  assert.match(script, /p\.treatmentPlanNeededAt=planNeeded\|\|\(quickPlanDraft&&manualPlanDraft\)\?Date\.now\(\):0;/);
   assert.match(script, /\$\{planNeededBadgeMarkup\(p\)\}/);
   assert.match(script, /add\('plan_needed'/);
   assert.match(script, /function syncPaymentPlanChoice\(\)\{syncPaymentPlanChoiceCore\(\);syncPlanNeededChoiceState\(\)\}/);

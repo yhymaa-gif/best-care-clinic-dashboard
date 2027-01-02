@@ -1,5 +1,5 @@
 import { getStore } from '@netlify/blobs';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { apiHeaders, canAccessClinic, requireUser, sameOriginRequest } from './lib/session.mjs';
 import { sendPushNotifications } from './lib/push.mjs';
 
@@ -7,7 +7,8 @@ const headers = apiHeaders('GET,POST,PUT,PATCH,DELETE,OPTIONS');
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const requestStore = () => getStore({ name: 'clinic-appointment-requests', consistency: 'strong' });
 const rateStore = () => getStore({ name: 'clinic-appointment-request-limits', consistency: 'strong' });
-const statusValues = ['new', 'contacted', 'booked', 'closed'];
+/* no_answer: «تم التواصل ولم يتم الرد» (طلب د. يحيى 2026-12-26). حالة مفتوحة تحتاج معاودة الاتصال. */
+const statusValues = ['new', 'contacted', 'no_answer', 'booked', 'closed'];
 const serviceValues = ['examination', 'pain', 'restorative', 'root_canal', 'prosthodontics', 'implants', 'cosmetic', 'cleaning', 'consultation', 'continue_plan', 'other'];
 
 const periodValues = ['morning', 'evening', 'any'];
@@ -39,9 +40,9 @@ async function readClosedDays(store) {
    لا يخرج للصفحة العامة إلا العدد المتبقي؛ لا أسماء ولا أي بيانات مرضى. */
 const CAPACITY_KEY = 'settings/booking-capacity';
 const capacityClinicPattern = /^clinic-([1-9]|1[0-5])$/;
-/* السعة تُحسب من جدول اليوم نفسه (قرار د. يحيى 2026-12-26): دوام الدكتور 5 عصرًا – 10 مساءً،
+/* السعة تُحسب من جدول اليوم نفسه (قرار د. يحيى 2026-12-26): الجدول مفتوح من 2 ظهرًا حتى 10 مساءً،
    واليوم «ممتلئ» إذا لم يبقَ في جدوله فراغ يكفي موعدًا واحدًا (30 دقيقة). الحد العددي اختياري فوق ذلك. */
-const CLINIC_OPEN_MIN = 17 * 60, CLINIC_CLOSE_MIN = 22 * 60, SLOT_MIN = 30;
+const CLINIC_OPEN_MIN = 14 * 60, CLINIC_CLOSE_MIN = 22 * 60, SLOT_MIN = 30;
 const cleanCapacity = value => ({
   clinicId: capacityClinicPattern.test(String(value?.clinicId || '')) ? String(value.clinicId) : '',
   perDay: Math.max(0, Math.min(60, Math.floor(Number(value?.perDay) || 0))),
@@ -163,6 +164,63 @@ async function allowSubmission(request) {
   return current.count <= 5;
 }
 
+/* متابعة الطلب للمريض (طلب د. يحيى 2026-12-26):
+   - رقم متابعة من 8 أرقام يظهر للمريض بعد الإرسال، ورمز سري عشوائي يُحفظ في جهازه (يُخزَّن هنا مجزّأً فقط).
+   - الاستعلام إما برمز الجهاز، أو بالجوال + رقم المتابعة معًا. الجوال وحده لا يكشف شيئًا.
+   - الرد حالة الطلب فقط: بلا اسم ولا جوال ولا ملاحظات الموظفين. */
+const REACTIVATE_GAP_MS = 60 * 60 * 1000;
+/* حد التنشيط (طلب د. يحيى 2026-12-26): مرتان في اليوم لكل مريض (بالجوال، مهما تعددت طلباته)، وبينهما ساعة على الأقل. */
+const REACTIVATE_PER_DAY = 2;
+const reactivationKey = phone => `reactivations/${createHash('sha256').update(`reactivate|${String(phone)}`).digest('hex')}`;
+async function reactivationsToday(phone, day) {
+  const saved = await rateStore().get(reactivationKey(phone), { type: 'json', consistency: 'strong' });
+  return saved && saved.day === day ? Math.max(0, Number(saved.count || 0)) : 0;
+}
+const sha = value => createHash('sha256').update(String(value)).digest('hex');
+const cleanTrackCode = value => { const code = String(value ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); return /^\d{8}$/.test(code) ? code : ''; };
+const trackingKey = (phone, code) => `tracking/${sha(`${phone}|${code}`)}`;
+const sameHash = (left, right) => { const a = Buffer.from(String(left || ''), 'hex'), b = Buffer.from(String(right || ''), 'hex'); return a.length === 32 && b.length === 32 && timingSafeEqual(a, b); };
+/* متى بلغ الطلب كل مرحلة (أول مرة)، من سجل الطلب نفسه. تواريخ فقط: لا ملاحظات ولا اسم الموظف. */
+const stageTimes = record => {
+  const times = {};
+  for (const entry of Array.isArray(record.history) ? record.history : []) {
+    if (statusValues.includes(entry?.status) && Number(entry.at) > 0 && !times[entry.status]) times[entry.status] = Number(entry.at);
+  }
+  if (!times.new && record.createdAt) times.new = record.createdAt;
+  return times;
+};
+const patientStatus = record => ({
+  found: true,
+  times: stageTimes(record),
+  reactivatedAt: record.reactivatedAt || 0,
+  code: record.trackCode,
+  status: record.status,
+  service: record.service,
+  preferredDate: record.preferredDate,
+  createdAt: record.createdAt,
+  updatedAt: record.updatedAt,
+});
+async function allowLookup(request) {
+  const key = `lookups/${ipKey(requestIp(request))}`, store = rateStore(), now = Date.now();
+  const saved = await store.get(key, { type: 'json', consistency: 'strong' });
+  const current = saved && now < Number(saved.resetAt || 0) ? saved : { count: 0, resetAt: now + 60 * 60 * 1000 };
+  current.count = Number(current.count || 0) + 1;
+  await store.setJSON(key, current);
+  return current.count <= 30;
+}
+async function trackedRequest(store, body) {
+  const token = String(body?.token || ''), id = String(body?.id || '');
+  if (/^\d{13}-[0-9a-f-]{36}$/.test(id) && /^[0-9a-f]{48}$/.test(token)) {
+    const record = await store.get(`requests/${id}`, { type: 'json', consistency: 'strong' });
+    return record && sameHash(sha(token), record.trackHash) ? publicRecord(record) : null;
+  }
+  const phone = cleanPhone(body?.phone), code = cleanTrackCode(body?.code);
+  if (!/^05\d{8}$/.test(phone) || !code) return null;
+  const pointer = await store.get(trackingKey(phone, code), { type: 'json', consistency: 'strong' });
+  const record = pointer?.requestId ? await store.get(`requests/${pointer.requestId}`, { type: 'json', consistency: 'strong' }) : null;
+  return record && cleanPhone(record.phone) === phone && record.trackCode === code ? publicRecord(record) : null;
+}
+
 async function listKeys(store, prefix) {
   const keys = [];
   let cursor;
@@ -199,6 +257,10 @@ const publicRecord = value => ({
   updatedAt: Number(value?.updatedAt || 0),
   handledBy: cleanText(value?.handledBy, 80),
   lastActionNote: cleanText(value?.lastActionNote, 220),
+  trackCode: cleanTrackCode(value?.trackCode),
+  reactivatedAt: Math.max(0, Number(value?.reactivatedAt || 0)) || 0,
+  reactivations: Math.max(0, Math.min(99, Number(value?.reactivations || 0))) || 0,
+  trackHash: /^[0-9a-f]{64}$/.test(value?.trackHash || '') ? value.trackHash : '',
   history: cleanHistory(value?.history),
 });
 
@@ -221,6 +283,39 @@ export default async request => {
   if (request.method === 'POST') {
     let body;
     try { body = await request.json(); } catch { return reply({ error: 'Invalid JSON' }, 400); }
+    /* عام بلا دخول: حالة طلب واحد لصاحبه. الرد واحد عند أي خطأ (غير موجود) حتى لا يُستدل به على وجود جوال أو رقم متابعة. */
+    if (body?.action === 'status') {
+      if (!await allowLookup(request)) return reply({ error: 'Too many requests. Please try again later.' }, 429);
+      const record = await trackedRequest(store, body);
+      return reply(record && record.trackCode ? { ok: true, ...patientStatus(record) } : { ok: true, found: false });
+    }
+    /* عام بلا دخول: «تنشيط الطلب» (طلب د. يحيى 2026-12-26). صاحب الطلب نفسه (رمز الجهاز أو الجوال + رقم المتابعة) يعيد طلبه
+       إلى واجهة الإدارة: الطلب المغلق يعود «جديدًا»، والمفتوح يُعلَّم ويُنبَّه عليه. مرة كل 6 ساعات، ولا يُنشَّط طلب محجوز. */
+    if (body?.action === 'reactivate') {
+      if (!await allowLookup(request)) return reply({ error: 'Too many requests. Please try again later.' }, 429);
+      const record = await trackedRequest(store, body);
+      if (!record || !record.trackCode) return reply({ ok: true, found: false });
+      const now = Date.now();
+      if (record.status === 'booked') return reply({ ok: true, ...patientStatus(record), reactivated: false, reason: 'booked' });
+      const today = riyadhDateKey(now), used = await reactivationsToday(record.phone, today);
+      if (used >= REACTIVATE_PER_DAY) return reply({ ok: true, ...patientStatus(record), reactivated: false, reason: 'limit', left: 0 });
+      if (now - record.reactivatedAt < REACTIVATE_GAP_MS) return reply({ ok: true, ...patientStatus(record), reactivated: false, reason: 'recent', left: REACTIVATE_PER_DAY - used });
+      const status = ['closed', 'no_answer'].includes(record.status) ? 'new' : record.status;
+      const updated = publicRecord({
+        ...record, status, reactivatedAt: now, reactivations: record.reactivations + 1, updatedAt: now,
+        history: [...record.history, { status, note: 'نشّط المريض طلبه من رابط المواعيد', at: now, by: 'المريض' }],
+      });
+      await store.setJSON(`requests/${record.id}`, updated);
+      await rateStore().setJSON(reactivationKey(record.phone), { day: today, count: used + 1 });
+      await sendPushNotifications({
+        type: 'appointment_request',
+        title: 'تنشيط طلب موعد',
+        body: `${record.name} نشّط طلبه وينتظر التواصل.`,
+        tag: `appointment-request-${record.id}`,
+        url: `/appointment-requests.html?focus=${encodeURIComponent(record.id)}`,
+      });
+      return reply({ ok: true, ...patientStatus(updated), reactivated: true, left: REACTIVATE_PER_DAY - used - 1 });
+    }
     const auth = await requireUser(request);
     const internalSource = cleanText(body?.source, 40) === 'doctor_earliest';
     if (internalSource && auth.ok) {
@@ -304,12 +399,16 @@ export default async request => {
         ok: true,
         duplicate: true,
         requestId: cleanText(duplicate.requestId, 80),
+        trackCode: publicRecord(await store.get(`requests/${cleanText(duplicate.requestId, 80)}`, { type: 'json', consistency: 'strong' }) || {}).trackCode,
         message: 'تم استلام طلبك مسبقًا، وسيتم التواصل معك لتحديد الموعد.',
       });
     }
     const id = `${now}-${randomUUID()}`;
+    const trackCode = String(randomInt(10000000, 100000000)), trackToken = randomBytes(24).toString('hex');
     const record = publicRecord({
       id,
+      trackCode,
+      trackHash: sha(trackToken),
       name,
       phone,
       identity,
@@ -325,6 +424,7 @@ export default async request => {
       history: [{ status: 'new', note: 'تم استلام الطلب من رابط المواعيد', at: now, by: 'النظام' }],
     });
     await store.setJSON(`requests/${id}`, record);
+    await store.setJSON(trackingKey(phone, trackCode), { requestId: id, createdAt: now });
     await duplicateStore.setJSON(duplicateKey, { requestId: id, createdAt: now });
     await sendPushNotifications({
       type: 'appointment_request',
@@ -333,7 +433,7 @@ export default async request => {
       tag: `appointment-request-${id}`,
       url: `/appointment-requests.html?focus=${encodeURIComponent(id)}`,
     });
-    return reply({ ok: true, requestId: id, message: 'سيتم التواصل معك لتحديد أقرب موعد مناسب للفحص والتشخيص.' }, 201);
+    return reply({ ok: true, requestId: id, trackCode, trackToken, message: 'سيتم التواصل معك لتحديد أقرب موعد مناسب للفحص والتشخيص.' }, 201);
   }
 
   const auth = await requireUser(request);
@@ -381,7 +481,7 @@ export default async request => {
       .map(publicRecord)
       .sort((left, right) => right.createdAt - left.createdAt)
       .slice(0, limit);
-    return reply({ requests: records, updatedAt: Date.now() });
+    return reply({ requests: records.map(({ trackHash, ...rest }) => rest), updatedAt: Date.now() });
   }
 
   let body;
@@ -412,7 +512,8 @@ export default async request => {
       history,
     });
     await store.setJSON(key, updated);
-    return reply({ ok: true, request: updated });
+    const { trackHash, ...visible } = updated;
+    return reply({ ok: true, request: visible });
   }
 
   if (request.method === 'DELETE') {

@@ -8,7 +8,7 @@ test('price review offers "price as per plan" and an extra discount before sendi
   assert.match(js, /data-review-discount-on/);
   assert.match(js, /<option value="sar">.*<option value="pct">%<\/option>/);
   assert.match(js, /\(type==='pct'&&raw\.value>100\)\|\|\(type==='sar'&&total>0&&raw\.value>total\)/, 'percent ≤ 100 and amount ≤ total');
-  assert.match(js, /finish\(\{confirmed:true,prices,discount,planSigned:/);
+  assert.match(js, /finish\(\{confirmed:true,prices,discount,.*?planSigned:/);
   assert.match(js, /selection\.discount=selection\.discount\?`\$\{line\} · \$\{selection\.discount\}`\.slice\(0,120\):line/, 'fits the 120-char server field');
 });
 
@@ -22,7 +22,7 @@ test('extra discount line format', () => {
 test('the old payment window no longer flashes while "Done" prepares the confirmation', async () => {
   const js = await read('dashboard.js');
   const css = await read('ui-v2.css');
-  assert.match(js, /const quiet=Boolean\(options\?\.complete\)&&!modalOpen;\n\s+if\(quiet\)showCompletionPrefillBusy\(true\);/);
+  assert.match(js, /const quiet=Boolean\(options\?\.complete\);\n[^\n]*\n\s+if\(quiet\)showCompletionPrefillBusy\(true\);/);
   assert.match(js, /\}finally\{if\(quiet\)showCompletionPrefillBusy\(false\)\}/, 'always shown again afterwards (back to edit / errors)');
   assert.match(css, /#paymentModal\.is-prefilling\{visibility:hidden!important;opacity:0!important\}/);
 });

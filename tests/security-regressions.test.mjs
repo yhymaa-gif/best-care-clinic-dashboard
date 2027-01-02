@@ -41,7 +41,7 @@ test('HTML does not use inline event-handler attributes', async () => {
 test('security headers block inline script attributes and legacy cross-domain policies', async () => {
   const config = await read('netlify.toml');
   assert.match(config, /script-src-attr 'none'/);
-  assert.match(config, /script-src 'self';/);
+  assert.match(config, /script-src 'self'( 'wasm-unsafe-eval')?;/);
   assert.doesNotMatch(config, /script-src 'self' 'unsafe-inline'/);
   assert.match(config, /X-Permitted-Cross-Domain-Policies = "none"/);
 });

@@ -56,6 +56,24 @@ h=must(h,'<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 
 # طلب المالك 2026-12-12: أيقونة «سريعة» في صف المريض صارت «تقدم الخطة العلاجية»: حلقة بنسبة الإنجاز (تُعرف بعد أول فتح للوحة) ونص «3/8»
 old='<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span style="font-size: 11px; font-weight: 700; line-height: 1.2">{{t.quick}}</span>'
 h=must(h,old,'<svg class="v2-pp-ring" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-dasharray="{{p.quick_dash}}" transform="rotate(-90 12 12)"/><path d="M8.5 12.5l2.2 2.2 4.8-5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" opacity="{{p.quick_tick}}"/></svg><span style="font-size: 11px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums">{{p.quick_text}}</span>')
+# ---- صف المريض بأسلوب iOS (اعتماد د. يحيى 2026-12-27 لمقترحات تحسين شاشتي الإدارة والطبيب) ----
+# 1+2) وقت الموعد علامة بارزة أول الصف بدل رقم التسلسل، والاسم الأول والأخير بخط أوضح (الكامل يظهر عند فتح الصف)
+h=must(h,'<span style="font-size: 14px; color: #55695f; text-align: center">{{p.n}}</span>','<span class="v2-time"><b>{{p.time}}</b><small>{{p.n}}</small></span>')
+h=must(h,'font-family: inherit">{{p.name}}</button>','font-family: inherit" aria-label="{{p.name}}" title="{{p.name}}" aria-expanded="{{ p.open }}">{{p.shortName}}</button>')
+h=must(h,'<span style="font-size: 13px; color: #55695f">{{p.meta}}</span>','<span class="v2-meta" style="font-size: 13px; color: #55695f">{{p.meta}}</span>\n<sc-if value="{{ p.showFull }}" hint-placeholder-val="{{ false }}"><span class="v2-fullname">{{p.name}}</span></sc-if>')
+# 3) حالة الخطة في شارة واحدة ملوّنة بدل شارة «بانتظار الإرسال» + سطر «الخطة: …»
+_a=h.index('<sc-if value="{{ p.approvalBadge }}"');_b=h.index('{{p.planSummary}}</span>\n</sc-if>',_a)+len('{{p.planSummary}}</span>\n</sc-if>')
+h=h[:_a]+'<sc-if value="{{ p.planChip }}" hint-placeholder-val="{{ false }}"><button type="button" class="v2-plan-chip" data-tone="{{p.planTone}}" onClick="{{ p.planSum }}" title="{{p.planSumAria}}">{{p.planChip}}</button></sc-if>'+h[_b:]
+# 5) طيّ صف المكتمل بلا إجراء معلّق، و10) مدة الانتظار كشارة ملوّنة
+h=must(h,'<div class="v2-pt" data-st="{{p.st}}"','<div class="v2-pt" data-st="{{p.st}}" data-open="{{p.open}}" data-fold="{{p.fold}}"')
+h=must(h,'<span style="font-size: 14px; font-weight: 700; color: {{p.lineFg}}; font-variant-numeric: tabular-nums">{{p.lineValue}}</span>','<span class="v2-wait" data-empty="{{p.lineEmpty}}" style="font-size: 14px; font-weight: 700; color: {{p.lineFg}}; font-variant-numeric: tabular-nums">{{p.lineValue}}</span>')
+h=must(h,'{{t.done}}</span>\n</sc-if>','{{t.done}}</span>\n</sc-if>\n<sc-if value="{{ p.fold }}" hint-placeholder-val="{{ false }}"><button type="button" class="ib v2-unfold" onClick="{{ p.openName }}" aria-label="{{t.details}}" title="{{t.details}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></sc-if>')
+# «مكتمل» في صف المريض زر يفتح تعديل المنجز (طلب د. يحيى 2026-12-29): إضافة إجراء أو تعديله بعد الإكمال
+_d='<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #125c3b"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>{{t.done}}</span>'
+assert h.count(_d)==1,h.count(_d)
+h=h.replace(_d,'<button type="button" class="tb v2-done-edit" onClick="{{ p.editDone }}" title="{{t.editDone}}" aria-label="{{t.editDone}}" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #9fd1b8; background: #e8f6ee; font-size: 14px; font-weight: 700; color: #125c3b; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>{{t.done}}<span style="font-size: 12px; font-weight: 600; color: #40544a">· {{t.editDoneShort}}</span></button>')
+# 6) ترتيب القائمة حسب الحاجة أو الوقت، و7) بطاقة «الآن / التالي» المثبتة لشاشة الطبيب
+h=must(h,'<div style="display: flex; flex-direction: column; gap: 10px">\n<sc-for list="{{ items }}" as="p"','<sc-if value="{{ nn.show }}" hint-placeholder-val="{{ false }}"><div class="v2-nownext" role="status"><div class="v2-nn-cell" data-kind="now"><small>{{nn.nowLabel}}</small><b>{{nn.nowName}}</b><span>{{nn.nowMeta}}</span></div><div class="v2-nn-cell" data-kind="next"><small>{{nn.nextLabel}}</small><b>{{nn.nextName}}</b><span>{{nn.nextMeta}}</span></div></div></sc-if>\n<div class="v2-sortbar" role="group" aria-label="{{sort.aria}}"><button type="button" class="ib" aria-pressed="{{ sort.needOn }}" onClick="{{ sort.byNeed }}">{{sort.needLabel}}</button><button type="button" class="ib" aria-pressed="{{ sort.timeOn }}" onClick="{{ sort.byTime }}">{{sort.timeLabel}}</button></div>\n<div class="v2-list" style="display: flex; flex-direction: column; gap: 10px">\n<sc-for list="{{ items }}" as="p"')
 out['main']=h
 # ---- الاستقبال ----
 css,h=parts('Reception');styles.append(css)
@@ -77,6 +95,9 @@ i=h.find('<sc-if value="{{ p.editing }}"');j=h.find('</sc-if>',h.find('حفظ</b
 assert i>0 and j>i;h=h[:i]+h[j:]
 # «التحصيل حسب الخطة الموقعة من المريض» بارز في بطاقة أمر الدفع بالاستقبال (طلب د. يحيى 2026-12-22)
 h=must(h,'<span style="font-size: 12px; color: #55695f">{{r.note}}</span>','<sc-if value="{{ r.planSigned }}" hint-placeholder-val="{{ false }}"><span class="v2-plan-signed" style="display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 6px 10px; border-radius: 10px; background: #e7f4ef; border: 1px solid #2a9d8f; color: #125c3b; font-size: 13px; font-weight: 800">📋 {{r.planSignedText}}</span></sc-if>\n<span style="font-size: 12px; color: #55695f">{{r.note}}</span>')
+# «ملخص الخطة المسعّرة» في صف المريض بالاستقبال (طلب د. يحيى 2026-12-27): زر عرض فقط قبل «تحديث البيانات»
+_k=h.find('<button type="button" class="tb" onClick="{{ p.toggleEdit }}"');assert _k>0
+h=h[:_k]+'<button type="button" class="tb v2-plan-sum" onClick="{{ p.planSum }}" aria-label="{{t.planSumAria}}" title="{{t.planSumAria}}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid {{p.planSumBd}}; background: {{p.planSumBg}}; color: #125c3b; font-size: 14px; font-weight: 700; margin-inline-start: auto">{{t.planSum}}</button>\n'+h[_k:].replace('font-weight: 700; margin-inline-start: auto">{{t.edit}}','font-weight: 700">{{t.edit}}',1)
 out['reception']=h
 # ---- شاشة العيادة: عرض الدور ----
 css,h=parts('Display');styles.append(css)
@@ -206,6 +227,30 @@ logic=logic.replace(old,""", act: () => toggleToday(l, selT) }; }), ...(() => { 
 old="L(' · في الخطة — ما المنجز اليوم؟', ' · in plan — done today?')"
 assert logic.count(old)==1
 logic=logic.replace(old,"L(' · حدد المنجز اليوم، أو أضف إجراء آخر لنفس السن', ' · mark done today, or add another procedure')")
+# أكثر من سن بإجراء واحد في «مكتمل» (طلب د. يحيى 2026-12-29): تحديد عدة أسنان ثم إجراء واحد يُسجَّل لها كلها.
+# بعد تعليم بند مخطط لسن واحد، الضغط على سن آخر يبدأ تحديدًا جديدًا (لا يتراكم التحديد دون قصد).
+old="pick: () => set(dm ? { more: [], sel: on ? [] : [n] } : { more: [], sel: on ? sel.filter((x) => x !== n) : [...sel, n] })"
+assert logic.count(old)==1
+logic=logic.replace(old,"pick: () => set(dm ? { more: [], selAct: false, sel: on ? sel.filter((x) => x !== n) : s.selAct ? [n] : [...sel, n] } : { more: [], sel: on ? sel.filter((x) => x !== n) : [...sel, n] })")
+old="this.setState({ sel, lines, sent: false, st: st2 }); };"
+assert logic.count(old)==1
+logic=logic.replace(old,"this.setState({ sel, lines, sent: false, st: st2, selAct: true }); };")
+old="const donePop = !selT ? [] : [{"
+assert logic.count(old)==1
+logic=logic.replace(old,"""const selM = dm && sel.length > 1 ? [...sel].sort((a, b) => a - b) : [], lastM = selM.length ? sel[sel.length - 1] : 0;
+    const donePopM = !selM.length ? [] : [{ up: lastM < 30, left: leftOf(lastM), text: selM.length + L(' أسنان: ', ' teeth: ') + selM.join(sep) + L(' · اختر إجراءً واحدًا فيُسجَّل لها كلها', ' · pick one procedure for all of them'), done: () => set({ sel: [] }),
+      chips: [...lines.filter((l) => !l.opt && selM.some((t) => l.teeth.includes(t) && !st[l.id + ':' + t])).map((l) => l.proc), ...catalog.map((c) => c[0])].filter((name, i, a) => a.indexOf(name) === i && !SURG.includes(name)).slice(0, 5).map((name) => ({ label: '+ ' + tr(name), bg: '#ffffff', fg: '#173d30', bd: '#9fb3a9', act: () => { const st2 = { ...st }; lines.filter((l) => !l.opt && l.proc === name).forEach((l) => selM.forEach((t) => { if (l.teeth.includes(t) && !st2[l.id + ':' + t]) st2[l.id + ':' + t] = 'today'; }));
+        const ok = fresh(name, selM).ok; set({ sel: [], st: st2, ...(ok.length ? { lines: [...lines, { id: nid(), proc: name, teeth: ok, ph: (catalog0.find((c) => c[0] === name) || [0, 0, 1])[2] }] } : {}) }); } })) }];
+    const donePop = !selT ? donePopM : [{""")
+# إجراءات ظاهرة أكثر في «مكتمل» (طلب د. يحيى 2026-12-29): 8 بدل 4 في الشائعة وفي نافذة السن، حتى يقل فتح «كل الإجراءات»
+old="const procs = catalog.slice(0, 4).map(entry)";assert logic.count(old)==1
+logic=logic.replace(old,"const procs = catalog.slice(0, dm ? 8 : 4).map(entry)")
+old="fresh(name, [selT]).ok.length).slice(0, 4);";assert logic.count(old)==1
+logic=logic.replace(old,"fresh(name, [selT]).ok.length).slice(0, 8);")
+old=": catalog.slice(0, 4).map(([name, , ph]) => ({ label: '+ ' + tr(name)";assert logic.count(old)==1
+logic=logic.replace(old,": catalog.slice(0, 8).map(([name, , ph]) => ({ label: '+ ' + tr(name)")
+old="!SURG.includes(name)).slice(0, 5).map((name) => ({ label: '+ ' + tr(name)";assert logic.count(old)==1
+logic=logic.replace(old,"!SURG.includes(name)).slice(0, 8).map((name) => ({ label: '+ ' + tr(name)")
 pathlib.Path('ui-v2-quickplan-logic.js').write_text('/* مولَّد آليًا من مسودة «الخطة العلاجية السريعة» (QuickPlan.dc.html) بواسطة tools/build-ui-v2-templates.py — منطق المسودة كما هو، بلا بيانات العرض التجريبية. */\n(()=>{\n\'use strict\';\nclass DCLogic{constructor(){this.state={};this.props={}}setState(patch){this.state={...this.state,...(typeof patch===\'function\'?patch(this.state):patch)};if(this.onChange)this.onChange()}forceUpdate(){if(this.onChange)this.onChange()}}\n'+logic.strip()+'\nwindow.BestCareQuickPlan=Component;\n})();\n',encoding='utf8')
 # ---- شاشة الدخول ----
 css,h=parts('Login');styles.append(css)

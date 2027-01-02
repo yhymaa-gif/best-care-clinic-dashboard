@@ -73,6 +73,7 @@ export default async request => {
     const target = alert.scope === 'clinic' ? alert.targetClinicLabel || alert.targetClinicId : 'جميع العيادات';
     await sendPushNotifications({
       type: 'patient',
+      immediate: true,   // تنبيه كتبته الإدارة بيدها: يصل فورًا ولا يدخل الملخص
       title: alert.scope === 'clinic' ? 'تنبيه موجه من الإدارة' : 'تنبيه عام من الإدارة',
       body: `${alert.message} — إلى ${target}`,
       tag: `manual-alert-${alert.updatedAt}`,

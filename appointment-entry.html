@@ -1,20 +1,21 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" translate="no">
 <head>
   <meta charset="utf-8">
+  <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <script src="./theme-boot.js"></script>
   <meta name="theme-color" content="#174d3a">
   <title>إضافة المواعيد | أفضل عناية</title>
   <link rel="icon" href="./assets/icons/icon-192.png">
   <link rel="stylesheet" href="./theme.css">
-  <link rel="stylesheet" href="./appointment-entry.css?v=20260902-appointment-entry">
+  <link rel="stylesheet" href="./appointment-entry.css?v=20261226-complete">
 </head>
 <body>
 <main class="appointment-entry-shell">
   <header class="entry-topbar">
     <div class="entry-brand"><img src="./assets/best-care-logo-header.png" width="181" height="260" alt="Best Care"><div><small id="pageKicker">مساحة الإدارة</small><h1 id="pageTitle">إضافة المواعيد</h1><p id="pageSubtitle">إضافة سريعة من قاعدة المرضى إلى قائمة العيادة</p></div></div>
-    <nav><a id="requestsLink" href="./appointment-requests.html">طلبات المواعيد</a><a id="adminLink" class="primary" href="./?view=admin">العودة للداشبورد</a></nav>
+    <nav><a id="scanLink" href="./schedule-scan.html">📷 قراءة صورة الكشف</a><a id="requestsLink" href="./appointment-requests.html">طلبات المواعيد</a><a id="adminLink" class="primary" href="./?view=admin">العودة للداشبورد</a></nav>
   </header>
 
   <section class="entry-context" aria-labelledby="contextTitle">
@@ -25,6 +26,8 @@
     <button id="refreshBtn" class="icon-button" type="button" title="تحديث">↻</button>
     <div id="syncState" class="entry-sync loading"><i></i><span>جارٍ تحميل قائمة اليوم…</span></div>
   </section>
+
+  <section id="requestBanner" class="request-banner" hidden><div><strong id="requestBannerTitle"></strong><small id="requestBannerText"></small></div><div class="request-banner-actions"><button id="requestNewPatient" type="button"></button><button id="requestCancel" type="button" class="quiet"></button></div></section>
 
   <section class="patient-finder" aria-labelledby="finderTitle">
     <div class="entry-section-copy"><small id="finderKicker">الخطوة 1</small><h2 id="finderTitle">ابحث عن المريض</h2><p id="finderHelp">اكتب الاسم أو رقم الملف أو الجوال أو الهوية.</p></div>
@@ -60,7 +63,8 @@
   </section>
 </main>
 <div id="toastWrap" class="entry-toasts" aria-live="polite"></div>
-<script type="module" src="./appointment-entry.js?v=20261212-back"></script>
+<script type="module" src="./appointment-entry.js?v=20261226c-scanlnk"></script>
 <script src="./back-link.js?v=20261212a"></script>
+<script src="./phone-view.js?v=20270101b"></script>
 </body>
 </html>

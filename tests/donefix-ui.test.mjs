@@ -84,7 +84,7 @@ test('donefix: failures end loading with an error (never stuck), and a zero file
 });
 
 test('donefix: «مكتمل» UI draws each part on arrival, keeps the doctor’s selection, and offers «إعادة المحاولة» — no polling', () => {
-  const load = between(ui, '  async function loadContext(patientId,mode,choiceLabel){', '\n  /* سطر حالة فوق الشاشة');
+  const load = between(ui, '  async function loadContext(patientId,mode,choiceLabel,choice){', '\n  /* سطر حالة فوق الشاشة');
   assert.match(load, /B\.completionContext\(patientId,apply\)/);
   assert.match(load, /touched&&linesSame/);
   assert.doesNotMatch(load, /setInterval|setTimeout/);
@@ -103,8 +103,8 @@ test('donefix: «مكتمل» UI draws each part on arrival, keeps the doctor’
 test('donefix: cache versions bumped for every changed asset', async () => {
   const [sw, qpHtml, reviewHtml, planHtml] = await Promise.all([read('service-worker.js'), read('quick-plan.html'), read('quick-plan-review.html'), read('treatment-plan.html')]);
   assert.match(sw, /const CACHE_NAME='[^']*-donefix[^']*';/);
-  for (const name of ['patient-summary', 'costed-approval-rule', 'dashboard']) assert.match(indexHtml, new RegExp(`${name}\\.js\\?v=20261(?:21[23569]|22[0236])(df|lb|pp|wk|vm|rq|pr|pf|db|dn|pd|ps|p2|ea|s6)`));
-  assert.match(dash, /const V='20261(?:21[23569]|22[0236])-(donefix|ui-v2-lab|ui-v2-progress|ui-v2-weekdays|ui-v2-viewfloat|ui-v2-reqfloat|ui-v2-planprice|ui-v2-partfree|ui-v2-patientsdb|ui-v2-desknavfix|ui-v2-profileibn|ui-v2-adminalrt|ui-v2-paydiscnt|ui-v2-plansignd|ui-v2-plansign2|ui-v2-declutter|ui-v2-alertsgrp|ui-v2-sametooth|ui-v2-endoadmin|ui-v2-bookwizrd|ui-v2-bookwizr2|ui-v2-bookwizr3|ui-v2-bookwizr4|ui-v2-otp6digit)';/, 'ui-v2.css / ui-v2.js bundle version');
+  for (const name of ['patient-summary', 'costed-approval-rule', 'dashboard']) assert.match(indexHtml, new RegExp(`${name}\\.js\\?v=20261(?:21[23569]|22[0236])(df|lb|pp|wk|vm|rq|pr|pf|db|dn|pd|ps|p2|ea|s6|sc|na|bh|bs|ba|sn|np|pc|nc|ng|au|pq|dg|bi|ri|io|cp|fd|fe|ff|fg|fh|fj|fk|fl|fn|fo|fp|fr|fs|ft|fu|fv|fw|fx|fy|fz)`));
+  assert.match(dash, /const V='20261(?:21[23569]|22[0236])-(donefix|ui-v2-lab|ui-v2-progress|ui-v2-weekdays|ui-v2-viewfloat|ui-v2-reqfloat|ui-v2-planprice|ui-v2-partfree|ui-v2-patientsdb|ui-v2-desknavfix|ui-v2-profileibn|ui-v2-adminalrt|ui-v2-paydiscnt|ui-v2-plansignd|ui-v2-plansign2|ui-v2-declutter|ui-v2-alertsgrp|ui-v2-sametooth|ui-v2-endoadmin|ui-v2-bookwizrd|ui-v2-bookwizr2|ui-v2-bookwizr3|ui-v2-bookwizr4|ui-v2-otp6digit|ui-v2-addfromrq|ui-v2-schedscan|ui-v2-noanswer1|ui-v2-bookhub01|ui-v2-bookscrn1|ui-v2-bookattn1|ui-v2-scanclear|ui-v2-newpatnt1|ui-v2-planscntr|ui-v2-needcount|ui-v2-notifgrp1|ui-v2-plansumm1|ui-v2-bigicons1|ui-v2-rowicons2|ui-v2-iosrows1|ui-v2-costedpp1|ui-v2-fastdone1|ui-v2-fastdone2|ui-v2-fastdone3|ui-v2-fastdone4|ui-v2-fastdone5|ui-v2-fastdone7|ui-v2-fastdone8|ui-v2-fastdone9|ui-v2-fastdon10|ui-v2-fastdon11|ui-v2-fastdon12|ui-v2-fastdon13|ui-v2-fastdon14|ui-v2-fastdon15|ui-v2-fastdon16|ui-v2-fastdon17|ui-v2-fastdon18|ui-v2-fastdon19|ui-v2-fastdon20|ui-v2-fastdon21)';/, 'ui-v2.css / ui-v2.js bundle version');
   assert.match(qpHtml, /quick-plan\.js\?v=20261212-donefix/); assert.match(qpHtml, /ui-v2-quickplan\.js\?v=20261212-donefix/);
   assert.match(reviewHtml, /quick-plan-review\.js\?v=2026121[23]-(?:donefix|progress|editappr|easyedit)/);
   assert.match(planHtml, /costed-approval-rule\.js\?v=20261212-donefix/); assert.match(planHtml, /treatment-plan\.js\?v=20261212-(?:donefix|progress)/);
@@ -147,7 +147,7 @@ test('donefix: editable review price — numbers ≥0 with up to 2 decimals, emp
   assert.match(markup, /inputmode="decimal"/); assert.match(markup, /'سعر معدّل'/); assert.match(markup, /'الإجمالي المُدخل'/);
   const rows = between(dash, 'function completionReviewRows(', 'function reviewCompletionChoices(');
   assert.match(rows, /const canPrice=VIEW_MODE==='clinic'\|\|authUser\?\.role==='admin';/);
-  assert.match(rows, /price:\(item\.priceSource==='plan'\|\|\(item\.fromPlan&&item\.priceSource==='catalog'\)\)&&/, 'the field is prefilled with the plan price, or the list price for a plan item');
+  assert.match(rows, /price:\(item\.priceSource==='plan'\|\|item\.priceSource==='catalog'\)&&/, 'the field is prefilled with the plan price, or the list price for any item (QA 2026-12-25: a blank field made the discount total incomplete)');
   const confirm = between(dash, 'async function confirmPatientCompletion(){', 'mutate(()=>{');
   assert.match(confirm, /priceSource:'manual',priceEdited:true/);
 });

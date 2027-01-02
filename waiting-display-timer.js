@@ -1,10 +1,11 @@
-// مؤقتات الإجراءات في شاشة العيادة: 15 ثانية و60 ثانية و3 دقائق تعمل معًا تلقائيًا وتتجدد بلا أي ضغط،
+// مؤقتات الإجراءات في شاشة العيادة: دقيقة و15 ثانية (طلب د. يحيى 2026-12-27؛ كانت ثلاثة مع 3 دقائق) تعمل معًا تلقائيًا وتتجدد بلا أي ضغط،
+// وتُعرض مدمجة بجانب شريحة الصلاة بدل لوحة مستقلة أسفل الشاشة،
 // لأن الشاشة تعمل وحدها. العدّ مضبوط على ساعة الجهاز فيتطابق على كل الشاشات. محلي بالكامل: لا خادم ولا تخزين.
 (() => {
   'use strict';
   const box = document.getElementById('wdTimer');
   if (!box) return;
-  const PERIODS = [15, 60, 180];
+  const PERIODS = [60, 15];
   const en = () => document.documentElement.lang === 'en';
   const T = (ar, e) => en() ? e : ar;
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -29,13 +30,21 @@
       d.last = cycle;
       d.num.textContent = d.period > 60 ? `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}` : String(whole);
       d.unit.textContent = d.period > 60 ? T('دقيقة', 'min') : T('ثانية', 'sec');
-      d.name.textContent = d.period > 60 ? T(`كل ${d.period / 60} دقائق`, `Every ${d.period / 60} min`) : T(`كل ${d.period} ثانية`, `Every ${d.period} s`);
+      d.name.textContent = d.period > 60 ? T(`كل ${d.period / 60} دقائق`, `Every ${d.period / 60} min`) : d.period === 60 ? T('دقيقة', '1 min') : T(`${d.period} ثانية`, `${d.period} s`);
       d.face.style.setProperty('--p', String(left / d.period));
       d.wrap.classList.toggle('is-last', left <= Math.min(5, d.period / 3));
     }
   }
   // يُنقل إلى مكانه داخل الشاشة (قبل السطر السفلي) حين يُرسم القالب
-  const place = () => { const slot = document.getElementById('wdTimerSlot'); if (slot && box.parentElement !== slot) { slot.append(box); box.classList.add('is-placed'); } };
+  // مدمجة بجانب شريحة الصلاة؛ وإن لم توجد الشريحة تعود إلى مكانها القديم قبل السطر السفلي
+  const place = () => {
+    const prayer = document.querySelector('.wd-prayer');
+    if (prayer && prayer.parentElement) {
+      if (prayer.previousElementSibling !== box) { prayer.before(box); box.classList.add('is-placed', 'is-inline'); prayer.parentElement.classList.add('wd-prayer-row'); }
+      return;
+    }
+    const slot = document.getElementById('wdTimerSlot'); if (slot && box.parentElement !== slot) { box.classList.remove('is-inline'); slot.append(box); box.classList.add('is-placed'); }
+  };
   place(); new MutationObserver(place).observe(document.getElementById('wdRoot') || document.body, { childList: true, subtree: true });
   tick(); setInterval(tick, 100);
 })();

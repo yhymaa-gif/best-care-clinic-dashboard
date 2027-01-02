@@ -16,6 +16,26 @@ test('every server function requires a signed-in user, except the service-token 
     const source = await read(`netlify/functions/${name}`);
     if (serviceToken.has(name)) { assert.match(await read('netlify/functions/lib/appointment-import-handler.mjs'), /secret\.length < 32[\s\S]*timingSafeEqual|timingSafeEqual[\s\S]*secret\.length < 32/); continue; }
     if (ownSession.has(name)) continue;
+    // دالة مجدولة (ملخص التنبيهات كل ساعة): تُشغَّل بالجدولة فقط، بلا مسار عام ولا قراءة لأي مدخلات من الطلب
+    if (name === 'push-digest.mjs') { assert.match(source, /export const config = \{ schedule: '0 \* \* \* \*' \};/); assert.doesNotMatch(source, /path:|request\.|searchParams|\.json\(\)/); continue; }
+    // النسخ الاحتياطي اليومي: دالة مجدولة لا تقرأ أي مدخلات من الطلب
+    if (name === 'backup-daily.mjs') { assert.match(source, /export const config = \{ schedule: '30 19 \* \* \*' \};/); assert.doesNotMatch(source, /path:|request\.|searchParams|\.json\(\)/); continue; }
+    // دالة الخلفية للنسخ: لا جلسة مستخدم، لكنها ترفض أي طلب بلا رمز يومي مشتق من سر الجلسات (مقارنة ثابتة الزمن)، ولا تُرجع أي بيانات
+    if (name === 'backup-run-background.mjs') {
+      assert.match(source, /if \(!validRunToken\(secret, dateKey, request\.headers\.get\('x-backup-token'\)\)\) return new Response\(null, \{ status: 403 \}\);/);
+      assert.match(await read('netlify/functions/lib/backup-run.mjs'), /timingSafeEqual\(expected, given\)/);
+      assert.doesNotMatch(source, /JSON\.stringify\(result\)[\s\S]*new Response\(JSON/);
+      continue;
+    }
+    // سحب النسخة إلى لابتوب المالك: رمز خدمة طويل بمقارنة ثابتة الزمن، GET فقط، والمخرج مشفّر دائمًا، بلا كتابة أو حذف
+    if (name === 'backup-export.mjs') {
+      assert.match(source, /String\(secret \|\| ''\)\.length < 32[\s\S]*timingSafeEqual\(a, b\)/);
+      assert.match(source, /if \(!authorized\(secret, request\.headers\.get\('x-backup-token'\)\)\) return json\(\{ error: 'Forbidden' \}, 403\);/);
+      assert.match(source, /if \(request\.method !== 'GET'\) return json\(\{ error: 'Method not allowed' \}, 405\);/);
+      assert.match(source, /const file = encryptForDownload\(Buffer\.from\(data\), key\);/);
+      assert.doesNotMatch(source, /\.set\(|\.setJSON\(|\.delete\(/);
+      continue;
+    }
     assert.match(source, /requireUser\(/, `${name} must call requireUser`);
   }
 });
@@ -31,7 +51,7 @@ test('security headers and a strict content security policy stay in place', asyn
   const toml = await read('netlify.toml');
   for (const header of ['X-Content-Type-Options = "nosniff"', 'X-Frame-Options = "DENY"', 'Strict-Transport-Security = "max-age=63072000', 'Referrer-Policy = "strict-origin-when-cross-origin"']) assert.ok(toml.includes(header), header);
   const csp = /Content-Security-Policy = "([^"]+)"/.exec(toml)[1];
-  assert.match(csp, /default-src 'self'/); assert.match(csp, /script-src 'self'(;|$)/); assert.match(csp, /script-src-attr 'none'/);
+  assert.match(csp, /default-src 'self'/); assert.match(csp, /script-src 'self'( 'wasm-unsafe-eval')?(;|$)/); assert.doesNotMatch(csp, /'unsafe-eval'|script-src[^;]*'unsafe-inline'|script-src[^;]*(https?:|\*)/); assert.match(csp, /script-src-attr 'none'/);
   assert.match(csp, /object-src 'none'/); assert.match(csp, /frame-ancestors 'none'/); assert.match(csp, /connect-src 'self'/);
   assert.doesNotMatch(csp, /script-src[^;]*('unsafe-inline'|'unsafe-eval'|https?:|\*)/);
 });

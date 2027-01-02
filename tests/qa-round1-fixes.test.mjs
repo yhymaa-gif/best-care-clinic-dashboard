@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 const read=name=>readFile(new URL(`../${name}`,import.meta.url),'utf8');
 
 test('أيقونات المريض: الموعد العاجل يعمل من الإدارة والطبيب، وشاشة العيادة تفتح في نفس التبويب',async()=>{
@@ -143,7 +144,8 @@ test('زر «تحديث الآن»: عامل الخدمة لا يمسك طلبا
 test('مؤقتات الإجراءات في شاشة العيادة: 15 ث و60 ث و3 د تعمل وتتجدد تلقائيًا بلا ضغط، محلية بلا خادم',async()=>{
   const [html,js,sw]=await Promise.all([read('waiting-display.html'),read('waiting-display-timer.js'),read('service-worker.js')]);
   assert.match(html,/id="wdTimer"/);assert.match(html,/waiting-display-timer\.js/);
-  assert.match(js,/const PERIODS = \[15, 60, 180\];/);
+  assert.match(js,/const PERIODS = \[60, 15\];/);   // طلب المالك 2026-12-27: دقيقة و15 ثانية فقط، بجانب الصلاة
+  assert.match(js,/prayer\.before\(box\); box\.classList\.add\('is-placed', 'is-inline'\)/);
   assert.match(js,/const elapsed = \(now \/ 1000\) % d\.period/);
   assert.doesNotMatch(js,/addEventListener\('click'/);
   assert.doesNotMatch(js,/fetch\(|localStorage|sessionStorage/);
@@ -237,7 +239,7 @@ test('مكتمل: طلب المعمل السريع يظهر للإجراءات �
   assert.match(T.done,/<div id="v2DoneLab" data-keep="1"><\/div>/);
   assert.match(ui,/const items=current\?todayItems\(\)\.filter\(item=>B\.requiresLab&&B\.requiresLab\(item\)\):\[\];/);
   assert.match(ui,/B\.prefillCompletion\(patientId,items\.filter\(item=>item\.code\),lab,\{complete:true\}\)/);
-  assert.match(dash,/applyLabPrefill\(patient\.id\);\n  renderLabWorkChips\(\);\n  openModal\('labCaseModal'\);/);
+  assert.match(dash,/applyLabPrefill\(patient\.id\);\n[^\n]*\n  renderLabWorkChips\(\);\n  openModal\('labCaseModal'\);/);
   assert.match(dash,/const fill=pendingLabPrefill;pendingLabPrefill=null;if\(!fill\|\|fill\.patientId!==String\(patientId\)\)return;/);
   assert.doesNotMatch(dash.slice(dash.indexOf('function applyLabPrefill'),dash.indexOf('function renderLabTeethLine')),/saveLabCase\(|createLabCase\(/);
 });
@@ -292,13 +294,13 @@ test('الخطة السريعة: زر مشاركة صورة مسودة الخط�
 test('اكتمال العلاج (قرار المالك 2026-12-12): لا زر «اختيار المنجز» في نافذة الخيارات؛ شاشة المنجز بعد اختيار الإجراء',async()=>{
   const dash=await read('dashboard.js');
   assert.doesNotMatch(dash,/ensureDoneChartButton|doneChartBtn/);
-  assert.match(dash,/function finishPatient\(id\)\{\n  const p=patientById\(id\);if\(!p\)return;\n  pendingCompletionId=String\(id\);\n  pendingDoneRecord=null;completionDoctorRequest=null;hideDoneAsk\(\);/);
+  assert.match(dash,/function finishPatient\(id\)\{\n  const p=patientById\(id\);if\(!p\)return;\n  pendingCompletionId=String\(id\);\n[^\n]*\n  pendingDoneRecord=null;completionDoctorRequest=null;hideDoneAsk\(\);/);
   assert.match(dash,/window\.BestCareDone\(id,\{mode,choice,choiceLabel:completionChoiceLabel\(choice\)\}\)/);
 });
 
 test('مكتمل: «النافذة الكاملة» لا تُضيّع ما حُدد في رسم الأسنان، ويعود كما هو عند الرجوع للمخطط',async()=>{
   const ui=await read('ui-v2.js');
-  assert.match(ui,/openText:\(\)=>\{if\(!current\)return;keepDone\(\);if\(doc\.getElementById\('paymentModal'\)\?\.classList\.contains\('open'\)\)\{close\(\);return\}if\(todayItems\(\)\.length\)\{send\(\);return\}/);
+  assert.match(ui,/openText:\(\)=>\{if\(!current\)return;keepDone\(\);if\(doc\.getElementById\('paymentModal'\)\?\.classList\.contains\('open'\)\)\{close\(\);if\(B\.fullCompletionEditor\)B\.fullCompletionEditor\(\);return\}if\(todayItems\(\)\.length\)\{send\(\);return\}/);
   assert.match(ui,/kept&&kept\.patientId===patientId&&Date\.now\(\)-kept\.at<60\*60\*1000/);
 });
 
@@ -325,4 +327,13 @@ test('مكتمل: الخطة السريعة تُطابق برقم الملف م�
   const match=(a,b)=>Boolean(fn(a))&&fn(a)===fn(b);
   assert.equal(match('90002','90002'),true);assert.equal(match('٩٠٠٠٢','90002'),true);
   for(const other of ['A90002','090002','0','','00'])assert.equal(match(other,'90002'),false,other);
+});
+
+test('شاشة العيادة: لا ترجمة آلية للأسماء، وتتكيف مع حجم النافذة', () => {
+  const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  for (const file of ['index.html', 'waiting-display.html', 'appointment-requests.html', 'appointment-entry.html', 'schedule-scan.html', 'patients-db.html', 'lab.html', 'notifications.html']) assert.match(read(file), /<html lang="ar" dir="rtl" translate="no">/, file);
+  assert.match(read('waiting-display.html'), /<meta name="google" content="notranslate">/);
+  const fit = read('waiting-display-fit.js');
+  assert.match(fit, /root\.style\.zoom = String\(applied\);/); assert.match(fit, /const MIN = 0\.4;/); assert.doesNotMatch(fit, /fetch\(|localStorage/);
+  assert.match(read('waiting-display.html'), /waiting-display-fit\.js\?v=20261227-fit/); assert.ok(read('service-worker.js').includes("'./waiting-display-fit.js',"));
 });

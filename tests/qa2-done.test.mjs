@@ -70,25 +70,26 @@ test('QA2-1: صف المريض يعرض «⏳ بانتظار المزامنة» 
   assert.match(ui,/payBtn:p\.pendingSync\?T\('⏳ بانتظار المزامنة — لم يصل للإدارة بعد','⏳ Pending sync — not delivered yet'\)/);
 });
 
-test('QA2-2: ما أُرسل اليوم يظهر منجزًا «أُرسل اليوم» ولا يُعاد تعبئته',async()=>{
+test('QA2-2: ما أُرسل اليوم يعود «اليوم» قابلًا للتعديل (قرار د. يحيى 2026-12-29) فتحمل إعادة الإرسال الأمر كاملًا',async()=>{
   const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  assert.match(dash,/const sentToday=\[\.\.\.\(Number\(patient\.paymentRequestedAt\|\|0\)>0&&Array\.isArray\(patient\.paymentItems\)\?patient\.paymentItems:\[\]\),\.\.\.\(Array\.isArray\(patient\.doneItems\)\?patient\.doneItems:\[\]\)\]/);
+  assert.match(dash,/const sentAll=\[\.\.\.\(Number\(patient\.paymentRequestedAt\|\|0\)>0&&Array\.isArray\(patient\.paymentItems\)\?patient\.paymentItems:\[\]\),\.\.\.\(Array\.isArray\(patient\.doneItems\)\?patient\.doneItems:\[\]\)\]/);
   const code=between(ui,'  function linesFrom(ctx){','  function todayItems(){');
   const ctx=vm.createContext({NAMES:{'root-canal':'علاج عصب','cosmetic-filling':'حشوة تجميلية'},PHASE:{initial:1,implant:2,prosthetic:3},L:(a)=>a,toothNumbers:t=>t.map(Number).filter(n=>n>=11&&n<=48)});
   vm.runInContext(code,ctx);
-  const built=ctx.linesFrom({history:[],plan:{items:[{code:'root-canal',teeth:['36','46'],kind:'initial'}]},sentToday:[{code:'root-canal',teeth:['36']},{code:'cosmetic-filling',teeth:['15']}]});
+  const built=ctx.linesFrom({history:[],plan:{items:[{code:'root-canal',teeth:['36','46'],kind:'initial'}]},sentToday:[{code:'root-canal',teeth:['36']},{code:'cosmetic-filling',teeth:['15'],free:true}]});
   const rct=built.lines.find(line=>line.code==='root-canal'),fill=built.lines.find(line=>line.code==='cosmetic-filling');
-  assert.equal(built.st[`${rct.id}:36`],'done');assert.equal(built.st[`${rct.id}:46`],undefined,'46 still remaining');
-  assert.ok(fill,'sent item outside the plan is shown');assert.equal(built.st[`${fill.id}:15`],'done');
-  assert.ok(built.sentKeys.has(`${rct.id}:36`)&&built.sentKeys.has(`${fill.id}:15`));
-  assert.match(ui,/' · أُرسل اليوم',' · sent today'/);
+  assert.equal(built.st[`${rct.id}:36`],'today');assert.equal(built.st[`${rct.id}:46`],undefined,'46 still remaining');
+  assert.ok(fill,'sent item outside the plan is shown');assert.equal(built.st[`${fill.id}:15`],'today');
+  assert.equal(built.fr[`${fill.id}:15`],true,'free stays free');assert.equal(built.fr[`${rct.id}:36`],undefined);
+  assert.equal(built.sentKeys.size,0);assert.equal(built.editing,true);
+  assert.equal(ctx.linesFrom({history:[],plan:null,sentToday:[]}).editing,false);
   // التحديد المحفوظ لا يُستعاد فوق ما أُرسل اليوم
-  assert.match(ui,/kept\.lines\?\.length&&!built\.sentKeys\.size\)/);
+  assert.match(ui,/kept\.lines\?\.length&&!built\.editing\)/);
 });
 
 test('QA2-3: الإغلاق بـ✕ يحفظ التحديد الحالي، والإرسال الناجح يمسحه',async()=>{
   const [dash,ui]=await Promise.all([read('dashboard.js'),read('ui-v2.js')]);
-  assert.match(ui,/const close=\(\)=>\{keepDone\(\);host\.hidden=true;/);
+  assert.match(ui,/const close=byUser=>\{const was=current;keepDone\(\);host\.hidden=true;/);
   assert.match(ui,/window\.addEventListener\('bestcare:completion-saved',event=>\{const id=String\(event\.detail\?\.patientId\|\|''\);if\(kept&&\(!id\|\|kept\.patientId===id\)\)kept=null\}\)/);
   assert.match(dash,/window\.dispatchEvent\(new CustomEvent\('bestcare:completion-saved',\{detail:\{patientId:String\(p\.id\)\}\}\)\)/);
 });
@@ -212,7 +213,7 @@ test('QA2 ميزة (مبسّطة 2026-12-12): الخطة المسعّرة من �
   assert.match(dash,/const COSTED_APPROVAL_BOX_RETIRED=true;/);
   assert.match(ui,/approvalBadge:p\.awaitingShare\?T\('📤 بانتظار الإرسال للمريض','📤 Awaiting sending to the patient'\):''/);
   assert.doesNotMatch(ui,/خطة بانتظار اعتماد الإدارة/);
-  assert.match(T.main,/<sc-if value="\{\{ p\.approvalBadge \}\}" hint-placeholder-val="\{\{ false \}\}"><span class="v2-approval-badge v2-share-badge" role="status">\{\{p\.approvalBadge\}\}<\/span><\/sc-if>/);
+  assert.match(T.main,/<sc-if value="\{\{ p\.planChip \}\}" hint-placeholder-val="\{\{ false \}\}"><button type="button" class="v2-plan-chip" data-tone="\{\{p\.planTone\}\}" onClick="\{\{ p\.planSum \}\}" title="\{\{p\.planSumAria\}\}">\{\{p\.planChip\}\}<\/button><\/sc-if>/);
   assert.match(css,/\.admin-costed-approval-list a\{[^}]*min-height:44px/);
   assert.match(css,/html\[data-theme="dark"\] \.admin-costed-approval\{/);
 });

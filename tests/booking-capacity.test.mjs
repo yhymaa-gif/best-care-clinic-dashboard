@@ -62,23 +62,25 @@ test('capacity follows the day schedule itself: a full 5-10 pm list closes the d
   const { scheduleLoad, minutesOf } = (await import('../netlify/functions/appointment-requests.mjs')).__test;
   assert.equal(minutesOf('17:30'), 1050); assert.equal(minutesOf('5:30 PM'), 1050); assert.equal(minutesOf('٥'), -1);
   const slot = (start, end, status = 'waiting') => ({ id: start, name: 'مريض تجريبي', start, end, status });
-  const fullDay = ['17:00', '18:00', '19:00', '20:00', '21:00'].map((start, i) => slot(start, `${18 + i}:00`));
-  assert.deepEqual(scheduleLoad(fullDay), { booked: 5, slotsLeft: 0 });
-  assert.deepEqual(scheduleLoad([]), { booked: 0, slotsLeft: 10 });
-  assert.equal(scheduleLoad([slot('17:00', '17:30'), slot('09:00', '10:00')]).slotsLeft, 9, 'outside working hours does not use capacity');
-  assert.equal(scheduleLoad([slot('17:00', '')]).slotsLeft, 9, 'no end time counts as one slot');
-  assert.equal(scheduleLoad([{ id: 'u', status: 'waiting' }]).slotsLeft, 9, 'no time at all still uses one slot');
+  /* الجدول مفتوح 2 ظهرًا – 10 مساءً: 16 موعدًا من 30 دقيقة */
+  const fullDay = ['14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'].map((start, i) => slot(start, `${15 + i}:00`));
+  assert.deepEqual(scheduleLoad(fullDay), { booked: 8, slotsLeft: 0 });
+  assert.deepEqual(scheduleLoad([]), { booked: 0, slotsLeft: 16 });
+  assert.equal(scheduleLoad([slot('14:00', '14:30')]).slotsLeft, 15, 'afternoon appointments use capacity');
+  assert.equal(scheduleLoad([slot('17:00', '17:30'), slot('09:00', '10:00')]).slotsLeft, 15, 'outside working hours does not use capacity');
+  assert.equal(scheduleLoad([slot('17:00', '')]).slotsLeft, 15, 'no end time counts as one slot');
+  assert.equal(scheduleLoad([{ id: 'u', status: 'waiting' }]).slotsLeft, 15, 'no time at all still uses one slot');
 
   /* عيادة الدكتور تُعرف تلقائيًا من اسم الطبيب عندما لا تحدد الإدارة شيئًا */
   await getStore({ name: 'clinic-dashboard-config' }).setJSON('clinics', { clinics: [{ id: 'clinic-1', doctorName: 'د. آخر', active: true }, { id: 'clinic-3', doctorName: 'د. يحيى هادي', active: true }] });
   let calendar = (await call(handler, null, 'GET', '/api/appointment-requests?public=calendar')).data;
   assert.equal(calendar.capacityLinked, true);
   const first = calendar.days.find(day => !day.closed).date, day = () => calendar.days.find(entry => entry.date === first);
-  assert.equal(day().left, 10); assert.equal(day().full, false);
+  assert.equal(day().left, 16); assert.equal(day().full, false);
   await days().setJSON(`clinics/clinic-3/days/${first}`, { patients: fullDay });
   calendar = (await call(handler, null, 'GET', '/api/appointment-requests?public=calendar')).data;
   assert.equal(day().full, true);
-  await days().setJSON(`clinics/clinic-3/days/${first}`, { patients: [...fullDay.slice(0, 4), { ...fullDay[4], status: 'cancel' }] });
+  await days().setJSON(`clinics/clinic-3/days/${first}`, { patients: [...fullDay.slice(0, 7), { ...fullDay[7], status: 'cancel' }] });
   calendar = (await call(handler, null, 'GET', '/api/appointment-requests?public=calendar')).data;
   assert.equal(day().full, false); assert.equal(day().left, 2);
   const settings = (await call(handler, 'admin', 'GET', '/api/appointment-requests?settings=booking-capacity')).data;

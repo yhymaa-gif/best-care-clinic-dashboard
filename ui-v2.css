@@ -277,7 +277,19 @@ html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-loading{color:#9cc3f5}
 html[data-theme="dark"] body.ui-v2 #v2Done .v2-done-error{color:#f4a59a}
 /* donefix: سعر قابل للتعديل في مراجعة أمر الدفع (طلب المالك 2026-12-12 — رفع الخط الأحمر 7 لهذا النطاق) */
 .completion-review-price{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
-.completion-review-price input{width:110px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #9fb8ad;font-size:16px;text-align:end}
+.completion-review-price input{width:96px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #9fb8ad;font-size:16px;text-align:end}
+.completion-review-stepper{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;direction:ltr}
+.completion-review-stepper input{direction:ltr;text-align:center}
+.completion-review-discount-fields{flex-wrap:wrap}
+.completion-review-step{min-width:44px;min-height:44px;border-radius:12px;border:1px solid #9fb8ad;background:#eef6f2;color:#174d3a;font-size:22px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation}
+.completion-review-step:active{transform:scale(.94);background:#d9ece3}
+.completion-review-reset{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #e0b9a8;background:#fdf1ec;color:#a4401f;font-weight:700;font-size:14px;cursor:pointer}
+.completion-review-reset[hidden]{display:none!important}
+.completion-review-discount-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:0 0 100%;width:100%}
+.completion-review-discount-chips button{min-width:0;min-height:44px;border-radius:12px;border:1px solid #e0b9a8;background:#fff;color:#a4401f;font-weight:800;font-size:16px;cursor:pointer;touch-action:manipulation}
+.completion-review-discount-chips button:active{background:#fbe7e1}
+html[data-theme="dark"] .completion-review-step{background:#1d3a30;color:#d7efe4;border-color:#3d6455}
+html[data-theme="dark"] .completion-review-reset,html[data-theme="dark"] .completion-review-discount-chips button{background:#3a251d;color:#f4c3b0;border-color:#70483a}
 .completion-review-price input[aria-invalid="true"]{border-color:#b3261e;outline:2px solid #f2b8b5}
 .completion-review-fromplan{font-size:12px;font-weight:700;color:#125c3b;background:#e8f6ee;border-radius:8px;padding:2px 8px}
 .completion-review-edited{font-size:12px;font-weight:700;color:#7a4b06;background:#fff4df;border-radius:8px;padding:2px 8px}
@@ -469,6 +481,17 @@ html[data-theme="dark"] body.ui-v2 .v2-root .v2g-ringchip{background:#16302a!imp
 /* عمود عائم صغير: تبديل العرض + الوضع الداكن فوق زر المساعد */
 body.ui-v2 #v2Dock{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;flex-direction:column;align-items:center;gap:6px;padding:5px;border-radius:999px;border:1px solid #d5dfda;background:rgba(255,255,255,.94);box-shadow:0 8px 22px rgba(23,61,48,.16)}
 body.ui-v2 #v2Dock>*{position:static!important;inset:auto!important;margin:0!important;transform:none!important}
+/* زر تبديل العرض داخل العمود فعلًا: قاعدة «العائم» الأقدم أعلى خصوصية فكانت تبقيه position:fixed تحت زر الوضع الداكن، فلا يُضغط (بلاغ 2026-12-31) */
+body.ui-v2 #v2Dock>#v2ViewModeBtn.v2-viewmode-float{position:static!important;inset:auto!important;z-index:auto}
+/* أيقونتا «جوال / كمبيوتر» العائمتان (طلب د. يحيى 2026-12-31): نص تحت كل أيقونة، والمفعّلة ملوّنة */
+body.ui-v2 #v2Dock>#v2ViewModeBtn[hidden]{display:none!important}
+body.ui-v2 #v2Dock{border-radius:22px}
+body.ui-v2 #v2Dock .v2-view-pick{width:52px;min-height:52px;padding:4px 2px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:16px;border:1px solid #e3ebe7;background:#f6f9f7;color:#173d30;font-family:inherit;font-weight:700;font-size:10px;line-height:1.1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+body.ui-v2 #v2Dock .v2-view-pick-icon{font-size:20px;line-height:1}
+body.ui-v2 #v2Dock .v2-view-pick[aria-pressed="true"]{background:#176344;border-color:#176344;color:#fff;box-shadow:0 4px 12px rgba(23,99,68,.28)}
+html[data-theme="dark"] body.ui-v2 #v2Dock .v2-view-pick{background:#1d2b26;border-color:#30423a;color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 #v2Dock .v2-view-pick[aria-pressed="true"]{background:#2f8f6b;border-color:#2f8f6b;color:#fff}
+body.ui-v2.v2-desk-on-phone #v2Dock{transform:scale(2.4);transform-origin:left bottom}
 body.ui-v2 #v2Dock #v2ViewModeBtn,body.ui-v2 #v2Dock .theme-toggle{width:44px!important;min-width:44px;height:44px!important;min-height:44px;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;border-radius:999px!important;border:1px solid #e3ebe7!important;background:#f6f9f7!important;box-shadow:none!important}
 body.ui-v2 #v2Dock #v2ViewModeBtn .v2-vm-label{display:none}
 html[data-theme="dark"] body.ui-v2 #v2Dock{background:rgba(23,35,31,.94);border-color:#30423a}
@@ -528,3 +551,482 @@ html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-old>b{background:#2a9d8
 body.ui-v2 .askp{white-space:normal!important;width:max-content;max-width:min(50vw,520px)}
 body.ui-v2 .askp>div:last-child{flex-wrap:wrap}
 body.ui-v2 .askp>div:last-child>*{white-space:nowrap}
+
+/* أيقونة «إضافة موعد» في شريط صفحات الإدارة + زر «للجدول» في التنبيهات */
+body.ui-v2 .view-switch>#v2AddAppt{order:-1;flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 12px;border-radius:999px;border:0;background:#176344;color:#ffffff;font:800 13px/1 inherit;text-decoration:none;white-space:nowrap;box-shadow:0 6px 14px rgba(23,99,68,.28)}
+body.ui-v2 .view-switch>#v2AddAppt[hidden]{display:none!important}
+body.ui-v2 .view-switch>#v2ScanAppt{order:-1;flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 12px;border-radius:999px;border:1.5px solid #176344;background:#ffffff;color:#176344;font:800 13px/1 inherit;text-decoration:none;white-space:nowrap}
+body.ui-v2 .view-switch>#v2ScanAppt[hidden]{display:none!important}
+html[data-theme="dark"] body.ui-v2 .view-switch>#v2ScanAppt{background:#18251f;color:#9fe0c4;border-color:#3d8b6c}
+body.ui-v2 #v2AdminAlerts .v2-al-acts .v2-al-add{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#e76f51;color:#ffffff;font:700 13px/1 inherit;text-decoration:none;white-space:nowrap}
+
+/* «لم يرد»: يحتاج معاودة الاتصال */
+body.ui-v2 #v2AdminAlerts .v2-al-item.st-no_answer{border-color:#f0b9a6;background:#fff4ef}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-item.st-no_answer{background:#2e1f1a;border-color:#7a4a3c}
+
+/* ===== «مركز الحجوزات» في صفحة الإدارة: مساحة بارزة غنية بالتحديثات (2026-12-26) ===== */
+body.ui-v2 #v2AdminAlerts{border:2px solid #2a9d8f!important;border-radius:22px!important;box-shadow:0 14px 34px rgba(23,99,68,.16)!important;background:#ffffff}
+body.ui-v2 #v2AdminAlerts.has-need{border-color:#e76f51!important;box-shadow:0 14px 34px rgba(231,111,81,.20)!important}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero{padding:14px 16px!important;background:linear-gradient(120deg,#176344,#2a9d8f)!important;color:#ffffff}
+body.ui-v2 #v2AdminAlerts.has-need>header.v2-al-hero{background:linear-gradient(120deg,#174d3a 0%,#1f7a63 55%,#e76f51 130%)!important}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero strong{font-size:19px;color:#ffffff}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero small{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:#e4f5ee}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero .v2-al-count{min-width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:#ffffff;color:#176344;font-size:24px;font-weight:900;box-shadow:0 6px 14px rgba(0,0,0,.16)}
+body.ui-v2 #v2AdminAlerts.has-need>header.v2-al-hero .v2-al-count{color:#c2472a;animation:v2hubpulse 1.9s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts>header.v2-al-hero .v2-al-all{min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.65);background:rgba(255,255,255,.14);color:#ffffff;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-live{width:9px;height:9px;border-radius:50%;background:#7dffb8;box-shadow:0 0 0 0 rgba(125,255,184,.7);animation:v2hublive 1.6s ease-out infinite;flex:none}
+@keyframes v2hublive{70%{box-shadow:0 0 0 9px rgba(125,255,184,0)}100%{box-shadow:0 0 0 0 rgba(125,255,184,0)}}
+@keyframes v2hubpulse{50%{transform:scale(1.07)}}
+body.ui-v2 #v2AdminAlerts .v2-al-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:12px 14px 4px}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi{display:grid;justify-items:center;gap:2px;min-height:78px;padding:8px 4px;border-radius:14px;border:1px solid #dcebe4;background:#f4faf7;color:#173d30;text-decoration:none;text-align:center}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi i{font-style:normal;font-size:15px;line-height:1}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi b{font-size:24px;line-height:1.05;font-weight:900;color:#176344}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi span{font-size:11.5px;font-weight:800;color:#5d7268;line-height:1.3}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi.hot{border-color:#f0b9a6;background:#fff4ef}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi.hot b{color:#c2472a}
+body.ui-v2 #v2AdminAlerts .v2-al-kpi.k-booked b{color:#176344}
+body.ui-v2 #v2AdminAlerts .v2-al-feed{margin:10px 14px 4px;padding:10px 12px;border-radius:14px;border:1px dashed #bcd9cc;background:#fbfefc}
+body.ui-v2 #v2AdminAlerts .v2-al-feed h4{margin:0 0 6px;font-size:13px;font-weight:900;color:#176344}
+body.ui-v2 #v2AdminAlerts .v2-al-feed ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:34px;font-size:13px}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li i{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:900;background:#e3f4ee;color:#176344}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li.f-created i{background:#ffe7c2;color:#7a4b06}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li.f-reactivated i,body.ui-v2 #v2AdminAlerts .v2-al-feed li.f-no_answer i{background:#fde5dc;color:#a4411f}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li.f-closed i{background:#e7ecea;color:#56655e}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li a{color:#173d30;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-feed li time{font-size:11.5px;color:#5d7268;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}
+body.ui-v2 #v2AdminAlerts .v2-al-react{font-style:normal;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#fde5dc;color:#a4411f;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-item.is-reactivated{border-color:#e76f51;box-shadow:inset 4px 0 0 #e76f51}
+html[dir="ltr"] body.ui-v2 #v2AdminAlerts .v2-al-item.is-reactivated{box-shadow:inset -4px 0 0 #e76f51}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts{background:#17231f}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi{background:#1b2a24;border-color:#30423a;color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi b{color:#8fe0bf}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi span{color:#a9bdb4}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi.hot{background:#2e1f1a;border-color:#7a4a3c}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-kpi.hot b{color:#ffab91}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-feed{background:#152019;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-feed h4{color:#8fe0bf}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-feed li a{color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-feed li time{color:#a9bdb4}
+@media(max-width:760px){body.ui-v2 #v2AdminAlerts .v2-al-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}body.ui-v2 #v2AdminAlerts>header.v2-al-hero{flex-wrap:wrap}body.ui-v2 #v2AdminAlerts>header.v2-al-hero strong{font-size:17px}body.ui-v2 #v2AdminAlerts .v2-al-feed li{grid-template-columns:28px minmax(0,1fr)}body.ui-v2 #v2AdminAlerts .v2-al-feed li time{grid-column:2}}
+@media(prefers-reduced-motion:reduce){body.ui-v2 #v2AdminAlerts .v2-al-live,body.ui-v2 #v2AdminAlerts.has-need>header.v2-al-hero .v2-al-count{animation:none}}
+body.ui-v2 #v2AdminAlerts .v2-al-chips .v2-al-chip{background:#eef6f2;color:#173d30}
+body.ui-v2 #v2AdminAlerts .v2-al-chips .v2-al-chip.c-urgent{background:#fde5dc;color:#a4411f}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-chips .v2-al-chip{background:#1b2a24;color:#e6f0eb}
+@media(max-width:760px){body.ui-v2 #v2AdminAlerts .v2-al-feed li:nth-child(n+4){display:none}}
+
+/* ===== تنبيه «متابعة الحجوزات» أعلى صفحة الإدارة: شريط ثابت يفتح الشاشة الكاملة (2026-12-26) ===== */
+body.ui-v2 #v2AdminAlerts{position:sticky;top:8px;z-index:30;padding:0!important;overflow:hidden;border:2px solid #2a9d8f!important;border-radius:18px!important;background:#ffffff;box-shadow:0 12px 28px rgba(23,99,68,.18)!important}
+body.ui-v2 #v2AdminAlerts.has-need{border-color:#e76f51!important;box-shadow:0 12px 28px rgba(231,111,81,.24)!important}
+body.ui-v2 #v2AdminAlerts .v2-al-bar{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px;background:linear-gradient(120deg,#176344,#2a9d8f);color:#ffffff;text-decoration:none}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar{background:linear-gradient(120deg,#174d3a 0%,#1f7a63 55%,#e76f51 135%)}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-count{flex:none;min-width:46px;height:46px;padding:0 8px;border-radius:14px;display:grid;place-items:center;background:#ffffff;color:#176344;font-size:22px;font-weight:900;animation:none}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar .v2-al-count{color:#c2472a;animation:v2hubpulse 1.9s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts .v2-al-text{flex:1;min-width:0;display:grid;gap:3px}
+body.ui-v2 #v2AdminAlerts .v2-al-text strong{font-size:17px;color:#ffffff}
+body.ui-v2 #v2AdminAlerts .v2-al-text small{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:#e4f5ee}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips{display:flex;flex-wrap:wrap;gap:5px;padding:0}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip{background:rgba(255,255,255,.2);color:#ffffff;padding:2px 9px;font-size:11.5px}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-react,body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-noans{background:#ffffff;color:#a4411f}
+body.ui-v2 #v2AdminAlerts .v2-al-open{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.7);background:rgba(255,255,255,.16);color:#ffffff;font-weight:800;font-size:13px;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-rows{display:grid}
+body.ui-v2 #v2AdminAlerts .v2-al-row{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:46px;padding:6px 14px;border-top:1px solid #e3ebe7;color:#173d30;text-decoration:none;font-size:13.5px}
+body.ui-v2 #v2AdminAlerts .v2-al-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
+body.ui-v2 #v2AdminAlerts .v2-al-row span{color:#a4411f;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-row.st-new:not(.is-reactivated):not(.is-doctor) span{color:#7a4b06}
+body.ui-v2 #v2AdminAlerts .v2-al-row time{font-size:11.5px;color:#5d7268;white-space:nowrap}
+body.ui-v2 #v2AdminAlerts .v2-al-row i{font-style:normal;color:#2a9d8f;font-weight:900}
+html[dir="ltr"] body.ui-v2 #v2AdminAlerts .v2-al-row i{transform:scaleX(-1)}
+body.ui-v2 #v2AdminAlerts .v2-al-row:hover{background:#f4faf7}
+body.ui-v2 #v2AdminAlerts .v2-al-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 14px;border-top:1px solid #e3ebe7;background:#fbfdfc}
+body.ui-v2 #v2AdminAlerts .v2-al-foot a{min-height:44px;display:inline-flex;align-items:center;gap:6px;color:#176344;font-weight:800;font-size:13px;text-decoration:none;margin:0;padding:0;border:0;background:none}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-row{color:#e6f0eb;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-row span{color:#ffab91}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-row time{color:#a9bdb4}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-row:hover{background:#1b2a24}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-foot{background:#152019;border-color:#30423a}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-foot a{color:#8fe0bf}
+@media(max-width:760px){body.ui-v2 #v2AdminAlerts{top:4px}body.ui-v2 #v2AdminAlerts .v2-al-bar{flex-wrap:wrap;gap:8px 10px}body.ui-v2 #v2AdminAlerts .v2-al-open{margin-inline-start:auto}body.ui-v2 #v2AdminAlerts .v2-al-row{grid-template-columns:minmax(0,1fr) auto;row-gap:0}body.ui-v2 #v2AdminAlerts .v2-al-row span{grid-column:1;grid-row:2;font-size:12px}body.ui-v2 #v2AdminAlerts .v2-al-row time{grid-column:2;grid-row:1}body.ui-v2 #v2AdminAlerts .v2-al-row i{grid-column:2;grid-row:2;justify-self:end}}
+@media(prefers-reduced-motion:reduce){body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar .v2-al-count{animation:none}}
+@media print{body.ui-v2 #v2AdminAlerts{position:static}}
+@media(max-width:760px){body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips{display:none}}
+
+/* حركات لافتة لشريط الحجوزات (طلب د. يحيى 2026-12-26): جرس يرنّ، لمعة تمرّ، ونبضة عند وصول جديد. تتوقف مع «تقليل الحركة». */
+body.ui-v2 #v2AdminAlerts .v2-al-bell{display:none;font-style:normal;margin-inline-end:6px;transform-origin:50% 10%}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bell{display:inline-block;animation:v2alRing 2.4s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar{position:relative;overflow:hidden}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar::after{content:"";position:absolute;inset-block:0;inset-inline-start:-40%;width:34%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:skewX(-18deg);animation:v2alSweep 3.6s ease-in-out infinite;pointer-events:none}
+body.ui-v2 #v2AdminAlerts.has-need .v2-al-open{animation:v2alNudge 2.4s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts.v2-al-bump{animation:v2alBump .7s cubic-bezier(.2,.9,.25,1.3)}
+body.ui-v2 #v2AdminAlerts .v2-al-row.is-reactivated,body.ui-v2 #v2AdminAlerts .v2-al-row.is-doctor{position:relative;background:linear-gradient(90deg,rgba(231,111,81,.10),transparent 70%)}
+body.ui-v2 #v2AdminAlerts .v2-al-row.is-reactivated::before,body.ui-v2 #v2AdminAlerts .v2-al-row.is-doctor::before{content:"";position:absolute;inset-block:8px;inset-inline-start:4px;width:4px;border-radius:4px;background:#e76f51;animation:v2alBlink 1.4s ease-in-out infinite}
+body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-urgent{background:#ffffff;color:#b3261e;animation:v2alBlink 1.4s ease-in-out infinite}
+@keyframes v2alRing{0%,60%,100%{transform:rotate(0)}6%{transform:rotate(-18deg)}12%{transform:rotate(16deg)}18%{transform:rotate(-12deg)}24%{transform:rotate(9deg)}30%{transform:rotate(-5deg)}}
+@keyframes v2alSweep{0%,55%{inset-inline-start:-40%}100%{inset-inline-start:120%}}
+@keyframes v2alNudge{0%,70%,100%{transform:translateX(0)}80%{transform:translateX(-5px)}90%{transform:translateX(3px)}}
+@keyframes v2alBump{0%{transform:scale(1)}35%{transform:scale(1.025)}100%{transform:scale(1)}}
+@keyframes v2alBlink{0%,100%{opacity:1}50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){body.ui-v2 #v2AdminAlerts.has-need .v2-al-bell,body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar::after,body.ui-v2 #v2AdminAlerts.has-need .v2-al-open,body.ui-v2 #v2AdminAlerts.v2-al-bump,body.ui-v2 #v2AdminAlerts .v2-al-row.is-reactivated::before,body.ui-v2 #v2AdminAlerts .v2-al-row.is-doctor::before,body.ui-v2 #v2AdminAlerts .v2-al-bar .v2-al-chips .v2-al-chip.c-urgent{animation:none}body.ui-v2 #v2AdminAlerts.has-need .v2-al-bar::after{display:none}}
+
+/* زر قارئ صورة الكشف في مكان واضح (طلب د. يحيى 2026-12-26): ثاني زر في الشريط العلوي، بلون مميز وأيقونة كاميرا */
+body.ui-v2 .view-switch>#v2ScanAppt.v2-scan-top{order:-1;min-height:44px;display:inline-flex!important;align-items:center;gap:8px;padding:0 16px!important;border-radius:999px!important;border:1px solid #2a9d8f!important;background:#2a9d8f!important;color:#ffffff!important;font-weight:800!important;text-decoration:none;white-space:nowrap;box-shadow:0 6px 14px rgba(42,157,143,.28)}
+body.ui-v2 .view-switch>#v2ScanAppt.v2-scan-top:hover,body.ui-v2 .view-switch>#v2ScanAppt.v2-scan-top:focus-visible{background:#22877b!important;border-color:#22877b!important}
+body.ui-v2 .view-switch>#v2ScanAppt.v2-scan-top[hidden]{display:none!important}
+body.ui-v2 #v2ScanStrip{display:none}
+@media(max-width:760px){body.ui-v2 #v2ScanStrip:not([hidden]){display:flex;align-items:center;gap:12px;min-height:60px;margin:0 0 14px;padding:10px 14px;border-radius:18px;background:linear-gradient(120deg,#2a9d8f,#22877b);color:#ffffff;text-decoration:none;box-shadow:0 8px 18px rgba(42,157,143,.28)}
+body.ui-v2 #v2ScanStrip .v2-scan-ic{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:#ffffff;font-size:21px}
+body.ui-v2 #v2ScanStrip .v2-scan-tx{flex:1;min-width:0;display:grid}body.ui-v2 #v2ScanStrip strong{font-size:15px;font-weight:900}body.ui-v2 #v2ScanStrip small{font-size:12px;opacity:.95}
+body.ui-v2 #v2ScanStrip i{font-style:normal;font-weight:900;font-size:18px}html[dir="ltr"] body.ui-v2 #v2ScanStrip i{transform:scaleX(-1)}}
+body.ui-v2.auth-locked #v2ScanStrip{display:none!important}
+/* شريط «إضافة موعد» على الجوال: الزر العلوي خارج الشاشة حتى يُمرَّر شريط الصفحات */
+body.ui-v2 #v2AddStrip{display:none}
+@media(max-width:760px){body.ui-v2 #v2AddStrip:not([hidden]){display:flex;align-items:center;gap:12px;min-height:56px;margin:0 0 10px;padding:8px 14px;border-radius:18px;background:#176344;color:#ffffff;text-decoration:none;box-shadow:0 8px 18px rgba(23,99,68,.26)}
+body.ui-v2 #v2AddStrip .v2-scan-ic{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:#ffffff;color:#176344;font-size:24px;font-weight:900}
+body.ui-v2 #v2AddStrip .v2-scan-tx{flex:1;min-width:0;display:grid}body.ui-v2 #v2AddStrip strong{font-size:15px;font-weight:900}body.ui-v2 #v2AddStrip small{font-size:12px;opacity:.95}
+body.ui-v2 #v2AddStrip i{font-style:normal;font-weight:900;font-size:18px}html[dir="ltr"] body.ui-v2 #v2AddStrip i{transform:scaleX(-1)}}
+body.ui-v2.auth-locked #v2AddStrip{display:none!important}
+@media print{#v2ScanStrip{display:none!important}}
+
+/* تنبيه الاستقبال: مرضى جدد بلا رقم ملف (طلب د. يحيى 2026-12-26) */
+body.ui-v2 #v2AdminAlerts .v2-al-newpt{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px;border-top:1px solid #d6e6f0;background:#eef6fb;color:#1f5d80;text-decoration:none;font-size:13.5px;font-weight:800}
+body.ui-v2 #v2AdminAlerts .v2-al-newpt b{flex:none;min-width:28px;height:28px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:#3d86ad;color:#ffffff;font-size:14px}
+body.ui-v2 #v2AdminAlerts .v2-al-newpt span{flex:1;min-width:0}
+body.ui-v2 #v2AdminAlerts .v2-al-newpt em{flex:none;font-style:normal;min-height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;background:#3d86ad;color:#ffffff;font-size:12.5px}
+html[data-theme="dark"] body.ui-v2 #v2AdminAlerts .v2-al-newpt{background:#15262f;border-color:#274352;color:#a9d6ee}
+
+/* وارد الخطط السريعة مطوي إلى عدّاد لافت (طلب د. يحيى 2026-12-26) */
+body.ui-v2 #adminQuickPlanInbox .v2-plans-toggle{display:none}
+body.ui-v2.view-admin #adminQuickPlanInbox:not(.is-empty){position:relative}
+body.ui-v2.view-admin #adminQuickPlanInbox:not(.is-empty) .v2-plans-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:10px;padding:0 18px;border-radius:999px;border:1.5px solid #245f83;background:#245f83;color:#ffffff;font:800 14px/1 inherit;font-family:inherit;cursor:pointer}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty){padding:14px 16px}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) :is(#adminQuickPlanScope,#adminQuickPlanMessage,#adminQuickPlanLists,#adminQuickPlanRefresh,#adminQuickPlanKicker){display:none!important}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) .admin-quick-plan-head h2{margin:0;font-size:16px}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) .admin-quick-plan-summary{margin:10px 0 0;align-items:center}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) .admin-quick-plan-summary span:first-child{padding:8px 16px 8px 10px;border-width:1.5px;font-weight:800}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed:not(.is-empty) .admin-quick-plan-summary span:first-child b{min-width:52px;height:52px;padding:0 8px;border-radius:16px;display:grid;place-items:center;background:#e9f1ed;color:#176344;font-size:26px;font-weight:900}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty){border-top-color:#e76f51;box-shadow:0 10px 26px rgba(231,111,81,.16)}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .admin-quick-plan-summary span:first-child{border-color:#f0b9a6;background:#fff4ef;color:#a4411f}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .admin-quick-plan-summary span:first-child b{background:#e76f51;color:#ffffff;animation:v2PlansPulse 1.9s ease-out infinite}
+body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .v2-plans-toggle{background:#e76f51;border-color:#e76f51}
+@keyframes v2PlansPulse{0%{box-shadow:0 0 0 0 rgba(231,111,81,.55)}70%,100%{box-shadow:0 0 0 12px rgba(231,111,81,0)}}
+@media(prefers-reduced-motion:reduce){body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .admin-quick-plan-summary span:first-child b{animation:none}}
+html[data-theme="dark"] body.ui-v2.view-admin #adminQuickPlanInbox.v2-plans-collapsed.v2-plans-hot:not(.is-empty) .admin-quick-plan-summary span:first-child{background:#33221c;border-color:#8a4a36;color:#ffd9cd}
+
+/* صندوق اعتماد الخطط المسعّرة يظهر شريطًا فارغًا عندما لا يحتوي شيئًا: يُخفى (2026-12-26) */
+body.ui-v2 #adminCostedApprovalBox:empty{display:none!important}
+
+/* رابط سجل التنبيهات في الشريط العلوي (2026-12-27) */
+body.ui-v2 .view-switch>#v2NotifyLog.v2-log-top{min-height:44px;display:inline-flex!important;align-items:center;padding:0 14px!important;border-radius:999px!important;text-decoration:none;white-space:nowrap;color:inherit;font-weight:700}
+body.ui-v2 .view-switch>#v2NotifyLog.v2-log-top[hidden]{display:none!important}
+
+/* أيقونات صف المريض (طلب د. يحيى 2026-12-27، بعد رفض شبكة 4×2): سطر واحد كما كان، مربعات أكبر قليلًا، ولون مميز لكل أيقونة.
+   - المربعات تتقاسم عرض السطر بالتساوي حتى 72px، فلا تنكسر لسطر ثانٍ على الشاشات الضيقة.
+   - touch-action:manipulation يلغي مهلة «النقر المزدوج للتكبير» فتستجيب الضغطة فورًا، و::after يوسّع مساحة اللمس دون تغيير الشكل.
+   - الألوان المميزة للحالة العادية فقط (ui-v2.js)؛ ألوان الحالات (مطلوب/عاجل/مكتمل) تبقى كما هي. */
+body.ui-v2 .v2-root button,body.ui-v2 .v2-root a,body.ui-v2 .v2-root [role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:rgba(23,99,68,.16)}
+body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button::after{content:"";position:absolute;inset:-6px -3px;border-radius:inherit}
+body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button{position:relative}
+body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button:active{transform:scale(.93);filter:brightness(.93)}
+@media(max-width:1000px){
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5){display:flex!important;flex-wrap:nowrap!important;gap:clamp(3px,1vw,10px)!important;width:100%}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:72px!important;height:auto!important;min-height:0!important;aspect-ratio:1/1;padding:2px!important;border-radius:clamp(10px,2vw,16px)!important;gap:2px!important;border-width:1.5px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>svg{width:clamp(16px,3.4vw,27px)!important;height:clamp(16px,3.4vw,27px)!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5)>button>span:not([class]){font-size:clamp(8.5px,1.75vw,12.5px)!important;line-height:1.1!important}
+}
+body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5){display:flex!important;flex-wrap:nowrap!important;gap:clamp(3px,1vw,10px)!important;width:100%}
+body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:72px!important;height:auto!important;min-height:0!important;aspect-ratio:1/1;padding:2px!important;border-radius:clamp(10px,2vw,16px)!important;gap:2px!important;border-width:1.5px!important}
+body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button>svg{width:clamp(16px,3.4vw,27px)!important;height:clamp(16px,3.4vw,27px)!important}
+body.ui-v2.v2-mobile-view .v2-root .v2g-row>:nth-child(5)>button>span:not([class]){font-size:clamp(8.5px,1.75vw,12.5px)!important;line-height:1.1!important}
+@media(min-width:1001px){body.ui-v2:not(.v2-mobile-view) .v2-root .v2g-row>:nth-child(5)>button{width:56px!important;height:62px!important;border-width:1.5px!important}}
+
+/* ===== صف المريض بأسلوب iOS (اعتماد د. يحيى 2026-12-27) =====
+   بطاقات بزوايا ناعمة وحد شعري وظل خفيف، وقت الموعد كعلامة، اسم أوضح، شارة خطة واحدة، زر الإجراء بحجم الإصبع،
+   طيّ المكتمل بلا إجراء معلّق، تحكم مقسّم للترتيب، وبطاقة «الآن / التالي» زجاجية مثبتة لشاشة الطبيب. الخط كما هو. */
+body.ui-v2 .v2-root .v2-pt{border-radius:20px!important;border:.5px solid rgba(60,60,67,.2)!important;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 20px rgba(23,61,48,.06)!important;transition:box-shadow .2s ease,opacity .2s ease}
+body.ui-v2 .v2-root .v2-list{gap:10px!important}
+body.ui-v2 .v2-root .v2-time{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:60px;padding:7px 6px;border-radius:14px;background:#eef3f1;color:#173d30;font-variant-numeric:tabular-nums;line-height:1.1}
+body.ui-v2 .v2-root .v2-time b{font-size:17px;font-weight:800;letter-spacing:.2px}
+body.ui-v2 .v2-root .v2-time small{font-size:10.5px;font-weight:600;color:#6b7c74}
+body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-time{background:#176344;color:#fff}
+body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-time small{color:#cfeadd}
+body.ui-v2 .v2-root .v2-pt[data-st="live"] .v2-time{background:#dff3e8;color:#125c3b}
+body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-time{background:#fff1d6;color:#7a4b06}
+body.ui-v2 .v2-root .v2-pt[data-st="cancel"] .v2-time{background:#fde9e6;color:#8f2418;text-decoration:line-through}
+body.ui-v2 .v2-root .v2-pt[data-st="done"] .v2-time{background:#f1f4f2;color:#5d7268}
+body.ui-v2 .v2-root .v2-pt-name{font-size:18px!important;font-weight:800!important;letter-spacing:-.1px;line-height:1.3;min-height:28px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+body.ui-v2 .v2-root .v2-fullname{font-size:12.5px!important;color:#55695f;font-weight:600}
+body.ui-v2 .v2-root .v2-plan-chip{display:inline-flex;align-items:center;gap:5px;width:fit-content;max-width:100%;padding:3px 11px;border-radius:999px;font-size:12px!important;font-weight:700;line-height:1.5;background:#eaf2fb;color:#24557d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.ui-v2 .v2-root .v2-plan-chip[data-tone="ok"]{background:#e2f5ea;color:#125c3b}
+body.ui-v2 .v2-root .v2-plan-chip[data-tone="wait"]{background:#fff1d6;color:#7a4b06}
+body.ui-v2 .v2-root .v2-plan-chip[data-tone="bad"]{background:#fde9e6;color:#8f2418}
+body.ui-v2 .v2-root .v2-wait{padding:2px 10px;border-radius:999px;background:color-mix(in srgb,currentColor 13%,transparent)}
+body.ui-v2 .v2-root .v2-wait[data-empty="true"]{display:none}
+/* زر الإجراء الأساسي بحجم الإصبع */
+body.ui-v2 .v2-root .v2g-row>:nth-child(4) button:not(.pulse-r):not(.v2-unfold){min-height:52px!important;min-width:108px;font-size:16px!important;font-weight:800!important;border-radius:15px!important}
+body.ui-v2 .v2-root .v2g-row>:nth-child(4) button.pulse-r{min-height:52px!important;min-width:52px;border-radius:15px!important}
+body.ui-v2 .v2-root .v2g-row>:nth-child(4) button:active{transform:scale(.96)}
+body.ui-v2 .v2-root .v2-unfold{width:44px;height:44px;min-height:44px!important;border-radius:50%!important;border:.5px solid rgba(60,60,67,.2)!important;background:#f4f7f5!important;color:#40544a!important;display:inline-grid;place-items:center;padding:0!important}
+/* المكتمل بلا إجراء معلّق: سطر واحد */
+body.ui-v2 .v2-root .v2-pt[data-fold="true"]{padding-block:8px!important;box-shadow:none!important;opacity:.82}
+body.ui-v2 .v2-root .v2-pt[data-fold="true"] .v2g-row>:nth-child(3),body.ui-v2 .v2-root .v2-pt[data-fold="true"] .v2g-row>:nth-child(5),body.ui-v2 .v2-root .v2-pt[data-fold="true"] .v2-plan-chip{display:none!important}
+body.ui-v2 .v2-root .v2-pt[data-fold="true"] .v2g-row{grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-areas:"n name act"!important;min-height:0!important}
+body.ui-v2 .v2-root .v2-pt[data-fold="true"] .v2-pt-name{font-size:16px!important;font-weight:700!important}
+/* تحكم مقسّم للترتيب */
+body.ui-v2 .v2-root .v2-sortbar{display:inline-flex;align-self:flex-start;gap:2px;padding:3px;margin-block:2px 8px;border-radius:12px;background:rgba(118,118,128,.14)}
+body.ui-v2 .v2-root .v2-sortbar button{min-height:44px;padding:0 18px;border:0;border-radius:9px;background:transparent;color:#40544a;font:700 13.5px/1 inherit;font-family:inherit;cursor:pointer}
+body.ui-v2 .v2-root .v2-sortbar button[aria-pressed="true"]{background:#fff;color:#173d30;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+/* «الآن / التالي» لشاشة الطبيب */
+body.ui-v2 .v2-root .v2-nownext{position:sticky;top:8px;z-index:30;display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-bottom:10px;border-radius:20px;overflow:hidden;background:rgba(60,60,67,.14);border:.5px solid rgba(60,60,67,.18);box-shadow:0 10px 28px rgba(23,61,48,.14)}
+body.ui-v2 .v2-root .v2-nn-cell{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 16px;background:rgba(255,255,255,.86);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px)}
+body.ui-v2 .v2-root .v2-nn-cell small{font-size:12px;font-weight:700;color:#6b7c74}
+body.ui-v2 .v2-root .v2-nn-cell b{font-size:19px;font-weight:800;color:#173d30;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ui-v2 .v2-root .v2-nn-cell span{font-size:13px;font-weight:600;color:#55695f;font-variant-numeric:tabular-nums}
+body.ui-v2 .v2-root .v2-nn-cell[data-kind="now"]{background:rgba(226,245,234,.9)}
+body.ui-v2 .v2-root .v2-nn-cell[data-kind="now"] b{color:#125c3b}
+/* شاشة الطبيب: «موعد عاجل» و«ملف المريض» يظهران بعد فتح «تفاصيل» فقط (ما لم يكن على «موعد عاجل» طلب قائم) */
+body.ui-v2.view-clinic .v2-root .v2-pt:not([data-open="true"]) .v2g-row>:nth-child(5)>button.v2-profile-ib,
+body.ui-v2.view-clinic .v2-root .v2-pt:not([data-open="true"]) .v2g-row>:nth-child(5)>button:nth-child(6):not(:has(>span[class])){display:none!important}
+/* الأزرار العائمة لا تغطي آخر صف: مساحة تمرير أسفل القائمة وحجم أهدأ */
+body.ui-v2 .v2-root .v2-list{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+body.ui-v2 .theme-toggle{width:42px!important;height:42px!important;font-size:19px!important;opacity:.92}
+@media(max-width:1000px){
+  body.ui-v2 .v2-root .v2g-row{grid-template-columns:auto minmax(0,1fr) auto auto!important;grid-template-areas:"n name name time" "svc svc svc act"!important;gap:8px 10px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(1){font-size:inherit!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(2)>.v2-pt-name{font-size:18px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(4){justify-content:flex-end!important;align-self:center}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(4) button:not(.pulse-r):not(.v2-unfold){min-height:56px!important;padding:0 22px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(5){width:auto!important}
+}
+@media(max-width:560px){
+  body.ui-v2 .v2-root .v2g-row{grid-template-areas:"n name name act" "svc svc svc svc"!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(3){display:none!important}
+  body.ui-v2 .v2-root .v2-time{min-width:50px;padding:5px 4px}
+  body.ui-v2 .v2-root .v2-time b{font-size:15px}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(2)>.v2-pt-name{font-size:16.5px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(4) button:not(.pulse-r):not(.v2-unfold){min-height:46px!important;min-width:76px;padding:0 14px!important;font-size:15px!important}
+  body.ui-v2 .v2-root .v2g-row>:nth-child(4) button.pulse-r{min-height:46px!important;min-width:46px}
+  body.ui-v2 .v2-root .v2-nn-cell{padding:8px 12px}
+  body.ui-v2 .v2-root .v2-nn-cell b{font-size:16.5px}
+  body.ui-v2 .v2-root .v2-sortbar{display:flex;align-self:stretch}
+  body.ui-v2 .v2-root .v2-sortbar button{flex:1}
+}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt{border-color:rgba(255,255,255,.12)!important}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-time{background:#22332c;color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-time small,html[data-theme="dark"] body.ui-v2 .v2-root .v2-fullname{color:#a9bdb3}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-time{background:#1f8a5f;color:#fff}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-plan-chip{background:#1d3147;color:#b7d4f0}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-plan-chip[data-tone="ok"]{background:#173a2b;color:#9fe0c0}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-plan-chip[data-tone="wait"]{background:#3d2f12;color:#f2cf8f}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-plan-chip[data-tone="bad"]{background:#43201c;color:#ffab9f}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-sortbar{background:rgba(118,118,128,.28)}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-sortbar button{color:#c9d8d0}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-sortbar button[aria-pressed="true"]{background:#33453d;color:#fff}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-nn-cell{background:rgba(29,43,38,.86)}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-nn-cell[data-kind="now"]{background:rgba(23,58,43,.9)}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-nn-cell b{color:#e6f0eb}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-nn-cell small,html[data-theme="dark"] body.ui-v2 .v2-root .v2-nn-cell span{color:#a9bdb3}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-unfold{background:#22332c!important;color:#e6f0eb!important}
+@media(prefers-reduced-motion:reduce){body.ui-v2 .v2-root .v2-pt,body.ui-v2 .v2-root .v2g-row>:nth-child(4) button{transition:none;transform:none!important}}
+/* خط «مكتمل» السريع (2026-12-29): زرّان كبيران، الباقي تحت «المزيد»، والنافذة القديمة مخفية في مسار المخطط */
+#paymentModal.fast-done .modal-card>.completion-choice-grid{grid-template-columns:1fr 1fr;gap:12px}
+#paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{min-height:104px;align-items:center;border-width:2px;border-radius:20px}
+#paymentModal.fast-done .payment-choice strong,#paymentModal.fast-done .no-payment-choice strong{font-size:18px}
+#paymentModal.fast-done .payment-choice{border-color:#176344;background:#eaf7f0}
+#paymentModal.fast-done .no-payment-choice{border-color:#8aa39a;background:#f5f8f6}
+.completion-more{margin:4px 0 12px;padding:0 12px;border:1px solid #d5dfda;border-radius:14px;background:#fbfdfc}
+.completion-more>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:800;color:#175f42;font-size:14px}
+.completion-more .completion-more-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 10px}
+.completion-more .completion-flow-note{margin:0 0 10px}
+#paymentModal.chart-flow #paymentActionField,#paymentModal.chart-flow #labOrderChoice,#paymentModal.chart-flow #rootCanalAftercareRequirement{display:none!important}
+@media(max-width:680px){.completion-more .completion-more-grid{grid-template-columns:1fr}#paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{min-height:92px;padding:12px}#paymentModal.fast-done .payment-choice small,#paymentModal.fast-done .no-payment-choice small{display:none}}
+.completion-review-extras{display:grid;gap:8px;margin-top:10px}
+.completion-review-toggle{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:10px 12px;border-radius:14px;border:1px solid #cdb5ee;background:#f6f0fd;cursor:pointer}
+.completion-review-toggle.is-info{cursor:default;border-color:#a9d7ec;background:#eef8fc}
+.completion-review-toggle input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#176344}
+.completion-review-toggle b{display:block;font-size:14px}.completion-review-toggle small{display:block;color:#5b6f66;font-size:12px;font-weight:700}
+.completion-review-note{display:grid;gap:8px;padding:10px 12px;border-radius:14px;border:1px solid #d5dfda;background:#fbfdfc}
+.completion-review-note b{font-size:14px}.completion-review-chips{display:flex;flex-wrap:wrap;gap:6px}
+.completion-review-note input{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #c9d6d0;background:#fff;color:#173d30;font:600 14px inherit;font-family:inherit;width:100%;box-sizing:border-box}
+html[data-theme="dark"] .completion-more,html[data-theme="dark"] .completion-review-note{background:#16261f;border-color:#2c4338}
+html[data-theme="dark"] .completion-more>summary{color:#9fe0c0}
+html[data-theme="dark"] #paymentModal.fast-done .payment-choice{background:#173a2b;border-color:#3f9a6c}
+html[data-theme="dark"] #paymentModal.fast-done .no-payment-choice{background:#1b2a24;border-color:#4d665b}
+html[data-theme="dark"] .completion-review-toggle{background:#2a2140;border-color:#5a4690;color:#e9e1fb}
+html[data-theme="dark"] .completion-review-toggle.is-info{background:#16303b;border-color:#2f6a85}
+html[data-theme="dark"] .completion-review-toggle small{color:#b9c8c1}
+html[data-theme="dark"] .completion-review-note input{background:#0f1a15;border-color:#2c4338;color:#e3f2ea}
+/* نموذج المعمل: المعامل والمواد أزرار ظاهرة */
+.lab-select-chipped{position:absolute!important;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+.lab-name-chips,.lab-material-chips{grid-column:1/-1;align-items:center;margin:0}
+.lab-chips-label{flex:0 0 100%;font-size:13px;font-weight:800;color:#175f42}
+html[data-theme="dark"] .lab-chips-label{color:#9fe0c0}
+/* شارة الخطة زر يفتح الملخص */
+body.ui-v2 .v2-root button.v2-plan-chip{border:0;cursor:pointer;font-family:inherit;min-height:28px;position:relative}
+body.ui-v2 .v2-root button.v2-plan-chip::after{content:"";position:absolute;inset:-9px -4px}
+#paymentModal.fast-done .payment-choice>input,#paymentModal.fast-done .no-payment-choice>input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+#paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{grid-template-columns:44px minmax(0,1fr);cursor:pointer}
+#paymentModal.fast-done .payment-choice:focus-within,#paymentModal.fast-done .no-payment-choice:focus-within{outline:3px solid #2a9d8f;outline-offset:2px}
+@media(max-width:680px){#paymentModal.fast-done .payment-choice,#paymentModal.fast-done .no-payment-choice{grid-template-columns:1fr;justify-items:center;text-align:center;gap:6px}#paymentModal.fast-done .payment-choice strong,#paymentModal.fast-done .no-payment-choice strong{font-size:16px}}
+/* بطاقة المعمل بالضغط فقط (2026-12-29) */
+.lab-units-chips,.lab-more-details{grid-column:1/-1}
+.lab-units-chips{align-items:center;margin:0}
+.lab-units-quick{display:flex;flex-wrap:wrap;gap:6px}
+.lab-unit-chip{min-width:48px;padding:0 10px;font-size:17px}
+.lab-units-chips .lab-payment-units{margin-inline-start:6px}
+.lab-chip-add{border-style:dashed!important}
+.lab-more-details{border:1px dashed #c9d6d0;border-radius:14px;padding:0 12px}
+.lab-more-details>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-size:13px;font-weight:800;color:#175f42}
+.lab-more-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:12px}
+@media(max-width:680px){.lab-more-grid{grid-template-columns:1fr}}
+html[data-theme="dark"] .lab-more-details{border-color:#2c4338}html[data-theme="dark"] .lab-more-details>summary{color:#9fe0c0}
+/* اختيار الخطة: ملخص أو مسعّرة */
+.v2-plan-choice{position:fixed;inset:0;z-index:4000;display:grid;place-items:center;padding:16px;background:rgba(15,30,24,.45)}
+.v2-plan-choice-card{width:min(440px,100%);display:grid;gap:12px;padding:18px;border-radius:22px;background:#fff;color:#173d30;box-shadow:0 24px 60px rgba(0,0,0,.28);font-family:inherit}
+.v2-plan-choice-card>strong{font-size:18px;font-weight:800}
+.v2-plan-choice-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v2-plan-choice-row button{display:grid;justify-items:center;gap:4px;min-height:112px;padding:14px 8px;border-radius:18px;border:2px solid #9fd3ca;background:#e6f4f1;color:#173d30;font-family:inherit;cursor:pointer}
+.v2-plan-choice-row button[data-plan-choice="full"]{border-color:#e8c38f;background:#fff6e6}
+.v2-plan-choice-row button span{font-size:28px}.v2-plan-choice-row button b{font-size:16px}.v2-plan-choice-row button small{font-size:12px;color:#55695f;font-weight:700}
+.v2-plan-choice-cancel{min-height:44px;border-radius:14px;border:1px solid #d5dfda;background:#fff;color:#173d30;font:700 14px inherit;font-family:inherit;cursor:pointer}
+html[data-theme="dark"] .v2-plan-choice-card{background:#13211b;color:#e3f2ea}
+html[data-theme="dark"] .v2-plan-choice-row button{background:#173a2b;border-color:#3f9a6c;color:#e3f2ea}
+html[data-theme="dark"] .v2-plan-choice-row button[data-plan-choice="full"]{background:#3d2f12;border-color:#a8792c}
+html[data-theme="dark"] .v2-plan-choice-row button small{color:#b9c8c1}
+html[data-theme="dark"] .v2-plan-choice-cancel{background:#16261f;border-color:#2c4338;color:#e3f2ea}
+.lab-units-chips .lab-payment-units{flex:0 0 150px;width:150px;max-width:100%}
+/* طلب د. يحيى 2026-12-31: إزالة زر المعمل العائم (المعمل يبقى من أيقونة المريض ومن قائمة الإعدادات)، بلا تغيير أماكن الأزرار */
+.floating-lab-btn{display:none!important}
+@media (max-width:760px){
+  .app{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+}
+/* صورة المالك 2026-12-31: على سطح المكتب عمود الوقت (28px) أضيق من الوقت بصيغة 12 ساعة، وعمود الأيقونات (442px) أضيق من ثماني أيقونات، فيتراكب الوقت مع الاسم و«مكتمل · تعديل» مع «الخطة». الأماكن والترتيب كما هي. */
+.v2g-row[style*="442px"]{grid-template-columns:76px minmax(120px,1fr) 190px 150px 498px!important}
+.v2g-row[style*="442px"] .v2-time b{white-space:nowrap}
+@media (max-width:1180px){.v2g-row[style*="442px"]{grid-template-columns:76px minmax(100px,1fr) 108px 140px 498px!important;gap:8px!important}}
+/* طلب د. يحيى 2026-12-31: سطر أيام الأسبوع في شاشة الاستقبال */
+#v2DeskDay{flex-wrap:wrap}
+.v2-deskweek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:10px 0 4px;flex:0 0 100%;width:100%}
+.v2-deskweek-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:6px 0;border-radius:14px;border:2px solid #f4f7f5;background:#f4f7f5;color:#5d7268;font-family:inherit;cursor:pointer;touch-action:manipulation}
+.v2-deskweek-day small{font-size:11px;font-weight:700}
+.v2-deskweek-day b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.v2-deskweek-day.has-appts{background:#e8f6ee;border-color:#e8f6ee;color:#125c3b}
+.v2-deskweek-day.is-today{border-color:#173d30}
+.v2-deskweek-day.is-selected{background:#173d30;border-color:#173d30;color:#fff}
+.v2-deskweek-day:active{transform:scale(.96)}
+html[data-theme="dark"] .v2-deskweek-day{background:#1b2a24;border-color:#1b2a24;color:#a9c0b6}
+html[data-theme="dark"] .v2-deskweek-day.has-appts{background:#1d3a30;border-color:#1d3a30;color:#bfe9d1}
+html[data-theme="dark"] .v2-deskweek-day.is-today{border-color:#7be0ae}
+html[data-theme="dark"] .v2-deskweek-day.is-selected{background:#7be0ae;border-color:#7be0ae;color:#10231b}
+/* طلب د. يحيى 2026-12-31: زر «مريض جديد» في أعلى الاستقبال مميّز بوضوح ويبقى ظاهرًا عند التمرير */
+body.ui-v2.desk-reception .v2-quickadd-btn{position:sticky;top:8px;z-index:40;min-height:60px;padding:0 26px;font-size:18px;font-weight:800;background:linear-gradient(135deg,#e76f51,#d9532f)!important;box-shadow:0 10px 24px rgba(217,83,47,.35),0 0 0 4px rgba(231,111,81,.16)}
+body.ui-v2.desk-reception .v2-quickadd-btn>span:first-child{width:38px;height:38px;background:#fff;color:#d9532f;font-weight:800}
+body.ui-v2.desk-reception .v2-quickadd-btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion:no-preference){body.ui-v2.desk-reception .v2-quickadd-btn{animation:v2QuickAddGlow 2.6s ease-in-out infinite}}
+@keyframes v2QuickAddGlow{0%,100%{box-shadow:0 10px 24px rgba(217,83,47,.35),0 0 0 4px rgba(231,111,81,.16)}50%{box-shadow:0 10px 24px rgba(217,83,47,.35),0 0 0 10px rgba(231,111,81,.05)}}
+/* الوقت بصيغة 12 ساعة لا ينكسر على سطرين في بطاقات الاستقبال */
+body.ui-v2.desk-reception .v2-root div[style*="grid-template-columns: 58px minmax(0, 1fr) auto"]{grid-template-columns:86px minmax(0,1fr) auto!important}
+body.ui-v2.desk-reception .v2-root div[style*="grid-template-columns: 58px minmax(0, 1fr) auto"]>span:first-child{white-space:nowrap}
+/* طلب د. يحيى 2026-12-31: قائمة «يحتاج موعد» في شاشة الإدارة */
+.need-appt{margin:0 0 14px;border-radius:20px;overflow:hidden;background:#fff;border:1px solid #f1d2c6;box-shadow:0 10px 26px rgba(23,61,48,.12)}
+.need-appt[hidden]{display:none!important}
+.need-appt-head{display:flex;align-items:center;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#e76f51,#d9532f);color:#fff}
+.need-appt-head h2{margin:0;font-size:18px;font-weight:800;color:#fff}
+.need-appt-head p{margin:2px 0 0;font-size:12.5px;color:#fff;opacity:.95}
+.need-appt-count{display:grid;place-items:center;min-width:46px;height:46px;padding:0 8px;border-radius:14px;background:#fff;color:#d9532f;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 0 0 5px rgba(255,255,255,.25)}
+@media (prefers-reduced-motion:no-preference){.need-appt-count{animation:needApptPulse 2.4s ease-in-out infinite}}
+@keyframes needApptPulse{0%,100%{box-shadow:0 0 0 5px rgba(255,255,255,.25)}50%{box-shadow:0 0 0 10px rgba(255,255,255,.08)}}
+.need-appt-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 10px 4px}
+.need-appt-tab{min-height:44px;padding:0 14px;border-radius:999px;border:0;background:#f4f7f5;color:#55695f;font:700 13px/1 inherit;font-family:inherit;cursor:pointer}
+.need-appt-tab.is-on{background:#173d30;color:#fff}
+.need-appt-row{padding:11px 12px;border-top:1px solid #f0f3f1}
+.need-appt-row.is-urgent{background:linear-gradient(90deg,rgba(253,233,230,.55),transparent 60%)}
+.need-appt-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.need-appt-name{flex:1 1 140px;min-width:0;font-size:16px;font-weight:800;color:#173d30;text-decoration:none;overflow-wrap:anywhere}
+.need-appt-tag{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.need-appt-tag.is-doctor{background:#fde9e6;color:#b3261e}
+.need-appt-tag.is-link{background:#e8f5fb;color:#1f5f86}
+.need-appt-meta{margin:3px 0 8px;font-size:12.5px;color:#55695f}
+.need-appt-meta .is-old{color:#b3261e;font-weight:700}
+.need-appt-actions{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px}
+.need-appt-actions button{min-height:44px;padding:0 6px;border-radius:12px;border:1px solid transparent;font:700 13px/1.2 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation}
+.need-appt-actions button:disabled{opacity:.55;cursor:default}
+.need-appt-add{background:#176344;color:#fff}
+.need-appt-ok{background:#e8f6ee;color:#125c3b;border-color:#bfe0cf!important}
+.need-appt-no{background:#fff4df;color:#7a4b06;border-color:#f0d49c!important}
+.need-appt-note{margin:6px 0 0;font-size:12px;font-weight:600}
+.need-appt-note.is-no{color:#7a4b06}.need-appt-note.is-ok{color:#125c3b}
+.need-appt-more{display:block;width:100%;min-height:44px;border:0;border-top:1px solid #f0f3f1;background:#fafcfb;color:#173d30;font:700 14px/1 inherit;font-family:inherit;cursor:pointer}
+@media (min-width:900px){.need-appt-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);gap:6px 16px;align-items:center}.need-appt-top,.need-appt-meta,.need-appt-note{grid-column:1}.need-appt-actions{grid-column:2;grid-row:1 / span 2}.need-appt-meta{margin-bottom:0}}
+html[data-theme="dark"] .need-appt{background:#16231e;border-color:#5a3a2f}
+html[data-theme="dark"] .need-appt-name{color:#e6f0eb}
+html[data-theme="dark"] .need-appt-meta{color:#a9c0b6}
+html[data-theme="dark"] .need-appt-row{border-top-color:#24352e}
+html[data-theme="dark"] .need-appt-tab{background:#1d2b26;color:#a9c0b6}
+html[data-theme="dark"] .need-appt-more{background:#1a2823;color:#d7efe4;border-top-color:#24352e}
+.need-appt-tag.is-react{background:#fff4df;color:#7a4b06}
+/* القائمة الجديدة تعرض الأسماء، فيبقى شريط «متابعة الحجوزات» عدّادًا فقط دون تكرار الصفوف */
+body:has(#needAppointmentCard:not([hidden])) #v2AdminAlerts .v2-al-rows{display:none!important}
+/* حسينة المطوّرة (طلب د. يحيى 2026-12-31): أزرار الردود، بطاقة ملخص المريض، وشارة التذكير */
+.yahya-message-actions{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+.yahya-message-actions .yahya-message-action{min-height:44px;padding:0 14px;border-radius:14px;border:1px solid #bfe0cf;background:#fff;color:#125c3b;font:700 13.5px/1.25 inherit;font-family:inherit;cursor:pointer;text-align:start;touch-action:manipulation}
+.yahya-message-actions .yahya-message-action.is-book{background:#176344;border-color:#176344;color:#fff}
+.yahya-card{align-self:stretch;border-radius:16px;border:1px solid #d9e6df;background:#fff;box-shadow:0 6px 16px rgba(23,61,48,.08);overflow:hidden}
+.yahya-card header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#173d30;color:#fff}
+.yahya-card header strong{font-size:15.5px;overflow-wrap:anywhere}
+.yahya-card header em{font-style:normal;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#7be0ae;color:#10231b;white-space:nowrap}
+.yahya-card p{display:flex;justify-content:space-between;gap:10px;margin:0;padding:7px 12px;border-top:1px solid #f0f3f1;font-size:13px}
+.yahya-card p span{color:#55695f;white-space:nowrap}
+.yahya-card p b{color:#173d30;text-align:end;overflow-wrap:anywhere}
+.yahya-card .yahya-card-todo{display:block;background:#fff4df;color:#7a4b06;font-weight:700}
+.yahya-assistant-badge{position:absolute;top:-6px;inset-inline-end:-6px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#e2493b;color:#fff;font:800 12px/22px inherit;font-family:inherit;text-align:center;box-shadow:0 0 0 3px #fff}
+@media (prefers-reduced-motion:no-preference){.yahya-assistant-badge{animation:yahyaBadgePulse 2.2s ease-in-out infinite}}
+@keyframes yahyaBadgePulse{0%,100%{box-shadow:0 0 0 3px #fff,0 0 0 3px rgba(226,73,59,.5)}50%{box-shadow:0 0 0 3px #fff,0 0 0 9px rgba(226,73,59,0)}}
+.yahya-quick-smart{border-color:#f1d2c6!important;background:#fdf1ec!important;color:#a4401f!important}
+html[data-theme="dark"] .yahya-card{background:#16231e;border-color:#24352e}
+html[data-theme="dark"] .yahya-card p{border-top-color:#24352e}
+html[data-theme="dark"] .yahya-card p b{color:#e6f0eb}
+html[data-theme="dark"] .yahya-card p span{color:#a9c0b6}
+html[data-theme="dark"] .yahya-message-actions .yahya-message-action{background:#1d2b26;color:#bfe9d1;border-color:#3d6455}
+.yahya-quick-smart[hidden]{display:none!important}
+/* طلب د. يحيى 2026-12-31: زر «هدوء نصف ساعة» في حسينة */
+.yahya-quick-quiet{min-height:44px;border-color:#d9c2b8!important;background:#fff!important;color:#55695f!important;font-weight:700}
+.yahya-quick-quiet[aria-pressed="true"]{background:#173d30!important;border-color:#173d30!important;color:#fff!important}
+/* طلب د. يحيى 2026-12-31: اسم المريض مشعّ بلون حالته — أخضر للواصل، أزرق لمن عند الطبيب، أحمر للمتأخر. المنتظر والمكتمل والملغى بلا إشعاع. */
+body.ui-v2 .v2-root .v2-pt[data-st="live"] .v2-pt-name,body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-pt-name,body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-pt-name{--glow:42,157,143;gap:9px}
+body.ui-v2 .v2-root .v2-pt[data-st="live"] .v2-pt-name{--glow:34,170,110;color:#0f6b43!important}
+body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-pt-name{--glow:46,125,209;color:#1c5fa8!important}
+body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-pt-name{--glow:214,74,56;color:#b3261e!important}
+body.ui-v2 .v2-root .v2-pt:is([data-st="live"],[data-st="active"],[data-st="late"]) .v2-pt-name{text-shadow:0 0 12px rgba(var(--glow),.55),0 0 3px rgba(var(--glow),.45)}
+body.ui-v2 .v2-root .v2-pt:is([data-st="live"],[data-st="active"],[data-st="late"]) .v2-pt-name::before{content:'';flex:none;width:10px;height:10px;border-radius:50%;background:rgb(var(--glow));box-shadow:0 0 0 5px rgba(var(--glow),.2),0 0 12px 3px rgba(var(--glow),.55)}
+@media (prefers-reduced-motion:no-preference){
+  body.ui-v2 .v2-root .v2-pt:is([data-st="live"],[data-st="active"]) .v2-pt-name::before{animation:v2NameGlow 2.8s ease-in-out infinite}
+  body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-pt-name::before{animation:v2NameGlow 1.3s ease-in-out infinite}
+}
+@keyframes v2NameGlow{0%,100%{box-shadow:0 0 0 5px rgba(var(--glow),.2),0 0 12px 3px rgba(var(--glow),.55)}50%{box-shadow:0 0 0 9px rgba(var(--glow),.04),0 0 6px 1px rgba(var(--glow),.3)}}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="live"] .v2-pt-name{color:#7be0ae!important}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="active"] .v2-pt-name{color:#8fc0f5!important}
+html[data-theme="dark"] body.ui-v2 .v2-root .v2-pt[data-st="late"] .v2-pt-name{color:#f4a59a!important}
+
+/* 2026-12-31: «يحتاج موعد» مطوية افتراضيًا — شريط هادئ بسطر واحد بدل قائمة مفتوحة تزحم الشاشة */
+button.need-appt-head{width:100%;border:0;font-family:inherit;text-align:start;cursor:pointer;touch-action:manipulation;min-height:44px}
+.need-appt-title{flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.need-appt-title b{font-size:18px;font-weight:800;color:inherit}
+.need-appt-title small{font-size:12.5px;color:inherit;opacity:.95;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.need-appt-chev{flex:0 0 auto;font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.2);color:inherit;white-space:nowrap}
+.need-appt.is-closed{box-shadow:none;border-color:#f1d2c6}
+.need-appt.is-closed .need-appt-head{padding:7px 12px;background:#fff8f5;color:#30423a}
+.need-appt.is-closed .need-appt-title b{font-size:15px}
+.need-appt.is-closed .need-appt-title small{color:#55695f;opacity:1}
+.need-appt.is-closed.has-urgent .need-appt-title small{color:#b3261e;font-weight:700}
+.need-appt.is-closed .need-appt-count{min-width:36px;height:36px;border-radius:11px;font-size:18px;background:#e76f51;color:#fff;box-shadow:none;animation:none}
+.need-appt.is-closed.has-urgent .need-appt-count{animation:needApptPulse 2.4s ease-in-out infinite}
+.need-appt.is-closed .need-appt-chev{background:#fff;border:1px solid #f1d2c6;color:#a4411f}
+html[data-theme="dark"] .need-appt.is-closed .need-appt-head{background:#24352e;color:#fff}
+html[data-theme="dark"] .need-appt.is-closed .need-appt-title small{color:#d5dfda}
+.need-appt:not(.is-closed) button.need-appt-head,.need-appt:not(.is-closed) button.need-appt-head:hover,.need-appt:not(.is-closed) button.need-appt-head:focus-visible{background:linear-gradient(135deg,#e76f51,#d9532f)!important;color:#fff!important;opacity:1!important;filter:none!important}
+.need-appt.is-closed button.need-appt-head:hover{background:#fff1ea}
+
+/* زر فتح/طي العمود العائم: يظهر في واجهة الجوال فقط (ui-v2-phone.css)؛ على الكمبيوتر مخفي والعمود كما هو */
+body.ui-v2 #v2Dock #v2DockToggle{display:none;width:44px;height:44px;min-height:44px;padding:0;align-items:center;justify-content:center;border-radius:999px;border:1px solid #e3ebe7;background:#f6f9f7;color:#173d30;font-size:19px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html[data-theme="dark"] body.ui-v2 #v2Dock #v2DockToggle{background:#1d2b26;border-color:#30423a;color:#e6f0eb}

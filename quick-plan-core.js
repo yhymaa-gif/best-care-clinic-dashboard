@@ -312,8 +312,10 @@ export function generateWhatsAppText(items, numberingSystem = 'universal', { app
 // قرار المالك 2026-12-12: تقدم الخطة السريعة يُشتق للعرض فقط (بلا كتابة) من المنجز المسجل في زيارات المريض نفسه
 // (أوامر الدفع paymentItems والمنجز بلا دفعة doneItems)، منذ يوم إنشاء الخطة. البند منجز إذا سُجّل الإجراء نفسه
 // (procedureId = code) على السن نفسه؛ بند الفك الكامل (UPPER/LOWER/FULL) يكفيه تسجيل الإجراء. كل تسجيل يُحتسب لبند واحد.
-// visits: [{ date: 'YYYY-MM-DD', entries: [{ code, teeth: [] }] }]
-export function quickPlanProgress(items, visits, { sinceDate = '' } = {}) {
+// visits: [{ date: 'YYYY-MM-DD', entries: [{ code, teeth: [], quantity? }] }]
+// 2026-12-27 (طلب د. يحيى): أمر دفع بلا أرقام أسنان يُحتسب بعدده (quantity)، و looseTeeth للخطط المسعّرة التي لا تحمل
+// أرقام أسنان: بند الخطة على سن محدد يقبل تسجيلًا للإجراء نفسه بلا سن إذا لم يوجد تسجيل على السن ذاته. ما زال اشتقاقًا للعرض بلا كتابة.
+export function quickPlanProgress(items, visits, { sinceDate = '', looseTeeth = false } = {}) {
   const pool = [];
   (Array.isArray(visits) ? visits : [])
     .filter(visit => /^\d{4}-\d{2}-\d{2}$/.test(String(visit?.date || '')) && (!sinceDate || String(visit.date) >= sinceDate))
@@ -323,12 +325,13 @@ export function quickPlanProgress(items, visits, { sinceDate = '' } = {}) {
       if (!code) return;
       const teeth = (Array.isArray(entry?.teeth) ? entry.teeth : []).map(String).filter(tooth => /^[1-4][1-8]$/.test(tooth));
       if (teeth.length) teeth.forEach(tooth => pool.push({ code, tooth, date: visit.date, used: false }));
-      else pool.push({ code, tooth: '', date: visit.date, used: false });
+      else for (let copy = Math.max(1, Math.min(99, Math.floor(Number(entry?.quantity) || 1))); copy > 0; copy -= 1) pool.push({ code, tooth: '', date: visit.date, used: false });
     }));
   const result = (Array.isArray(items) ? items : []).map(item => {
     const code = String(item?.procedureId || item?.code || ''), tooth = String(item?.toothNumber || '');
     const toothed = /^[1-4][1-8]$/.test(tooth);
-    const hit = pool.find(entry => !entry.used && entry.code === code && (toothed ? entry.tooth === tooth : true));
+    const hit = pool.find(entry => !entry.used && entry.code === code && (toothed ? entry.tooth === tooth : true))
+      || (looseTeeth && toothed ? pool.find(entry => !entry.used && entry.code === code && !entry.tooth) : null);
     if (hit) hit.used = true;
     return { done: Boolean(hit), date: hit ? hit.date : '' };
   });

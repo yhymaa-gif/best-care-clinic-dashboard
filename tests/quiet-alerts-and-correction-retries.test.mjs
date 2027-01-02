@@ -20,7 +20,9 @@ test('routine progress pushes are quiet; arrivals and cancellations still alert'
 test('push payload and service worker honour quiet notifications', async () => {
   const [push, worker] = await Promise.all([read('netlify/functions/lib/push.mjs'), read('service-worker.js')]);
   assert.match(push, /quiet: event\.quiet === true,/);
-  assert.ok(worker.includes('...(payload.quiet===true?{renotify:false,silent:true,vibrate:[]}:{renotify:true,vibrate:[160,70,180]}),'));
+  // Chrome يرفض showNotification إذا اجتمع silent:true مع أي vibrate (حتى مصفوفة فارغة)، فكان التنبيه الهادئ لا يظهر.
+  assert.ok(worker.includes('...(payload.quiet===true?{renotify:false,silent:true}:{renotify:true,vibrate:[160,70,180]}),'));
+  assert.doesNotMatch(worker, /silent:true,vibrate/);
 });
 
 test('in-page alerts skip routine progress but keep scanning for real alerts', async () => {

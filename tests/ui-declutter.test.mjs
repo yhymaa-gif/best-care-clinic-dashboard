@@ -13,7 +13,7 @@ test('top of the doctor page is lighter: ring merged into the week card, summary
   assert.match(tpl, /onClick=\\"\{\{ toggleSum \}\}\\" aria-expanded=\\"\{\{ sumOpen \}\}\\"/);
   assert.equal((tpl.match(/<sc-if value=\\"\{\{ sumOpen \}\}\\"/g) || []).length, 2, 'period pills and KPI cards only when opened');
   assert.match(tpl, /class=\\"v2g-clinicline\\"/);
-  assert.match(js, /const ui=\{sumOpen:false,/);
+  assert.match(js, /const ui=\{sort:'need',sumOpen:false,/);
   assert.match(js, /const sumLine=sum\.kpis\.map\(k=>`\$\{k\.label\} \$\{k\.value\}`\)\.join\(' · '\)/);
   assert.match(gen, /تخفيف الازدحام أعلى صفحة الطبيب/);
 });

@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process';
 
 const rootScripts = [
   'dashboard.js',
+  'phone-view.js',
+  'backup.js',
   'patient-summary.js',
   'splash.js',
   'treatment-plan.js',
@@ -16,7 +18,8 @@ const rootScripts = [
   'lab.js',
   'prescription.js',
   'service-worker.js',
-  'offline.js'
+  'offline.js',
+  'install.js'
 ];
 
 const functionScripts = (await readdir(new URL('../netlify/functions/', import.meta.url)))
